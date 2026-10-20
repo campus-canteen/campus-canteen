@@ -1,0 +1,24 @@
+name: Bug
+description: Something behaves differently from the README rules or the brief.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Request(s), clock time if relevant, data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected (cite the rule ID if one applies)
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual (status code, error code, body)
+    validations:
+      required: true

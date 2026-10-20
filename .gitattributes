@@ -1,0 +1,19 @@
+# Normalise line endings: LF in the repository, native on checkout.
+* text=auto
+
+*.cs      text diff=csharp
+*.csproj  text
+*.slnx    text
+*.props   text
+*.md      text
+*.json    text
+*.yml     text
+
+# Shell scripts (Claude Code hooks) must keep LF, also on Windows checkouts.
+*.sh      text eol=lf
+
+*.png     binary
+*.jpg     binary
+*.pdf     binary
+*.docx    binary
+*.zip     binary

@@ -4,9 +4,11 @@
 
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4) ![EF Core + SQLite](https://img.shields.io/badge/EF%20Core-SQLite-003B57) ![ML.NET](https://img.shields.io/badge/ML.NET-TimeSeries%20(SSA)-blue) ![Team](https://img.shields.io/badge/team-5%20people-success) ![Status](https://img.shields.io/badge/status-planning-orange)
 
-**Stack:** .NET 10 minimal APIs · vertical slices · hand-written CQRS handlers · Repository + Unit of Work · EF Core with SQLite · `Result<T>` for expected errors · `TimeProvider` for every clock-dependent rule · xUnit with hand-written fakes · Postman collections for API tests · ML.NET (`Microsoft.ML.TimeSeries`, `ForecastBySsa`).
+**Stack:** .NET 10 minimal APIs · vertical slices · hand-written CQRS handlers · Repository + Unit of Work · EF Core with SQLite · `Result<T>` for expected errors · `TimeProvider` for every clock-dependent rule · xUnit + FluentAssertions 7.* with hand-written fakes · coverlet + ReportGenerator · Postman collections for API tests · ML.NET (`Microsoft.ML.TimeSeries`, `ForecastBySsa`) · code generated from our own Claude skills (`.claude/skills/`).
 
-**Shape:** 3 aggregates · 9 business slices · 1 hard concurrency rule · 1 AI slice.
+**Shape:** 3 aggregates · 9 business slices + 1 AI slice (from the brief) · 8 CRUD slices (from Sprint 1) · 1 hard concurrency rule.
+
+> **Sources of truth.** Two documents are **binding** and are not ours to change: the project brief (*"5 new projects with an AI module"*, F. Olariu, Oct 2026, project 3 CampusCanteen) and the **weekly sprint assignments** given by the teacher (summarised in [§12](#12-sprint-plan)). This README is our plan: it can change at any time, but it must always comply with those two documents. When they disagree with this README, the README is wrong and gets fixed in the same week.
 
 ---
 
@@ -23,7 +25,7 @@
 9. [The hard rule: stock never goes negative](#9-the-hard-rule-stock-never-goes-negative)
 10. [AI module: GetDemandForecast](#10-ai-module-getdemandforecast)
 11. [Testing strategy](#11-testing-strategy)
-12. [Project plan and timeline](#12-project-plan-and-timeline)
+12. [Sprint plan](#12-sprint-plan)
 13. [How we work](#13-how-we-work)
 14. [Risks](#14-risks)
 15. [Open decisions](#15-open-decisions)
@@ -41,21 +43,22 @@ Every day the canteen cooks too much of one dish and runs out of another, and st
 
 ## 2. Team and responsibilities
 
-Ten slices (9 business + 1 AI), five people: every member owns their slices **end to end** (endpoint, handler, domain rules, tests, Postman requests) plus **one cross-cutting area**. Most members have two slices; Member 4 has three small ones, and the AI owner has one slice that comes with three console tools.
+18 slices in total: the 10 from the brief (9 business + 1 AI) and the 8 extra CRUD slices required by Sprint 1. Every member owns their slices **end to end** (endpoint, handler, domain rules, tests, Postman requests), plus **one cross-cutting area** and **one Claude skill** (Sprint 2). `M1`…`M5` are used as short names everywhere else in this README.
 
-| Member | Role | Slices owned | Cross-cutting ownership | Reviews PRs of |
-|---|---|---|---|---|
-| **Member 1** | Tech lead & integrator | `CreateMenuItem`, `GetMyOrders` | Solution skeleton, `Result<T>`/`Error`, CQRS interfaces, Repository + UoW, `DbContext` & **migrations**, CI, releases | Member 3 |
-| **Member 2** | Menu owner | `PublishDailyMenu`, `GetDailyMenu` | `DailyMenu` aggregate, portion stock, **pickup slots** & capacity, working-day calendar | Member 4 |
-| **Member 3** | Ordering & concurrency owner | `PlaceOrder`, `CancelOrder` | `Order` aggregate, `Version` concurrency tokens, **hard-rule tests**, conflict → 409 mapping | Member 1 |
-| **Member 4** | Fulfilment & reporting owner | `MarkPickedUp`, `MarkNoShow`, `GetDailyReport` | Order state machine transitions, read-side projections, **Postman collection** & Newman in CI | Member 2 |
-| **Member 5** | AI/ML owner | `GetDemandForecast` | `IDemandForecaster` port + fakes, **Seed / Train / Evaluate** tools, evaluation section of this README | Member 2 (pair on tuning) |
+| Member | Role | Brief slices | CRUD slices (Sprint 1) | Cross-cutting ownership | Claude skill | Reviews PRs of |
+| --- | --- | --- | --- | --- | --- | --- |
+| **M1** · Iacob David-Gabriel (`@IntCommandNew`) | Tech lead & integrator | `CreateMenuItem`, `GetMyOrders` | `UpdateMenuItem`, `DeleteMenuItem` | Solution skeleton, `Result<T>`/`Error`, CQRS interfaces, Repository + UoW, `DbContext` & **migrations**, CI, releases | `efcore-sqlite-repositories` | M3 |
+| **M2** · Bîlu Melora-Cristiana (`@melora28`) | Menu owner | `PublishDailyMenu`, `GetDailyMenu` | `UpdateDailyMenu`, `DeleteDailyMenu` | `DailyMenu` aggregate, portion stock, **pickup slots** & capacity, working-day calendar | `cqrs` | M4 |
+| **M3** · Maftei Teodora (`@iLikeTortelini`) | Ordering & concurrency owner | `PlaceOrder`, `CancelOrder` | `GetDailyMenuById`, `GetDailyMenus` | `Order` aggregate, concurrency-token configuration, **hard-rule tests**, conflict → 409 mapping | `unit-testing` | M1 |
+| **M4** · Isari Andrew (`@andrewisari`) | Fulfilment & reporting owner | `MarkPickedUp`, `MarkNoShow`, `GetDailyReport` | – | Order state machine transitions, read-side projections, **Postman collection** & Newman in CI | `integration-testing` | M5 |
+| **M5** · Georgică Dănuț-Liviu (`@DanutGeorgica`) | AI/ML owner | `GetDemandForecast` | `GetMenuItemById`, `GetMenuItems` | `IDemandForecaster` port + fakes, **Seed / Train / Evaluate** tools, evaluation section of this README | `code-review` | M2 |
 
 Rules of thumb:
 
+- **Review ring:** M1 ↔ M3, M2 → M4 → M5 → M2. Everyone reviews exactly one person and is reviewed by exactly one person.
 - **Bus factor 2:** the reviewer of a slice must be able to take it over if the owner is unavailable.
-- **Member 1 owns migrations:** nobody else adds a migration; you open an issue with the model change and Member 1 generates it. This avoids the classic five-people-five-migrations merge conflict.
-- **Member 5 does not wait for real data:** the synthetic seed lets the AI stream run in parallel from Sprint 1.
+- **M1 owns migrations:** nobody else adds a migration; you open an issue with the model change and M1 generates it. This avoids the classic five-people-five-migrations merge conflict.
+- **M5 does not wait for real data:** the synthetic seed lets the AI stream run in parallel with the business slices.
 
 ---
 
@@ -63,11 +66,13 @@ Rules of thumb:
 
 ### In scope
 
-- The 3 aggregates (`MenuItem`, `DailyMenu`, `Order`), 9 business slices and the AI slice.
+- The 3 aggregates (`MenuItem`, `DailyMenu`, `Order`), the 9 business slices and the AI slice from the brief.
+- Full CRUD on two resources, **MenuItems** and **DailyMenus** (Sprint 1): `CreateMenuItem` and `PublishDailyMenu` play the *Create* role, plus 8 slices for get-by-id, list, update and delete.
 - Time rules driven by `TimeProvider` (order cutoff, pickup windows, no-show).
-- The hard concurrency rule with `Version` and **409 Conflict**.
+- The hard concurrency rule with a `Version` concurrency token and **409 Conflict**.
 - Three console tools: **Seed** (synthetic history), **Train** (produces `demand-model.zip`), **Evaluate** (model vs baseline).
-- Unit, handler and integration tests; a Postman collection covering happy paths and every rule violation.
+- Unit, handler and integration tests with coverage reports; a Postman collection covering happy paths and every rule violation.
+- Five Claude skills, `PROMPTS.md` and `REVIEW.md` (Sprint 2).
 
 ### Out of scope (explicitly, to protect the deadline)
 
@@ -87,15 +92,25 @@ classDiagram
         +Guid Id
         +string Name
         +string Category
-        +decimal Price
+        +Price Price
         +bool IsActive
+        +Update(name, category, price) Result
         +Deactivate()
+        +Activate()
+    }
+
+    class Price {
+        <<value object>>
+        +decimal Amount
     }
 
     class DailyMenu {
         +Guid Id
         +DateOnly Date
-        +Publish(entries, slots) Result
+        +IReadOnlyList~DailyMenuEntry~ Entries
+        +IReadOnlyList~PickupSlot~ Slots
+        +Publish(date, entries, slots, today) Result~DailyMenu~$
+        +Update(entries, slots) Result
         +ReservePortions(menuItemId, qty) Result
         +ReleasePortions(menuItemId, qty)
         +BookSlot(start) Result
@@ -103,32 +118,40 @@ classDiagram
     }
 
     class DailyMenuEntry {
+        +Guid Id
         +Guid MenuItemId
         +int PortionsTotal
         +int PortionsLeft
-        +int Version
     }
 
     class PickupSlot {
-        +TimeOnly Start
+        +Guid Id
+        +PickupWindow Window
         +int Capacity
         +int Booked
-        +int Version
+    }
+
+    class PickupWindow {
+        <<value object>>
+        +TimeOnly Start
+        +TimeOnly End
     }
 
     class Order {
         +Guid Id
         +Guid StudentId
         +DateOnly MenuDate
-        +TimeOnly PickupStart
+        +PickupWindow Pickup
         +OrderStatus Status
         +DateTime PlacedAtUtc
-        +Cancel(nowUtc) Result
-        +MarkPickedUp(nowUtc) Result
-        +MarkNoShow(nowUtc) Result
+        +IReadOnlyList~OrderLine~ Lines
+        +Cancel(nowUtc, cutoffUtc) Result
+        +MarkPickedUp(todayLocal) Result
+        +MarkNoShow(nowUtc, pickupEndUtc) Result
     }
 
     class OrderLine {
+        +Guid Id
         +Guid MenuItemId
         +int Quantity
     }
@@ -141,22 +164,39 @@ classDiagram
         NoShow
     }
 
+    MenuItem *-- Price
     DailyMenu "1" *-- "1..*" DailyMenuEntry : entries
     DailyMenu "1" *-- "1..*" PickupSlot : slots
+    PickupSlot *-- PickupWindow
     Order "1" *-- "1..*" OrderLine : lines
+    Order *-- PickupWindow
     Order --> OrderStatus
-    DailyMenuEntry ..> MenuItem : MenuItemId
-    OrderLine ..> MenuItem : MenuItemId
+    DailyMenuEntry "*" --> "1" MenuItem : MenuItemId
+    OrderLine "*" --> "1" MenuItem : MenuItemId
     Order ..> DailyMenu : MenuDate
 ```
 
-**Aggregates and their boundaries**
+### Relationships (Sprint 1 requirement)
+
+| Kind | Where |
+| --- | --- |
+| **One-to-many** | `DailyMenu` → `PickupSlot`; `Order` → `OrderLine` |
+| **Many-to-many through a join entity** | `DailyMenu` ↔ `MenuItem` through **`DailyMenuEntry`** (a menu has many dishes, a dish is on many menus; the join entity carries the portion stock). `Order` ↔ `MenuItem` through `OrderLine` works the same way. |
+| **Value objects** (immutable `record`) | `Price` (amount > 0), `PickupWindow` (start < end) |
+
+Modelling rules, from Sprint 1: every entity has a `Guid Id`; value objects are `record`s; state is validated inside constructors and methods; setters are `private set`; collections are exposed only as `IReadOnlyList<T>`; the domain does not reference ASP.NET or EF Core.
+
+Domain methods never read configuration or the clock. The handler builds the instants it needs (`cutoffUtc`, `pickupEndUtc`, `todayLocal`) from `appsettings.json` and `TimeProvider` and passes them in. The concurrency token (`Version`) is **not part of the domain** at all; EF Core manages it (see [§9.2](#92-design-notes-for-sqlite)).
+
+### Aggregates and their boundaries
 
 | Aggregate | Root | Children | Invariants it protects |
-|---|---|---|---|
-| `MenuItem` | `MenuItem` | – | name unique, price > 0, an inactive item cannot be put on a new menu |
+| --- | --- | --- | --- |
+| `MenuItem` | `MenuItem` | – (`Price` value object) | name required, price > 0 (R12) |
 | `DailyMenu` | `DailyMenu` | `DailyMenuEntry`, `PickupSlot` | one menu per date, a dish appears once per menu, `PortionsLeft` in `[0, PortionsTotal]`, `Booked` in `[0, Capacity]` |
 | `Order` | `Order` | `OrderLine` | at least one line, quantity ≥ 1, explicit state machine |
+
+Cross-aggregate rules (unique menu-item name, "an inactive item cannot be put on a new menu", "an item on a menu cannot be deleted") need data from more than one aggregate, so they are checked in the **handler**, never in the endpoint.
 
 > **Conscious trade-off:** `PlaceOrder` changes two aggregates in one transaction (it creates an `Order` and reserves portions and a slot on `DailyMenu`). Strict DDD says one aggregate per transaction; we accept the Unit of Work spanning both because the stock rule must be atomic and SQLite gives us a cheap local transaction.
 
@@ -179,24 +219,28 @@ Any other transition (for example `PickedUp → Cancelled`, or `NoShow → Picke
 
 ## 5. Business rules catalogue
 
-Every rule has an ID. Test names, issues and PRs refer to these IDs (for example `PlaceOrder_R1_after_cutoff_returns_OrdersClosed`).
+Every rule has an ID. Issues and PRs refer to these IDs, and tests carry them as a trait: `[Trait("Rule", "R1")]` (test naming is in [§11](#11-testing-strategy)).
 
 > The thresholds (10:00, 15 minutes, N = 20) are design proposals from the brief and from us, not fixed requirements. They live in `appsettings.json`, never as magic numbers in code.
 
 | ID | Rule | Enforced in | Error → HTTP |
-|---|---|---|---|
-| **R1** | Orders for date *D* close at **10:00 local time** (Europe/Bucharest) on *D*. | `DailyMenu` / `PlaceOrder` | `Order.OrdersClosed` → 422 |
+| --- | --- | --- | --- |
+| **R1** | Orders for date *D* close at **10:00 local time** (Europe/Bucharest) on *D*. Ordering for a future date with a published menu is allowed (D11). | `PlaceOrder` handler (cutoff built from config + `TimeProvider`) | `Order.OrdersClosed` → 422 |
 | **R2** | Cancelling is allowed only while the order is `Placed` and before the cutoff of R1. | `Order.Cancel` | `Order.CancelWindowClosed` → 422 |
-| **R3** | Each **15-minute pickup window** accepts at most **N** orders (default N = 20). | `PickupSlot` (counter + `Version`) | `PickupSlot.Full` → 409 |
-| **R4** | ⚠️ **HARD RULE:** portion stock can **never** go negative. | `DailyMenuEntry` + `Version` | `DailyMenu.SoldOut` → 409 |
-| **R5** | Two concurrent writes on the same menu entry or slot: exactly one wins, the other gets **409**. | EF Core concurrency token | `Concurrency.Conflict` → 409 |
+| **R3** | Each **15-minute pickup window** accepts at most **N** orders (default N = 20). The chosen window must be one of the menu's slots. | `PickupSlot` (counter + concurrency token) | `PickupSlot.Full` → 409, `PickupSlot.NotFound` → 422 |
+| **R4** | ⚠️ **HARD RULE:** portion stock can **never** go negative. Every ordered dish must be on that day's menu. | `DailyMenuEntry` + concurrency token | `DailyMenu.SoldOut` → 409, `DailyMenu.ItemNotOnMenu` → 422 |
+| **R5** | Two concurrent writes on the same menu entry or slot: exactly one wins, the other gets **409**. | EF Core concurrency token (`Version`, set automatically, [§9](#9-the-hard-rule-stock-never-goes-negative)) | `Concurrency.Conflict` → 409 |
 | **R6** | An order not collected is marked `NoShow`, and only **after its pickup window has ended**. | `Order.MarkNoShow` | `Order.TooEarlyForNoShow` → 422 |
 | **R7** | `MarkPickedUp` is allowed only on the menu date and only for `Placed` orders. | `Order.MarkPickedUp` | `Order.InvalidTransition` → 409 |
 | **R8** | Cancelling returns portions and the slot place; `NoShow` does **not** return portions (the food was cooked). | `CancelOrder` handler | – |
-| **R9** | A menu can be published once per date, only for today or a future date, with stock > 0 for each dish and only active menu items. | `DailyMenu.Publish` | `DailyMenu.AlreadyPublished` → 409, validation → 400 |
+| **R9** | A menu can be published once per date, only for today or a future date, with stock > 0 for each dish and only active menu items. | `DailyMenu.Publish` + `PublishDailyMenu` handler | `DailyMenu.AlreadyPublished` → 409, `MenuItem.Inactive` → 422, validation → 400 |
 | **R10** | The forecast is a **suggestion**: it never changes stock or menus. | `GetDemandForecast` is a query | – |
+| **R11** | A student has at most **one active** (not `Cancelled`) order per menu date (D4, config flag). | `PlaceOrder` handler + unique partial index `(StudentId, MenuDate) WHERE Status <> 'Cancelled'` | `Order.AlreadyExists` → 409 |
+| **R12** | A menu item has a non-empty name, unique (case-insensitive), and a price > 0. | `MenuItem` / `Price` + `CreateMenuItem`, `UpdateMenuItem` handlers | `MenuItem.DuplicateName` → 409, validation → 400 |
+| **R13** | A menu item that appears on any daily menu cannot be deleted; it can only be deactivated (`UpdateMenuItem` with `isActive = false`). | `DeleteMenuItem` handler | `MenuItem.InUse` → 409 |
+| **R14** | A daily menu can be updated or deleted only before the cutoff of its date. Once it has orders: `PortionsTotal` cannot drop below the portions already reserved, slot `Capacity` cannot drop below `Booked`, a dish or slot that has orders cannot be removed, and the menu cannot be deleted. | `DailyMenu.Update` + `UpdateDailyMenu`, `DeleteDailyMenu` handlers | `DailyMenu.Locked` → 422, `DailyMenu.BelowReserved` → 422, `DailyMenu.InUse` → 409 |
 
-**Time rules are always computed from `TimeProvider`.** No `DateTime.Now`, `DateTime.UtcNow` or `DateTimeOffset.Now` anywhere in `src/` (CI fails if it finds one, see [§13](#13-how-we-work)). Instants are stored as UTC; the cutoff is evaluated in the configured time zone, which matters on DST days (25 Oct 2026 and 28 Mar 2027).
+**Time rules are always computed from `TimeProvider`.** No `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` anywhere in `src/` (a Claude Code hook rejects it on write, and CI fails if it finds one, see [§13](#13-how-we-work)). Instants are stored as UTC; the cutoff is evaluated in the configured time zone, so **10:00 local is 07:00 UTC in summer time (EEST) and 08:00 UTC in winter time (EET)**. The DST switches themselves (Sun 25 Oct 2026, Sun 28 Mar 2027) fall on weekends, when there are no menus; what the tests must cover is the working days on each side, for example Fri 23 Oct 2026 (cutoff 07:00 UTC) and Mon 26 Oct 2026 (cutoff 08:00 UTC).
 
 ---
 
@@ -214,7 +258,9 @@ flowchart LR
 
     subgraph API["CampusCanteen API"]
         UC1(["UC-01 Create menu item"])
+        UC14(["UC-14 Manage menu items"])
         UC2(["UC-02 Publish daily menu"])
+        UC15(["UC-15 Manage daily menus"])
         UC3(["UC-03 View daily menu"])
         UC4(["UC-04 Place order"])
         UC5(["UC-05 Cancel order"])
@@ -232,7 +278,9 @@ flowchart LR
     end
 
     MGR --- UC1
+    MGR --- UC14
     MGR --- UC2
+    MGR --- UC15
     MGR --- UC9
     MGR --- UC10
     STU --- UC3
@@ -245,6 +293,7 @@ flowchart LR
     CLK -.- UC4
     CLK -.- UC5
     CLK -.- UC7
+    CLK -.- UC15
     DEV --- UC11
     DEV --- UC12
     DEV --- UC13
@@ -257,33 +306,36 @@ flowchart LR
 
 ### 6.2 Use case summary
 
-| ID | Use case | Primary actor | Slice | Rules | Owner |
-|---|---|---|---|---|---|
-| UC-01 | Create menu item | Manager | `CreateMenuItem` | – | Member 1 |
-| UC-02 | Publish daily menu (dishes, portions, pickup slots) | Manager | `PublishDailyMenu` | R9 | Member 2 |
-| UC-03 | View daily menu with portions left and free slots | Student, staff | `GetDailyMenu` | – | Member 2 |
-| UC-04 | Place order | Student | `PlaceOrder` | R1, R3, R4, R5 | Member 3 |
-| UC-05 | Cancel order | Student | `CancelOrder` | R2, R5, R8 | Member 3 |
-| UC-06 | Mark order picked up | Counter staff | `MarkPickedUp` | R7 | Member 4 |
-| UC-07 | Mark order no-show | Counter staff | `MarkNoShow` | R6, R8 | Member 4 |
-| UC-08 | View my orders | Student | `GetMyOrders` | – | Member 1 |
-| UC-09 | View daily report (portions per dish, no entity loading) | Manager | `GetDailyReport` | – | Member 4 |
-| UC-10 | Get demand forecast for the next working days | Manager / cook | `GetDemandForecast` | R10 | Member 5 |
-| UC-11..13 | Seed, Train, Evaluate | ML maintainer | console tools | – | Member 5 |
+| ID | Use case | Primary actor | Slice(s) | Rules | Owner |
+| --- | --- | --- | --- | --- | --- |
+| UC-01 | Create menu item | Manager | `CreateMenuItem` | R12 | M1 |
+| UC-14 | Manage menu items: view one, list, update (incl. deactivate), delete | Manager | `GetMenuItemById`, `GetMenuItems`, `UpdateMenuItem`, `DeleteMenuItem` | R12, R13 | M5 (reads), M1 (writes) |
+| UC-02 | Publish daily menu (dishes, portions, pickup slots) | Manager | `PublishDailyMenu` | R9 | M2 |
+| UC-15 | Manage daily menus: view one by id, list, update, delete | Manager | `GetDailyMenuById`, `GetDailyMenus`, `UpdateDailyMenu`, `DeleteDailyMenu` | R14 | M3 (reads), M2 (writes) |
+| UC-03 | View the menu of a date with portions left and free slots | Student, staff | `GetDailyMenu` | – | M2 |
+| UC-04 | Place order | Student | `PlaceOrder` | R1, R3, R4, R5, R11 | M3 |
+| UC-05 | Cancel order | Student | `CancelOrder` | R2, R5, R8 | M3 |
+| UC-06 | Mark order picked up | Counter staff | `MarkPickedUp` | R7 | M4 |
+| UC-07 | Mark order no-show | Counter staff | `MarkNoShow` | R6, R8 | M4 |
+| UC-08 | View my orders | Student | `GetMyOrders` | – | M1 |
+| UC-09 | View daily report (portions per dish, no entity loading) | Manager | `GetDailyReport` | – | M4 |
+| UC-10 | Get demand forecast for the next working days | Manager / cook | `GetDemandForecast` | R10 | M5 |
+| UC-11..13 | Seed, Train, Evaluate | ML maintainer | console tools | – | M5 |
 
 ### 6.3 Detailed use case: UC-04 Place order (the critical one)
 
-| | |
-|---|---|
 | **Actor** | Student |
+| --- | --- |
 | **Preconditions** | A menu is published for the date; the student knows its dishes and slots (UC-03). |
 | **Trigger** | `POST /api/orders` with `studentId`, `menuDate`, `pickupStart`, `lines[]`. |
-| **Main success scenario** | 1. Validate the command (≥ 1 line, quantity ≥ 1, no duplicate dish). 2. Read `now` from `TimeProvider`; check R1. 3. Load the `DailyMenu` for the date. 4. Reserve portions for every line (R4) and book the pickup slot (R3); each touched entry/slot bumps its `Version`. 5. Create the `Order` in status `Placed`. 6. Unit of Work commits once. 7. Return **201 Created** with the order id and `Location` header. |
+| **Main success scenario** | 1. Validate the command (≥ 1 line, quantity ≥ 1, no duplicate dish). 2. Read `now` from `TimeProvider`; check R1. 3. Load the `DailyMenu` for the date; check that the student has no active order for that date (R11). 4. Reserve portions for every line (R4) and book the pickup slot (R3). 5. Create the `Order` in status `Placed`. 6. Unit of Work commits once; EF Core gives every touched entry and slot a new `Version` ([§9.2](#92-design-notes-for-sqlite)). 7. Return **201 Created** with the order id and `Location` header. |
 | **A1 Menu not published** | 404 `DailyMenu.NotFound`. |
 | **A2 After 10:00** | 422 `Order.OrdersClosed`. Nothing is written. |
 | **A3 Not enough portions** | 409 `DailyMenu.SoldOut` with the dish id. Nothing is written. |
 | **A4 Slot full** | 409 `PickupSlot.Full`. Nothing is written. |
-| **A5 Concurrent conflict** | Another request changed the same entry or slot between read and write: the handler retries **once** from step 2 (decision D1); if it conflicts again → 409 `Concurrency.Conflict`. |
+| **A5 Unknown dish or slot** | 422 `DailyMenu.ItemNotOnMenu` / `PickupSlot.NotFound`. Nothing is written. |
+| **A6 Student already ordered** | 409 `Order.AlreadyExists`. Nothing is written. |
+| **A7 Concurrent conflict** | Another request changed the same entry or slot between read and write: the handler resets the Unit of Work, re-reads, and retries **once** from step 2 (decision D1); if it conflicts again → 409 `Concurrency.Conflict`. |
 | **Postconditions** | `PortionsLeft` decreased by exactly the ordered quantity and is ≥ 0; slot `Booked` ≤ `Capacity`. |
 
 **Acceptance criteria (Given / When / Then), as they will appear in the issue:**
@@ -296,29 +348,39 @@ flowchart LR
 
 ## 7. API surface
 
-Proposed routes. The forecast route is the one from the brief.
+Proposed routes. The forecast route is the one from the brief. Each resource has a `<Resource>Endpoints.cs` file that creates the `MapGroup` and calls each slice's `Map` method (Sprint 1).
 
-| # | Slice | Method & route | Type | Success | Owner |
-|---|---|---|---|---|---|
-| 1 | CreateMenuItem | `POST /api/menu-items` | Command | 201 | M1 |
-| 2 | PublishDailyMenu | `POST /api/daily-menus` | Command | 201 | M2 |
-| 3 | GetDailyMenu | `GET /api/daily-menus/{date}` | Query | 200 | M2 |
-| 4 | PlaceOrder | `POST /api/orders` | Command | 201 | M3 |
-| 5 | CancelOrder | `POST /api/orders/{id}/cancel` | Command | 204 | M3 |
-| 6 | MarkPickedUp | `POST /api/orders/{id}/pickup` | Command | 204 | M4 |
-| 7 | MarkNoShow | `POST /api/orders/{id}/no-show` | Command | 204 | M4 |
-| 8 | GetMyOrders | `GET /api/students/{studentId}/orders?from=&to=&page=` | Query | 200 | M1 |
-| 9 | GetDailyReport | `GET /api/reports/daily?date=` | Query (projection) | 200 | M4 |
-| 10 | GetDemandForecast | `GET /api/menu/forecast?days=5` | Query (AI) | 200 | M5 |
+| # | Slice | Method & route | Type | Success | Origin | Owner |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | CreateMenuItem | `POST /api/menu-items` | Command | 201 | brief + CRUD | M1 |
+| 2 | GetMenuItemById | `GET /api/menu-items/{id}` | Query | 200 | CRUD | M5 |
+| 3 | GetMenuItems | `GET /api/menu-items?category=&isActive=` | Query | 200 | CRUD | M5 |
+| 4 | UpdateMenuItem | `PUT /api/menu-items/{id}` | Command | 200 | CRUD | M1 |
+| 5 | DeleteMenuItem | `DELETE /api/menu-items/{id}` | Command | 204 | CRUD | M1 |
+| 6 | PublishDailyMenu | `POST /api/daily-menus` | Command | 201 | brief + CRUD | M2 |
+| 7 | GetDailyMenuById | `GET /api/daily-menus/{id}` | Query | 200 | CRUD | M3 |
+| 8 | GetDailyMenus | `GET /api/daily-menus?from=&to=` | Query | 200 | CRUD | M3 |
+| 9 | GetDailyMenu | `GET /api/daily-menus/by-date/{date}` | Query | 200 | brief | M2 |
+| 10 | UpdateDailyMenu | `PUT /api/daily-menus/{id}` | Command | 200 | CRUD | M2 |
+| 11 | DeleteDailyMenu | `DELETE /api/daily-menus/{id}` | Command | 204 | CRUD | M2 |
+| 12 | PlaceOrder | `POST /api/orders` | Command | 201 | brief | M3 |
+| 13 | CancelOrder | `POST /api/orders/{id}/cancel` | Command | 204 | brief | M3 |
+| 14 | MarkPickedUp | `POST /api/orders/{id}/pickup` | Command | 204 | brief | M4 |
+| 15 | MarkNoShow | `POST /api/orders/{id}/no-show` | Command | 204 | brief | M4 |
+| 16 | GetMyOrders | `GET /api/students/{studentId}/orders?from=&to=&page=` | Query | 200 | brief | M1 |
+| 17 | GetDailyReport | `GET /api/reports/daily?date=` | Query (projection) | 200 | brief | M4 |
+| 18 | GetDemandForecast | `GET /api/menu/forecast?days=5` | Query (AI) | 200 | brief | M5 |
+
+Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 422).
 
 ### Error → HTTP mapping (one place, in the API layer)
 
 | `ErrorType` | HTTP | Examples |
-|---|---|---|
-| `Validation` | 400 | empty lines, quantity ≤ 0, `days` outside 1..10 |
-| `NotFound` | 404 | no menu for that date, unknown order id |
-| `Conflict` | 409 | `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `DailyMenu.AlreadyPublished` |
-| `BusinessRule` | 422 | `Order.OrdersClosed`, `Order.CancelWindowClosed`, `Order.TooEarlyForNoShow` |
+| --- | --- | --- |
+| `Validation` | 400 | empty lines, quantity ≤ 0, empty name, price ≤ 0, `days` outside 1..10 |
+| `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` |
+| `Conflict` | 409 | `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse` |
+| `BusinessRule` | 422 | `Order.OrdersClosed`, `Order.CancelWindowClosed`, `Order.TooEarlyForNoShow`, `DailyMenu.ItemNotOnMenu`, `PickupSlot.NotFound`, `MenuItem.Inactive`, `DailyMenu.Locked`, `DailyMenu.BelowReserved` |
 
 All errors are returned as RFC 9457 `ProblemDetails` with the error `code` in an extension field, so Postman tests can assert on the code and not only on the status.
 
@@ -326,14 +388,14 @@ All errors are returned as RFC 9457 `ProblemDetails` with the error `code` in an
 
 ## 8. Architecture
 
-### 8.1 Request flow (every slice looks like this)
+### 8.1 Request flow (every slice looks like this from Sprint 2)
 
 ```mermaid
 flowchart LR
     C["Client / Postman"] --> E["Endpoint<br/>routing + binding, no logic"]
     E --> H["Command / Query handler<br/>hand-written CQRS"]
     H --> D["Domain aggregate<br/>rules return Result"]
-    H --> R["Repository"]
+    H --> R["Repository / read interface"]
     H --> U["Unit of Work"]
     H --> T["TimeProvider"]
     R --> DB[("SQLite<br/>EF Core")]
@@ -342,9 +404,14 @@ flowchart LR
     M --> C
 ```
 
+- **Sprint 1** has no handlers yet: endpoints call the repository interface directly (in-memory store) and the domain methods. From **Sprint 2** every slice goes endpoint → handler.
 - **Commands** go through repositories and the Unit of Work and load aggregates.
-- **Queries** (`GetDailyMenu`, `GetMyOrders`, `GetDailyReport`) read with `AsNoTracking()` and `Select` straight into DTOs; `GetDailyReport` never materialises entities.
+- **Queries** never change state. Their handlers depend on interfaces too: the repository (`GetByIdAsync`, `GetAllAsync`) or a dedicated read interface such as `IDailyReportReader`. The EF Core implementations read with `AsNoTracking()` and `Select` straight into DTOs, and `GetDailyReport` never materialises entities. Handlers never see `DbContext`, so they are unit-testable with fakes and do not change when the store changes.
 - No MediatR: handlers implement our own `ICommandHandler<TCommand, TResult>` / `IQueryHandler<TQuery, TResult>` and are registered explicitly.
+- **Swapping the store changes no slice** (Sprint 2 rule). Therefore:
+  - repository interfaces are `async` with a `CancellationToken` from Sprint 1;
+  - a missing item is always reported the same way, as `Result<T>` with `NotFound` (never `null`, never an exception), and adding a duplicate `Id` returns a `Conflict`;
+  - `IUnitOfWork` is introduced together with the handlers; its in-memory implementation is a no-op.
 
 ### 8.2 Solution layout
 
@@ -353,34 +420,54 @@ campus-canteen/
 ├── src/
 │   ├── CampusCanteen.Api/              # minimal API host, DI, appsettings, error mapping
 │   │   └── Features/                   # one folder per vertical slice
-│   │       ├── MenuItems/CreateMenuItem/      # Endpoint.cs, Command.cs, Handler.cs, Validator.cs
-│   │       ├── DailyMenus/PublishDailyMenu/
-│   │       ├── DailyMenus/GetDailyMenu/
-│   │       ├── Orders/PlaceOrder/
-│   │       ├── Orders/CancelOrder/
-│   │       ├── Orders/MarkPickedUp/
-│   │       ├── Orders/MarkNoShow/
-│   │       ├── Orders/GetMyOrders/
+│   │       ├── MenuItems/
+│   │       │   ├── MenuItemsEndpoints.cs      # MapGroup("/api/menu-items"), calls each slice's Map
+│   │       │   ├── CreateMenuItem/            # Endpoint.cs, Command.cs, Handler.cs, Validator.cs, Response.cs
+│   │       │   ├── GetMenuItemById/
+│   │       │   ├── GetMenuItems/
+│   │       │   ├── UpdateMenuItem/
+│   │       │   └── DeleteMenuItem/
+│   │       ├── DailyMenus/
+│   │       │   ├── DailyMenusEndpoints.cs
+│   │       │   ├── PublishDailyMenu/
+│   │       │   ├── GetDailyMenuById/
+│   │       │   ├── GetDailyMenus/
+│   │       │   ├── GetDailyMenu/
+│   │       │   ├── UpdateDailyMenu/
+│   │       │   └── DeleteDailyMenu/
+│   │       ├── Orders/                 # PlaceOrder, CancelOrder, MarkPickedUp, MarkNoShow, GetMyOrders
 │   │       ├── Reports/GetDailyReport/
 │   │       └── Forecast/GetDemandForecast/
-│   ├── CampusCanteen.Domain/           # aggregates, value objects, Result<T>, Error, domain errors
-│   ├── CampusCanteen.Infrastructure/   # DbContext, configurations, migrations, repositories, UoW
-│   └── CampusCanteen.Forecasting/      # IDemandForecaster, ML.NET forecaster, baseline, series query, ML schema
+│   ├── CampusCanteen.Domain/           # no ASP.NET, no EF Core
+│   │   ├── Common/                     # Result<T>, Error, ErrorType
+│   │   ├── MenuItems/                  # MenuItem, Price, IMenuItemRepository, MenuItemErrors
+│   │   ├── DailyMenus/                 # DailyMenu, DailyMenuEntry, PickupSlot, PickupWindow, IDailyMenuRepository
+│   │   └── Orders/                     # Order, OrderLine, OrderStatus, IOrderRepository
+│   ├── CampusCanteen.Infrastructure/
+│   │   ├── InMemory/                   # Sprint 1: ConcurrentDictionary<Guid, T> repositories (replaced in Sprint 2)
+│   │   └── Persistence/                # DbContext, configurations, migrations, EF repositories, UoW, read queries
+│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, ML.NET forecaster, baseline, ML schema
 ├── tools/
 │   ├── CampusCanteen.Seed/             # generates SYNTHETIC weeks of orders
 │   ├── CampusCanteen.Train/            # trains SSA, writes models/demand-model.zip
 │   └── CampusCanteen.Evaluate/         # rolling backtest: model MAE vs baseline MAE
-├── tests/
-│   ├── CampusCanteen.Domain.Tests/         # pure unit tests on aggregates
-│   ├── CampusCanteen.Handlers.Tests/       # handlers with hand-written fakes
-│   ├── CampusCanteen.IntegrationTests/     # WebApplicationFactory + real SQLite file
-│   └── CampusCanteen.Forecasting.Tests/    # fake forecaster, baseline, calendar
+├── tests/                              # each test project mirrors the folders of the project it tests
+│   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects
+│   ├── CampusCanteen.Api.Tests/                # handlers with hand-written fakes (Features/... mirrored)
+│   ├── CampusCanteen.Api.IntegrationTests/     # WebApplicationFactory<Program> + in-memory SQLite
+│   └── CampusCanteen.Forecasting.Tests/        # fake forecaster, baseline, calendar
+├── .claude/skills/                     # cqrs, efcore-sqlite-repositories, unit-testing, integration-testing, code-review
 ├── postman/                            # collection + environment
 ├── data/synthetic/                     # generated CSVs, every file marked SYNTHETIC
 ├── models/                             # demand-model.zip (see decision D9)
+├── coverage/                           # generated coverage report (Sprint 2 deliverable)
 ├── docs/adr/                           # architecture decision records
+├── PROMPTS.md                          # log of skill runs and skill changes (Sprint 2)
+├── REVIEW.md                           # output of the code-review skill (Sprint 2)
 └── .github/workflows/ci.yml
 ```
+
+The domain lives in its own **project** (`CampusCanteen.Domain`, one folder per aggregate), so the compiler enforces "the domain does not depend on ASP.NET" (Sprint 1). Each repository interface sits next to its aggregate, for example `src/CampusCanteen.Domain/MenuItems/IMenuItemRepository.cs`.
 
 `CampusCanteen.Forecasting` is a separate project on purpose: the API, Train and Evaluate all reference it, so **the input/output schema of the model is defined once** and the three can never disagree.
 
@@ -398,6 +485,24 @@ flowchart LR
 
 The implementation is chosen from `appsettings.json` (`Ai:Provider = MlNet | Baseline | Fake`). If the model file is missing or throws, the handler falls back to the baseline and says so in the response (`"mode": "baseline"`).
 
+### 8.4 Project dependencies
+
+```mermaid
+flowchart TB
+    API["CampusCanteen.Api"] --> DOM["CampusCanteen.Domain"]
+    API --> INF["CampusCanteen.Infrastructure"]
+    API --> FC["CampusCanteen.Forecasting"]
+    INF --> DOM
+    INF --> FC
+    SEED["tools/Seed"] --> INF
+    TRAIN["tools/Train"] --> FC
+    TRAIN --> INF
+    EVAL["tools/Evaluate"] --> FC
+    EVAL --> INF
+```
+
+`Domain` and `Forecasting` depend on nothing of ours. `Forecasting` defines the `IDemandSeriesSource` port (the daily series); `Infrastructure` implements it with the same EF Core query that feeds `GetDailyReport`, so the forecast and the report always count portions the same way.
+
 ---
 
 ## 9. The hard rule: stock never goes negative
@@ -414,29 +519,34 @@ sequenceDiagram
 
     A->>API: POST /api/orders (last portion of soup)
     B->>API: POST /api/orders (same dish)
-    API->>DB: read entry for A (PortionsLeft 1, Version 7)
-    API->>DB: read entry for B (PortionsLeft 1, Version 7)
-    API->>DB: A - UPDATE set PortionsLeft 0, Version 8 WHERE Version = 7
+    API->>DB: read entry for A (PortionsLeft 1, Version v1)
+    API->>DB: read entry for B (PortionsLeft 1, Version v1)
+    API->>DB: A - UPDATE set PortionsLeft 0, Version v2 WHERE Version = v1
     DB-->>API: 1 row affected, commit
     API-->>A: 201 Created
-    API->>DB: B - UPDATE set PortionsLeft 0, Version 8 WHERE Version = 7
+    API->>DB: B - UPDATE set PortionsLeft 0, Version v3 WHERE Version = v1
     DB-->>API: 0 rows affected (DbUpdateConcurrencyException)
-    Note over API: retry once - re-read, PortionsLeft is 0
+    Note over API: reset, re-read, retry once - PortionsLeft is 0
     API-->>B: 409 Conflict (DailyMenu.SoldOut)
 ```
 
 ### 9.2 Design notes for SQLite
 
-- SQLite has **no server-generated `rowversion`**, so `Version` is an `int` that the **domain increments** whenever it changes stock or a slot, and EF Core treats it as a concurrency token (`.IsConcurrencyToken()`). EF Core then adds `AND Version = @original` to the `UPDATE`; 0 rows affected → `DbUpdateConcurrencyException`.
+- **SQLite cannot generate concurrency tokens.** SQL Server has `rowversion`, which the database updates by itself; the EF Core SQLite provider lists database-generated concurrency tokens as [not supported](https://learn.microsoft.com/ef/core/providers/sqlite/limitations). The brief requires a `Version` on the menu entry, so we keep one, but **nobody writes it by hand** (decision D14):
+  - `Version` is an EF Core **shadow property** (`Guid`) on `DailyMenuEntry` and `PickupSlot`, configured with `.IsConcurrencyToken()`. It does not exist in the domain classes.
+  - The `DbContext` overrides `SaveChangesAsync`: every `Added` or `Modified` entry of those two types gets `Version = Guid.NewGuid()` before saving.
+  - EF Core then adds `AND Version = @original` to each `UPDATE`; 0 rows affected → `DbUpdateConcurrencyException`.
 - The Unit of Work catches `DbUpdateConcurrencyException` and turns it into `Result.Failure(Errors.Concurrency.Conflict)`. **Exceptions do not escape the handler for expected errors.**
+- **Retry (D1):** after a conflict, the entities EF Core is tracking are stale. The handler calls `IUnitOfWork.Reset()` (clears the change tracker), reloads through the repository and runs once more from the clock check.
 - The `Version` lives on each `DailyMenuEntry` (per dish) and each `PickupSlot`, not on the whole menu, so orders for different dishes do not block each other unnecessarily.
-- R3 (window capacity) is enforced with the same mechanism: a `Booked` counter with a `Version`, not a `COUNT(*)` query. A count query has a race window and can overshoot by one under load.
-- SQLite serialises writers; parallel integration tests can see "database is locked". We enable WAL mode and keep a busy timeout; the deterministic two-`DbContext` test (see §11) does not depend on timing.
+- R3 (window capacity) is enforced with the same mechanism: a `Booked` counter with a concurrency token, not a `COUNT(*)` query. A count query has a race window and can overshoot by one under load.
+- Sprint 1's in-memory repositories have no concurrency token; the hard rule is built and proven on EF Core + SQLite.
+- SQLite serialises writers. The running API uses a file database with WAL mode and a busy timeout. Integration tests use in-memory SQLite (Sprint 2); see §9.3 for the load test.
 
 ### 9.3 How we prove it
 
-1. **Deterministic test:** two `DbContext` instances load the same entry, the first saves, the second must fail with a conflict and `PortionsLeft` must be 0.
-2. **Load test:** stock = *k*, fire *n > k* parallel `POST /api/orders` through `WebApplicationFactory` → exactly *k* × 201, *n − k* × 409, final `PortionsLeft = 0`, never negative. Repeated 20 times in CI.
+1. **Deterministic test:** two `DbContext` instances on the same in-memory SQLite database load the same entry, the first saves, the second must fail with a conflict and `PortionsLeft` must be 0. It does not depend on timing.
+2. **Load test:** stock = *k*, fire *n > k* parallel `POST /api/orders` through `WebApplicationFactory<Program>` → exactly *k* × 201, *n − k* × 409, final `PortionsLeft = 0`, never negative. Repeated 20 times in CI. A single SQLite connection cannot serve parallel requests, so this test uses a named shared-cache in-memory database (`Mode=Memory;Cache=Shared`) with one keeper connection open for the test's lifetime and one connection per `DbContext`. If shared-cache locking makes it flaky, it falls back to a temporary file with WAL (Spike B decides).
 3. **Postman demo:** a Postman runner script with two parallel requests, used in the final presentation.
 
 ---
@@ -455,7 +565,7 @@ The manager uses the answer when filling in `PortionsTotal` in `PublishDailyMenu
 flowchart LR
     S["Seed tool<br/>SYNTHETIC weeks"] --> DB[("SQLite")]
     APP["Real orders<br/>PlaceOrder / CancelOrder"] --> DB
-    DB --> Q["Daily series query<br/>shared with GetDailyReport"]
+    DB --> Q["Daily series query (Infrastructure)<br/>shared with GetDailyReport"]
     Q --> TR["Train tool<br/>ForecastBySsa"]
     TR --> MZ[["models/demand-model.zip"]]
     Q --> EV["Evaluate tool<br/>rolling backtest"]
@@ -469,7 +579,7 @@ flowchart LR
 
 - **Series definition (decision D6):** one value per **working day** = total portions in orders for that date with status `Placed`, `PickedUp` or `NoShow` (cancelled orders are excluded; no-shows count because the food was cooked).
 - **Target (decision D5):** we forecast the **total** first. Per-dish forecasting is a stretch goal: menus change every day, so a dish's series has gaps on the days it is not served, and SSA needs a continuous series.
-- **Working days only:** weekends and public holidays are not part of the series, so the weekly pattern has period **5**, not 7. A `WorkingDayCalendar` (configurable holiday list, owned by Member 2) maps forecast steps 1..5 to real dates.
+- **Working days only:** weekends and public holidays are not part of the series, so the weekly pattern has period **5**, not 7. A `WorkingDayCalendar` (configurable holiday list, owned by M2) maps forecast steps 1..5 to real dates.
 - **Synthetic data first:** the Seed tool generates ~26 weeks with weekday seasonality (for example Monday high, Friday low), a slow trend, noise, holiday gaps and an exam-period dip, using a fixed random seed. Every generated file and every README number based on it is marked **SYNTHETIC**.
 
 ### 10.4 Model
@@ -479,10 +589,10 @@ flowchart LR
 Starting point:
 
 | Parameter | Start value | Why |
-|---|---|---|
+| --- | --- | --- |
 | `windowSize` | 5 or 10 | one or two working weeks, matches the weekly period |
 | `seriesLength` | 20–30 | four to six working weeks in the buffer |
-| `trainSize` | full history | must be comfortably larger than `windowSize` (we believe ML.NET requires more than 2 × `windowSize`) |
+| `trainSize` | full history | must be comfortably larger than `windowSize` (we believe ML.NET requires more than 2 × `windowSize`; Spike A confirms) |
 | `horizon` | 5 | the brief asks for the next 5 working days |
 | `confidenceLevel` | 0.95 | interval returned to the manager |
 
@@ -511,13 +621,13 @@ Starting point:
 - **Acceptance:** the ML model is used only if its MAE is lower than the baseline's on the held-out weeks. If it is not, the API serves the baseline and we document why. **That is a valid result, and the lesson.**
 
 | Run | Data | Model MAE | Baseline MAE | Winner | Notes |
-|---|---|---|---|---|---|
-| _to be filled_ | SYNTHETIC, 26 weeks | – | – | – | – |
+| --- | --- | --- | --- | --- | --- |
+| *to be filled* | SYNTHETIC, 26 weeks | – | – | – | – |
 
 ### 10.7 Pitfalls we have already identified
 
 | Pitfall | What we do about it |
-|---|---|
+| --- | --- |
 | Synthetic data teaches the model the rule that generated it | Say it explicitly in the results; also evaluate on a seed with a regime change (exam weeks) the generator did not use for training |
 | Censored demand: when a dish sells out, "sold" < "wanted" | Flag sold-out days in the series; discuss in the README; stretch goal: count rejected `SoldOut` attempts |
 | Calendar days vs working days | Series contains working days only; calendar maps steps to dates |
@@ -532,26 +642,76 @@ Starting point:
 
 ```mermaid
 flowchart TB
-    P["Postman + Newman<br/>~40 requests, happy paths and every rule violation"]
-    I["Integration tests<br/>WebApplicationFactory + real SQLite file<br/>concurrency, migrations, HTTP mapping"]
+    P["Postman + Newman<br/>at least 3 requests per slice: happy path, 404/400, edge case"]
+    I["Integration tests<br/>WebApplicationFactory + in-memory SQLite<br/>status, body and database state"]
     H["Handler tests<br/>hand-written fakes: repositories, UoW, TestClock, forecaster"]
-    D["Domain unit tests<br/>aggregates, state machine, time rules"]
+    D["Domain unit tests<br/>aggregates, value objects, state machine, time rules"]
     P --- I
     I --- H
     H --- D
 ```
 
-**Hand-written fakes** (no mocking library):
+**Tools:** xUnit, **FluentAssertions pinned to `7.*`** (7.x is Apache 2.0; 8.x is not), coverlet for coverage, ReportGenerator for the HTML report. No mocking library.
+
+### Naming (Sprint 2, binding)
+
+- Test class: `<ClassUnderTest>Tests`, for example `MenuItemTests`, `PlaceOrderHandlerTests`.
+- Test method: `Given_<state>_When_<action>_Then_<expected>`, for example `Given_LastPortionLeft_When_TwoStudentsOrder_Then_OneGetsConflict`.
+- Traceability to [§5](#5-business-rules-catalogue) goes in a trait, not in the name: `[Trait("Rule", "R4")]`.
+- Test files mirror the production folders: `src/CampusCanteen.Api/Features/Orders/PlaceOrder/PlaceOrderHandler.cs` → `tests/CampusCanteen.Api.Tests/Features/Orders/PlaceOrder/PlaceOrderHandlerTests.cs`.
+
+```csharp
+[Fact]
+[Trait("Rule", "R1")]
+public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClosed()
+{
+    var clock = TestClock.AtLocal(2026, 11, 3, 10, 0, 0);
+    var handler = CreateHandler(clock);
+
+    var result = await handler.Handle(ValidCommand(), CancellationToken.None);
+
+    result.Error.Code.Should().Be("Order.OrdersClosed");
+}
+```
+
+### Rules for every test
+
+- Arrange / Act / Assert, separated by blank lines.
+- One behaviour per test; no `if`, loops or other logic inside a test; `[Theory]` for input variants.
+- Hand-written fakes only; the clock is always a `TestClock`, never `DateTime.Now`.
+- No dependence on test order; no shared mutable state between tests.
+- Assert on behaviour (results, returned data, stored state), not on implementation details (which private method ran).
+
+**Hand-written fakes:**
 
 - `TestClock : TimeProvider`: settable UTC now, configurable local time zone, `Advance(TimeSpan)`.
-- `InMemoryDailyMenuRepository`, `InMemoryOrderRepository`, `FakeUnitOfWork` (can be told to simulate a concurrency conflict on the next commit).
+- `InMemoryMenuItemRepository`, `InMemoryDailyMenuRepository`, `InMemoryOrderRepository`, `FakeUnitOfWork` (can be told to simulate a concurrency conflict on the next commit), fake read interfaces for the query handlers.
 - `FakeDemandForecaster`: a fixed formula (for example `100 + 10 × weekday`) so forecast endpoint tests are deterministic and never touch ML.NET.
+
+### Coverage
+
+- Target: **100 % of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/`.
+- Endpoints are covered by the integration tests, not by unit tests.
+- Every exclusion is listed here with a one-line reason:
+
+| Excluded | Reason |
+| --- | --- |
+| `Program.cs` | host and DI wiring only; exercised by the integration tests |
+| `Infrastructure/Persistence/Migrations/**` | generated by EF Core |
+| *(completed when the `unit-testing` skill lands)* | |
+
+### Integration tests (Sprint 2, binding)
+
+- `WebApplicationFactory<Program>` with **in-memory SQLite**: one connection kept open for the test's lifetime and a **fresh database per test**, real HTTP calls.
+- Every test asserts the **status code**, the **response body** and the **database state**.
+- At least one happy path and one failure per slice; same `Given_When_Then` naming.
+- Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
 
 ### Rule → test traceability
 
 | Rule | Domain unit | Handler (fakes) | Integration | Postman |
-|---|---|---|---|---|
-| R1 cutoff 10:00 | 09:59:59 ok, 10:00:00 rejected, DST day | ✅ | – | ✅ |
+| --- | --- | --- | --- | --- |
+| R1 cutoff 10:00 | 09:59:59 ok, 10:00:00 rejected, summer vs winter offset | ✅ | – | ✅ |
 | R2 cancel window | ✅ | ✅ | – | ✅ |
 | R3 slot capacity | ✅ | ✅ | parallel bookings on last place | ✅ |
 | **R4 stock ≥ 0** | ✅ | ✅ | **deterministic + load test** | ✅ |
@@ -561,35 +721,135 @@ flowchart TB
 | R8 restock on cancel only | ✅ | ✅ | ✅ | ✅ |
 | R9 publish rules | ✅ | ✅ | – | ✅ |
 | R10 forecast is read-only | – | stock unchanged after call | ✅ | ✅ |
-
-Test names follow `Method_Rule_Condition_Expected`, for example `PlaceOrder_R4_two_buyers_last_portion_one_gets_409`.
+| R11 one order per day | – | ✅ | unique index rejects a second order | ✅ |
+| R12 menu item name/price | ✅ | duplicate name | – | ✅ |
+| R13 item in use | – | ✅ | ✅ | ✅ |
+| R14 menu update/delete | ✅ | ✅ | – | ✅ |
 
 ---
 
-## 12. Project plan and timeline
+## 12. Sprint plan
 
-**Assumptions**:
+Sprints are **one week** long, run back to back from **Thursday to Thursday**, and are **set by the teacher**. Their requirements are binding, like the brief. Each sprint is added here, summarised, in the week it is given; the original text stays with the team. When a sprint changes our plan, the rest of this README is updated in the same PR.
 
-> To be done.
+- **Calendar:** Sprint *N* starts on 8 Oct 2026 + *N* weeks and ends when Sprint *N + 1* starts.
+- **Final presentation:** around **February 2027** (exact date to be announced). Sprints continue weekly until then; any break the teacher announces is recorded in the table below.
 
-### 12.1 Timeline
+| Sprint | Topic | Start | End | Status |
+| --- | --- | --- | --- | --- |
+| 0 | Team, project choice, full plan in this README, private repository | Thu 8 Oct 2026 | Thu 15 Oct 2026 | Done |
+| 1 | Domain, in-memory repositories, CRUD vertical slices | Thu 15 Oct 2026 | Thu 22 Oct 2026 | In progress |
+| 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Upcoming |
+| 3 … | *added when given* | Thu 29 Oct 2026 | | |
+| – | **Final presentation** | ~February 2027 | | |
 
-> To be done.
+### Sprint 0: Team and plan
 
-### 12.2 Milestones
+**Teacher's requirements (summary)**
 
-| Milestone | Date | Done when |
-|---|---|---|
-| **M0** Foundations ready | - | Empty solution builds in CI; conventions, DoD and ADR-001..003 merged; both spikes answered |
-| **M1** Menu side | - | Create items, publish a menu, read it with stock and slots; domain tests for all rules green |
-| **M2** Hard rule | - | `PlaceOrder`/`CancelOrder` merged; deterministic and load concurrency tests green in CI |
-| **M3** All slices | - | 10 slices merged behind tests; forecast endpoint answers (ML or baseline) |
-| **M4** Feature freeze | - | Evaluation table filled; Postman suite green in CI; tag `v0.9.0` |
-| **M5** Release | - | Tag `v1.0.0`; README complete; demo rehearsed twice |
+- A team of 4–5 people.
+- A detailed plan of how we will handle the project until the end, with diagrams and use cases.
+- A **private** GitHub repository, with the teacher (`florinolariuip`) given access.
+- All of the above documented in this README.
 
-### 12.3 Sprint-by-sprint plan
+**How it maps to our plan**
 
-> To be completed.
+- Team of 5 and their responsibilities: [§2](#2-team-and-responsibilities).
+- Project chosen from the brief: **CampusCanteen** (project 3).
+- The plan is this README: scope (§3), domain model and state machine diagrams (§4), rules (§5), use case diagram and detailed use case (§6), API (§7), architecture diagrams (§8), the hard rule (§9), the AI module (§10), testing (§11), sprints (§12), workflow (§13), risks (§14) and decisions (§15). It stays a living plan and is updated every sprint.
+
+**Deliverables**
+
+- [x] Team of 5 formed
+- [x] Project picked: CampusCanteen
+- [x] Plan with diagrams and use cases in this README
+- [x] Repository `IntCommandNew/campus-canteen` is private
+- [x] `florinolariuip` added as a collaborator
+
+### Sprint 1: Domain, in-memory repositories, CRUD slices
+
+**Teacher's requirements (summary)**
+
+1. **Domain.** Implement the domain classes and their relationships. Entities have identity (`Guid Id`); value objects are immutable `record`s. At least one one-to-many and one many-to-many relationship (through a join entity). State stays valid from the inside: validate in constructors and methods, `private set`, never expose a mutable collection (`IReadOnlyList<T>`). The domain lives in `Domain/<Aggregate>/` and does not depend on ASP.NET.
+2. **Repositories** for two resources. One interface per resource, next to its domain class, with `Add`, `GetById`, `GetAll`, `Update`, `Delete`. Implemented in `Infrastructure/` with an in-memory `ConcurrentDictionary<Guid, T>` (no EF Core, no files) and registered as **Singleton**. A missing item must not crash the app (null or a result type, used consistently); a duplicate `Id` is rejected; `GetAll` returns a snapshot.
+3. **Vertical slices** for the CRUD operations, one folder per use case with its own request, response and route; a `<Resource>Endpoints.cs` with `MapGroup` calls each slice's `Map`. Endpoints depend on the repository interface, never on the in-memory class. No business rules in endpoints. `TypedResults` with 201 + `Location`, 200, 204, 400, 404.
+4. **Deliver:** the Git repository link; a Postman collection with **at least 3 requests per slice** (happy path, 404 or 400, one more edge case); 3 lines in the README on how to run the API and import the collection ([§17](#17-getting-started)).
+5. **Grading:** domain invariants and relationships, slice structure, repositories behind interfaces, correct status codes, the Postman collection.
+
+**How it maps to our plan**
+
+- The two resources are **MenuItems** and **DailyMenus**. `CreateMenuItem` and `PublishDailyMenu` are the *Create* slices; the other 8 CRUD slices are new.
+- Relationships: see [§4](#relationships-sprint-1-requirement). All three aggregates are modelled this sprint, including `Order`, even though it has no repository yet.
+- A missing item is `Result<T>` with `NotFound` everywhere; repository interfaces are `async` already (see §8.1), so Sprint 2 changes no slice.
+- Rules that fit inside one aggregate (R9 shape and stock, R12 name and price, `PickupWindow`/`Price` validation) go into the domain now. Cross-aggregate rules (R12 unique name, R13, R14) need handlers and arrive in Sprint 2.
+
+**Who does what (proposal)**
+
+| Member | Work |
+| --- | --- |
+| M1 | Solution skeleton and projects, `Result<T>`/`Error`, `MenuItem` + `Price`, `IMenuItemRepository` + in-memory implementation, `CreateMenuItem`, `UpdateMenuItem`, `DeleteMenuItem`, the 3 README lines |
+| M2 | `DailyMenu`, `DailyMenuEntry`, `PickupSlot`, `PickupWindow`, `IDailyMenuRepository` + in-memory implementation, `PublishDailyMenu`, `UpdateDailyMenu`, `DeleteDailyMenu` |
+| M3 | `Order`, `OrderLine`, `OrderStatus` and the state machine (domain only), `GetDailyMenuById`, `GetDailyMenus` |
+| M4 | Postman collection structure and `local` environment, shared request conventions, collection-level checks on `ProblemDetails` |
+| M5 | `GetMenuItemById`, `GetMenuItems`; starts Spike A ([§16](#16-verify-before-building)) |
+
+Every slice owner writes the ≥ 3 Postman requests for their own slices.
+
+**Deliverables**
+
+- [ ] Repository link
+- [ ] Domain for the 3 aggregates with the required relationships
+- [ ] In-memory repositories for MenuItems and DailyMenus, Singleton in DI
+- [ ] 10 CRUD slices behind `MenuItemsEndpoints.cs` / `DailyMenusEndpoints.cs`
+- [ ] Postman collection, ≥ 3 requests per slice
+- [ ] 3 README lines: run the API, import the collection
+
+### Sprint 2: CQRS and tests, generated from our own Claude skills
+
+**Teacher's requirements (summary)**
+
+- **No code is written by hand.** Every line of production and test code is generated by Claude using a skill we wrote. We may edit `SKILL.md` files and re-run; we may **not** hand-edit generated code. If the output is wrong, we fix the skill and generate again.
+- `PROMPTS.md` logs what we asked, which skill ran, what we changed in the skill and why, including **before/after evidence** of a skill improved after bad output.
+- A skill is `.claude/skills/<skill-name>/SKILL.md`: a YAML header (`name`, `description`: what it does and when to use it), then Markdown with rules, naming, folder layout and a small example of the expected output.
+- Skills, in this order:
+  1. **`cqrs`:** Create/Update/Delete become commands, GetById/GetAll become queries; one folder per use case (command or query, handler, request/response, endpoint); hand-written handlers behind small interfaces, resolved through DI, no mediator; handlers return a result type for expected failures and never throw for them; endpoints only map the result to HTTP; queries never change state.
+  2. **`efcore-sqlite-repositories`:** replace the in-memory repositories with EF Core + SQLite implementations of the same interfaces; no slice or handler may change.
+  3. **`unit-testing`:** xUnit + FluentAssertions 7.*; naming and practices as in [§11](#11-testing-strategy); 100 % coverage of the domain and handlers, measured, with every exclusion justified; endpoints are covered by integration tests.
+  4. **`integration-testing`:** `WebApplicationFactory<Program>`, in-memory SQLite with one connection open per test and a fresh database per test, real HTTP; every test asserts status, body and database state; at least one happy path and one failure per slice.
+  5. **`code-review`** (last): read-only; returns one Markdown table `# | File:Line | Severity | Category | Problem | Proposed fix`; every row cites a real file and line; severities defined (for example Critical / Major / Minor); fixed categories (slice boundaries, CQRS violations, domain invariants, test quality, naming, error handling); rows sorted by severity; a one-line summary with counts first; says so when it finds nothing instead of inventing problems. Run on our repo **and** on a classmate's repo.
+- **Deliver:** the code, `.claude/skills/` with all five skills, `PROMPTS.md`, the coverage report, `REVIEW.md` (our table and the classmate's), and 5 README lines on running the tests and getting the coverage report ([§17](#17-getting-started)).
+- **Grading:** skill quality (clear description, specific rules, an output example); generated code follows the skills; 100 % domain and handler coverage with real assertions; independent SQLite integration tests that pass; an accurate review table; evidence of an improved skill.
+
+**How it maps to our plan**
+
+- `cqrs` turns the 10 Sprint 1 CRUD slices into commands and queries and introduces `ICommandHandler`/`IQueryHandler` and `IUnitOfWork` (in-memory no-op), so the next skill changes no handler. R12 (unique name), R13 and R14 move into the handlers here.
+- `efcore-sqlite-repositories` adds the `DbContext`, configurations, the first migration (M1) and the automatic `Version` token ([§9.2](#92-design-notes-for-sqlite)), and removes the in-memory repositories from DI.
+- Our test conventions in §11 are written to match this sprint; the `unit-testing` and `integration-testing` skills encode them.
+
+**Who does what**
+
+| Skill | Owner | Reviewer |
+| --- | --- | --- |
+| `cqrs` | M2 | M5 |
+| `efcore-sqlite-repositories` | M1 | M3 |
+| `unit-testing` | M3 | M1 |
+| `integration-testing` | M4 | M2 |
+| `code-review` | M5 (also coordinates the run on a classmate's repo) | M4 |
+
+The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the skill, not the code, when the output is wrong. The skills must be written and run in the order above.
+
+**Deliverables**
+
+- [ ] `.claude/skills/` with the 5 skills
+- [ ] Generated CQRS code, EF Core repositories, unit and integration tests, all green
+- [ ] Coverage report: 100 % domain and handlers, exclusions listed in §11
+- [ ] `PROMPTS.md` with at least one before/after skill improvement
+- [ ] `REVIEW.md` with our table and the classmate's table
+- [ ] 5 README lines: run the tests, get the coverage report
+
+### Brief backlog not yet assigned to a sprint
+
+`GetDailyMenu` (by date), `PlaceOrder`, `CancelOrder`, `MarkPickedUp`, `MarkNoShow`, `GetMyOrders`, `GetDailyReport`, `GetDemandForecast`; the hard-rule proofs (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. They are scheduled as the teacher's sprints make room for them.
 
 ---
 
@@ -610,11 +870,33 @@ flowchart LR
     M --> D["Issue Done"]
 ```
 
-- **Board:** GitHub Projects with columns *Backlog → Ready → In progress → In review → Done*; one milestone per sprint; labels `slice`, `ai`, `infra`, `test`, `bug`, `docs`, `buffer`, `rule:R1`…`rule:R10`.
-- **Branches:** short-lived, from `main`: `feat/<slice>`, `fix/<issue>`, `test/<topic>`, `docs/<topic>`. Rebase on `main` before asking for review.
-- **Commits:** Conventional Commits (`feat(place-order): reserve portions with version check`).
+- **Board:** GitHub Projects with columns *Backlog → Ready → In progress → In review → Done*; one milestone per sprint; labels `slice`, `crud`, `ai`, `infra`, `test`, `skill`, `bug`, `docs`, `buffer`, `rule:R1`…`rule:R14`.
+- **Branches:** short-lived, from `main`: `feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`. Rebase on `main` before asking for review.
+- **Commits:** Conventional Commits (`feat(place-order): reserve portions with concurrency check`).
 - **`main` is protected:** PR only, CI green, 1 approval, squash merge, no force-push.
 - **PR size:** aim for < 400 changed lines; a slice can be split into domain → handler → endpoint PRs.
+
+### Repository configuration
+
+| File | Purpose |
+| --- | --- |
+| `global.json` | Pins the .NET 10 SDK band (any `10.0.x` from `10.0.100`, newest feature band installed) so every laptop and CI build alike |
+| `Directory.Build.props` | Shared for every project: `net10.0`, nullable, implicit usings, warnings as errors, recommended analyzers |
+| `Directory.Packages.props` | Central Package Management: every NuGet version lives here once; FluentAssertions is pinned to `7.*` |
+| `.editorconfig` | One code style for everyone (file-scoped namespaces, `var`, LF/UTF-8, final newline) |
+| `.gitattributes` / `.gitignore` | Line-ending normalisation; ignores build output, local `*.db`, raw coverage and personal Claude files |
+| `CLAUDE.md` | Process rules for Claude Code: sources of truth, README sync, skills-only code from Sprint 2, project rules |
+| `.claude/settings.json` | Shared Claude Code permissions (build/test/git read-only allowed; force-push and migrations denied) and the clock-guard hook |
+| `.claude/hooks/forbid-system-clock.sh` | Rejects `DateTime.Now`/`UtcNow`/`Today` and `DateTimeOffset.Now`/`UtcNow` in `src/**/*.cs` the moment Claude writes them |
+| `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | PRs carry the Definition of Done; issues follow the Definition of Ready (slice, task, bug) |
+
+Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (both gitignored). Claude's memory is per machine: anything the whole team must know goes in `CLAUDE.md` or this README.
+
+### Code generated from Claude skills (from Sprint 2)
+
+- Production and test code is generated by Claude from the skills in `.claude/skills/`; generated code is not edited by hand. A wrong result means a change to the `SKILL.md`, a re-run, and a `PROMPTS.md` entry.
+- A change to a skill is a PR like any other (label `skill`), reviewed by the skill's reviewer (§12, Sprint 2).
+- We keep working this way in later sprints unless a teacher's sprint says otherwise.
 
 ### Definition of Ready (an issue can be started when…)
 
@@ -627,9 +909,11 @@ flowchart LR
 - [ ] endpoint, command/query, handler and validator exist in its `Features/` folder;
 - [ ] expected errors return `Result` failures, **no exceptions for business rules**;
 - [ ] every clock-dependent decision uses `TimeProvider`;
-- [ ] domain unit tests and handler tests with fakes cover every rule the slice touches;
-- [ ] Postman requests exist for the happy path and for every error code of the slice;
-- [ ] CI is green (build, tests, forbidden-API check, Newman);
+- [ ] domain and handler unit tests (`Given_When_Then`, `[Trait("Rule", …)]`) cover every rule the slice touches, and coverage stays at 100 % for domain and handlers;
+- [ ] an integration test covers at least one happy path and one failure, asserting status, body and database state;
+- [ ] Postman has at least 3 requests for the slice (happy path, 404/400, one edge case) plus one for every error code of the slice;
+- [ ] the code was generated by our skills, and `PROMPTS.md` is updated (from Sprint 2);
+- [ ] CI is green (build, tests, coverage, forbidden-API check, Newman);
 - [ ] reviewed and approved by the assigned reviewer;
 - [ ] README / ADR updated if behaviour or a rule changed.
 
@@ -637,18 +921,9 @@ flowchart LR
 
 1. `actions/setup-dotnet` with `10.0.x`
 2. `dotnet restore` → `dotnet build -c Release` (warnings as errors)
-3. `dotnet test` (unit + handler + integration) with coverage report
-4. **Forbidden-API check:** fail if `DateTime.Now`, `DateTime.UtcNow` or `DateTimeOffset.Now` appears under `src/`
-5. Start the API on a temporary SQLite file and run the Postman collection with Newman (from Sprint 4)
-
-### Meetings
-
-| Meeting | When | Length | Purpose |
-|---|---|---|---|
-| Sprint planning | first Monday of the sprint | 45 min | pick issues, check capacity, assign reviewers |
-| Async stand-up | every weekday, chat thread | 2 min each | done / next / blocked |
-| Mid-sprint sync | Thursday of week 1 | 20 min | unblock, re-plan if needed |
-| Review + retro | last Friday of the sprint | 45 min | demo to each other, one thing to keep, one to change |
+3. `dotnet test` (unit + handler + integration) with coverlet; ReportGenerator publishes the HTML report as a build artifact; the build fails if domain or handler coverage drops below 100 %
+4. **Forbidden-API check:** fail if `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` appears under `src/` (same pattern as `.claude/hooks/forbid-system-clock.sh`)
+5. Start the API on a temporary SQLite file and run the Postman collection with Newman (once the API runs on EF Core, Sprint 2 onward)
 
 Decisions are recorded as ADRs in `docs/adr/` (`NNN-title.md`: context, decision, consequences). If it isn't in an ADR or this README, it wasn't decided.
 
@@ -657,35 +932,43 @@ Decisions are recorded as ADRs in `docs/adr/` (`NNN-title.md`: context, decision
 ## 14. Risks
 
 | # | Risk | Likelihood | Impact | Mitigation | Owner |
-|---|---|---|---|---|---|
-| 1 | ML.NET packages do not work as expected on net10.0 | Low | High | Sprint 0 spike; pin a working version; worst case the API ships with the baseline forecaster | M5 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | ML.NET packages do not work as expected on net10.0 | Low | High | Spike A (§16); pin a working version; worst case the API ships with the baseline forecaster | M5 |
 | 2 | SSA does not beat the baseline | Medium | Low | That is an accepted outcome: document it, serve the baseline, explain why | M5 |
-| 3 | Concurrency tests are flaky on SQLite | Medium | High | Deterministic two-context test as the main proof; WAL + busy timeout; run load test 20× | M3 |
-| 4 | Time-zone / DST bugs around the 10:00 cutoff | Medium | Medium | `TestClock` with a configurable zone; explicit DST tests; UTC storage | M2, M3 |
+| 3 | Concurrency tests are flaky on SQLite (in-memory shared cache under parallel load) | Medium | High | Deterministic two-context test as the main proof; Spike B; temp-file + WAL fallback for the load test; run load test 20× | M3 |
+| 4 | Time-zone / DST bugs around the 10:00 cutoff | Medium | Medium | `TestClock` with a configurable zone; tests on both sides of each DST switch; UTC storage | M2, M3 |
 | 5 | Migration merge conflicts | High | Medium | Single migrations owner (M1); model changes requested through issues | M1 |
 | 6 | A member is unavailable (exams, illness) | Medium | High | Reviewer is the backup owner; small PRs; nothing lives only on a laptop | All |
 | 7 | Scope creep (auth, UI, payments) | Medium | Medium | §3 "Out of scope" is binding; new ideas go to a `later` label | M1 |
-| 8 | EF Core SQLite limitations (e.g. `DateTimeOffset` or `decimal` comparisons and aggregates in queries) | Medium | Medium | Store UTC `DateTime`; report on integer portions; check the EF Core SQLite limitations page in Sprint 1 | M1, M4 |
-| 9 | End-of-semester crunch | High | High | Feature freeze on 20 Dec; winter break is buffer, not plan | All |
+| 8 | EF Core SQLite limitations (e.g. `DateTimeOffset` or `decimal` comparisons and aggregates in queries) | Medium | Medium | Store UTC `DateTime`; report on integer portions; check the EF Core SQLite limitations page in Spike B | M1, M4 |
+| 9 | End-of-semester crunch before the February presentation | High | High | Every weekly sprint ends shippable; the brief backlog (§12) is pulled into sprints as early as they allow; the winter break is buffer, not plan | All |
+| 10 | Skills generate wrong or inconsistent code, and we may not hand-fix it | High | High | Specific rules and a small output example in every `SKILL.md`; start each skill early in the sprint; iterate and log in `PROMPTS.md` | Skill owners |
+| 11 | A teacher's sprint conflicts with our plan (layout, slices, conventions) | Medium | Medium | The sprint wins; update this README in the same week; record the change as an ADR | M1 |
 
 ---
 
 ## 15. Open decisions
 
-To be closed (and recorded as ADRs) by the sprint shown. The recommendation is the default if nobody objects.
+To be closed and recorded as ADRs. The recommendation is the default if nobody objects; rows marked **Decided** are already agreed.
 
 | ID | Question | Recommendation |
-|---|---|---|
-| D1 | Retry automatically on a `Version` conflict? | Yes, **once**, then 409 |
-| D2 | How to enforce slot capacity (R3)? | `PickupSlot` counter with `Version` (not a count query) |
+| --- | --- | --- |
+| D1 | Retry automatically on a `Version` conflict? | Yes, **once** (after resetting the Unit of Work), then 409 |
+| D2 | How to enforce slot capacity (R3)? | `PickupSlot` counter with a concurrency token (not a count query) |
 | D3 | Pickup hours and N per window | 12:00–15:00, N = 20 (config) |
-| D4 | Limit of one order per student per day? | Yes (simple, prevents hoarding); config flag |
+| D4 | Limit of one order per student per day? | Yes (simple, prevents hoarding); config flag; rule R11 |
 | D5 | Forecast target: total or per dish? | Total first; per dish only as a stretch |
 | D6 | What counts as demand in the series? | `Placed` + `PickedUp` + `NoShow` |
 | D7 | HTTP code for "orders closed" | 422 (rule), keep 409 for conflicts |
 | D8 | Does `NoShow` return portions? | No |
 | D9 | Commit `demand-model.zip` or build it in CI? | Commit the small model trained on synthetic data, with its data hash and parameters in `models/README.md` |
 | D10 | Student identity without authentication | `studentId` in the route/body; documented limitation |
+| D11 | Can a student order for a future date? | Yes, for any published menu, until the cutoff of that date (R1) |
+| D12 | Route of `GetDailyMenu` (by date) next to `GetDailyMenuById` | `GET /api/daily-menus/by-date/{date}`, so it never clashes with `/{id}` |
+| D13 | How do repositories report a missing item or a duplicate `Id`? | **Decided:** `Result<T>` (`NotFound` / `Conflict`) everywhere, never `null` or an exception |
+| D14 | Who maintains the `Version` concurrency token? | **Decided:** EF Core, as a `Guid` shadow property renewed in `SaveChangesAsync`; not part of the domain |
+| D15 | Deleting a menu item that is on a menu | **Decided:** 409 `MenuItem.InUse` (R13); deactivate through `UpdateMenuItem` instead |
+| D16 | One web project with folders, or separate projects? | **Decided:** separate `Api` / `Domain` / `Infrastructure` / `Forecasting` projects; the domain has one folder per aggregate |
 
 ---
 
@@ -694,14 +977,23 @@ To be closed (and recorded as ADRs) by the sprint shown. The recommendation is t
 The project brief says plainly that nothing was compiled or checked. Status of each item:
 
 | Item | Status |
-|---|---|
-| ML.NET packages on net10.0 | `Microsoft.ML` and `Microsoft.ML.TimeSeries` **5.0.0** were released in Nov 2025 and target .NET Standard 2.0, so they should run on net10.0. |
-| `ForecastBySsa` parameters | Signature confirmed in the API docs (`windowSize`, `seriesLength`, `trainSize`, `horizon`, `confidenceLevel` with bound columns). The exact minimum history relative to `windowSize` is **not yet confirmed**. |
-| SQLite optimistic concurrency with an app-managed `Version` | Standard EF Core pattern. |
-| `Europe/Bucharest` time-zone id on Windows, Linux and the CI runner | Check. |
-| EF Core SQLite query limitations | Check the provider limitations page. |
+| --- | --- |
+| ML.NET packages on net10.0 | `Microsoft.ML` and `Microsoft.ML.TimeSeries` **5.0.0** were released in Nov 2025 and target .NET Standard 2.0, so they should run on net10.0. Spike A confirms. |
+| `ForecastBySsa` parameters | Signature confirmed in the API docs (`windowSize`, `seriesLength`, `trainSize`, `horizon`, `confidenceLevel` with bound columns). The exact minimum history relative to `windowSize` is **not yet confirmed** (Spike A). |
+| SQLite optimistic concurrency | **Confirmed:** the SQLite provider does not support database-generated concurrency tokens, so the token is app-managed and set automatically in `SaveChangesAsync` (D14). Spike B proves it end to end. |
+| In-memory SQLite under parallel requests | Check (Spike B): shared-cache locking vs a temp file with WAL. |
+| `Europe/Bucharest` time-zone id on Windows, Linux and the CI runner | Check (Spike B). |
+| EF Core SQLite query limitations | Check the provider limitations page (Spike B). |
+| FluentAssertions licence | 7.x is Apache 2.0; later majors are not. Pin `7.*` (Sprint 2 requirement). |
 | Thresholds (10:00, 15 min, N = 20) | Proposals; live in configuration. |
 | Training data | None exists yet: everything starts **synthetic** and is labelled so. |
+
+**Spikes** (small throw-away experiments, results written back into this table):
+
+| Spike | Question | Owner |
+| --- | --- | --- |
+| **A** | Do `Microsoft.ML` + `Microsoft.ML.TimeSeries` restore and run on net10.0, and what is the minimum `trainSize` for `windowSize` 5 and 10? | M5 |
+| **B** | Does the `Guid` shadow-property token give a 409 on SQLite with two `DbContext`s; does the parallel load test stay stable on shared-cache in-memory SQLite; does `Europe/Bucharest` resolve on Windows, Linux and CI? | M3 (with M1) |
 
 ---
 
@@ -711,8 +1003,24 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 
 **Prerequisites:** .NET 10 SDK, Git, Postman (or `npm i -g newman`).
 
+### Run the API and import the Postman collection
+
+1. Run the API: `dotnet run --project src/CampusCanteen.Api` and note the URL it prints.
+2. In Postman, **Import** `postman/CampusCanteen.postman_collection.json` and `postman/local.postman_environment.json`.
+3. Select the `local` environment, set `baseUrl` to the printed URL if it differs, and run the collection in order (it creates its own menu items).
+
+### Run the tests and get the coverage report
+
+1. Run all tests: `dotnet test`
+2. Collect coverage: `dotnet test --collect:"XPlat Code Coverage" --results-directory coverage/raw`
+3. Install ReportGenerator once: `dotnet tool install -g dotnet-reportgenerator-globaltool`
+4. Build the report: `reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:Html`
+5. Open `coverage/report/index.html`.
+
+### Full setup
+
 ```bash
-git clone https://github.com/<org>/campus-canteen.git
+git clone https://github.com/IntCommandNew/campus-canteen.git
 cd campus-canteen
 
 dotnet build
@@ -744,7 +1052,7 @@ dotnet run --project src/CampusCanteen.Api
     "PickupWindowMinutes": 15,
     "MaxOrdersPerWindow": 20,
     "OneOrderPerStudentPerDay": true,
-    "Holidays": [ "2026-11-30", "2026-12-01", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02" ]
+    "Holidays": [ "2026-11-30", "2026-12-01", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02", "2027-01-06", "2027-01-07" ]
   },
   "Ai": {
     "Provider": "MlNet",
@@ -753,16 +1061,16 @@ dotnet run --project src/CampusCanteen.Api
 }
 ```
 
-**Postman:** import `postman/CampusCanteen.postman_collection.json` and `postman/local.postman_environment.json`, then run the collection in order (it seeds its own menu items).
-
 ---
 
 ## 18. Final deliverables checklist
 
-- [ ] 10 slices (9 business + `GetDemandForecast`) merged, each meeting the Definition of Done
+- [ ] 18 slices (9 business + `GetDemandForecast` + 8 CRUD) merged, each meeting the Definition of Done
+- [ ] Every teacher sprint's deliverables in §12 ticked, before the final presentation (~February 2027)
 - [ ] Hard rule proven: deterministic test, load test and a live Postman demo
-- [ ] Domain, handler and integration tests green in CI
-- [ ] Postman collection with happy paths and every error code, run by Newman in CI
+- [ ] Domain, handler and integration tests green in CI; 100 % coverage of domain and handlers
+- [ ] Postman collection with ≥ 3 requests per slice and every error code, run by Newman in CI
+- [ ] `.claude/skills/` (5 skills), `PROMPTS.md`, `REVIEW.md`
 - [ ] Seed, Train and Evaluate tools working from a clean clone
 - [ ] Evaluation table in §10.6 filled in, with an honest comparison against the baseline and the data marked SYNTHETIC
 - [ ] ADRs for every decision in §15
@@ -771,4 +1079,4 @@ dotnet run --project src/CampusCanteen.Api
 
 ---
 
-<sub>Project brief: "5 new projects with an AI module" (F. Olariu, Oct 2026). Rules and thresholds are design proposals and can be changed by the team; every change is recorded as an ADR.</sub>
+*Binding sources: project brief "5 new projects with an AI module" (F. Olariu, Oct 2026) and the teacher's weekly sprint assignments (§12). Everything else in this README is our plan: rules and thresholds can be changed by the team, and every change is recorded as an ADR.*

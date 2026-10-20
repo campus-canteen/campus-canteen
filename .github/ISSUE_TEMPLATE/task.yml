@@ -1,0 +1,36 @@
+name: Task
+description: Infrastructure, tests, docs, a skill, a spike or a model change for M1 (migrations).
+title: "[task] "
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [infra, test, docs, skill, spike, model change (migration request for M1)]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: For a model change, list the entities/properties and the slice that needs it.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: Owner
+      options: [M1, M2, M3, M4, M5]
+  - type: input
+    id: sprint
+    attributes:
+      label: Sprint
+      placeholder: Sprint 1

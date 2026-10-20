@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Central Package Management: every NuGet version is declared once, here.
+    Projects reference packages without a version: <PackageReference Include="xunit" />.
+    `dotnet add package` adds the PackageVersion line below automatically.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Allows the floating "7.*" that Sprint 2 requires for FluentAssertions. -->
+    <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Sprint 2: FluentAssertions must stay on 7.x (Apache 2.0). Never upgrade to 8. -->
+    <PackageVersion Include="FluentAssertions" Version="7.*" />
+  </ItemGroup>
+</Project>

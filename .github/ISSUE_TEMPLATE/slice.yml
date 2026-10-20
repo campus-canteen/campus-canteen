@@ -1,0 +1,54 @@
+name: Slice
+description: A vertical slice (endpoint + handler + domain + tests + Postman). Must meet the Definition of Ready.
+title: "[slice] "
+labels: ["slice"]
+body:
+  - type: input
+    id: slice
+    attributes:
+      label: Slice name
+      placeholder: PlaceOrder
+    validations:
+      required: true
+  - type: input
+    id: route
+    attributes:
+      label: Method and route (README §7)
+      placeholder: POST /api/orders
+    validations:
+      required: true
+  - type: input
+    id: rules
+    attributes:
+      label: Rule IDs (README §5)
+      placeholder: R1, R3, R4, R5, R11
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria (Given / When / Then)
+      value: |
+        - Given … when … then …
+        - Given … when … then …
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: Owner
+      options: [M1, M2, M3, M4, M5]
+    validations:
+      required: true
+  - type: dropdown
+    id: reviewer
+    attributes:
+      label: Reviewer (review ring, README §2)
+      options: [M1, M2, M3, M4, M5]
+    validations:
+      required: true
+  - type: input
+    id: sprint
+    attributes:
+      label: Sprint
+      placeholder: Sprint 1
+    validations:
+      required: true
