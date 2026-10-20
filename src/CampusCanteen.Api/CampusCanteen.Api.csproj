@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Minimal API host: endpoints (Features/), DI wiring, configuration, Result → HTTP mapping. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\CampusCanteen.Domain\CampusCanteen.Domain.csproj" />
+    <ProjectReference Include="..\CampusCanteen.Infrastructure\CampusCanteen.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Aggregates, value objects, repository interfaces and Result<T>/Error.
+    No references to ASP.NET Core or EF Core (Sprint 1, README §8.2): keep this file free of PackageReferences.
+  -->
+
+</Project>

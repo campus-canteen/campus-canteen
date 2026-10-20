@@ -397,3 +397,14 @@ dotnet_naming_style.s_camelcase.required_suffix =
 dotnet_naming_style.s_camelcase.word_separator = 
 dotnet_naming_style.s_camelcase.capitalization = camel_case
 
+
+#### CampusCanteen analyzer overrides ####
+# Build uses AnalysisLevel latest-recommended with warnings as errors (Directory.Build.props).
+# Every rule switched off here needs a one-line reason.
+[*.cs]
+
+# CA1716: "Error" is a keyword in VB.NET only; this is a C#-only code base and Error is the domain name we want.
+dotnet_diagnostic.CA1716.severity = none
+
+# CA1000: Result<T>.Success / Result<T>.Failure static factories are the intended API of the result type.
+dotnet_diagnostic.CA1000.severity = none
