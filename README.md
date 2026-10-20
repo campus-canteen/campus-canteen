@@ -870,7 +870,7 @@ flowchart LR
     M --> D["Issue Done"]
 ```
 
-- **Board:** GitHub Projects with columns *Backlog → Ready → In progress → In review → Done*; one milestone per sprint; labels `slice`, `crud`, `domain`, `ai`, `infra`, `test`, `skill`, `bug`, `docs`, `buffer`, `later`, `rule:R1`…`rule:R14`. Milestones and labels exist on GitHub; the Projects board is still to be created.
+- **Board:** [CampusCanteen project](https://github.com/users/IntCommandNew/projects/1) with columns *Backlog → Ready → In progress → In review → Done* (move your own cards; closed issues and merged PRs go to *Done* automatically); one milestone per sprint; labels `slice`, `crud`, `domain`, `ai`, `infra`, `test`, `skill`, `bug`, `docs`, `buffer`, `later`, `rule:R1`…`rule:R14`.
 - **Branches:** short-lived, from `main`: `feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`. Rebase on `main` before asking for review.
 - **Commits:** Conventional Commits (`feat(place-order): reserve portions with concurrency check`).
 - **`main` is protected** (applies to admins too): PR only, 1 approval, stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. *CI green* becomes a required check once the CI workflow exists.
