@@ -793,7 +793,7 @@ Sprints are **one week** long, run back to back from **Thursday to Thursday**, a
 | M4 | Postman collection structure and `local` environment, shared request conventions, collection-level checks on `ProblemDetails` |
 | M5 | `GetMenuItemById`, `GetMenuItems`; starts Spike A ([§16](#16-verify-before-building)) |
 
-Every slice owner writes the ≥ 3 Postman requests for their own slices.
+Every slice owner writes the ≥ 3 Postman requests for their own slices. The work is tracked as issues **#1–#19** in the `Sprint 1` milestone, each with its owner (assignee), reviewer, acceptance criteria and dependencies.
 
 **Deliverables**
 
@@ -870,10 +870,10 @@ flowchart LR
     M --> D["Issue Done"]
 ```
 
-- **Board:** GitHub Projects with columns *Backlog → Ready → In progress → In review → Done*; one milestone per sprint; labels `slice`, `crud`, `ai`, `infra`, `test`, `skill`, `bug`, `docs`, `buffer`, `rule:R1`…`rule:R14`.
+- **Board:** GitHub Projects with columns *Backlog → Ready → In progress → In review → Done*; one milestone per sprint; labels `slice`, `crud`, `domain`, `ai`, `infra`, `test`, `skill`, `bug`, `docs`, `buffer`, `later`, `rule:R1`…`rule:R14`. Milestones and labels exist on GitHub; the Projects board is still to be created.
 - **Branches:** short-lived, from `main`: `feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`. Rebase on `main` before asking for review.
 - **Commits:** Conventional Commits (`feat(place-order): reserve portions with concurrency check`).
-- **`main` is protected:** PR only, CI green, 1 approval, squash merge, no force-push.
+- **`main` is protected** (applies to admins too): PR only, 1 approval, stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. *CI green* becomes a required check once the CI workflow exists.
 - **PR size:** aim for < 400 changed lines; a slice can be split into domain → handler → endpoint PRs.
 
 ### Repository configuration
