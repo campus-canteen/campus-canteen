@@ -3,29 +3,54 @@ namespace CampusCanteen.Domain.DailyMenus;
 /// <summary>A pickup window of a daily menu with its order capacity (R3). Created and changed only through <see cref="DailyMenu"/>.</summary>
 public sealed class PickupSlot
 {
-    private PickupSlot(Guid id, PickupWindow window, int capacity, int booked)
+    private PickupSlot(Guid id, PickupWindow window, int capacity)
     {
         Id = id;
         Window = window;
         Capacity = capacity;
-        Booked = booked;
     }
 
     public Guid Id { get; }
 
-    public PickupWindow Window { get; }
+    public PickupWindow Window { get; private set; }
 
-    public int Capacity { get; }
+    public int Capacity { get; private set; }
 
     /// <summary>Always in <c>[0, Capacity]</c> (R3).</summary>
     public int Booked { get; private set; }
 
-    internal static Result<PickupSlot> Create(NewPickupSlot input) =>
-        Build(Guid.NewGuid(), input, booked: 0);
+    internal static Result<PickupSlot> Create(NewPickupSlot input)
+    {
+        var window = Validate(input, booked: 0);
+        if (window.IsFailure)
+        {
+            return window.Error;
+        }
 
-    /// <summary>The same slot (same id, same bookings) with a new window end and capacity; the current slot is not changed.</summary>
-    internal Result<PickupSlot> With(NewPickupSlot input) =>
-        Build(Id, input, Booked);
+        return new PickupSlot(Guid.NewGuid(), window.Value, input.Capacity);
+    }
+
+    /// <summary>
+    /// Checks a new window and capacity without changing anything, so <see cref="DailyMenu.Update"/> can stay
+    /// all-or-nothing. On success it returns the validated window to pass to <see cref="Change"/>.
+    /// </summary>
+    internal Result<PickupWindow> CanChange(NewPickupSlot input) => Validate(input, Booked);
+
+    /// <summary>
+    /// Changes window and capacity in place and keeps the bookings. In place on purpose: EF Core keeps tracking this
+    /// same instance (README §9.2). Call only with a window returned by <see cref="CanChange"/>.
+    /// </summary>
+    internal void Change(PickupWindow window, int capacity)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (capacity <= 0 || capacity < Booked)
+        {
+            throw new InvalidOperationException("Change called with a capacity that CanChange rejects.");
+        }
+
+        Window = window;
+        Capacity = capacity;
+    }
 
     internal Result Book()
     {
@@ -49,7 +74,7 @@ public sealed class PickupSlot
         return Result.Success();
     }
 
-    private static Result<PickupSlot> Build(Guid id, NewPickupSlot input, int booked)
+    private static Result<PickupWindow> Validate(NewPickupSlot input, int booked)
     {
         var window = PickupWindow.Create(input.Start, input.End);
         if (window.IsFailure)
@@ -67,6 +92,6 @@ public sealed class PickupSlot
             return DailyMenuErrors.BelowReserved;
         }
 
-        return new PickupSlot(id, window.Value, input.Capacity, booked);
+        return window.Value;
     }
 }

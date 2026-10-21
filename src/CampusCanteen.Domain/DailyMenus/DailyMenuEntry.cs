@@ -18,8 +18,7 @@ public sealed class DailyMenuEntry
 
     public Guid MenuItemId { get; }
 
-    /// <summary>Fixed for the life of this instance: a new total yields a new instance (<see cref="WithTotal"/>).</summary>
-    public int PortionsTotal { get; }
+    public int PortionsTotal { get; private set; }
 
     /// <summary>Always in <c>[0, PortionsTotal]</c> (R4).</summary>
     public int PortionsLeft { get; private set; }
@@ -41,8 +40,8 @@ public sealed class DailyMenuEntry
         return new DailyMenuEntry(Guid.NewGuid(), input.MenuItemId, input.PortionsTotal, input.PortionsTotal);
     }
 
-    /// <summary>The same entry (same id, same reservations) with a new total; the current entry is not changed.</summary>
-    internal Result<DailyMenuEntry> WithTotal(int portionsTotal)
+    /// <summary>Checks a new total without changing anything, so <see cref="DailyMenu.Update"/> can stay all-or-nothing.</summary>
+    internal Result CanChangeTotal(int portionsTotal)
     {
         if (portionsTotal <= 0)
         {
@@ -54,7 +53,23 @@ public sealed class DailyMenuEntry
             return DailyMenuErrors.BelowReserved;
         }
 
-        return new DailyMenuEntry(Id, MenuItemId, portionsTotal, portionsTotal - PortionsReserved);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Changes the total in place and keeps the reservations. In place on purpose: EF Core keeps tracking this same
+    /// instance (README §9.2). Call only after <see cref="CanChangeTotal"/> succeeded.
+    /// </summary>
+    internal void ChangeTotal(int portionsTotal)
+    {
+        if (CanChangeTotal(portionsTotal).IsFailure)
+        {
+            throw new InvalidOperationException("ChangeTotal called with a total that CanChangeTotal rejects.");
+        }
+
+        var reserved = PortionsReserved;
+        PortionsTotal = portionsTotal;
+        PortionsLeft = portionsTotal - reserved;
     }
 
     internal Result Reserve(int quantity)
