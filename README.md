@@ -559,7 +559,7 @@ sequenceDiagram
 - The `Version` lives on each `DailyMenuEntry` (per dish) and each `PickupSlot`, not on the whole menu, so orders for different dishes do not block each other unnecessarily.
 - R3 (window capacity) is enforced with the same mechanism: a `Booked` counter with a concurrency token, not a `COUNT(*)` query. A count query has a race window and can overshoot by one under load.
 - Sprint 1's in-memory repositories have no concurrency token; the hard rule is built and proven on EF Core + SQLite. They hand out the live instances they store (D19), so they give no isolation; the one race they do detect, an entry replaced between read and write, already returns `Concurrency.Conflict`.
-- `DailyMenu.Update` keeps the id and reservations of every dish and slot that stays, but builds **new** child instances with those ids. The EF Core repository must reconcile the collections by id (or the aggregate must update the existing children in place); M1 decides in the `efcore-sqlite-repositories` skill, because a second tracked instance with the same key makes EF Core throw.
+- `DailyMenu.Update` changes every dish and slot that stays **in place** (same instance, same id, same reservations), adds new ones and drops the ones left out. EF Core therefore keeps tracking the instances it loaded: it sees modified rows, inserts and orphans to delete, never a second instance with the same key. The update validates everything first (`CanChangeTotal`, `CanChange`) and only then applies it, so it stays all-or-nothing.
 - SQLite serialises writers. The running API uses a file database with WAL mode and a busy timeout. Integration tests use in-memory SQLite (Sprint 2); see §9.3 for the load test.
 
 ### 9.3 How we prove it

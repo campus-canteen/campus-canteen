@@ -87,8 +87,10 @@ public sealed class DailyMenu
     }
 
     /// <summary>
-    /// Replaces the dishes and slots. Existing dishes (matched by menu item) and slots (matched by start time) keep
-    /// their id and their reservations. All-or-nothing: on any error the menu is left unchanged.
+    /// Replaces the dishes and slots. Existing dishes (matched by menu item) and slots (matched by start time) are
+    /// changed in place, so they keep their id, their reservations and their identity for EF Core (README §9.2); new
+    /// ones are added and missing ones are dropped. All-or-nothing: everything is validated before anything changes,
+    /// so on any error the menu is left exactly as it was.
     /// </summary>
     public Result Update(IEnumerable<NewMenuEntry> entries, IEnumerable<NewPickupSlot> slots)
     {
@@ -110,34 +112,77 @@ public sealed class DailyMenu
             return DailyMenuErrors.InUse(Id);
         }
 
-        var newEntries = new List<DailyMenuEntry>(entryInputs.Count);
+        // Phase 1: validate every change. Nothing is modified yet; new children are created but not attached.
+        var entryPlan = new List<(DailyMenuEntry Entry, int? NewTotal)>(entryInputs.Count);
         foreach (var input in entryInputs)
         {
             var existing = _entries.Find(e => e.MenuItemId == input.MenuItemId);
-            var entry = existing is null ? DailyMenuEntry.Create(input) : existing.WithTotal(input.PortionsTotal);
-            if (entry.IsFailure)
+            if (existing is null)
             {
-                return entry.Error;
+                var created = DailyMenuEntry.Create(input);
+                if (created.IsFailure)
+                {
+                    return created.Error;
+                }
+
+                entryPlan.Add((created.Value, null));
+                continue;
             }
 
-            newEntries.Add(entry.Value);
+            var check = existing.CanChangeTotal(input.PortionsTotal);
+            if (check.IsFailure)
+            {
+                return check.Error;
+            }
+
+            entryPlan.Add((existing, input.PortionsTotal));
         }
 
-        var newSlots = new List<PickupSlot>(slotInputs.Count);
+        var slotPlan = new List<(PickupSlot Slot, PickupWindow? NewWindow, int NewCapacity)>(slotInputs.Count);
         foreach (var input in slotInputs)
         {
             var existing = _slots.Find(s => s.Window.Start == input.Start);
-            var slot = existing is null ? PickupSlot.Create(input) : existing.With(input);
-            if (slot.IsFailure)
+            if (existing is null)
             {
-                return slot.Error;
+                var created = PickupSlot.Create(input);
+                if (created.IsFailure)
+                {
+                    return created.Error;
+                }
+
+                slotPlan.Add((created.Value, null, input.Capacity));
+                continue;
             }
 
-            newSlots.Add(slot.Value);
+            var window = existing.CanChange(input);
+            if (window.IsFailure)
+            {
+                return window.Error;
+            }
+
+            slotPlan.Add((existing, window.Value, input.Capacity));
         }
 
-        _entries = newEntries;
-        _slots = newSlots;
+        // Phase 2: apply. Existing children are changed in place (same instances); the lists are swapped, not
+        // cleared, so a concurrent reader never sees a half-filled list (D19).
+        foreach (var (entry, newTotal) in entryPlan)
+        {
+            if (newTotal is { } total)
+            {
+                entry.ChangeTotal(total);
+            }
+        }
+
+        foreach (var (slot, newWindow, newCapacity) in slotPlan)
+        {
+            if (newWindow is not null)
+            {
+                slot.Change(newWindow, newCapacity);
+            }
+        }
+
+        _entries = entryPlan.ConvertAll(plan => plan.Entry);
+        _slots = slotPlan.ConvertAll(plan => plan.Slot);
         return Result.Success();
     }
 
