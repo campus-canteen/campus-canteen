@@ -1,15 +1,26 @@
+using CampusCanteen.Api.Common;
+using CampusCanteen.Domain.MenuItems;
+
 namespace CampusCanteen.Api.Features.MenuItems.CreateMenuItem;
 
-/// <summary>
-/// <c>POST /api/menu-items</c>: issue #7, owner M1 (README §7).
-/// </summary>
-/// <remarks>
-/// Put this slice's request and response next to this file: <c>CreateMenuItemRequest.cs</c>, <c>CreateMenuItemResponse.cs</c>.
-/// </remarks>
 public static class CreateMenuItemEndpoint
 {
     public static void Map(RouteGroupBuilder group)
     {
-        // TODO #7: group.MapPost("/", HandleAsync).WithName("CreateMenuItem");
+        group.MapPost("/", HandleAsync).WithName("CreateMenuItem");
+    }
+
+    private static async Task<IResult> HandleAsync(
+        CreateMenuItemRequest request,
+        IMenuItemRepository repository,
+        CancellationToken cancellationToken)
+    {
+        var price = Price.Create(request.Price);
+        if (price.IsFailure) return price.Error.ToProblem();
+        var item = MenuItem.Create(Guid.NewGuid(), request.Name ?? string.Empty, request.Category ?? string.Empty, price.Value);
+        if (item.IsFailure) return item.Error.ToProblem();
+        var result = await repository.AddAsync(item.Value, cancellationToken);
+        if (result.IsFailure) return result.Error.ToProblem();
+        return TypedResults.Created($"/api/v1/menu-items/{result.Value.Id}", CreateMenuItemResponse.From(result.Value));
     }
 }

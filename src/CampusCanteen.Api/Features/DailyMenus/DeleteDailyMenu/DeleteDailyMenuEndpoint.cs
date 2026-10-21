@@ -1,15 +1,18 @@
+using CampusCanteen.Api.Common;
+using CampusCanteen.Domain.DailyMenus;
+
 namespace CampusCanteen.Api.Features.DailyMenus.DeleteDailyMenu;
 
-/// <summary>
-/// <c>DELETE /api/daily-menus/{id}</c>: issue #16, owner M2 (README §7).
-/// </summary>
-/// <remarks>
-/// Put this slice's request and response next to this file: <c>DeleteDailyMenuRequest.cs</c>, <c>DeleteDailyMenuResponse.cs</c>.
-/// </remarks>
 public static class DeleteDailyMenuEndpoint
 {
     public static void Map(RouteGroupBuilder group)
     {
-        // TODO #16: group.MapDelete("/{id:guid}", HandleAsync).WithName("DeleteDailyMenu");
+        group.MapDelete("/{id:guid}", HandleAsync).WithName("DeleteDailyMenu");
+    }
+
+    private static async Task<IResult> HandleAsync(Guid id, IDailyMenuRepository repository, CancellationToken cancellationToken)
+    {
+        var result = await repository.DeleteAsync(id, cancellationToken);
+        return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToProblem();
     }
 }

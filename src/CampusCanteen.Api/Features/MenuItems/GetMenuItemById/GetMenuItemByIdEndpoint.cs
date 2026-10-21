@@ -1,15 +1,18 @@
+using CampusCanteen.Api.Common;
+using CampusCanteen.Domain.MenuItems;
+
 namespace CampusCanteen.Api.Features.MenuItems.GetMenuItemById;
 
-/// <summary>
-/// <c>GET /api/menu-items/{id}</c>: issue #8, owner M5 (README §7).
-/// </summary>
-/// <remarks>
-/// Put this slice's request and response next to this file: <c>GetMenuItemByIdRequest.cs</c>, <c>GetMenuItemByIdResponse.cs</c>.
-/// </remarks>
 public static class GetMenuItemByIdEndpoint
 {
     public static void Map(RouteGroupBuilder group)
     {
-        // TODO #8: group.MapGet("/{id:guid}", HandleAsync).WithName("GetMenuItemById");
+        group.MapGet("/{id:guid}", HandleAsync).WithName("GetMenuItemById");
+    }
+
+    private static async Task<IResult> HandleAsync(Guid id, IMenuItemRepository repository, CancellationToken cancellationToken)
+    {
+        var result = await repository.GetByIdAsync(id, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(GetMenuItemByIdResponse.From(result.Value)) : result.Error.ToProblem();
     }
 }

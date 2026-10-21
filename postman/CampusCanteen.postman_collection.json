@@ -1,0 +1,79 @@
+{
+  "info": {
+    "name": "CampusCanteen Sprint 1",
+    "_postman_id": "campus-canteen-sprint-1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5080" },
+    { "key": "menuItemId", "value": "" },
+    { "key": "dailyMenuId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "MenuItems",
+      "item": [
+        {
+          "name": "Create - happy path",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 201', function () { pm.response.to.have.status(201); });", "pm.environment.set('menuItemId', pm.response.json().id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Soup\",\"category\":\"Main\",\"price\":12.50}" }, "url": "{{baseUrl}}/api/v1/menu-items" }
+        },
+        {
+          "name": "Get - 404",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 404', function () { pm.response.to.have.status(404); });", "pm.test('error code is present', function () { pm.expect(pm.response.json().extensions.code).to.eql('MenuItem.NotFound'); });"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/menu-items/00000000-0000-0000-0000-000000000099" }
+        },
+        {
+          "name": "List - active filter",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 200', function () { pm.response.to.have.status(200); });"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/menu-items?isActive=true" }
+        },
+        {
+          "name": "Update - happy path",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 200', function () { pm.response.to.have.status(200); });"] } }],
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Soup\",\"category\":\"Main\",\"price\":13,\"isActive\":true}" }, "url": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}" }
+        },
+        {
+          "name": "Delete - 404",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 404', function () { pm.response.to.have.status(404); });"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/v1/menu-items/00000000-0000-0000-0000-000000000099" }
+        }
+      ]
+    },
+    {
+      "name": "DailyMenus",
+      "item": [
+        {
+          "name": "Publish - happy path",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 201', function () { pm.response.to.have.status(201); });", "pm.environment.set('dailyMenuId', pm.response.json().id);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"date\":\"2026-10-22\",\"entries\":[{\"menuItemId\":\"{{menuItemId}}\",\"portionsTotal\":20}],\"slots\":[{\"start\":\"12:00:00\",\"end\":\"12:15:00\",\"capacity\":20}]}" }, "url": "{{baseUrl}}/api/v1/daily-menus" }
+        },
+        {
+          "name": "Get by id - 404",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 404', function () { pm.response.to.have.status(404); });", "pm.test('error code is present', function () { pm.expect(pm.response.json().extensions.code).to.eql('DailyMenu.NotFound'); });"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/daily-menus/00000000-0000-0000-0000-000000000099" }
+        },
+        {
+          "name": "List - date range",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 200', function () { pm.response.to.have.status(200); });"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/daily-menus?from=2026-10-22&to=2026-10-31" }
+        },
+        {
+          "name": "Get by date - 404",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 404', function () { pm.response.to.have.status(404); });"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/daily-menus/by-date/2026-10-31" }
+        },
+        {
+          "name": "Update - invalid empty menu",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 400', function () { pm.response.to.have.status(400); });"] } }],
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"entries\":[],\"slots\":[]}" }, "url": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}" }
+        },
+        {
+          "name": "Delete - 404",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status is 404', function () { pm.response.to.have.status(404); });"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/v1/daily-menus/00000000-0000-0000-0000-000000000099" }
+        }
+      ]
+    }
+  ]
+}
