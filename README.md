@@ -422,7 +422,7 @@ campus-canteen/
 │   │   └── Features/                   # one folder per vertical slice
 │   │       ├── MenuItems/
 │   │       │   ├── MenuItemsEndpoints.cs      # MapGroup("/api/menu-items"), calls each slice's Map
-│   │       │   ├── CreateMenuItem/            # Endpoint.cs, Command.cs, Handler.cs, Validator.cs, Response.cs
+│   │       │   ├── CreateMenuItem/            # CreateMenuItemEndpoint.cs, …Request.cs, …Response.cs (+ …Command.cs, …Handler.cs from Sprint 2)
 │   │       │   ├── GetMenuItemById/
 │   │       │   ├── GetMenuItems/
 │   │       │   ├── UpdateMenuItem/
@@ -466,6 +466,10 @@ campus-canteen/
 ├── REVIEW.md                           # output of the code-review skill (Sprint 2)
 └── .github/workflows/ci.yml
 ```
+
+**File naming:** every file in a slice folder starts with the slice name (`CreateMenuItemEndpoint.cs`, `CreateMenuItemRequest.cs`, …), so class names are unique across the solution and tests can mirror them (`CreateMenuItemHandlerTests`). Each slice exposes `public static void Map(RouteGroupBuilder group)`; `<Resource>Endpoints.cs` already calls every slice, so a slice owner only edits their own folder.
+
+**Status:** the `src/` projects, `Result`/`Error`, the error mapping and one endpoint stub per CRUD slice exist (issue #1). `CampusCanteen.Forecasting`, `tools/` and `tests/` are created in the sprint that needs them.
 
 The domain lives in its own **project** (`CampusCanteen.Domain`, one folder per aggregate), so the compiler enforces "the domain does not depend on ASP.NET" (Sprint 1). Each repository interface sits next to its aggregate, for example `src/CampusCanteen.Domain/MenuItems/IMenuItemRepository.cs`.
 
@@ -1005,9 +1009,9 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 
 ### Run the API and import the Postman collection
 
-1. Run the API: `dotnet run --project src/CampusCanteen.Api` and note the URL it prints.
+1. Run the API: `dotnet run --project src/CampusCanteen.Api` (it listens on `http://localhost:5080`).
 2. In Postman, **Import** `postman/CampusCanteen.postman_collection.json` and `postman/local.postman_environment.json`.
-3. Select the `local` environment, set `baseUrl` to the printed URL if it differs, and run the collection in order (it creates its own menu items).
+3. Select the `local` environment (`baseUrl` = `http://localhost:5080`) and run the collection in order (it creates its own menu items).
 
 ### Run the tests and get the coverage report
 

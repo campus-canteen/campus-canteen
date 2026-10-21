@@ -10,6 +10,9 @@
     <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
   </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Sprint 2: FluentAssertions must stay on 7.x (Apache 2.0). Never upgrade to 8. -->
     <PackageVersion Include="FluentAssertions" Version="7.*" />
   </ItemGroup>

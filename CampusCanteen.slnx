@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CampusCanteen.Api/CampusCanteen.Api.csproj" />
+    <Project Path="src/CampusCanteen.Domain/CampusCanteen.Domain.csproj" />
+    <Project Path="src/CampusCanteen.Infrastructure/CampusCanteen.Infrastructure.csproj" />
+  </Folder>
+</Solution>
