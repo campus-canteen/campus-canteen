@@ -1,7 +1,8 @@
-using CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
+using CampusCanteen.Api.Features.DailyMenus.Shared;
 
 namespace CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu;
 
+/// <summary>The full new list of dishes and slots. Dishes and slots already on the menu keep their id and reservations.</summary>
 public sealed record UpdateDailyMenuRequest(
-    IReadOnlyList<DailyMenuEntryRequest>? Entries,
+    IReadOnlyList<MenuEntryRequest>? Entries,
     IReadOnlyList<PickupSlotRequest>? Slots);

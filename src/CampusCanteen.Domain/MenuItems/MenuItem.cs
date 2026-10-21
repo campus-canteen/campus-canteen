@@ -1,5 +1,6 @@
 namespace CampusCanteen.Domain.MenuItems;
 
+/// <summary>A dish the canteen can put on a daily menu (aggregate root).</summary>
 public sealed class MenuItem
 {
     private MenuItem(Guid id, string name, string category, Price price, bool isActive)
@@ -12,21 +13,22 @@ public sealed class MenuItem
     }
 
     public Guid Id { get; }
+
     public string Name { get; private set; }
+
     public string Category { get; private set; }
+
     public Price Price { get; private set; }
+
     public bool IsActive { get; private set; }
 
-    public static Result<MenuItem> Create(
-        Guid id,
-        string name,
-        string category,
-        Price price,
-        bool isActive = true)
+    public static Result<MenuItem> Create(Guid id, string name, string category, Price price, bool isActive = true)
     {
+        ArgumentNullException.ThrowIfNull(price);
+
         if (id == Guid.Empty)
         {
-            return Error.Validation("MenuItem.InvalidId", "Menu item Id is required.");
+            return MenuItemErrors.IdRequired;
         }
 
         if (string.IsNullOrWhiteSpace(name))
@@ -34,33 +36,25 @@ public sealed class MenuItem
             return MenuItemErrors.NameRequired;
         }
 
-        ArgumentNullException.ThrowIfNull(price);
         return new MenuItem(id, name.Trim(), category?.Trim() ?? string.Empty, price, isActive);
     }
 
     public Result Update(string name, string category, Price price)
     {
+        ArgumentNullException.ThrowIfNull(price);
+
         if (string.IsNullOrWhiteSpace(name))
         {
             return MenuItemErrors.NameRequired;
         }
 
-        ArgumentNullException.ThrowIfNull(price);
         Name = name.Trim();
         Category = category?.Trim() ?? string.Empty;
         Price = price;
         return Result.Success();
     }
 
-    public Result Deactivate()
-    {
-        IsActive = false;
-        return Result.Success();
-    }
+    public void Activate() => IsActive = true;
 
-    public Result Activate()
-    {
-        IsActive = true;
-        return Result.Success();
-    }
+    public void Deactivate() => IsActive = false;
 }

@@ -1,18 +1,27 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Domain.MenuItems;
 
+using Microsoft.AspNetCore.Http.HttpResults;
+
 namespace CampusCanteen.Api.Features.MenuItems.GetMenuItemById;
 
+/// <summary><c>GET /api/v1/menu-items/{id}</c>: issue #8 (README §7).</summary>
 public static class GetMenuItemByIdEndpoint
 {
-    public static void Map(RouteGroupBuilder group)
-    {
-        group.MapGet("/{id:guid}", HandleAsync).WithName("GetMenuItemById");
-    }
+    public const string Name = "GetMenuItemById";
 
-    private static async Task<IResult> HandleAsync(Guid id, IMenuItemRepository repository, CancellationToken cancellationToken)
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapGet("/{id:guid}", HandleAsync).WithName(Name);
+
+    private static async Task<Results<Ok<GetMenuItemByIdResponse>, ProblemHttpResult>> HandleAsync(
+        [AsParameters] GetMenuItemByIdRequest request,
+        IMenuItemRepository repository,
+        CancellationToken cancellationToken)
     {
-        var result = await repository.GetByIdAsync(id, cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(GetMenuItemByIdResponse.From(result.Value)) : result.Error.ToProblem();
+        var item = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+        return item.IsSuccess
+            ? TypedResults.Ok(GetMenuItemByIdResponse.From(item.Value))
+            : item.Error.ToProblem();
     }
 }

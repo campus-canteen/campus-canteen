@@ -1,50 +1,45 @@
 using CampusCanteen.Api.Common;
-using CampusCanteen.Domain.Common;
+using CampusCanteen.Api.Features.DailyMenus.GetDailyMenuById;
 using CampusCanteen.Domain.DailyMenus;
+
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
 
+/// <summary><c>POST /api/v1/daily-menus</c>: issue #12, rule R9 (README §7).</summary>
 public static class PublishDailyMenuEndpoint
 {
-    public static void Map(RouteGroupBuilder group)
-    {
-        group.MapPost("/", HandleAsync).WithName("PublishDailyMenu");
-    }
+    public const string Name = "PublishDailyMenu";
 
-    private static async Task<IResult> HandleAsync(
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapPost("/", HandleAsync).WithName(Name);
+
+    private static async Task<Results<CreatedAtRoute<PublishDailyMenuResponse>, ProblemHttpResult>> HandleAsync(
         PublishDailyMenuRequest request,
         IDailyMenuRepository repository,
-        TimeProvider timeProvider,
+        CanteenClock clock,
         CancellationToken cancellationToken)
     {
-        if (request.Entries is null || request.Slots is null || request.Entries.Count == 0 || request.Slots.Count == 0)
-        {
-            return TypedResults.Problem(detail: "A daily menu requires entries and slots.", statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        var entries = request.Entries.Select(item => new DailyMenuEntry(Guid.NewGuid(), item.MenuItemId, item.PortionsTotal)).ToArray();
-        var slots = request.Slots.Select(slot =>
-        {
-            var window = PickupWindow.Create(slot.Start, slot.End);
-            return (window, slot);
-        }).ToArray();
-        if (slots.Any(item => item.window.IsFailure))
-        {
-            return slots.First(item => item.window.IsFailure).window.Error.ToProblem();
-        }
-
-        var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
-        var menu = DailyMenu.Create(
-            Guid.NewGuid(),
+        var menu = DailyMenu.Publish(
             request.Date,
-            entries,
-            slots.Select(item => new PickupSlot(Guid.NewGuid(), item.window.Value, item.slot.Capacity)),
-            today);
-        if (menu.IsFailure) return menu.Error.ToProblem();
-        var existing = await repository.GetByDateAsync(request.Date, cancellationToken);
-        if (existing.IsSuccess) return Error.Conflict("DailyMenu.AlreadyPublished", "A daily menu already exists for this date.").ToProblem();
-        var result = await repository.AddAsync(menu.Value, cancellationToken);
-        if (result.IsFailure) return result.Error.ToProblem();
-        return TypedResults.Created($"/api/v1/daily-menus/{result.Value.Id}", PublishDailyMenuResponse.From(result.Value));
+            (request.Entries ?? []).Select(entry => entry.ToDomain()),
+            (request.Slots ?? []).Select(slot => slot.ToDomain()),
+            clock.Today);
+        if (menu.IsFailure)
+        {
+            return menu.Error.ToProblem();
+        }
+
+        // The repository refuses a second menu for the same date (DailyMenu.AlreadyPublished).
+        var added = await repository.AddAsync(menu.Value, cancellationToken);
+        if (added.IsFailure)
+        {
+            return added.Error.ToProblem();
+        }
+
+        return TypedResults.CreatedAtRoute(
+            PublishDailyMenuResponse.From(added.Value),
+            GetDailyMenuByIdEndpoint.Name,
+            new { id = added.Value.Id });
     }
 }

@@ -1,10 +1,9 @@
-using CampusCanteen.Api.Common;
 using CampusCanteen.Domain.DailyMenus;
 
 namespace CampusCanteen.Api.Features.DailyMenus.GetDailyMenus;
 
-public static class GetDailyMenusResponse
+public sealed record GetDailyMenusResponse(IReadOnlyList<GetDailyMenusResponseItem> Items)
 {
-    public static IReadOnlyList<DailyMenuResponse> From(IEnumerable<DailyMenu> menus) =>
-        menus.Select(DailyMenuResponse.From).ToArray();
+    public static GetDailyMenusResponse From(IEnumerable<DailyMenu> menus) =>
+        new(menus.Select(GetDailyMenusResponseItem.From).ToArray());
 }

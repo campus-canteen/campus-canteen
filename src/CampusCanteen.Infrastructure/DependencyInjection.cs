@@ -1,7 +1,8 @@
-using Microsoft.Extensions.DependencyInjection;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Infrastructure.InMemory;
+
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CampusCanteen.Infrastructure;
 
@@ -13,6 +14,7 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
+        // Sprint 1: in-memory stores live as long as the app, so they are Singletons.
         services.AddSingleton<IMenuItemRepository, InMemoryMenuItemRepository>();
         services.AddSingleton<IDailyMenuRepository, InMemoryDailyMenuRepository>();
 

@@ -1,9 +1,12 @@
-using CampusCanteen.Api.Common;
 using CampusCanteen.Domain.MenuItems;
 
 namespace CampusCanteen.Api.Features.MenuItems.UpdateMenuItem;
 
-public static class UpdateMenuItemResponse
+public sealed record UpdateMenuItemResponse(Guid Id, string Name, string Category, decimal Price, bool IsActive)
 {
-    public static MenuItemResponse From(MenuItem item) => MenuItemResponse.From(item);
+    public static UpdateMenuItemResponse From(MenuItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return new(item.Id, item.Name, item.Category, item.Price.Amount, item.IsActive);
+    }
 }

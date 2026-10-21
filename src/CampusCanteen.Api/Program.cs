@@ -1,3 +1,4 @@
+using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Features.DailyMenus;
 using CampusCanteen.Api.Features.MenuItems;
 using CampusCanteen.Infrastructure;
@@ -9,15 +10,29 @@ builder.Services.AddProblemDetails();
 
 // Every clock-dependent rule reads the time from here, never from DateTime (README §5).
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<CanteenOptions>()
+    .BindConfiguration(CanteenOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddSingleton<CanteenClock>();
 
 builder.Services.AddInfrastructure();
 
 var app = builder.Build();
 
-app.UseExceptionHandler();
+// A request that cannot be bound (malformed JSON, "2026-13-45" as a date) is the client's fault: keep its 400
+// instead of turning it into a 500.
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = exception => exception is BadHttpRequestException badRequest
+        ? badRequest.StatusCode
+        : StatusCodes.Status500InternalServerError,
+});
 app.UseStatusCodePages();
 
-app.MapMenuItemsEndpoints();
-app.MapDailyMenusEndpoints();
+// Every route is versioned (README §7, D17). A breaking change gets a new group, e.g. "/api/v2".
+var v1 = app.MapGroup("/api/v1");
+v1.MapMenuItemsEndpoints();
+v1.MapDailyMenusEndpoints();
 
 app.Run();

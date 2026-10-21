@@ -1,34 +1,45 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Domain.DailyMenus;
 
+using Microsoft.AspNetCore.Http.HttpResults;
+
 namespace CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu;
 
+/// <summary>
+/// <c>PUT /api/v1/daily-menus/{id}</c>: issue #15 (README §7). The cutoff lock of R14 arrives with Sprint 2 handlers;
+/// "not below what is already ordered" is already enforced by the aggregate.
+/// </summary>
 public static class UpdateDailyMenuEndpoint
 {
-    public static void Map(RouteGroupBuilder group)
-    {
-        group.MapPut("/{id:guid}", HandleAsync).WithName("UpdateDailyMenu");
-    }
+    public const string Name = "UpdateDailyMenu";
 
-    private static async Task<IResult> HandleAsync(Guid id, UpdateDailyMenuRequest request, IDailyMenuRepository repository, CancellationToken cancellationToken)
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapPut("/{id:guid}", HandleAsync).WithName(Name);
+
+    private static async Task<Results<Ok<UpdateDailyMenuResponse>, ProblemHttpResult>> HandleAsync(
+        Guid id,
+        UpdateDailyMenuRequest request,
+        IDailyMenuRepository repository,
+        CancellationToken cancellationToken)
     {
-        var existing = await repository.GetByIdAsync(id, cancellationToken);
-        if (existing.IsFailure) return existing.Error.ToProblem();
-        if (request.Entries is null || request.Slots is null || request.Entries.Count == 0 || request.Slots.Count == 0)
+        var menu = await repository.GetByIdAsync(id, cancellationToken);
+        if (menu.IsFailure)
         {
-            return TypedResults.Problem(detail: "A daily menu requires entries and slots.", statusCode: StatusCodes.Status400BadRequest);
+            return menu.Error.ToProblem();
         }
 
-        var entries = request.Entries.Select(item => new DailyMenuEntry(Guid.NewGuid(), item.MenuItemId, item.PortionsTotal)).ToArray();
-        var slotResults = request.Slots.Select(slot => (window: PickupWindow.Create(slot.Start, slot.End), slot)).ToArray();
-        if (slotResults.Any(item => item.window.IsFailure))
+        var updated = menu.Value.Update(
+            (request.Entries ?? []).Select(entry => entry.ToDomain()),
+            (request.Slots ?? []).Select(slot => slot.ToDomain()));
+        if (updated.IsFailure)
         {
-            return slotResults.First(item => item.window.IsFailure).window.Error.ToProblem();
+            return updated.Error.ToProblem();
         }
 
-        var update = existing.Value.Update(entries, slotResults.Select(item => new PickupSlot(Guid.NewGuid(), item.window.Value, item.slot.Capacity)));
-        if (update.IsFailure) return update.Error.ToProblem();
-        var result = await repository.UpdateAsync(existing.Value, cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(UpdateDailyMenuResponse.From(result.Value)) : result.Error.ToProblem();
+        var saved = await repository.UpdateAsync(menu.Value, cancellationToken);
+
+        return saved.IsSuccess
+            ? TypedResults.Ok(UpdateDailyMenuResponse.From(saved.Value))
+            : saved.Error.ToProblem();
     }
 }

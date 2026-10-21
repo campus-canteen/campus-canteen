@@ -94,6 +94,7 @@ classDiagram
         +string Category
         +Price Price
         +bool IsActive
+        +Create(id, name, category, price)$ Result~MenuItem~
         +Update(name, category, price) Result
         +Deactivate()
         +Activate()
@@ -145,6 +146,7 @@ classDiagram
         +OrderStatus Status
         +DateTime PlacedAtUtc
         +IReadOnlyList~OrderLine~ Lines
+        +Place(studentId, menuDate, pickup, placedAtUtc, lines)$ Result~Order~
         +Cancel(nowUtc, cutoffUtc) Result
         +MarkPickedUp(todayLocal) Result
         +MarkNoShow(nowUtc, pickupEndUtc) Result
@@ -184,7 +186,9 @@ classDiagram
 | **Many-to-many through a join entity** | `DailyMenu` ↔ `MenuItem` through **`DailyMenuEntry`** (a menu has many dishes, a dish is on many menus; the join entity carries the portion stock). `Order` ↔ `MenuItem` through `OrderLine` works the same way. |
 | **Value objects** (immutable `record`) | `Price` (amount > 0), `PickupWindow` (start < end) |
 
-Modelling rules, from Sprint 1: every entity has a `Guid Id`; value objects are `record`s; state is validated inside constructors and methods; setters are `private set`; collections are exposed only as `IReadOnlyList<T>`; the domain does not reference ASP.NET or EF Core.
+Modelling rules, from Sprint 1: every entity has a `Guid Id`; value objects are `record`s; state is validated inside factory methods and methods, which return a `Result` instead of throwing; setters are `private set`; collections are exposed only as `IReadOnlyList<T>`; the domain does not reference ASP.NET or EF Core.
+
+Child entities (`DailyMenuEntry`, `PickupSlot`, `OrderLine`) have no public constructor: the root creates them from plain input records (`NewMenuEntry`, `NewPickupSlot`, `NewOrderLine`), so an invalid child can never exist. `DailyMenu.Update` is all-or-nothing and keeps the id and reservations of every dish and slot that stays on the menu.
 
 Domain methods never read configuration or the clock. The handler builds the instants it needs (`cutoffUtc`, `pickupEndUtc`, `todayLocal`) from `appsettings.json` and `TimeProvider` and passes them in. The concurrency token (`Version`) is **not part of the domain** at all; EF Core manages it (see [§9.2](#92-design-notes-for-sqlite)).
 
@@ -233,7 +237,7 @@ Every rule has an ID. Issues and PRs refer to these IDs, and tests carry them as
 | **R6** | An order not collected is marked `NoShow`, and only **after its pickup window has ended**. | `Order.MarkNoShow` | `Order.TooEarlyForNoShow` → 422 |
 | **R7** | `MarkPickedUp` is allowed only on the menu date and only for `Placed` orders. | `Order.MarkPickedUp` | `Order.InvalidTransition` → 409 |
 | **R8** | Cancelling returns portions and the slot place; `NoShow` does **not** return portions (the food was cooked). | `CancelOrder` handler | – |
-| **R9** | A menu can be published once per date, only for today or a future date, with stock > 0 for each dish and only active menu items. | `DailyMenu.Publish` + `PublishDailyMenu` handler | `DailyMenu.AlreadyPublished` → 409, `MenuItem.Inactive` → 422, validation → 400 |
+| **R9** | A menu can be published once per date, only for today or a future date, with stock > 0 for each dish and only active menu items. | `DailyMenu.Publish`; one menu per date: the repository (unique date, like a unique index) | `DailyMenu.AlreadyPublished` → 409, `MenuItem.Inactive` → 422, validation → 400 |
 | **R10** | The forecast is a **suggestion**: it never changes stock or menus. | `GetDemandForecast` is a query | – |
 | **R11** | A student has at most **one active** (not `Cancelled`) order per menu date (D4, config flag). | `PlaceOrder` handler + unique partial index `(StudentId, MenuDate) WHERE Status <> 'Cancelled'` | `Order.AlreadyExists` → 409 |
 | **R12** | A menu item has a non-empty name, unique (case-insensitive), and a price > 0. | `MenuItem` / `Price` + `CreateMenuItem`, `UpdateMenuItem` handlers | `MenuItem.DuplicateName` → 409, validation → 400 |
@@ -372,13 +376,13 @@ Proposed routes. The forecast route is the one from the brief. Each resource has
 | 18 | GetDemandForecast | `GET /api/v1/menu/forecast?days=5` | Query (AI) | 200 | brief | M5 |
 
 Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 422).
-The public API is versioned under `/api/v1`; future breaking route or contract changes must use a new version prefix.
+**Versioning (D17):** every route lives under `/api/v1`, mapped once in `Program.cs` as a route group. A breaking change to a route or a contract gets a new group (`/api/v2`) while `/api/v1` keeps working. One exception keeps the brief literally satisfied: when `GetDemandForecast` is built, it also answers on the brief's own route `GET /api/menu/forecast?days=5`, with the same handler as `/api/v1/menu/forecast`.
 
 ### Error → HTTP mapping (one place, in the API layer)
 
 | `ErrorType` | HTTP | Examples |
 | --- | --- | --- |
-| `Validation` | 400 | empty lines, quantity ≤ 0, empty name, price ≤ 0, `days` outside 1..10 |
+| `Validation` | 400 | empty lines, quantity ≤ 0, empty name, price ≤ 0, portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `days` outside 1..10; also any request that cannot be bound (malformed JSON, invalid date) |
 | `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` |
 | `Conflict` | 409 | `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse` |
 | `BusinessRule` | 422 | `Order.OrdersClosed`, `Order.CancelWindowClosed`, `Order.TooEarlyForNoShow`, `DailyMenu.ItemNotOnMenu`, `PickupSlot.NotFound`, `MenuItem.Inactive`, `DailyMenu.Locked`, `DailyMenu.BelowReserved` |
@@ -422,7 +426,7 @@ campus-canteen/
 │   ├── CampusCanteen.Api/              # minimal API host, DI, appsettings, error mapping
 │   │   └── Features/                   # one folder per vertical slice
 │   │       ├── MenuItems/
-│   │       │   ├── MenuItemsEndpoints.cs      # MapGroup("/api/v1/menu-items"), calls each slice's Map
+│   │       │   ├── MenuItemsEndpoints.cs      # MapGroup("/menu-items") inside the /api/v1 group, calls each slice's Map
 │   │       │   ├── CreateMenuItem/            # CreateMenuItemEndpoint.cs, …Request.cs, …Response.cs (+ …Command.cs, …Handler.cs from Sprint 2)
 │   │       │   ├── GetMenuItemById/
 │   │       │   ├── GetMenuItems/
@@ -470,7 +474,7 @@ campus-canteen/
 
 **File naming:** every file in a slice folder starts with the slice name (`CreateMenuItemEndpoint.cs`, `CreateMenuItemRequest.cs`, …), so class names are unique across the solution and tests can mirror them (`CreateMenuItemHandlerTests`). Each slice exposes `public static void Map(RouteGroupBuilder group)`; `<Resource>Endpoints.cs` already calls every slice, so a slice owner only edits their own folder.
 
-**Status:** the Sprint 1 domain, in-memory repositories, CRUD slices, by-date menu query, and Postman collection are implemented. `CampusCanteen.Forecasting`, `tools/` and `tests/` are created in the sprint that needs them.
+**Status:** Sprint 1 is implemented: the domain of all three aggregates, the in-memory repositories, the 10 CRUD slices plus `GetDailyMenu` (by date), and the Postman collection. The nested entry/slot DTOs shared by the DailyMenus slices live in `Features/DailyMenus/Shared/`; `Api/Common/` holds the error mapping, `CanteenOptions` and `CanteenClock` (the canteen's "today" in `Canteen:TimeZone`, from `TimeProvider`). `CampusCanteen.Forecasting`, `tools/` and `tests/` are created in the sprint that needs them.
 
 The domain lives in its own **project** (`CampusCanteen.Domain`, one folder per aggregate), so the compiler enforces "the domain does not depend on ASP.NET" (Sprint 1). Each repository interface sits next to its aggregate, for example `src/CampusCanteen.Domain/MenuItems/IMenuItemRepository.cs`.
 
@@ -779,14 +783,15 @@ Sprints are **one week** long, run back to back from **Thursday to Thursday**, a
 2. **Repositories** for two resources. One interface per resource, next to its domain class, with `Add`, `GetById`, `GetAll`, `Update`, `Delete`. Implemented in `Infrastructure/` with an in-memory `ConcurrentDictionary<Guid, T>` (no EF Core, no files) and registered as **Singleton**. A missing item must not crash the app (null or a result type, used consistently); a duplicate `Id` is rejected; `GetAll` returns a snapshot.
 3. **Vertical slices** for the CRUD operations, one folder per use case with its own request, response and route; a `<Resource>Endpoints.cs` with `MapGroup` calls each slice's `Map`. Endpoints depend on the repository interface, never on the in-memory class. No business rules in endpoints. `TypedResults` with 201 + `Location`, 200, 204, 400, 404.
 4. **Deliver:** the Git repository link; a Postman collection with **at least 3 requests per slice** (happy path, 404 or 400, one more edge case); 3 lines in the README on how to run the API and import the collection ([§17](#17-getting-started)).
-5. **Grading:** domain invariants and relationships, slice structure, repositories behind interfaces, correct status codes, the Postman collection.
 
 **How it maps to our plan**
 
 - The two resources are **MenuItems** and **DailyMenus**. `CreateMenuItem` and `PublishDailyMenu` are the *Create* slices; the other 8 CRUD slices are new.
 - Relationships: see [§4](#relationships-sprint-1-requirement). All three aggregates are modelled this sprint, including `Order`, even though it has no repository yet.
 - A missing item is `Result<T>` with `NotFound` everywhere; repository interfaces are `async` already (see §8.1), so Sprint 2 changes no slice.
-- Rules that fit inside one aggregate (R9 shape and stock, R12 name and price, `PickupWindow`/`Price` validation) go into the domain now. Cross-aggregate rules (R12 unique name, R13, R14) need handlers and arrive in Sprint 2.
+- Rules that fit inside one aggregate (R9 shape and stock, R12 name and price, `PickupWindow`/`Price` validation, R14 "not below what is ordered") go into the domain now; "one menu per date" is enforced by the repository. Rules that need other aggregates or the clock policy (R9 inactive items, R12 unique name, R13, R14 cutoff lock and "menu has orders") need handlers and arrive in Sprint 2.
+- Every route is versioned under `/api/v1` (D17).
+- `GetDailyMenu` (by date, a brief slice) was built in this sprint too, since it shares everything with the CRUD slices.
 
 **Who does what (proposal)**
 
@@ -854,7 +859,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 ### Brief backlog not yet assigned to a sprint
 
-`GetDailyMenu` (by date), `PlaceOrder`, `CancelOrder`, `MarkPickedUp`, `MarkNoShow`, `GetMyOrders`, `GetDailyReport`, `GetDemandForecast`; the hard-rule proofs (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. They are scheduled as the teacher's sprints make room for them.
+`PlaceOrder`, `CancelOrder`, `MarkPickedUp`, `MarkNoShow`, `GetMyOrders`, `GetDailyReport`, `GetDemandForecast`; the hard-rule proofs (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. They are scheduled as the teacher's sprints make room for them.
 
 ---
 
@@ -974,6 +979,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D14 | Who maintains the `Version` concurrency token? | **Decided:** EF Core, as a `Guid` shadow property renewed in `SaveChangesAsync`; not part of the domain |
 | D15 | Deleting a menu item that is on a menu | **Decided:** 409 `MenuItem.InUse` (R13); deactivate through `UpdateMenuItem` instead |
 | D16 | One web project with folders, or separate projects? | **Decided:** separate `Api` / `Domain` / `Infrastructure` / `Forecasting` projects; the domain has one folder per aggregate |
+| D17 | Is the API versioned? | **Decided:** yes, URL-segment versioning: every route under `/api/v1`, a breaking change gets `/api/v2`. The brief's forecast route `GET /api/menu/forecast` is also kept as an alias of `/api/v1/menu/forecast` |
 
 ---
 
@@ -1012,7 +1018,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 
 1. Run the API: `dotnet run --project src/CampusCanteen.Api` (it listens on `http://localhost:5080`).
 2. In Postman, **Import** `postman/CampusCanteen.postman_collection.json` and `postman/local.postman_environment.json`.
-3. Select the `local` environment (`baseUrl` = `http://localhost:5080`) and run the collection in order (it creates its own menu items).
+3. Select the `CampusCanteen local` environment (`baseUrl` = `http://localhost:5080`) and run the whole collection in order: it creates its own data and picks fresh dates, so it can be re-run against the same API.
 
 ### Run the tests and get the coverage report
 
