@@ -13,8 +13,10 @@ public sealed class CanteenClock
 
     public CanteenClock(TimeProvider timeProvider, IOptions<CanteenOptions> options)
     {
+        ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(options);
 
+        // The id is validated at startup (Program.cs, ValidateOnStart), so this lookup cannot fail on a live request.
         _timeProvider = timeProvider;
         _timeZone = TimeZoneInfo.FindSystemTimeZoneById(options.Value.TimeZone);
     }

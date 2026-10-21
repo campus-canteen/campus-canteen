@@ -55,6 +55,13 @@ public sealed class Order
             return OrderErrors.MenuDateRequired;
         }
 
+        if (placedAtUtc == default)
+        {
+            return OrderErrors.PlacedAtRequired;
+        }
+
+        EnsureUtc(placedAtUtc, nameof(placedAtUtc));
+
         var lineInputs = lines.ToList();
         if (lineInputs.Count == 0)
         {
@@ -84,6 +91,9 @@ public sealed class Order
     /// <summary>R2: only a <c>Placed</c> order, and only before the order cutoff of its menu date.</summary>
     public Result Cancel(DateTime nowUtc, DateTime cutoffUtc)
     {
+        EnsureUtc(nowUtc, nameof(nowUtc));
+        EnsureUtc(cutoffUtc, nameof(cutoffUtc));
+
         if (Status != OrderStatus.Placed)
         {
             return OrderErrors.InvalidTransition(Status, OrderStatus.Cancelled);
@@ -118,6 +128,9 @@ public sealed class Order
     /// <summary>R6: only a <c>Placed</c> order, and only once its pickup window has ended.</summary>
     public Result MarkNoShow(DateTime nowUtc, DateTime pickupEndUtc)
     {
+        EnsureUtc(nowUtc, nameof(nowUtc));
+        EnsureUtc(pickupEndUtc, nameof(pickupEndUtc));
+
         if (Status != OrderStatus.Placed)
         {
             return OrderErrors.InvalidTransition(Status, OrderStatus.NoShow);
@@ -130,5 +143,17 @@ public sealed class Order
 
         Status = OrderStatus.NoShow;
         return Result.Success();
+    }
+
+    /// <summary>
+    /// <see cref="DateTime"/> comparisons ignore <see cref="DateTime.Kind"/>, so a local instant would be silently compared
+    /// with UTC ticks. Passing one is a bug in the caller, not an expected failure, hence an exception and not a Result.
+    /// </summary>
+    private static void EnsureUtc(DateTime value, string paramName)
+    {
+        if (value.Kind != DateTimeKind.Utc)
+        {
+            throw new ArgumentException($"Must be a UTC instant (Kind is {value.Kind}).", paramName);
+        }
     }
 }

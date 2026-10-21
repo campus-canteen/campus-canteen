@@ -18,7 +18,8 @@ public sealed class DailyMenuEntry
 
     public Guid MenuItemId { get; }
 
-    public int PortionsTotal { get; private set; }
+    /// <summary>Fixed for the life of this instance: a new total yields a new instance (<see cref="WithTotal"/>).</summary>
+    public int PortionsTotal { get; }
 
     /// <summary>Always in <c>[0, PortionsTotal]</c> (R4).</summary>
     public int PortionsLeft { get; private set; }

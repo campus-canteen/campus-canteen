@@ -31,7 +31,7 @@ public static class UpdateMenuItemEndpoint
             return price.Error.ToProblem();
         }
 
-        var updated = item.Value.Update(request.Name ?? string.Empty, request.Category ?? string.Empty, price.Value);
+        var updated = item.Value.Update(request.Name ?? string.Empty, request.Category, price.Value);
         if (updated.IsFailure)
         {
             return updated.Error.ToProblem();

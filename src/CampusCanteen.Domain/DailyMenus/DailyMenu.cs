@@ -6,8 +6,10 @@ namespace CampusCanteen.Domain.DailyMenus;
 /// </summary>
 public sealed class DailyMenu
 {
-    private readonly List<DailyMenuEntry> _entries;
-    private readonly List<PickupSlot> _slots;
+    // Not readonly: Update swaps in new lists instead of clearing the current ones, so a reader that is enumerating
+    // Entries or Slots at the same moment keeps a consistent view (D19).
+    private List<DailyMenuEntry> _entries;
+    private List<PickupSlot> _slots;
 
     private DailyMenu(Guid id, DateOnly date, List<DailyMenuEntry> entries, List<PickupSlot> slots)
     {
@@ -134,10 +136,8 @@ public sealed class DailyMenu
             newSlots.Add(slot.Value);
         }
 
-        _entries.Clear();
-        _entries.AddRange(newEntries);
-        _slots.Clear();
-        _slots.AddRange(newSlots);
+        _entries = newEntries;
+        _slots = newSlots;
         return Result.Success();
     }
 

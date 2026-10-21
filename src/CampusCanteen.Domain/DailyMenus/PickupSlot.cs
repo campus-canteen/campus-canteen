@@ -42,7 +42,7 @@ public sealed class PickupSlot
     {
         if (Booked == 0)
         {
-            return DailyMenuErrors.ReleaseExceedsReserved;
+            return DailyMenuErrors.SlotNotBooked;
         }
 
         Booked--;

@@ -6,13 +6,18 @@ using CampusCanteen.Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 
 // Unhandled exceptions and empty error responses (e.g. an unknown route) also come back as ProblemDetails.
-builder.Services.AddProblemDetails();
+// Errors the framework produces (binding failure, unknown route, crash) get a stable code too, so every error
+// response carries one (README §7).
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = RequestErrors.AddHttpLayerCode);
 
 // Every clock-dependent rule reads the time from here, never from DateTime (README §5).
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOptions<CanteenOptions>()
     .BindConfiguration(CanteenOptions.SectionName)
     .ValidateDataAnnotations()
+    .Validate(
+        options => TimeZoneInfo.TryFindSystemTimeZoneById(options.TimeZone, out _),
+        $"{CanteenOptions.SectionName}:{nameof(CanteenOptions.TimeZone)} must be a time-zone id known to this machine.")
     .ValidateOnStart();
 builder.Services.AddSingleton<CanteenClock>();
 

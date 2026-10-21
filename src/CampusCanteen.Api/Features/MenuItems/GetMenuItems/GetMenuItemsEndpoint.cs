@@ -19,8 +19,10 @@ public static class GetMenuItemsEndpoint
     {
         var items = await repository.GetAllAsync(cancellationToken);
 
+        // Categories are stored trimmed (MenuItem), so the filter is trimmed too; an empty "?category=" means no filter.
+        var category = request.Category?.Trim();
         var filtered = items.Where(item =>
-            (request.Category is null || string.Equals(item.Category, request.Category, StringComparison.OrdinalIgnoreCase))
+            (string.IsNullOrEmpty(category) || string.Equals(item.Category, category, StringComparison.OrdinalIgnoreCase))
             && (request.IsActive is null || item.IsActive == request.IsActive));
 
         return TypedResults.Ok(GetMenuItemsResponse.From(filtered));
