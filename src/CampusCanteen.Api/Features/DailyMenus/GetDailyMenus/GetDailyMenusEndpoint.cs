@@ -1,15 +1,30 @@
+using CampusCanteen.Api.Common;
+using CampusCanteen.Domain.DailyMenus;
+
+using Microsoft.AspNetCore.Http.HttpResults;
+
 namespace CampusCanteen.Api.Features.DailyMenus.GetDailyMenus;
 
-/// <summary>
-/// <c>GET /api/daily-menus?from=&to=</c>: issue #14, owner M3 (README §7).
-/// </summary>
-/// <remarks>
-/// Put this slice's request and response next to this file: <c>GetDailyMenusRequest.cs</c>, <c>GetDailyMenusResponse.cs</c>.
-/// </remarks>
+/// <summary><c>GET /api/v1/daily-menus?from=&amp;to=</c>: issue #14 (README §7).</summary>
 public static class GetDailyMenusEndpoint
 {
-    public static void Map(RouteGroupBuilder group)
+    public const string Name = "GetDailyMenus";
+
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapGet("/", HandleAsync).WithName(Name);
+
+    private static async Task<Results<Ok<GetDailyMenusResponse>, ProblemHttpResult>> HandleAsync(
+        [AsParameters] GetDailyMenusRequest request,
+        IDailyMenuRepository repository,
+        CancellationToken cancellationToken)
     {
-        // TODO #14: group.MapGet("/", HandleAsync).WithName("GetDailyMenus");
+        if (request.From > request.To)
+        {
+            return DailyMenuErrors.InvalidDateRange.ToProblem();
+        }
+
+        var menus = await repository.GetAllAsync(request.From, request.To, cancellationToken);
+
+        return TypedResults.Ok(GetDailyMenusResponse.From(menus));
     }
 }

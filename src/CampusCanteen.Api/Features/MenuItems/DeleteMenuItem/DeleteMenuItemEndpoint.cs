@@ -1,15 +1,27 @@
+using CampusCanteen.Api.Common;
+using CampusCanteen.Domain.MenuItems;
+
+using Microsoft.AspNetCore.Http.HttpResults;
+
 namespace CampusCanteen.Api.Features.MenuItems.DeleteMenuItem;
 
-/// <summary>
-/// <c>DELETE /api/menu-items/{id}</c>: issue #11, owner M1 (README §7).
-/// </summary>
-/// <remarks>
-/// Put this slice's request and response next to this file: <c>DeleteMenuItemRequest.cs</c>, <c>DeleteMenuItemResponse.cs</c>.
-/// </remarks>
+/// <summary><c>DELETE /api/v1/menu-items/{id}</c>: issue #11 (README §7). "Item in use" (R13) arrives with Sprint 2 handlers.</summary>
 public static class DeleteMenuItemEndpoint
 {
-    public static void Map(RouteGroupBuilder group)
+    public const string Name = "DeleteMenuItem";
+
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapDelete("/{id:guid}", HandleAsync).WithName(Name);
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
+        [AsParameters] DeleteMenuItemRequest request,
+        IMenuItemRepository repository,
+        CancellationToken cancellationToken)
     {
-        // TODO #11: group.MapDelete("/{id:guid}", HandleAsync).WithName("DeleteMenuItem");
+        var deleted = await repository.DeleteAsync(request.Id, cancellationToken);
+
+        return deleted.IsSuccess
+            ? TypedResults.NoContent()
+            : deleted.Error.ToProblem();
     }
 }

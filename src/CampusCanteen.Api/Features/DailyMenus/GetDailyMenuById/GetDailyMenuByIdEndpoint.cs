@@ -1,15 +1,27 @@
+using CampusCanteen.Api.Common;
+using CampusCanteen.Domain.DailyMenus;
+
+using Microsoft.AspNetCore.Http.HttpResults;
+
 namespace CampusCanteen.Api.Features.DailyMenus.GetDailyMenuById;
 
-/// <summary>
-/// <c>GET /api/daily-menus/{id}</c>: issue #13, owner M3 (README §7).
-/// </summary>
-/// <remarks>
-/// Put this slice's request and response next to this file: <c>GetDailyMenuByIdRequest.cs</c>, <c>GetDailyMenuByIdResponse.cs</c>.
-/// </remarks>
+/// <summary><c>GET /api/v1/daily-menus/{id}</c>: issue #13 (README §7).</summary>
 public static class GetDailyMenuByIdEndpoint
 {
-    public static void Map(RouteGroupBuilder group)
+    public const string Name = "GetDailyMenuById";
+
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapGet("/{id:guid}", HandleAsync).WithName(Name);
+
+    private static async Task<Results<Ok<GetDailyMenuByIdResponse>, ProblemHttpResult>> HandleAsync(
+        [AsParameters] GetDailyMenuByIdRequest request,
+        IDailyMenuRepository repository,
+        CancellationToken cancellationToken)
     {
-        // TODO #13: group.MapGet("/{id:guid}", HandleAsync).WithName("GetDailyMenuById");
+        var menu = await repository.GetByIdAsync(request.Id, cancellationToken);
+
+        return menu.IsSuccess
+            ? TypedResults.Ok(GetDailyMenuByIdResponse.From(menu.Value))
+            : menu.Error.ToProblem();
     }
 }

@@ -1,0 +1,134 @@
+using CampusCanteen.Domain.DailyMenus;
+
+namespace CampusCanteen.Domain.Orders;
+
+/// <summary>
+/// A student's lunch pre-order (aggregate root). Its status follows the state machine in README §4; every other
+/// transition returns <c>Order.InvalidTransition</c>. Clock-dependent rules receive their instants from the caller.
+/// </summary>
+public sealed class Order
+{
+    private readonly List<OrderLine> _lines;
+
+    private Order(Guid id, Guid studentId, DateOnly menuDate, PickupWindow pickup, DateTime placedAtUtc, List<OrderLine> lines)
+    {
+        Id = id;
+        StudentId = studentId;
+        MenuDate = menuDate;
+        Pickup = pickup;
+        PlacedAtUtc = placedAtUtc;
+        Status = OrderStatus.Placed;
+        _lines = lines;
+    }
+
+    public Guid Id { get; }
+
+    public Guid StudentId { get; }
+
+    public DateOnly MenuDate { get; }
+
+    public PickupWindow Pickup { get; }
+
+    public OrderStatus Status { get; private set; }
+
+    public DateTime PlacedAtUtc { get; }
+
+    public IReadOnlyList<OrderLine> Lines => _lines.AsReadOnly();
+
+    public static Result<Order> Place(
+        Guid studentId,
+        DateOnly menuDate,
+        PickupWindow pickup,
+        DateTime placedAtUtc,
+        IEnumerable<NewOrderLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(pickup);
+        ArgumentNullException.ThrowIfNull(lines);
+
+        if (studentId == Guid.Empty)
+        {
+            return OrderErrors.StudentRequired;
+        }
+
+        if (menuDate == default)
+        {
+            return OrderErrors.MenuDateRequired;
+        }
+
+        var lineInputs = lines.ToList();
+        if (lineInputs.Count == 0)
+        {
+            return OrderErrors.EmptyLines;
+        }
+
+        if (lineInputs.Select(l => l.MenuItemId).Distinct().Count() != lineInputs.Count)
+        {
+            return OrderErrors.DuplicateLine;
+        }
+
+        var newLines = new List<OrderLine>(lineInputs.Count);
+        foreach (var input in lineInputs)
+        {
+            var line = OrderLine.Create(input);
+            if (line.IsFailure)
+            {
+                return line.Error;
+            }
+
+            newLines.Add(line.Value);
+        }
+
+        return new Order(Guid.NewGuid(), studentId, menuDate, pickup, placedAtUtc, newLines);
+    }
+
+    /// <summary>R2: only a <c>Placed</c> order, and only before the order cutoff of its menu date.</summary>
+    public Result Cancel(DateTime nowUtc, DateTime cutoffUtc)
+    {
+        if (Status != OrderStatus.Placed)
+        {
+            return OrderErrors.InvalidTransition(Status, OrderStatus.Cancelled);
+        }
+
+        if (nowUtc >= cutoffUtc)
+        {
+            return OrderErrors.CancelWindowClosed;
+        }
+
+        Status = OrderStatus.Cancelled;
+        return Result.Success();
+    }
+
+    /// <summary>R7: only a <c>Placed</c> order, and only on its menu date.</summary>
+    public Result MarkPickedUp(DateOnly todayLocal)
+    {
+        if (Status != OrderStatus.Placed)
+        {
+            return OrderErrors.InvalidTransition(Status, OrderStatus.PickedUp);
+        }
+
+        if (todayLocal != MenuDate)
+        {
+            return OrderErrors.NotOnMenuDate;
+        }
+
+        Status = OrderStatus.PickedUp;
+        return Result.Success();
+    }
+
+    /// <summary>R6: only a <c>Placed</c> order, and only once its pickup window has ended.</summary>
+    public Result MarkNoShow(DateTime nowUtc, DateTime pickupEndUtc)
+    {
+        if (Status != OrderStatus.Placed)
+        {
+            return OrderErrors.InvalidTransition(Status, OrderStatus.NoShow);
+        }
+
+        if (nowUtc < pickupEndUtc)
+        {
+            return OrderErrors.TooEarlyForNoShow;
+        }
+
+        Status = OrderStatus.NoShow;
+        return Result.Success();
+    }
+}
