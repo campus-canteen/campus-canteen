@@ -5,15 +5,21 @@ namespace CampusCanteen.Domain.Common;
 /// conflicts, business rules) are returned as a failed result and never thrown (README §8.1, D13).
 /// </summary>
 /// <example>
+/// From <c>Order.Cancel</c>:
 /// <code>
-/// public Result Deactivate()
+/// public Result Cancel(DateTime nowUtc, DateTime cutoffUtc)
 /// {
-///     if (!IsActive)
+///     if (Status != OrderStatus.Placed)
 ///     {
-///         return MenuItemErrors.AlreadyInactive(Id);   // an Error converts to a failed Result
+///         return OrderErrors.InvalidTransition(Status, OrderStatus.Cancelled);   // an Error converts to a failed Result
 ///     }
 ///
-///     IsActive = false;
+///     if (nowUtc &gt;= cutoffUtc)
+///     {
+///         return OrderErrors.CancelWindowClosed;
+///     }
+///
+///     Status = OrderStatus.Cancelled;
 ///     return Result.Success();
 /// }
 /// </code>
@@ -50,15 +56,16 @@ public class Result
 /// Return the value or an <see cref="Common.Error"/> directly: both convert implicitly.
 /// </summary>
 /// <example>
+/// From <c>MenuItem.Create</c>:
 /// <code>
-/// public static Result&lt;MenuItem&gt; Create(string name, string category, Price price)
+/// public static Result&lt;MenuItem&gt; Create(Guid id, string name, string? category, Price price, bool isActive = true)
 /// {
 ///     if (string.IsNullOrWhiteSpace(name))
 ///     {
 ///         return MenuItemErrors.NameRequired;   // Error -> failed Result&lt;MenuItem&gt;
 ///     }
 ///
-///     return new MenuItem(Guid.NewGuid(), name.Trim(), category, price);   // value -> successful result
+///     return new MenuItem(id, name.Trim(), category?.Trim() ?? string.Empty, price, isActive);   // value -> successful result
 /// }
 /// </code>
 /// </example>
@@ -82,7 +89,16 @@ public sealed class Result<T> : Result
         ? _value!
         : throw new InvalidOperationException($"A failed result has no value (error '{Error.Code}').");
 
-    public static Result<T> Success(T value) => new(value);
+    /// <summary>A successful result. A <c>null</c> value is a programming error: report a missing item as a failure.</summary>
+    public static Result<T> Success(T value)
+    {
+        if (value is null)
+        {
+            throw new ArgumentNullException(nameof(value), "A successful result needs a value; return an Error instead.");
+        }
+
+        return new Result<T>(value);
+    }
 
     public static new Result<T> Failure(Error error)
     {

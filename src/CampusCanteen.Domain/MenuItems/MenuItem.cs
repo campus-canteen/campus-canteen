@@ -22,7 +22,8 @@ public sealed class MenuItem
 
     public bool IsActive { get; private set; }
 
-    public static Result<MenuItem> Create(Guid id, string name, string category, Price price, bool isActive = true)
+    /// <param name="category">Optional; <c>null</c> or blank is stored as an empty category.</param>
+    public static Result<MenuItem> Create(Guid id, string name, string? category, Price price, bool isActive = true)
     {
         ArgumentNullException.ThrowIfNull(price);
 
@@ -39,7 +40,8 @@ public sealed class MenuItem
         return new MenuItem(id, name.Trim(), category?.Trim() ?? string.Empty, price, isActive);
     }
 
-    public Result Update(string name, string category, Price price)
+    /// <param name="category">Optional; <c>null</c> or blank is stored as an empty category.</param>
+    public Result Update(string name, string? category, Price price)
     {
         ArgumentNullException.ThrowIfNull(price);
 

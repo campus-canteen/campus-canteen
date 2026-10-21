@@ -6,6 +6,8 @@ public static class OrderErrors
 
     public static Error MenuDateRequired => Error.Validation("Order.MenuDateRequired", "A menu date is required.");
 
+    public static Error PlacedAtRequired => Error.Validation("Order.PlacedAtRequired", "The time the order was placed is required.");
+
     public static Error EmptyLines => Error.Validation("Order.EmptyLines", "An order needs at least one line.");
 
     public static Error MenuItemRequired => Error.Validation("Order.MenuItemRequired", "Every order line needs a menu item id.");
@@ -17,7 +19,7 @@ public static class OrderErrors
     public static Error InvalidTransition(OrderStatus from, OrderStatus to) =>
         Error.Conflict("Order.InvalidTransition", $"An order cannot go from {from} to {to}.");
 
-    public static Error NotOnMenuDate => Error.Conflict("Order.InvalidTransition", "An order can only be picked up on its menu date.");
+    public static Error NotOnMenuDate => Error.BusinessRule("Order.NotOnMenuDate", "An order can only be picked up on its menu date.");
 
     public static Error CancelWindowClosed => Error.BusinessRule("Order.CancelWindowClosed", "The cancellation window has closed.");
 

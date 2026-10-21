@@ -25,7 +25,7 @@ public static class CreateMenuItemEndpoint
             return price.Error.ToProblem();
         }
 
-        var item = MenuItem.Create(Guid.NewGuid(), request.Name ?? string.Empty, request.Category ?? string.Empty, price.Value);
+        var item = MenuItem.Create(Guid.NewGuid(), request.Name ?? string.Empty, request.Category, price.Value);
         if (item.IsFailure)
         {
             return item.Error.ToProblem();

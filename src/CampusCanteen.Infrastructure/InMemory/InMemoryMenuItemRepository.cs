@@ -33,8 +33,11 @@ public sealed class InMemoryMenuItemRepository : IMenuItemRepository
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // ToArray copies: callers get a snapshot, not a view of the live dictionary.
-        return Task.FromResult<IReadOnlyList<MenuItem>>(_items.Values.OrderBy(item => item.Name).ToArray());
+        // ToArray copies the references: callers get a shallow snapshot of the set of items, but each item is the
+        // live instance held by the store (D19).
+        // Ordinal, not the current culture: the same order on every laptop and on the CI runner.
+        return Task.FromResult<IReadOnlyList<MenuItem>>(
+            _items.Values.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray());
     }
 
     public Task<Result<MenuItem>> UpdateAsync(MenuItem item, CancellationToken cancellationToken = default)
@@ -42,9 +45,17 @@ public sealed class InMemoryMenuItemRepository : IMenuItemRepository
         ArgumentNullException.ThrowIfNull(item);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!_items.TryGetValue(item.Id, out var current) || !_items.TryUpdate(item.Id, item, current))
+        if (!_items.TryGetValue(item.Id, out var current))
         {
             return Task.FromResult<Result<MenuItem>>(MenuItemErrors.NotFound(item.Id));
+        }
+
+        // TryUpdate fails only if the entry changed after TryGetValue: deleted (404) or replaced by another writer (409).
+        if (!_items.TryUpdate(item.Id, item, current))
+        {
+            return Task.FromResult<Result<MenuItem>>(_items.ContainsKey(item.Id)
+                ? ConcurrencyErrors.Conflict
+                : MenuItemErrors.NotFound(item.Id));
         }
 
         return Task.FromResult<Result<MenuItem>>(item);

@@ -5,11 +5,12 @@
 
 input=$(cat)
 
-# Pull "file_path":"..." out of the hook JSON without needing jq; normalise Windows "\\" to "/".
+# Pull "file_path":"..." out of the hook JSON without needing jq. JSON escapes a Windows "\" as "\\": turn each
+# escaped pair into one "/" first, then any lone "\" that is left, so C:\\Users\\x becomes C:/Users/x.
 file=$(printf '%s' "$input" \
   | grep -o '"file_path"[[:space:]]*:[[:space:]]*"[^"]*"' \
   | head -n 1 \
-  | sed -e 's/^"file_path"[[:space:]]*:[[:space:]]*"//' -e 's/"$//' -e 's#\\#/#g')
+  | sed -e 's/^"file_path"[[:space:]]*:[[:space:]]*"//' -e 's/"$//' -e 's#\\\\#/#g' -e 's#\\#/#g')
 
 case "$file" in
   */src/*.cs) ;;

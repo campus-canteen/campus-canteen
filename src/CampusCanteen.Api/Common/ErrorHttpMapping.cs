@@ -10,15 +10,16 @@ namespace CampusCanteen.Api.Common;
 /// so Postman and integration tests can assert on the code and not only on the status.
 /// </summary>
 /// <example>
+/// From <c>GetMenuItemByIdEndpoint</c>:
 /// <code>
-/// private static async Task&lt;Results&lt;Ok&lt;MenuItemResponse&gt;, ProblemHttpResult&gt;&gt; HandleAsync(
-///     Guid id, IMenuItemRepository repository, CancellationToken cancellationToken)
+/// private static async Task&lt;Results&lt;Ok&lt;GetMenuItemByIdResponse&gt;, ProblemHttpResult&gt;&gt; HandleAsync(
+///     [AsParameters] GetMenuItemByIdRequest request, IMenuItemRepository repository, CancellationToken cancellationToken)
 /// {
-///     var result = await repository.GetByIdAsync(id, cancellationToken);
+///     var item = await repository.GetByIdAsync(request.Id, cancellationToken);
 ///
-///     return result.IsSuccess
-///         ? TypedResults.Ok(MenuItemResponse.From(result.Value))
-///         : result.Error.ToProblem();
+///     return item.IsSuccess
+///         ? TypedResults.Ok(GetMenuItemByIdResponse.From(item.Value))
+///         : item.Error.ToProblem();
 /// }
 /// </code>
 /// </example>

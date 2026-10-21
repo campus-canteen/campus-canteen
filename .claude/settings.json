@@ -26,7 +26,9 @@
       "Bash(git push -f:*)",
       "Bash(git push --force-with-lease:*)",
       "Bash(dotnet ef migrations add:*)",
-      "Bash(dotnet ef migrations remove:*)"
+      "Bash(dotnet ef migrations remove:*)",
+      "Bash(dotnet ef:*)",
+      "Bash(dotnet-ef:*)"
     ]
   },
   "hooks": {

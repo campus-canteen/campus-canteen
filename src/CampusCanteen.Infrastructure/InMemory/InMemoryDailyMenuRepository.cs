@@ -22,17 +22,16 @@ public sealed class InMemoryDailyMenuRepository : IDailyMenuRepository
         // Check-then-add must be atomic, or two requests for the same date could both pass the check.
         lock (_addLock)
         {
-            if (_menus.ContainsKey(menu.Id))
-            {
-                return Task.FromResult<Result<DailyMenu>>(DailyMenuErrors.DuplicateId(menu.Id));
-            }
-
-            if (_menus.Values.Any(existing => existing.Date == menu.Date))
+            if (_menus.Values.Any(existing => existing.Date == menu.Date && existing.Id != menu.Id))
             {
                 return Task.FromResult<Result<DailyMenu>>(DailyMenuErrors.AlreadyPublished(menu.Date));
             }
 
-            _menus[menu.Id] = menu;
+            // TryAdd never overwrites, so a duplicate id is refused even if another insert path appears later.
+            if (!_menus.TryAdd(menu.Id, menu))
+            {
+                return Task.FromResult<Result<DailyMenu>>(DailyMenuErrors.DuplicateId(menu.Id));
+            }
         }
 
         return Task.FromResult<Result<DailyMenu>>(menu);
@@ -61,7 +60,8 @@ public sealed class InMemoryDailyMenuRepository : IDailyMenuRepository
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // ToArray copies: callers get a snapshot, not a view of the live dictionary.
+        // ToArray copies the references: callers get a shallow snapshot of the set of menus, but each menu is the
+        // live instance held by the store (D19).
         var snapshot = _menus.Values
             .Where(menu => (from is null || menu.Date >= from) && (to is null || menu.Date <= to))
             .OrderBy(menu => menu.Date)
@@ -74,9 +74,17 @@ public sealed class InMemoryDailyMenuRepository : IDailyMenuRepository
         ArgumentNullException.ThrowIfNull(menu);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!_menus.TryGetValue(menu.Id, out var current) || !_menus.TryUpdate(menu.Id, menu, current))
+        if (!_menus.TryGetValue(menu.Id, out var current))
         {
             return Task.FromResult<Result<DailyMenu>>(DailyMenuErrors.NotFound(menu.Id));
+        }
+
+        // TryUpdate fails only if the entry changed after TryGetValue: deleted (404) or replaced by another writer (409).
+        if (!_menus.TryUpdate(menu.Id, menu, current))
+        {
+            return Task.FromResult<Result<DailyMenu>>(_menus.ContainsKey(menu.Id)
+                ? ConcurrencyErrors.Conflict
+                : DailyMenuErrors.NotFound(menu.Id));
         }
 
         return Task.FromResult<Result<DailyMenu>>(menu);

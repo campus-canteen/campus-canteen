@@ -49,4 +49,6 @@ public static class DailyMenuErrors
     public static Error SlotNotFound => Error.BusinessRule("PickupSlot.NotFound", "The pickup slot is not on the menu.");
 
     public static Error SlotFull => Error.Conflict("PickupSlot.Full", "The pickup slot is full.");
+
+    public static Error SlotNotBooked => Error.Validation("PickupSlot.NotBooked", "The pickup slot has no bookings to release.");
 }

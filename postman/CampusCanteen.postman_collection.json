@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6f1d0f5e-3b8e-4c5a-9a59-2c7f0c3b1a01",
     "name": "CampusCanteen API v1",
-    "description": "Sprint 1: CRUD for MenuItems and DailyMenus, plus GetDailyMenu (by date).\n\nRun the whole collection in order against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment. It creates its own data and picks fresh dates on every run, so it can be run repeatedly against the same API.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case. A collection-level test checks that every error is `application/problem+json`; requests that expect a domain error also assert its `code`.",
+    "description": "Sprint 1: CRUD for MenuItems and DailyMenus, plus GetDailyMenu (by date).\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, and `Publish - happy path` asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -13,9 +13,10 @@
         "exec": [
           "// Every error must be RFC 9457 ProblemDetails (README §7).",
           "if (pm.response.code >= 400) {",
-          "    pm.test('error is application/problem+json with a matching status', function () {",
+          "    pm.test('error is application/problem+json with a matching status and a code', function () {",
           "        pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
           "        pm.expect(pm.response.json().status).to.eql(pm.response.code);",
+          "        pm.expect(pm.response.json().code, 'code extension').to.be.a('string').and.not.be.empty;",
           "    });",
           "}"
         ]
@@ -62,6 +63,10 @@
     {
       "key": "pastDate",
       "value": ""
+    },
+    {
+      "key": "runId",
+      "value": ""
     }
   ],
   "item": [
@@ -79,14 +84,8 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// Fresh dates for every run, far enough in the future to never clash with an earlier run on the same API.",
-                      "const day = n => { const d = new Date(); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };",
-                      "const offset = 30 + Math.floor(Math.random() * 3000);",
-                      "pm.collectionVariables.set('menuDate', day(offset));",
-                      "pm.collectionVariables.set('menuDate2', day(offset + 1));",
-                      "pm.collectionVariables.set('rangeFrom', day(offset - 1));",
-                      "pm.collectionVariables.set('rangeTo', day(offset + 2));",
-                      "pm.collectionVariables.set('pastDate', day(-2));"
+                      "// A fresh id for this run: dish names stay unique across runs (R12 unique names arrive in Sprint 2).",
+                      "pm.collectionVariables.set('runId', Date.now().toString(36));"
                     ]
                   }
                 },
@@ -98,7 +97,7 @@
                       "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
                       "const json = pm.response.json();",
                       "pm.test('Location header contains /api/v1/menu-items/', function () { pm.expect(pm.response.headers.get('Location')).to.include('/api/v1/menu-items/'); });",
-                      "pm.test('name is \"Tomato soup\"', function () { pm.expect(json.name).to.eql(\"Tomato soup\"); });",
+                      "pm.test('name is \"Tomato soup <runId>\"', function () { pm.expect(json.name).to.eql('Tomato soup ' + pm.collectionVariables.get('runId')); });",
                       "pm.test('price is 12.5', function () { pm.expect(json.price).to.eql(12.5); });",
                       "pm.test('isActive is true', function () { pm.expect(json.isActive).to.eql(true); });",
                       "pm.collectionVariables.set('menuItemId', json.id);"
@@ -114,13 +113,11 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items"
-                },
-                "description": "Creates the dish used by the rest of the collection and picks this run's dates.",
+                "url": "{{baseUrl}}/api/v1/menu-items",
+                "description": "Creates the dish used by the rest of the collection; its name carries this run's id.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Tomato soup\",\n  \"category\": \"Soup\",\n  \"price\": 12.5\n}",
+                  "raw": "{\n  \"name\": \"Tomato soup {{runId}}\",\n  \"category\": \"Soup\",\n  \"price\": 12.5\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -152,12 +149,10 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items"
-                },
+                "url": "{{baseUrl}}/api/v1/menu-items",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Chicken schnitzel\",\n  \"category\": \"Main\",\n  \"price\": 24\n}",
+                  "raw": "{\n  \"name\": \"Chicken schnitzel {{runId}}\",\n  \"category\": \"Main\",\n  \"price\": 24\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -189,9 +184,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items"
-                },
+                "url": "{{baseUrl}}/api/v1/menu-items",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"  \",\n  \"category\": \"Soup\",\n  \"price\": 10\n}",
@@ -226,9 +219,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items"
-                },
+                "url": "{{baseUrl}}/api/v1/menu-items",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Free soup\",\n  \"category\": \"Soup\",\n  \"price\": 0\n}",
@@ -248,7 +239,9 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });"
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(json.code).to.eql('Request.Malformed'); });"
                     ]
                   }
                 }
@@ -261,9 +254,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items"
-                },
+                "url": "{{baseUrl}}/api/v1/menu-items",
                 "description": "A body that cannot be parsed is a 400 ProblemDetails, never a 500.",
                 "body": {
                   "mode": "raw",
@@ -291,7 +282,7 @@
                     "exec": [
                       "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
                       "const json = pm.response.json();",
-                      "pm.test('id equals {{menuItemId}}', function () { pm.expect(json.id).to.eql(pm.collectionVariables.get('menuItemId')); });",
+                      "pm.test('id equals ' + pm.collectionVariables.get('menuItemId'), function () { pm.expect(json.id).to.eql(pm.collectionVariables.get('menuItemId')); });",
                       "pm.test('category is \"Soup\"', function () { pm.expect(json.category).to.eql(\"Soup\"); });"
                     ]
                   }
@@ -300,9 +291,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}"
-                }
+                "url": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}"
               }
             },
             {
@@ -323,9 +312,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items/00000000-0000-0000-0000-000000000099"
-                }
+                "url": "{{baseUrl}}/api/v1/menu-items/00000000-0000-0000-0000-000000000099"
               }
             },
             {
@@ -336,7 +323,9 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });"
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is Request.UnknownRoute', function () { pm.expect(json.code).to.eql('Request.UnknownRoute'); });"
                     ]
                   }
                 }
@@ -344,9 +333,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items/not-a-guid"
-                },
+                "url": "{{baseUrl}}/api/v1/menu-items/not-a-guid",
                 "description": "The {id:guid} route constraint rejects it before the endpoint runs."
               }
             }
@@ -365,7 +352,7 @@
                     "exec": [
                       "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
                       "const json = pm.response.json();",
-                      "pm.test('items contains {{menuItemId}}', function () { pm.expect(json.items.map(i => i.id)).to.include(pm.collectionVariables.get('menuItemId')); });"
+                      "pm.test('items contains ' + pm.collectionVariables.get('menuItemId'), function () { pm.expect(json.items.map(i => i.id)).to.include(pm.collectionVariables.get('menuItemId')); });"
                     ]
                   }
                 }
@@ -373,9 +360,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items"
-                }
+                "url": "{{baseUrl}}/api/v1/menu-items"
               }
             },
             {
@@ -389,7 +374,7 @@
                       "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
                       "const json = pm.response.json();",
                       "pm.test('items is not empty', function () { pm.expect(json.items.length).to.be.above(0); });",
-                      "pm.test('every items has category = \"Soup\"', function () { pm.expect(json.items.every(i => i.category === \"Soup\")).to.be.true; });"
+                      "pm.test('every item has category \"Soup\" (filter is case-insensitive)', function () { pm.expect(json.items.every(i => i.category === \"Soup\")).to.be.true; });"
                     ]
                   }
                 }
@@ -397,9 +382,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items?category=soup"
-                }
+                "url": "{{baseUrl}}/api/v1/menu-items?category=soup"
               }
             },
             {
@@ -420,9 +403,51 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items?category=no-such-category"
+                "url": "{{baseUrl}}/api/v1/menu-items?category=no-such-category"
+              }
+            },
+            {
+              "name": "List - active only",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('items contains ' + pm.collectionVariables.get('menuItemId'), function () { pm.expect(json.items.map(i => i.id)).to.include(pm.collectionVariables.get('menuItemId')); });",
+                      "pm.test('every item is active', function () { pm.expect(json.items.every(i => i.isActive === true)).to.be.true; });"
+                    ]
+                  }
                 }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu-items?isActive=true"
+              }
+            },
+            {
+              "name": "List - isActive is not a boolean -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(json.code).to.eql('Request.Malformed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu-items?isActive=maybe",
+                "description": "A query value that cannot be bound is a 400 ProblemDetails with code Request.Malformed."
               }
             }
           ]
@@ -454,12 +479,10 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}"
-                },
+                "url": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Tomato soup\",\n  \"category\": \"Soup\",\n  \"price\": 13\n}",
+                  "raw": "{\n  \"name\": \"Tomato soup {{runId}}\",\n  \"category\": \"Soup\",\n  \"price\": 13\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -491,9 +514,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items/00000000-0000-0000-0000-000000000099"
-                },
+                "url": "{{baseUrl}}/api/v1/menu-items/00000000-0000-0000-0000-000000000099",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"X\",\n  \"category\": \"Y\",\n  \"price\": 1\n}",
@@ -528,12 +549,45 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}"
-                },
+                "url": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Tomato soup\",\n  \"category\": \"Soup\",\n  \"price\": -1\n}",
+                  "raw": "{\n  \"name\": \"Tomato soup {{runId}}\",\n  \"category\": \"Soup\",\n  \"price\": -1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - empty name -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is MenuItem.NameRequired', function () { pm.expect(json.code).to.eql('MenuItem.NameRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/menu-items/{{menuItemId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"  \",\n  \"category\": \"Soup\",\n  \"price\": 13\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -565,18 +619,39 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items/{{secondItemId}}"
-                },
+                "url": "{{baseUrl}}/api/v1/menu-items/{{secondItemId}}",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Chicken schnitzel\",\n  \"category\": \"Main\",\n  \"price\": 24,\n  \"isActive\": false\n}",
+                  "raw": "{\n  \"name\": \"Chicken schnitzel {{runId}}\",\n  \"category\": \"Main\",\n  \"price\": 24,\n  \"isActive\": false\n}",
                   "options": {
                     "raw": {
                       "language": "json"
                     }
                   }
                 }
+              }
+            },
+            {
+              "name": "Update - deactivated item is listed with isActive=false",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('items contains ' + pm.collectionVariables.get('secondItemId'), function () { pm.expect(json.items.map(i => i.id)).to.include(pm.collectionVariables.get('secondItemId')); });",
+                      "pm.test('every item is inactive', function () { pm.expect(json.items.every(i => i.isActive === false)).to.be.true; });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu-items?isActive=false",
+                "description": "Lives in this folder because it needs the item deactivated by the previous request."
               }
             }
           ]
@@ -600,9 +675,7 @@
               "request": {
                 "method": "DELETE",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items/{{secondItemId}}"
-                }
+                "url": "{{baseUrl}}/api/v1/menu-items/{{secondItemId}}"
               }
             },
             {
@@ -623,9 +696,7 @@
               "request": {
                 "method": "DELETE",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items/{{secondItemId}}"
-                }
+                "url": "{{baseUrl}}/api/v1/menu-items/{{secondItemId}}"
               }
             },
             {
@@ -646,9 +717,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/menu-items/{{secondItemId}}"
-                }
+                "url": "{{baseUrl}}/api/v1/menu-items/{{secondItemId}}"
               }
             }
           ]
@@ -664,6 +733,46 @@
             {
               "name": "Publish - happy path",
               "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Picks this run's dates from the API itself, so a re-run never collides with a menu that already exists.",
+                      "// Also makes the DailyMenus folder runnable on its own: it creates its dish when MenuItems did not run first.",
+                      "const baseUrl = pm.variables.replaceIn('{{baseUrl}}');",
+                      "const day = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };",
+                      "const today = new Date().toISOString().slice(0, 10);",
+                      "if (!pm.collectionVariables.get('runId')) { pm.collectionVariables.set('runId', Date.now().toString(36)); }",
+                      "",
+                      "const pickDates = () => pm.sendRequest(baseUrl + '/api/v1/daily-menus?from=' + day(today, 30), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    const latest = res.json().items.map(m => m.date).sort().pop();",
+                      "    const first = latest ? day(latest, 1) : day(today, 30);",
+                      "    pm.collectionVariables.set('menuDate', first);",
+                      "    pm.collectionVariables.set('menuDate2', day(first, 1));",
+                      "    pm.collectionVariables.set('rangeFrom', day(first, -1));",
+                      "    pm.collectionVariables.set('rangeTo', day(first, 2));",
+                      "    pm.collectionVariables.set('pastDate', day(today, -2));",
+                      "});",
+                      "",
+                      "if (pm.collectionVariables.get('menuItemId')) {",
+                      "    pickDates();",
+                      "} else {",
+                      "    pm.sendRequest({",
+                      "        url: baseUrl + '/api/v1/menu-items',",
+                      "        method: 'POST',",
+                      "        header: { 'Content-Type': 'application/json' },",
+                      "        body: { mode: 'raw', raw: JSON.stringify({ name: 'Tomato soup ' + pm.collectionVariables.get('runId'), category: 'Soup', price: 12.5 }) }",
+                      "    }, (err, res) => {",
+                      "        if (err) { throw err; }",
+                      "        pm.collectionVariables.set('menuItemId', res.json().id);",
+                      "        pickDates();",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                },
                 {
                   "listen": "test",
                   "script": {
@@ -690,9 +799,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 20\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
@@ -701,7 +808,8 @@
                       "language": "json"
                     }
                   }
-                }
+                },
+                "description": "Publishes the menu used by the rest of the DailyMenus folder, on the first free day 30+ days ahead."
               }
             },
             {
@@ -727,9 +835,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"date\": \"{{menuDate2}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 10\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
@@ -764,9 +870,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 5\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
@@ -801,9 +905,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"date\": \"{{pastDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 5\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
@@ -838,9 +940,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 0\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
@@ -875,9 +975,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 5\n    },\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 6\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
@@ -912,9 +1010,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 5\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 5\n    },\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 5\n    }\n  ]\n}",
@@ -949,9 +1045,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 5\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:00\",\n      \"capacity\": 5\n    }\n  ]\n}",
@@ -986,9 +1080,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 5\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 0\n    }\n  ]\n}",
@@ -1023,12 +1115,151 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Publish - no date -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is DailyMenu.DateRequired', function () { pm.expect(json.code).to.eql('DailyMenu.DateRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/daily-menus",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 5\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Publish - no slots -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is DailyMenu.EmptySlots', function () { pm.expect(json.code).to.eql('DailyMenu.EmptySlots'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/daily-menus",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 5\n    }\n  ],\n  \"slots\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Publish - empty menu item id -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is DailyMenu.MenuItemRequired', function () { pm.expect(json.code).to.eql('DailyMenu.MenuItemRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/daily-menus",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"00000000-0000-0000-0000-000000000000\",\n      \"portionsTotal\": 5\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Publish - null entry -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(json.code).to.eql('Request.Malformed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/daily-menus",
+                "description": "A null element in entries cannot be bound: 400, never a 500.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{menuDate}}\",\n  \"entries\": [\n    null\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1052,8 +1283,8 @@
                     "exec": [
                       "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
                       "const json = pm.response.json();",
-                      "pm.test('id equals {{dailyMenuId}}', function () { pm.expect(json.id).to.eql(pm.collectionVariables.get('dailyMenuId')); });",
-                      "pm.test('date equals {{menuDate}}', function () { pm.expect(json.date).to.eql(pm.collectionVariables.get('menuDate')); });",
+                      "pm.test('id equals ' + pm.collectionVariables.get('dailyMenuId'), function () { pm.expect(json.id).to.eql(pm.collectionVariables.get('dailyMenuId')); });",
+                      "pm.test('date equals ' + pm.collectionVariables.get('menuDate'), function () { pm.expect(json.date).to.eql(pm.collectionVariables.get('menuDate')); });",
                       "pm.test('entries has 1 item(s)', function () { pm.expect(json.entries).to.have.lengthOf(1); });",
                       "pm.test('slots has 2 item(s)', function () { pm.expect(json.slots).to.have.lengthOf(2); });"
                     ]
@@ -1063,9 +1294,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}"
               }
             },
             {
@@ -1086,9 +1315,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/00000000-0000-0000-0000-000000000099"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus/00000000-0000-0000-0000-000000000099"
               }
             },
             {
@@ -1099,7 +1326,9 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });"
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is Request.UnknownRoute', function () { pm.expect(json.code).to.eql('Request.UnknownRoute'); });"
                     ]
                   }
                 }
@@ -1107,9 +1336,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/not-a-guid"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus/not-a-guid"
               }
             }
           ]
@@ -1127,8 +1354,8 @@
                     "exec": [
                       "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
                       "const json = pm.response.json();",
-                      "pm.test('items contains {{dailyMenuId}}', function () { pm.expect(json.items.map(i => i.id)).to.include(pm.collectionVariables.get('dailyMenuId')); });",
-                      "pm.test('items contains {{secondMenuId}}', function () { pm.expect(json.items.map(i => i.id)).to.include(pm.collectionVariables.get('secondMenuId')); });"
+                      "pm.test('items contains ' + pm.collectionVariables.get('dailyMenuId'), function () { pm.expect(json.items.map(i => i.id)).to.include(pm.collectionVariables.get('dailyMenuId')); });",
+                      "pm.test('items contains ' + pm.collectionVariables.get('secondMenuId'), function () { pm.expect(json.items.map(i => i.id)).to.include(pm.collectionVariables.get('secondMenuId')); });"
                     ]
                   }
                 }
@@ -1136,9 +1363,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus?from={{rangeFrom}}&to={{rangeTo}}"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus?from={{rangeFrom}}&to={{rangeTo}}"
               }
             },
             {
@@ -1159,9 +1384,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus?from={{rangeTo}}&to={{rangeFrom}}"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus?from={{rangeTo}}&to={{rangeFrom}}"
               }
             },
             {
@@ -1182,9 +1405,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus?from=2000-01-01&to=2000-01-31"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus?from=2000-01-01&to=2000-01-31"
               }
             }
           ]
@@ -1202,7 +1423,7 @@
                     "exec": [
                       "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
                       "const json = pm.response.json();",
-                      "pm.test('id equals {{dailyMenuId}}', function () { pm.expect(json.id).to.eql(pm.collectionVariables.get('dailyMenuId')); });"
+                      "pm.test('id equals ' + pm.collectionVariables.get('dailyMenuId'), function () { pm.expect(json.id).to.eql(pm.collectionVariables.get('dailyMenuId')); });"
                     ]
                   }
                 }
@@ -1210,9 +1431,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/by-date/{{menuDate}}"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus/by-date/{{menuDate}}"
               }
             },
             {
@@ -1233,9 +1452,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/by-date/2000-01-01"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus/by-date/2000-01-01"
               }
             },
             {
@@ -1246,7 +1463,9 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });"
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(json.code).to.eql('Request.Malformed'); });"
                     ]
                   }
                 }
@@ -1254,9 +1473,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/by-date/2026-13-45"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus/by-date/2026-13-45"
               }
             }
           ]
@@ -1276,7 +1493,7 @@
                       "const json = pm.response.json();",
                       "pm.test('entries.0.portionsTotal is 30', function () { pm.expect(json.entries[0].portionsTotal).to.eql(30); });",
                       "pm.test('entries.0.portionsLeft is 30', function () { pm.expect(json.entries[0].portionsLeft).to.eql(30); });",
-                      "pm.test('entries.0.id equals {{entryId}}', function () { pm.expect(json.entries[0].id).to.eql(pm.collectionVariables.get('entryId')); });"
+                      "pm.test('entries.0.id equals ' + pm.collectionVariables.get('entryId'), function () { pm.expect(json.entries[0].id).to.eql(pm.collectionVariables.get('entryId')); });"
                     ]
                   }
                 }
@@ -1289,9 +1506,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 30\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
@@ -1326,9 +1541,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/00000000-0000-0000-0000-000000000099"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus/00000000-0000-0000-0000-000000000099",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 30\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
@@ -1363,9 +1576,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"entries\": [],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
@@ -1378,7 +1589,7 @@
               }
             },
             {
-              "name": "Update - 0 portions -> 400, menu unchanged",
+              "name": "Update - 0 portions -> 400",
               "event": [
                 {
                   "listen": "test",
@@ -1400,12 +1611,104 @@
                     "value": "application/json"
                   }
                 ],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}"
-                },
+                "url": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 0\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - failed update left the menu unchanged",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('entries.0.portionsTotal is still 30', function () { pm.expect(json.entries[0].portionsTotal).to.eql(30); });",
+                      "pm.test('entries.0.id is still ' + pm.collectionVariables.get('entryId'), function () { pm.expect(json.entries[0].id).to.eql(pm.collectionVariables.get('entryId')); });",
+                      "pm.test('slots has 2 item(s)', function () { pm.expect(json.slots).to.have.lengthOf(2); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}",
+                "description": "DailyMenu.Update is all-or-nothing: the rejected update above must not have changed anything."
+              }
+            },
+            {
+              "name": "Update - no slots -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is DailyMenu.EmptySlots', function () { pm.expect(json.code).to.eql('DailyMenu.EmptySlots'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 30\n    }\n  ],\n  \"slots\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - slot capacity 0 -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "const json = pm.response.json();",
+                      "pm.test('error code is PickupSlot.InvalidCapacity', function () { pm.expect(json.code).to.eql('PickupSlot.InvalidCapacity'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/daily-menus/{{dailyMenuId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"portionsTotal\": 30\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 0\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1435,9 +1738,7 @@
               "request": {
                 "method": "DELETE",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/{{secondMenuId}}"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus/{{secondMenuId}}"
               }
             },
             {
@@ -1458,9 +1759,7 @@
               "request": {
                 "method": "DELETE",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/{{secondMenuId}}"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus/{{secondMenuId}}"
               }
             },
             {
@@ -1481,9 +1780,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/api/v1/daily-menus/{{secondMenuId}}"
-                }
+                "url": "{{baseUrl}}/api/v1/daily-menus/{{secondMenuId}}"
               }
             }
           ]
