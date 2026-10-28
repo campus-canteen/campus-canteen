@@ -737,6 +737,9 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
+- **Current (Sprint 2): 29 tests in `tests/CampusCanteen.Api.IntegrationTests`**, at least one happy path and one failure for each of the 11 slices, every one asserting status, body (the slice's response or the `ProblemDetails` `code`) and database state.
+- `CanteenApiFactory` (`WebApplicationFactory<Program>`) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for a `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
+- Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`). The only state seeded through the `DbContext` is a menu with orders, which no endpoint can produce yet.
 
 ### Rule → test traceability
 
@@ -891,7 +894,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 **Deliverables**
 
 - [ ] `.claude/skills/` with the 5 skills
-- [ ] Generated CQRS code, EF Core repositories, unit and integration tests, all green
+- [x] Generated CQRS code, EF Core repositories, unit and integration tests, all green (225 tests)
 - [x] Coverage report: 100 % domain and handlers, exclusions listed in §11
 - [ ] `PROMPTS.md` with at least one before/after skill improvement
 - [ ] `REVIEW.md` with our table and the classmate's table

@@ -1,0 +1,94 @@
+using CampusCanteen.Api.Features.DailyMenus.Shared;
+using CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu;
+using CampusCanteen.Domain.DailyMenus;
+
+namespace CampusCanteen.Api.IntegrationTests.Features.DailyMenus.UpdateDailyMenu;
+
+public sealed class UpdateDailyMenuEndpointTests : IDisposable
+{
+    private static readonly DateOnly Today = new(2026, 11, 2);
+    private static readonly DateOnly Tomorrow = new(2026, 11, 3);
+
+    private readonly CanteenApiFactory _factory = new();
+    private readonly HttpClient _client;
+
+    public UpdateDailyMenuEndpointTests() => _client = _factory.CreateClient();
+
+    [Fact]
+    public async Task Given_FutureMenu_When_ChangingTheTotalAndAddingADish_Then_Returns200KeepsTheEntryIdAndStoresBoth()
+    {
+        var soup = await _client.CreateMenuItemAsync("Tomato soup");
+        var pasta = await _client.CreateMenuItemAsync("Pasta");
+        var menu = await _client.PublishMenuAsync(Tomorrow, soup.Id);
+        var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 25), new MenuEntryRequest(pasta.Id, 8)], [ApiClientExtensions.Noon()]);
+
+        var response = await _client.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<UpdateDailyMenuResponse>();
+        body!.Entries.Should().HaveCount(2);
+        body.Entries.Single(e => e.MenuItemId == soup.Id).Id.Should().Be(menu.Entries[0].Id);
+        var stored = await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().AsNoTracking().OrderBy(e => e.PortionsTotal).ToListAsync());
+        stored.Select(e => (e.MenuItemId, e.PortionsTotal)).Should().Equal((pasta.Id, 8), (soup.Id, 25));
+    }
+
+    [Fact]
+    [Trait("Rule", "R14")]
+    public async Task Given_TodaysMenuAfterTheCutoff_When_Updating_Then_Returns422LockedAndStoresNothing()
+    {
+        var soup = await _client.CreateMenuItemAsync("Tomato soup");
+        var menu = await _client.PublishMenuAsync(Today, soup.Id);
+        _factory.Clock.Advance(TimeSpan.FromMinutes(30));
+        var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 99)], [ApiClientExtensions.Noon()]);
+
+        var response = await _client.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.Locked");
+        (await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().AsNoTracking().SingleAsync())).PortionsTotal.Should().Be(10);
+    }
+
+    [Fact]
+    [Trait("Rule", "R14")]
+    public async Task Given_ReservedPortions_When_SettingTheTotalBelowThem_Then_Returns422BelowReservedAndKeepsTheStock()
+    {
+        var soup = await _client.CreateMenuItemAsync("Tomato soup");
+        var menu = await _client.PublishMenuAsync(Tomorrow, soup.Id);
+        await _factory.InDatabaseAsync(async db =>
+        {
+            var stored = await db.DailyMenus.Include(m => m.Entries).SingleAsync(m => m.Id == menu.Id);
+            stored.ReservePortions(soup.Id, 4);
+            return await db.SaveChangesAsync();
+        });
+        var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 3)], [ApiClientExtensions.Noon()]);
+
+        var response = await _client.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.BelowReserved");
+        var entry = await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().AsNoTracking().SingleAsync());
+        entry.PortionsTotal.Should().Be(10);
+        entry.PortionsLeft.Should().Be(6);
+    }
+
+    [Fact]
+    [Trait("Rule", "R9")]
+    public async Task Given_UnknownDish_When_AddingIt_Then_Returns422UnknownMenuItemAndStoresNothing()
+    {
+        var soup = await _client.CreateMenuItemAsync("Tomato soup");
+        var menu = await _client.PublishMenuAsync(Tomorrow, soup.Id);
+        var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 10), new MenuEntryRequest(Guid.CreateVersion7(), 5)], [ApiClientExtensions.Noon()]);
+
+        var response = await _client.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.UnknownMenuItem");
+        (await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().CountAsync())).Should().Be(1);
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _factory.Dispose();
+    }
+}
