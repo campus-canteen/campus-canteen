@@ -27,10 +27,13 @@ public sealed class DailyMenu
 
     public IReadOnlyList<PickupSlot> Slots => _slots.AsReadOnly();
 
+    /// <summary>True once any portion is reserved or any slot is booked: the menu then has orders (R14).</summary>
+    public bool HasOrders => _entries.Exists(e => e.PortionsReserved > 0) || _slots.Exists(s => s.Booked > 0);
+
     /// <summary>
-    /// Publishes a menu for <paramref name="date"/> (R9, in-aggregate part). <paramref name="today"/> is the canteen's
-    /// local date, supplied by the caller from <c>TimeProvider</c>. "One menu per date" needs all menus and is enforced
-    /// by the repository.
+    /// Publishes a menu for <paramref name="date"/> with a new, time-ordered id (R9 in-aggregate part, D21).
+    /// <paramref name="today"/> is the canteen's local date, supplied by the caller from <c>TimeProvider</c>. Rules that
+    /// need other data (one menu per date, dishes that exist and are active) are checked by the handler and repository.
     /// </summary>
     public static Result<DailyMenu> Publish(
         DateOnly date,
@@ -41,56 +44,34 @@ public sealed class DailyMenu
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(slots);
 
-        if (date == default)
-        {
-            return DailyMenuErrors.DateRequired;
-        }
-
-        if (date < today)
-        {
-            return DailyMenuErrors.DateInPast;
-        }
-
         var entryInputs = entries.ToList();
         var slotInputs = slots.ToList();
-        var shape = ValidateShape(entryInputs, slotInputs);
-        if (shape.IsFailure)
+        var valid = ValidatePublish(date, today, entryInputs, slotInputs);
+        if (valid.IsFailure)
         {
-            return shape.Error;
+            return valid.Error;
         }
 
-        var newEntries = new List<DailyMenuEntry>(entryInputs.Count);
-        foreach (var input in entryInputs)
+        var newEntries = ResultList.CreateAll(entryInputs, DailyMenuEntry.Create);
+        if (newEntries.IsFailure)
         {
-            var entry = DailyMenuEntry.Create(input);
-            if (entry.IsFailure)
-            {
-                return entry.Error;
-            }
-
-            newEntries.Add(entry.Value);
+            return newEntries.Error;
         }
 
-        var newSlots = new List<PickupSlot>(slotInputs.Count);
-        foreach (var input in slotInputs)
+        var newSlots = ResultList.CreateAll(slotInputs, PickupSlot.Create);
+        if (newSlots.IsFailure)
         {
-            var slot = PickupSlot.Create(input);
-            if (slot.IsFailure)
-            {
-                return slot.Error;
-            }
-
-            newSlots.Add(slot.Value);
+            return newSlots.Error;
         }
 
-        return new DailyMenu(Guid.NewGuid(), date, newEntries, newSlots);
+        return new DailyMenu(Guid.CreateVersion7(), date, [.. newEntries.Value], [.. newSlots.Value]);
     }
 
     /// <summary>
     /// Replaces the dishes and slots. Existing dishes (matched by menu item) and slots (matched by start time) are
     /// changed in place, so they keep their id, their reservations and their identity for EF Core (README §9.2); new
-    /// ones are added and missing ones are dropped. All-or-nothing: everything is validated before anything changes,
-    /// so on any error the menu is left exactly as it was.
+    /// ones are added and missing ones are dropped. All-or-nothing: every change is planned and validated before any
+    /// is applied, so on any error the menu is left exactly as it was.
     /// </summary>
     public Result Update(IEnumerable<NewMenuEntry> entries, IEnumerable<NewPickupSlot> slots)
     {
@@ -99,90 +80,25 @@ public sealed class DailyMenu
 
         var entryInputs = entries.ToList();
         var slotInputs = slots.ToList();
-        var shape = ValidateShape(entryInputs, slotInputs);
-        if (shape.IsFailure)
+        var valid = ValidateUpdate(entryInputs, slotInputs);
+        if (valid.IsFailure)
         {
-            return shape.Error;
+            return valid.Error;
         }
 
-        var removesOrderedDish = _entries.Any(e => e.PortionsReserved > 0 && entryInputs.All(i => i.MenuItemId != e.MenuItemId));
-        var removesBookedSlot = _slots.Any(s => s.Booked > 0 && slotInputs.All(i => i.Start != s.Window.Start));
-        if (removesOrderedDish || removesBookedSlot)
+        var entryChanges = ResultList.CreateAll(entryInputs, PlanEntry);
+        if (entryChanges.IsFailure)
         {
-            return DailyMenuErrors.InUse(Id);
+            return entryChanges.Error;
         }
 
-        // Phase 1: validate every change. Nothing is modified yet; new children are created but not attached.
-        var entryPlan = new List<(DailyMenuEntry Entry, int? NewTotal)>(entryInputs.Count);
-        foreach (var input in entryInputs)
+        var slotChanges = ResultList.CreateAll(slotInputs, PlanSlot);
+        if (slotChanges.IsFailure)
         {
-            var existing = _entries.Find(e => e.MenuItemId == input.MenuItemId);
-            if (existing is null)
-            {
-                var created = DailyMenuEntry.Create(input);
-                if (created.IsFailure)
-                {
-                    return created.Error;
-                }
-
-                entryPlan.Add((created.Value, null));
-                continue;
-            }
-
-            var check = existing.CanChangeTotal(input.PortionsTotal);
-            if (check.IsFailure)
-            {
-                return check.Error;
-            }
-
-            entryPlan.Add((existing, input.PortionsTotal));
+            return slotChanges.Error;
         }
 
-        var slotPlan = new List<(PickupSlot Slot, PickupWindow? NewWindow, int NewCapacity)>(slotInputs.Count);
-        foreach (var input in slotInputs)
-        {
-            var existing = _slots.Find(s => s.Window.Start == input.Start);
-            if (existing is null)
-            {
-                var created = PickupSlot.Create(input);
-                if (created.IsFailure)
-                {
-                    return created.Error;
-                }
-
-                slotPlan.Add((created.Value, null, input.Capacity));
-                continue;
-            }
-
-            var window = existing.CanChange(input);
-            if (window.IsFailure)
-            {
-                return window.Error;
-            }
-
-            slotPlan.Add((existing, window.Value, input.Capacity));
-        }
-
-        // Phase 2: apply. Existing children are changed in place (same instances); the lists are swapped, not
-        // cleared, so a concurrent reader never sees a half-filled list (D19).
-        foreach (var (entry, newTotal) in entryPlan)
-        {
-            if (newTotal is { } total)
-            {
-                entry.ChangeTotal(total);
-            }
-        }
-
-        foreach (var (slot, newWindow, newCapacity) in slotPlan)
-        {
-            if (newWindow is not null)
-            {
-                slot.Change(newWindow, newCapacity);
-            }
-        }
-
-        _entries = entryPlan.ConvertAll(plan => plan.Entry);
-        _slots = slotPlan.ConvertAll(plan => plan.Slot);
+        Apply(entryChanges.Value, slotChanges.Value);
         return Result.Success();
     }
 
@@ -210,6 +126,32 @@ public sealed class DailyMenu
         return slot is null ? DailyMenuErrors.SlotNotFound : slot.Release();
     }
 
+    private static Result ValidatePublish(DateOnly date, DateOnly today, List<NewMenuEntry> entries, List<NewPickupSlot> slots)
+    {
+        if (date == default)
+        {
+            return DailyMenuErrors.DateRequired;
+        }
+
+        if (date < today)
+        {
+            return DailyMenuErrors.DateInPast;
+        }
+
+        return ValidateShape(entries, slots);
+    }
+
+    private Result ValidateUpdate(List<NewMenuEntry> entries, List<NewPickupSlot> slots)
+    {
+        var shape = ValidateShape(entries, slots);
+        if (shape.IsFailure)
+        {
+            return shape;
+        }
+
+        return RemovesSomethingOrdered(entries, slots) ? DailyMenuErrors.InUse(Id) : Result.Success();
+    }
+
     private static Result ValidateShape(List<NewMenuEntry> entries, List<NewPickupSlot> slots)
     {
         if (entries.Count == 0)
@@ -227,11 +169,82 @@ public sealed class DailyMenu
             return DailyMenuErrors.DuplicateItem;
         }
 
-        if (slots.Select(s => s.Start).Distinct().Count() != slots.Count)
+        return slots.Select(s => s.Start).Distinct().Count() != slots.Count
+            ? DailyMenuErrors.DuplicateSlot
+            : Result.Success();
+    }
+
+    /// <summary>R14: a dish with reserved portions or a slot with bookings may not be dropped.</summary>
+    private bool RemovesSomethingOrdered(List<NewMenuEntry> entries, List<NewPickupSlot> slots) =>
+        _entries.Exists(e => e.PortionsReserved > 0 && entries.TrueForAll(i => i.MenuItemId != e.MenuItemId))
+        || _slots.Exists(s => s.Booked > 0 && slots.TrueForAll(i => i.Start != s.Window.Start));
+
+    /// <summary>Plans one dish: a new entry, or a checked new total for the entry already on the menu. Changes nothing.</summary>
+    private Result<EntryChange> PlanEntry(NewMenuEntry input)
+    {
+        var existing = _entries.Find(e => e.MenuItemId == input.MenuItemId);
+        if (existing is null)
         {
-            return DailyMenuErrors.DuplicateSlot;
+            var created = DailyMenuEntry.Create(input);
+            return created.IsSuccess ? new EntryChange(created.Value, null) : created.Error;
         }
 
-        return Result.Success();
+        var check = existing.CanChangeTotal(input.PortionsTotal);
+        return check.IsSuccess ? new EntryChange(existing, input.PortionsTotal) : check.Error;
+    }
+
+    /// <summary>Plans one slot: a new slot, or a checked new window and capacity for the slot already there. Changes nothing.</summary>
+    private Result<SlotChange> PlanSlot(NewPickupSlot input)
+    {
+        var existing = _slots.Find(s => s.Window.Start == input.Start);
+        if (existing is null)
+        {
+            var created = PickupSlot.Create(input);
+            return created.IsSuccess ? new SlotChange(created.Value, null, input.Capacity) : created.Error;
+        }
+
+        var window = existing.CanChange(input);
+        return window.IsSuccess ? new SlotChange(existing, window.Value, input.Capacity) : window.Error;
+    }
+
+    /// <summary>Applies planned changes: kept children are changed in place, then the lists are swapped (D19).</summary>
+    private void Apply(IReadOnlyList<EntryChange> entryChanges, IReadOnlyList<SlotChange> slotChanges)
+    {
+        foreach (var change in entryChanges)
+        {
+            change.Apply();
+        }
+
+        foreach (var change in slotChanges)
+        {
+            change.Apply();
+        }
+
+        _entries = [.. entryChanges.Select(change => change.Entry)];
+        _slots = [.. slotChanges.Select(change => change.Slot)];
+    }
+
+    /// <param name="NewTotal"><c>null</c> for a new entry, else the validated total of the entry already on the menu.</param>
+    private sealed record EntryChange(DailyMenuEntry Entry, int? NewTotal)
+    {
+        public void Apply()
+        {
+            if (NewTotal is { } total)
+            {
+                Entry.ChangeTotal(total);
+            }
+        }
+    }
+
+    /// <param name="NewWindow"><c>null</c> for a new slot, else the validated window of the slot already on the menu.</param>
+    private sealed record SlotChange(PickupSlot Slot, PickupWindow? NewWindow, int NewCapacity)
+    {
+        public void Apply()
+        {
+            if (NewWindow is not null)
+            {
+                Slot.Change(NewWindow, NewCapacity);
+            }
+        }
     }
 }

@@ -10,4 +10,7 @@ public sealed class CanteenOptions
     /// <summary>IANA time-zone id in which the canteen's dates and cutoffs are evaluated.</summary>
     [Required]
     public string TimeZone { get; init; } = "Europe/Bucharest";
+
+    /// <summary>Local time on a menu's date after which its orders close and the menu is locked (R1, R14).</summary>
+    public TimeOnly OrderCutoffLocal { get; init; } = new(10, 0);
 }

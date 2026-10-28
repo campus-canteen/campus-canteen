@@ -23,6 +23,10 @@ builder.Services.AddSingleton<CanteenClock>();
 
 builder.Services.AddInfrastructure();
 
+// One hand-written handler per use case, registered explicitly by interface (README §8.1, no mediator).
+builder.Services.AddMenuItemsHandlers();
+builder.Services.AddDailyMenusHandlers();
+
 var app = builder.Build();
 
 // A request that cannot be bound (malformed JSON, "2026-13-45" as a date) is the client's fault: keep its 400

@@ -1,14 +1,11 @@
 using CampusCanteen.Api.Common;
-using CampusCanteen.Domain.DailyMenus;
+using CampusCanteen.Api.Common.Cqrs;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu;
 
-/// <summary>
-/// <c>PUT /api/v1/daily-menus/{id}</c>: issue #15 (README §7). The cutoff lock of R14 arrives with Sprint 2 handlers;
-/// "not below what is already ordered" is already enforced by the aggregate.
-/// </summary>
+/// <summary><c>PUT /api/v1/daily-menus/{id}</c>: issue #15, rules R9 and R14 (README §7).</summary>
 public static class UpdateDailyMenuEndpoint
 {
     public const string Name = "UpdateDailyMenu";
@@ -19,27 +16,11 @@ public static class UpdateDailyMenuEndpoint
     private static async Task<Results<Ok<UpdateDailyMenuResponse>, ProblemHttpResult>> HandleAsync(
         Guid id,
         UpdateDailyMenuRequest request,
-        IDailyMenuRepository repository,
+        ICommandHandler<UpdateDailyMenuCommand, UpdateDailyMenuResponse> handler,
         CancellationToken cancellationToken)
     {
-        var menu = await repository.GetByIdAsync(id, cancellationToken);
-        if (menu.IsFailure)
-        {
-            return menu.Error.ToProblem();
-        }
+        var result = await handler.HandleAsync(request.ToCommand(id), cancellationToken);
 
-        var updated = menu.Value.Update(
-            (request.Entries ?? []).Select(entry => entry.ToDomain()),
-            (request.Slots ?? []).Select(slot => slot.ToDomain()));
-        if (updated.IsFailure)
-        {
-            return updated.Error.ToProblem();
-        }
-
-        var saved = await repository.UpdateAsync(menu.Value, cancellationToken);
-
-        return saved.IsSuccess
-            ? TypedResults.Ok(UpdateDailyMenuResponse.From(saved.Value))
-            : saved.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 }

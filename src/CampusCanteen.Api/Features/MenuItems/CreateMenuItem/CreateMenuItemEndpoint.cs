@@ -1,6 +1,6 @@
 using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.MenuItems.GetMenuItemById;
-using CampusCanteen.Domain.MenuItems;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -16,30 +16,11 @@ public static class CreateMenuItemEndpoint
 
     private static async Task<Results<CreatedAtRoute<CreateMenuItemResponse>, ProblemHttpResult>> HandleAsync(
         CreateMenuItemRequest request,
-        IMenuItemRepository repository,
+        ICommandHandler<CreateMenuItemCommand, CreateMenuItemResponse> handler,
         CancellationToken cancellationToken)
     {
-        var price = Price.Create(request.Price);
-        if (price.IsFailure)
-        {
-            return price.Error.ToProblem();
-        }
+        var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);
 
-        var item = MenuItem.Create(Guid.NewGuid(), request.Name ?? string.Empty, request.Category, price.Value);
-        if (item.IsFailure)
-        {
-            return item.Error.ToProblem();
-        }
-
-        var added = await repository.AddAsync(item.Value, cancellationToken);
-        if (added.IsFailure)
-        {
-            return added.Error.ToProblem();
-        }
-
-        return TypedResults.CreatedAtRoute(
-            CreateMenuItemResponse.From(added.Value),
-            GetMenuItemByIdEndpoint.Name,
-            new { id = added.Value.Id });
+        return result.IsSuccess ? TypedResults.CreatedAtRoute(result.Value, GetMenuItemByIdEndpoint.Name, new { id = result.Value.Id }) : result.Error.ToProblem();
     }
 }

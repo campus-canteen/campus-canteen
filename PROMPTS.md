@@ -27,6 +27,27 @@ This file logs each run: what we asked, which skill ran, what it produced, and w
   - `code-review` is limited to `Read`, `Grep`, `Glob` (`allowed-tools`), so it cannot edit.
   - The Sprint 1 feedback goes into `cqrs` (ids with `Guid.CreateVersion7()` created by each entity, complexity ≤ 10) and `efcore-sqlite-repositories` (`ValueGeneratedNever()` on every key).
 
+### 2 · 2026-10-28 · `cqrs`: all 11 slices to commands and queries, Sprint 1 feedback fixed
+
+- **Asked:** "Start with the cqrs skill." (Convert all 11 Sprint 1 slices into commands and queries with hand-written handlers, fix the Sprint 1 feedback on ids and cyclomatic complexity, add the Sprint 2 cross-aggregate rules R9, R12, R13 and R14.)
+- **Skill:** `cqrs`
+- **Result:**
+  - **Slices:** 11 commands and queries with their handlers, registered explicitly in `MenuItemsHandlers.cs` and `DailyMenusHandlers.cs`. Every endpoint is two statements (`request.ToCommand()` → handler → map the result) and never touches a repository or the domain. No query handler injects `IUnitOfWork`.
+  - **Shared pieces:** `ICommandHandler`, `IQueryHandler`, `IUnitOfWork` (in-memory no-op) and `ResultList.CreateAll`.
+  - **Ids (D21):** every entity creates its own id with `Guid.CreateVersion7()`. `MenuItem.Create` takes no id, and `MenuItem.IdRequired` is gone.
+  - **Complexity (D22):** CA1502 is enforced at 10 through `CodeMetricsConfig.txt`. The highest method is now **7** (`DailyMenu.Update` was **18**). Lowering the threshold to 6 in a scratch copy makes the build fail, so the guard is active.
+  - **New rules over HTTP:**
+    - R12: `MenuItem.DuplicateName` 409 on create and on rename;
+    - R13: `MenuItem.InUse` 409;
+    - R9: `DailyMenu.UnknownMenuItem` 422 and `MenuItem.Inactive` 422, on publish and on update;
+    - R14: `DailyMenu.Locked` 422 on update and delete after today's 10:00 cutoff.
+  - **Checks:** `dotnet build` 0 warnings; `dotnet format` clean; **Newman 56 requests, 161/161 assertions** (routes and contracts unchanged).
+  - **README:** §4, §5, §7, §8, §12 (feedback deliverable ticked) and §13 synced.
+- **Skill change:** yes, three rules (see [before → after 1](#1--cqrs-check-cross-aggregate-rules-before-changing-the-aggregate)):
+  1. the order of steps in a command handler (a real bug, reproduced);
+  2. the endpoint-mapping convention (`ToCommand()` / `ToQuery()` on the request);
+  3. one shared helper for a rule used by two handlers, which keeps `Guid.Empty` errors in the domain.
+
 <!--
 Template for the next entries:
 
@@ -41,3 +62,33 @@ Template for the next entries:
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
+
+### 1 · `cqrs`: check cross-aggregate rules before changing the aggregate
+
+**Before** (rule 1 as first written):
+
+> A command handler loads aggregates through repository interfaces, calls domain methods, checks cross-aggregate rules, calls the repository (…), then calls `unitOfWork.SaveChangesAsync` exactly once, last.
+
+**Bad output it produces.** Followed literally, `UpdateMenuItemHandler` calls `item.Update(name, …)` first and checks the unique name (R12) after. The in-memory repository returns the live stored instance, so the rename is applied before the check rejects it. Reproduced in a scratch copy with that order:
+
+```text
+PUT /api/v1/menu-items/{pasta}  {"name":"Soup"}   →  409 MenuItem.DuplicateName
+GET /api/v1/menu-items/{pasta}                    →  name = "Soup"        (the refused rename was applied)
+GET /api/v1/menu-items                            →  ["Soup", "Soup"]    (R12 broken)
+```
+
+**After** (rule 1 now):
+
+> 1. loads aggregates; 2. checks cross-aggregate and clock rules **before** calling any domain method that changes an aggregate (the in-memory repositories hand out the live stored instance, so a change made before a rejected check would stay applied; a domain *factory* changes nothing stored and may run first); 3. calls the domain methods; 4. calls the repository; 5. saves exactly once, last.
+
+**Re-run** (the generated `UpdateMenuItemHandler`, which checks first):
+
+```text
+PUT /api/v1/menu-items/{pasta}  {"name":"Soup"}   →  409 MenuItem.DuplicateName
+GET /api/v1/menu-items/{pasta}                    →  name = "Pasta"       (nothing changed)
+GET /api/v1/menu-items                            →  ["Pasta", "Soup"]
+```
+
+The same run added two conventions the first version left open:
+- **Endpoint mapping:** it lives on the request (`ToCommand()`, `ToCommand(id)`, `ToQuery()`), so every endpoint is two statements at complexity 2.
+- **A rule shared by two handlers:** it is one static helper in `Features/<Resource>/Shared/`, and it leaves `Guid.Empty` ids to the domain, so `DailyMenu.MenuItemRequired` (400) still wins and the Postman codes don't change.

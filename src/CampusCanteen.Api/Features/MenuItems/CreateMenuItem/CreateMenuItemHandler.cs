@@ -1,0 +1,41 @@
+using CampusCanteen.Api.Common.Cqrs;
+using CampusCanteen.Domain.Common;
+using CampusCanteen.Domain.MenuItems;
+
+namespace CampusCanteen.Api.Features.MenuItems.CreateMenuItem;
+
+/// <summary>Creates a dish (R12: name and price in the domain, unique name here).</summary>
+public sealed class CreateMenuItemHandler(IMenuItemRepository menuItems, IUnitOfWork unitOfWork)
+    : ICommandHandler<CreateMenuItemCommand, CreateMenuItemResponse>
+{
+    public async Task<Result<CreateMenuItemResponse>> HandleAsync(CreateMenuItemCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var price = Price.Create(command.Price);
+        if (price.IsFailure)
+        {
+            return price.Error;
+        }
+
+        var item = MenuItem.Create(command.Name ?? string.Empty, command.Category, price.Value);
+        if (item.IsFailure)
+        {
+            return item.Error;
+        }
+
+        if (await menuItems.ExistsWithNameAsync(item.Value.Name, excludingId: null, cancellationToken))
+        {
+            return MenuItemErrors.DuplicateName;
+        }
+
+        var added = await menuItems.AddAsync(item.Value, cancellationToken);
+        if (added.IsFailure)
+        {
+            return added.Error;
+        }
+
+        var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
+        return saved.IsSuccess ? CreateMenuItemResponse.From(added.Value) : saved.Error;
+    }
+}

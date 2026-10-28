@@ -21,6 +21,9 @@ public interface IDailyMenuRepository
     /// <summary>A snapshot of the menus in the inclusive range (either bound optional), ordered by date; never fails.</summary>
     Task<IReadOnlyList<DailyMenu>> GetAllAsync(DateOnly? from = null, DateOnly? to = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Whether any daily menu, past or future, has the dish on it (R13); never fails.</summary>
+    Task<bool> IsMenuItemUsedAsync(Guid menuItemId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Fails with <c>DailyMenu.NotFound</c> (404) when the menu no longer exists, or <c>Concurrency.Conflict</c> (409)
     /// when another request changed it since it was read.

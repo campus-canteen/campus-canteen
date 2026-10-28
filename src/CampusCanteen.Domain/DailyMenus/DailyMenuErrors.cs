@@ -34,9 +34,14 @@ public static class DailyMenuErrors
 
     public static Error SoldOut(Guid menuItemId) => Error.Conflict("DailyMenu.SoldOut", $"Dish '{menuItemId}' does not have enough portions.");
 
-    public static Error InUse(Guid id) => Error.Conflict("DailyMenu.InUse", $"Daily menu '{id}' has orders for the dish or slot being removed.");
+    public static Error InUse(Guid id) => Error.Conflict("DailyMenu.InUse", $"Daily menu '{id}' already has orders for what is being removed.");
 
     public static Error ItemNotOnMenu(Guid menuItemId) => Error.BusinessRule("DailyMenu.ItemNotOnMenu", $"Dish '{menuItemId}' is not on the menu.");
+
+    public static Error UnknownMenuItem(Guid menuItemId) => Error.BusinessRule("DailyMenu.UnknownMenuItem", $"Dish '{menuItemId}' does not exist.");
+
+    public static Error Locked(DateOnly date) =>
+        Error.BusinessRule("DailyMenu.Locked", $"The menu of {date:yyyy-MM-dd} is locked: its order cutoff has passed.");
 
     public static Error BelowReserved => Error.BusinessRule("DailyMenu.BelowReserved", "Portions or capacity cannot drop below what is already ordered.");
 

@@ -1,3 +1,4 @@
+using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Infrastructure.InMemory;
@@ -17,6 +18,7 @@ public static class DependencyInjection
         // Sprint 1: in-memory stores live as long as the app, so they are Singletons.
         services.AddSingleton<IMenuItemRepository, InMemoryMenuItemRepository>();
         services.AddSingleton<IDailyMenuRepository, InMemoryDailyMenuRepository>();
+        services.AddScoped<IUnitOfWork, InMemoryUnitOfWork>();
 
         return services;
     }

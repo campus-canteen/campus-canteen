@@ -1,5 +1,5 @@
 using CampusCanteen.Api.Common;
-using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Api.Common.Cqrs;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -15,13 +15,11 @@ public static class GetMenuItemByIdEndpoint
 
     private static async Task<Results<Ok<GetMenuItemByIdResponse>, ProblemHttpResult>> HandleAsync(
         [AsParameters] GetMenuItemByIdRequest request,
-        IMenuItemRepository repository,
+        IQueryHandler<GetMenuItemByIdQuery, GetMenuItemByIdResponse> handler,
         CancellationToken cancellationToken)
     {
-        var item = await repository.GetByIdAsync(request.Id, cancellationToken);
+        var result = await handler.HandleAsync(request.ToQuery(), cancellationToken);
 
-        return item.IsSuccess
-            ? TypedResults.Ok(GetMenuItemByIdResponse.From(item.Value))
-            : item.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 }

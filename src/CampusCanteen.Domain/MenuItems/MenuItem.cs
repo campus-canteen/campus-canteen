@@ -22,22 +22,18 @@ public sealed class MenuItem
 
     public bool IsActive { get; private set; }
 
+    /// <summary>Creates a dish with a new, time-ordered id (D21). Name uniqueness (R12) needs all dishes: the handler checks it.</summary>
     /// <param name="category">Optional; <c>null</c> or blank is stored as an empty category.</param>
-    public static Result<MenuItem> Create(Guid id, string name, string? category, Price price, bool isActive = true)
+    public static Result<MenuItem> Create(string name, string? category, Price price, bool isActive = true)
     {
         ArgumentNullException.ThrowIfNull(price);
-
-        if (id == Guid.Empty)
-        {
-            return MenuItemErrors.IdRequired;
-        }
 
         if (string.IsNullOrWhiteSpace(name))
         {
             return MenuItemErrors.NameRequired;
         }
 
-        return new MenuItem(id, name.Trim(), category?.Trim() ?? string.Empty, price, isActive);
+        return new MenuItem(Guid.CreateVersion7(), name.Trim(), category?.Trim() ?? string.Empty, price, isActive);
     }
 
     /// <param name="category">Optional; <c>null</c> or blank is stored as an empty category.</param>
@@ -56,7 +52,12 @@ public sealed class MenuItem
         return Result.Success();
     }
 
-    public void Activate() => IsActive = true;
-
-    public void Deactivate() => IsActive = false;
+    /// <summary><c>true</c> activates, <c>false</c> deactivates, <c>null</c> keeps the current state.</summary>
+    public void SetActive(bool? isActive)
+    {
+        if (isActive is { } value)
+        {
+            IsActive = value;
+        }
+    }
 }

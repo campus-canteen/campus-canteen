@@ -69,6 +69,13 @@ public sealed class InMemoryDailyMenuRepository : IDailyMenuRepository
         return Task.FromResult<IReadOnlyList<DailyMenu>>(snapshot);
     }
 
+    public Task<bool> IsMenuItemUsedAsync(Guid menuItemId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult(_menus.Values.Any(menu => menu.Entries.Any(entry => entry.MenuItemId == menuItemId)));
+    }
+
     public Task<Result<DailyMenu>> UpdateAsync(DailyMenu menu, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(menu);

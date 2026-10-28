@@ -1,5 +1,5 @@
 using CampusCanteen.Api.Common;
-using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Api.Common.Cqrs;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -16,40 +16,11 @@ public static class UpdateMenuItemEndpoint
     private static async Task<Results<Ok<UpdateMenuItemResponse>, ProblemHttpResult>> HandleAsync(
         Guid id,
         UpdateMenuItemRequest request,
-        IMenuItemRepository repository,
+        ICommandHandler<UpdateMenuItemCommand, UpdateMenuItemResponse> handler,
         CancellationToken cancellationToken)
     {
-        var item = await repository.GetByIdAsync(id, cancellationToken);
-        if (item.IsFailure)
-        {
-            return item.Error.ToProblem();
-        }
+        var result = await handler.HandleAsync(request.ToCommand(id), cancellationToken);
 
-        var price = Price.Create(request.Price);
-        if (price.IsFailure)
-        {
-            return price.Error.ToProblem();
-        }
-
-        var updated = item.Value.Update(request.Name ?? string.Empty, request.Category, price.Value);
-        if (updated.IsFailure)
-        {
-            return updated.Error.ToProblem();
-        }
-
-        if (request.IsActive == true)
-        {
-            item.Value.Activate();
-        }
-        else if (request.IsActive == false)
-        {
-            item.Value.Deactivate();
-        }
-
-        var saved = await repository.UpdateAsync(item.Value, cancellationToken);
-
-        return saved.IsSuccess
-            ? TypedResults.Ok(UpdateMenuItemResponse.From(saved.Value))
-            : saved.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 }
