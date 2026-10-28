@@ -13,13 +13,13 @@ namespace CampusCanteen.Api.Common;
 /// From <c>GetMenuItemByIdEndpoint</c>:
 /// <code>
 /// private static async Task&lt;Results&lt;Ok&lt;GetMenuItemByIdResponse&gt;, ProblemHttpResult&gt;&gt; HandleAsync(
-///     [AsParameters] GetMenuItemByIdRequest request, IMenuItemRepository repository, CancellationToken cancellationToken)
+///     [AsParameters] GetMenuItemByIdRequest request,
+///     IQueryHandler&lt;GetMenuItemByIdQuery, GetMenuItemByIdResponse&gt; handler,
+///     CancellationToken cancellationToken)
 /// {
-///     var item = await repository.GetByIdAsync(request.Id, cancellationToken);
+///     var result = await handler.HandleAsync(request.ToQuery(), cancellationToken);
 ///
-///     return item.IsSuccess
-///         ? TypedResults.Ok(GetMenuItemByIdResponse.From(item.Value))
-///         : item.Error.ToProblem();
+///     return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
 /// }
 /// </code>
 /// </example>

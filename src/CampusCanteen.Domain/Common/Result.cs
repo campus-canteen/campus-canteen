@@ -58,14 +58,14 @@ public class Result
 /// <example>
 /// From <c>MenuItem.Create</c>:
 /// <code>
-/// public static Result&lt;MenuItem&gt; Create(Guid id, string name, string? category, Price price, bool isActive = true)
+/// public static Result&lt;MenuItem&gt; Create(string name, string? category, Price price, bool isActive = true)
 /// {
 ///     if (string.IsNullOrWhiteSpace(name))
 ///     {
 ///         return MenuItemErrors.NameRequired;   // Error -> failed Result&lt;MenuItem&gt;
 ///     }
 ///
-///     return new MenuItem(id, name.Trim(), category?.Trim() ?? string.Empty, price, isActive);   // value -> successful result
+///     return new MenuItem(Guid.CreateVersion7(), name.Trim(), category?.Trim() ?? string.Empty, price, isActive);   // value -> successful result
 /// }
 /// </code>
 /// </example>

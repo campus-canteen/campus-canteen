@@ -15,6 +15,15 @@ public interface IMenuItemRepository
     /// <summary>A snapshot of all items ordered by name (ordinal, case-insensitive); never fails.</summary>
     Task<IReadOnlyList<MenuItem>> GetAllAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>The items among <paramref name="ids"/> that exist, in any order; unknown ids are simply absent. Never fails.</summary>
+    Task<IReadOnlyList<MenuItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether another item already has <paramref name="name"/>, compared trimmed and case-insensitive (R12).
+    /// <paramref name="excludingId"/> leaves the item being renamed out of the comparison.
+    /// </summary>
+    Task<bool> ExistsWithNameAsync(string name, Guid? excludingId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Fails with <c>MenuItem.NotFound</c> (404) when the item no longer exists, or <c>Concurrency.Conflict</c> (409)
     /// when another request changed it since it was read.

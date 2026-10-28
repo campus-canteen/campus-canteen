@@ -1,5 +1,5 @@
 using CampusCanteen.Api.Common;
-using CampusCanteen.Domain.DailyMenus;
+using CampusCanteen.Api.Common.Cqrs;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -15,16 +15,11 @@ public static class GetDailyMenusEndpoint
 
     private static async Task<Results<Ok<GetDailyMenusResponse>, ProblemHttpResult>> HandleAsync(
         [AsParameters] GetDailyMenusRequest request,
-        IDailyMenuRepository repository,
+        IQueryHandler<GetDailyMenusQuery, GetDailyMenusResponse> handler,
         CancellationToken cancellationToken)
     {
-        if (request.From > request.To)
-        {
-            return DailyMenuErrors.InvalidDateRange.ToProblem();
-        }
+        var result = await handler.HandleAsync(request.ToQuery(), cancellationToken);
 
-        var menus = await repository.GetAllAsync(request.From, request.To, cancellationToken);
-
-        return TypedResults.Ok(GetDailyMenusResponse.From(menus));
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 }

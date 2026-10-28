@@ -27,7 +27,7 @@ public sealed class PickupSlot
             return window.Error;
         }
 
-        return new PickupSlot(Guid.NewGuid(), window.Value, input.Capacity);
+        return new PickupSlot(Guid.CreateVersion7(), window.Value, input.Capacity);
     }
 
     /// <summary>

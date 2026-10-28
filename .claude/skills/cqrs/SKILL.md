@@ -45,7 +45,14 @@ src/CampusCanteen.Api/Features/<Resource>/<Resource>Handlers.cs
 ## Rules
 
 **Handlers**
-1. A command handler loads aggregates through repository interfaces, calls domain methods, checks cross-aggregate rules, calls the repository (`AddAsync`, `UpdateAsync`, `DeleteAsync`), then calls `unitOfWork.SaveChangesAsync` **exactly once, last**, and returns its failure if it fails.
+1. A command handler, in this order:
+   1. loads aggregates through repository interfaces;
+   2. checks cross-aggregate and clock rules (`ExistsWithNameAsync`, `IsPastCutoff`, ...) **before** calling any domain method that changes an aggregate. The in-memory repositories hand out the live stored instance, so a change made before a rejected check would stay applied. A domain *factory* (`Create`, `Publish`) changes nothing stored and may run first, so its value errors win;
+   3. calls the domain methods;
+   4. calls the repository (`AddAsync`, `UpdateAsync`, `DeleteAsync`);
+   5. calls `unitOfWork.SaveChangesAsync` **exactly once, last**, and returns its failure if it fails.
+
+   When a handler grows past complexity 10, move the save step into a private `SaveAsync(aggregate, ct)`.
 2. A query handler only reads: it never injects `IUnitOfWork` and never calls a domain method that changes state.
 3. Expected failures (validation, not found, conflict, business rule) are returned as `Result` errors from `<Aggregate>Errors`. A handler never throws for them and never catches exceptions.
 4. A handler returns the slice's response type, built with `<Slice>Response.From(...)`.
@@ -53,7 +60,7 @@ src/CampusCanteen.Api/Features/<Resource>/<Resource>Handlers.cs
 
 **Endpoints**
 6. An endpoint injects only its handler interface (plus `CancellationToken`). It never references a repository, `IUnitOfWork` or a domain method.
-7. Its body is: build the command/query from the request, call the handler, `return result.IsSuccess ? TypedResults.<Success>(...) : result.Error.ToProblem();`. Creates return `TypedResults.CreatedAtRoute(response, <GetById>Endpoint.Name, new { id })`.
+7. Its body is two statements: `var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);` then `return result.IsSuccess ? TypedResults.<Success>(...) : result.Error.ToProblem();`. Mapping lives on the request (`ToCommand()`, `ToCommand(id)` for route ids, `ToQuery()`), so every endpoint stays at complexity 2. Creates return `TypedResults.CreatedAtRoute(result.Value, <GetById>Endpoint.Name, new { id = result.Value.Id })`.
 8. Routes, request and response contracts do not change: the Postman collection must stay green.
 
 **Domain conventions the handlers rely on (teacher feedback on Sprint 1)**
@@ -75,6 +82,8 @@ src/CampusCanteen.Api/Features/<Resource>/<Resource>Handlers.cs
 | DeleteDailyMenu | R14: a menu with orders cannot be deleted | `DailyMenu.InUse` · 409 | `DailyMenu.HasOrders` (any reservation or booking) |
 
 New repository methods are added to the interface **and** to the in-memory implementation in the same change, with the same error contract (D13).
+
+A rule shared by two handlers of one resource (R9's "dish exists and is active", used by Publish and Update) is one static helper in `Features/<Resource>/Shared/`, not a copy in each handler. It leaves `Guid.Empty` ids to the domain, so `DailyMenu.MenuItemRequired` (400) still wins over `DailyMenu.UnknownMenuItem` (422) and the Postman collection keeps its codes.
 
 ## Example: one command slice, complete
 

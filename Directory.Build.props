@@ -9,4 +9,8 @@
     <!-- Runs the .editorconfig code-style rules (IDExxxx) in every build, so CI fails on them like on the CA rules. -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- CA1502 threshold (D22): no method above a cyclomatic complexity of 10. -->
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
+  </ItemGroup>
 </Project>

@@ -40,6 +40,25 @@ public sealed class InMemoryMenuItemRepository : IMenuItemRepository
             _items.Values.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray());
     }
 
+    public Task<IReadOnlyList<MenuItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult<IReadOnlyList<MenuItem>>(_items.Values.Where(item => ids.Contains(item.Id)).ToArray());
+    }
+
+    public Task<bool> ExistsWithNameAsync(string name, Guid? excludingId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Names are stored trimmed (MenuItem), so only the candidate needs trimming.
+        var candidate = name.Trim();
+        return Task.FromResult(_items.Values.Any(item =>
+            item.Id != excludingId && string.Equals(item.Name, candidate, StringComparison.OrdinalIgnoreCase)));
+    }
+
     public Task<Result<MenuItem>> UpdateAsync(MenuItem item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);

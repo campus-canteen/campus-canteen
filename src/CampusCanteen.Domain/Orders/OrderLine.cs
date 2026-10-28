@@ -28,6 +28,6 @@ public sealed class OrderLine
             return OrderErrors.InvalidQuantity;
         }
 
-        return new OrderLine(Guid.NewGuid(), input.MenuItemId, input.Quantity);
+        return new OrderLine(Guid.CreateVersion7(), input.MenuItemId, input.Quantity);
     }
 }

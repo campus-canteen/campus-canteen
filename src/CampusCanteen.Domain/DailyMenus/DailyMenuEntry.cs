@@ -37,7 +37,7 @@ public sealed class DailyMenuEntry
             return DailyMenuErrors.InvalidPortions(input.MenuItemId);
         }
 
-        return new DailyMenuEntry(Guid.NewGuid(), input.MenuItemId, input.PortionsTotal, input.PortionsTotal);
+        return new DailyMenuEntry(Guid.CreateVersion7(), input.MenuItemId, input.PortionsTotal, input.PortionsTotal);
     }
 
     /// <summary>Checks a new total without changing anything, so <see cref="DailyMenu.Update"/> can stay all-or-nothing.</summary>

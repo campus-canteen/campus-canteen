@@ -1,4 +1,5 @@
-using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Cqrs;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -12,19 +13,13 @@ public static class GetMenuItemsEndpoint
     public static void Map(RouteGroupBuilder group) =>
         group.MapGet("/", HandleAsync).WithName(Name);
 
-    private static async Task<Ok<GetMenuItemsResponse>> HandleAsync(
+    private static async Task<Results<Ok<GetMenuItemsResponse>, ProblemHttpResult>> HandleAsync(
         [AsParameters] GetMenuItemsRequest request,
-        IMenuItemRepository repository,
+        IQueryHandler<GetMenuItemsQuery, GetMenuItemsResponse> handler,
         CancellationToken cancellationToken)
     {
-        var items = await repository.GetAllAsync(cancellationToken);
+        var result = await handler.HandleAsync(request.ToQuery(), cancellationToken);
 
-        // Categories are stored trimmed (MenuItem), so the filter is trimmed too; an empty "?category=" means no filter.
-        var category = request.Category?.Trim();
-        var filtered = items.Where(item =>
-            (string.IsNullOrEmpty(category) || string.Equals(item.Category, category, StringComparison.OrdinalIgnoreCase))
-            && (request.IsActive is null || item.IsActive == request.IsActive));
-
-        return TypedResults.Ok(GetMenuItemsResponse.From(filtered));
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 }

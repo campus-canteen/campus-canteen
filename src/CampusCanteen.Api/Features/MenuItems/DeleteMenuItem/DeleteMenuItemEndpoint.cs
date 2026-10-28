@@ -1,11 +1,11 @@
 using CampusCanteen.Api.Common;
-using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Api.Common.Cqrs;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusCanteen.Api.Features.MenuItems.DeleteMenuItem;
 
-/// <summary><c>DELETE /api/v1/menu-items/{id}</c>: issue #11 (README §7). "Item in use" (R13) arrives with Sprint 2 handlers.</summary>
+/// <summary><c>DELETE /api/v1/menu-items/{id}</c>: issue #11, rule R13 (README §7).</summary>
 public static class DeleteMenuItemEndpoint
 {
     public const string Name = "DeleteMenuItem";
@@ -15,13 +15,11 @@ public static class DeleteMenuItemEndpoint
 
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         [AsParameters] DeleteMenuItemRequest request,
-        IMenuItemRepository repository,
+        ICommandHandler<DeleteMenuItemCommand> handler,
         CancellationToken cancellationToken)
     {
-        var deleted = await repository.DeleteAsync(request.Id, cancellationToken);
+        var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);
 
-        return deleted.IsSuccess
-            ? TypedResults.NoContent()
-            : deleted.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToProblem();
     }
 }

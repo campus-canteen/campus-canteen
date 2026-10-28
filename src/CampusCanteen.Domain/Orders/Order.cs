@@ -45,47 +45,20 @@ public sealed class Order
         ArgumentNullException.ThrowIfNull(pickup);
         ArgumentNullException.ThrowIfNull(lines);
 
-        if (studentId == Guid.Empty)
-        {
-            return OrderErrors.StudentRequired;
-        }
-
-        if (menuDate == default)
-        {
-            return OrderErrors.MenuDateRequired;
-        }
-
-        if (placedAtUtc == default)
-        {
-            return OrderErrors.PlacedAtRequired;
-        }
-
-        EnsureUtc(placedAtUtc, nameof(placedAtUtc));
-
         var lineInputs = lines.ToList();
-        if (lineInputs.Count == 0)
+        var valid = ValidatePlace(studentId, menuDate, placedAtUtc, lineInputs);
+        if (valid.IsFailure)
         {
-            return OrderErrors.EmptyLines;
+            return valid.Error;
         }
 
-        if (lineInputs.Select(l => l.MenuItemId).Distinct().Count() != lineInputs.Count)
+        var newLines = ResultList.CreateAll(lineInputs, OrderLine.Create);
+        if (newLines.IsFailure)
         {
-            return OrderErrors.DuplicateLine;
+            return newLines.Error;
         }
 
-        var newLines = new List<OrderLine>(lineInputs.Count);
-        foreach (var input in lineInputs)
-        {
-            var line = OrderLine.Create(input);
-            if (line.IsFailure)
-            {
-                return line.Error;
-            }
-
-            newLines.Add(line.Value);
-        }
-
-        return new Order(Guid.NewGuid(), studentId, menuDate, pickup, placedAtUtc, newLines);
+        return new Order(Guid.CreateVersion7(), studentId, menuDate, pickup, placedAtUtc, [.. newLines.Value]);
     }
 
     /// <summary>R2: only a <c>Placed</c> order, and only before the order cutoff of its menu date.</summary>
@@ -143,6 +116,35 @@ public sealed class Order
 
         Status = OrderStatus.NoShow;
         return Result.Success();
+    }
+
+    private static Result ValidatePlace(Guid studentId, DateOnly menuDate, DateTime placedAtUtc, List<NewOrderLine> lines)
+    {
+        if (studentId == Guid.Empty)
+        {
+            return OrderErrors.StudentRequired;
+        }
+
+        if (menuDate == default)
+        {
+            return OrderErrors.MenuDateRequired;
+        }
+
+        if (placedAtUtc == default)
+        {
+            return OrderErrors.PlacedAtRequired;
+        }
+
+        EnsureUtc(placedAtUtc, nameof(placedAtUtc));
+
+        if (lines.Count == 0)
+        {
+            return OrderErrors.EmptyLines;
+        }
+
+        return lines.Select(l => l.MenuItemId).Distinct().Count() != lines.Count
+            ? OrderErrors.DuplicateLine
+            : Result.Success();
     }
 
     /// <summary>

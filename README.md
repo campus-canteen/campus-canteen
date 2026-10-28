@@ -94,10 +94,9 @@ classDiagram
         +string Category
         +Price Price
         +bool IsActive
-        +Create(id, name, category, price, isActive)$ Result~MenuItem~
+        +Create(name, category, price, isActive)$ Result~MenuItem~
         +Update(name, category, price) Result
-        +Deactivate()
-        +Activate()
+        +SetActive(isActive)
     }
 
     class Price {
@@ -110,6 +109,7 @@ classDiagram
         +DateOnly Date
         +IReadOnlyList~DailyMenuEntry~ Entries
         +IReadOnlyList~PickupSlot~ Slots
+        +bool HasOrders
         +Publish(date, entries, slots, today) Result~DailyMenu~$
         +Update(entries, slots) Result
         +ReservePortions(menuItemId, qty) Result
@@ -186,9 +186,9 @@ classDiagram
 | **Many-to-many through a join entity** | `DailyMenu` ↔ `MenuItem` through **`DailyMenuEntry`** (a menu has many dishes, a dish is on many menus; the join entity carries the portion stock). `Order` ↔ `MenuItem` through `OrderLine` works the same way. |
 | **Value objects** (immutable `record`) | `Price` (amount > 0), `PickupWindow` (start < end) |
 
-Modelling rules, from Sprint 1: every entity has a `Guid Id`; value objects are `record`s; state is validated inside factory methods and methods, which return a `Result` instead of throwing; setters are `private set`; collections are exposed only as `IReadOnlyList<T>`; the domain does not reference ASP.NET or EF Core.
+Modelling rules, from Sprint 1: every entity has a `Guid Id`, created by its own factory with `Guid.CreateVersion7()` (time-ordered; no id is accepted from outside the domain, D21); value objects are `record`s; state is validated inside factory methods and methods, which return a `Result` instead of throwing; setters are `private set`; collections are exposed only as `IReadOnlyList<T>`; the domain does not reference ASP.NET or EF Core.
 
-Child entities (`DailyMenuEntry`, `PickupSlot`, `OrderLine`) have no public constructor: the root creates them from plain input records (`NewMenuEntry`, `NewPickupSlot`, `NewOrderLine`), so an invalid child can never exist. `DailyMenu.Update` is all-or-nothing and keeps the id and reservations of every dish and slot that stays on the menu.
+Child entities (`DailyMenuEntry`, `PickupSlot`, `OrderLine`) have no public constructor: the root creates them from plain input records (`NewMenuEntry`, `NewPickupSlot`, `NewOrderLine`), so an invalid child can never exist. `DailyMenu.Update` is all-or-nothing and keeps the id and reservations of every dish and slot that stays on the menu. Methods stay at a cyclomatic complexity of 10 or less (D22): creating the children goes through one helper, `ResultList.CreateAll`, and `Update` is split into small steps (validate, plan entries, plan slots, apply).
 
 Domain methods never read configuration or the clock. The handler builds the instants it needs (`cutoffUtc`, `pickupEndUtc`, `todayLocal`) from `appsettings.json` and `TimeProvider` and passes them in. The concurrency token (`Version`) is **not part of the domain** at all; EF Core manages it (see [§9.2](#92-design-notes-for-sqlite)).
 
@@ -200,7 +200,7 @@ Domain methods never read configuration or the clock. The handler builds the ins
 | `DailyMenu` | `DailyMenu` | `DailyMenuEntry`, `PickupSlot` | one menu per date, a dish appears once per menu, `PortionsLeft` in `[0, PortionsTotal]`, `Booked` in `[0, Capacity]` |
 | `Order` | `Order` | `OrderLine` | at least one line, quantity ≥ 1, explicit state machine |
 
-Cross-aggregate rules (unique menu-item name, "an inactive item cannot be put on a new menu", "an item on a menu cannot be deleted") need data from more than one aggregate, so they are checked in the **handler**, never in the endpoint.
+Cross-aggregate rules (unique menu-item name, "a dish on a menu must exist and be active", "an item on a menu cannot be deleted", the cutoff lock) need data from more than one aggregate or the clock, so they are checked in the **handler**, never in the endpoint.
 
 > **Conscious trade-off:** `PlaceOrder` changes two aggregates in one transaction (it creates an `Order` and reserves portions and a slot on `DailyMenu`). Strict DDD says one aggregate per transaction; we accept the Unit of Work spanning both because the stock rule must be atomic and SQLite gives us a cheap local transaction.
 
@@ -237,12 +237,12 @@ Every rule has an ID. Issues and PRs refer to these IDs, and tests carry them as
 | **R6** | An order not collected is marked `NoShow`, and only **after its pickup window has ended**. | `Order.MarkNoShow` | `Order.TooEarlyForNoShow` → 422 |
 | **R7** | `MarkPickedUp` is allowed only on the menu date and only for `Placed` orders. | `Order.MarkPickedUp` | not `Placed`: `Order.InvalidTransition` → 409; wrong day: `Order.NotOnMenuDate` → 422 |
 | **R8** | Cancelling returns portions and the slot place; `NoShow` does **not** return portions (the food was cooked). | `CancelOrder` handler | – |
-| **R9** | A menu can be published once per date, only for today or a future date, with stock > 0 for each dish and only active menu items. | `DailyMenu.Publish`; one menu per date: the repository (unique date, like a unique index) | `DailyMenu.AlreadyPublished` → 409, `MenuItem.Inactive` → 422, validation → 400 |
+| **R9** | A menu can be published once per date, only for today or a future date, with stock > 0 for each dish and only active menu items. | `DailyMenu.Publish`; dishes exist and are active: `PublishDailyMenu` / `UpdateDailyMenu` handlers; one menu per date: the repository (unique date, like a unique index) | `DailyMenu.AlreadyPublished` → 409, `DailyMenu.UnknownMenuItem` → 422, `MenuItem.Inactive` → 422, validation → 400 |
 | **R10** | The forecast is a **suggestion**: it never changes stock or menus. | `GetDemandForecast` is a query | – |
 | **R11** | A student has at most **one active** (not `Cancelled`) order per menu date (D4, config flag). | `PlaceOrder` handler + unique partial index `(StudentId, MenuDate) WHERE Status <> 'Cancelled'` | `Order.AlreadyExists` → 409 |
 | **R12** | A menu item has a non-empty name, unique (case-insensitive), and a price > 0. | `MenuItem` / `Price` + `CreateMenuItem`, `UpdateMenuItem` handlers | `MenuItem.DuplicateName` → 409, validation → 400 |
 | **R13** | A menu item that appears on any daily menu cannot be deleted; it can only be deactivated (`UpdateMenuItem` with `isActive = false`). | `DeleteMenuItem` handler | `MenuItem.InUse` → 409 |
-| **R14** | A daily menu can be updated or deleted only before the cutoff of its date. Once it has orders: `PortionsTotal` cannot drop below the portions already reserved, slot `Capacity` cannot drop below `Booked`, a dish or slot that has orders cannot be removed, and the menu cannot be deleted. | `DailyMenu.Update` + `UpdateDailyMenu`, `DeleteDailyMenu` handlers | `DailyMenu.Locked` → 422, `DailyMenu.BelowReserved` → 422, `DailyMenu.InUse` → 409 |
+| **R14** | A daily menu can be updated or deleted only before the cutoff of its date. Once it has orders: `PortionsTotal` cannot drop below the portions already reserved, slot `Capacity` cannot drop below `Booked`, a dish or slot that has orders cannot be removed, and the menu cannot be deleted. | `DailyMenu.Update` (below ordered, removing ordered) + `UpdateDailyMenu`, `DeleteDailyMenu` handlers (cutoff lock via `CanteenClock.IsPastCutoff`, menu with orders via `DailyMenu.HasOrders`) | `DailyMenu.Locked` → 422, `DailyMenu.BelowReserved` → 422, `DailyMenu.InUse` → 409 |
 
 **Time rules are always computed from `TimeProvider`.** No `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` anywhere in `src/` (a Claude Code hook rejects it on write, and CI fails if it finds one, see [§13](#13-how-we-work)). Instants are stored as UTC; the cutoff is evaluated in the configured time zone, so **10:00 local is 07:00 UTC in summer time (EEST) and 08:00 UTC in winter time (EET)**. The DST switches themselves (Sun 25 Oct 2026, Sun 28 Mar 2027) fall on weekends, when there are no menus; what the tests must cover is the working days on each side, for example Fri 23 Oct 2026 (cutoff 07:00 UTC) and Mon 26 Oct 2026 (cutoff 08:00 UTC).
 
@@ -385,7 +385,7 @@ Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 4
 | `Validation` | 400 | empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `days` outside 1..10, releasing a slot with no bookings (`PickupSlot.NotBooked`) |
 | `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` |
 | `Conflict` | 409 | `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse`, `MenuItem.DuplicateId`, `DailyMenu.DuplicateId` |
-| `BusinessRule` | 422 | `Order.OrdersClosed`, `Order.CancelWindowClosed`, `Order.TooEarlyForNoShow`, `Order.NotOnMenuDate`, `DailyMenu.ItemNotOnMenu`, `PickupSlot.NotFound`, `MenuItem.Inactive`, `DailyMenu.Locked`, `DailyMenu.BelowReserved` |
+| `BusinessRule` | 422 | `Order.OrdersClosed`, `Order.CancelWindowClosed`, `Order.TooEarlyForNoShow`, `Order.NotOnMenuDate`, `DailyMenu.ItemNotOnMenu`, `DailyMenu.UnknownMenuItem`, `PickupSlot.NotFound`, `MenuItem.Inactive`, `DailyMenu.Locked`, `DailyMenu.BelowReserved` |
 
 All errors are returned as RFC 9457 `ProblemDetails` with the error `code` in an extension field, so Postman tests can assert on the code and not only on the status. Errors raised by the HTTP layer itself, before a slice runs, get a code from `Api/Common/RequestErrors.cs`:
 
@@ -416,7 +416,9 @@ flowchart LR
     M --> C
 ```
 
-- **Sprint 1** has no handlers yet: endpoints call the repository interface directly (in-memory store) and the domain methods. From **Sprint 2** every slice goes endpoint → handler.
+- Every slice goes endpoint → handler (since Sprint 2). The endpoint only builds the command or query from the request (`request.ToCommand()` / `ToQuery()`), calls its handler interface and maps the `Result`; it never touches a repository or the domain.
+- `ICommandHandler<TCommand, TResponse>`, `ICommandHandler<TCommand>` and `IQueryHandler<TQuery, TResponse>` live in `Api/Common/Cqrs/`; every handler is registered explicitly in `Features/<Resource>/<Resource>Handlers.cs`.
+- A command handler calls `IUnitOfWork.SaveChangesAsync` exactly once, last (the in-memory unit of work is a no-op); a query handler never injects it.
 - **Commands** go through repositories and the Unit of Work and load aggregates.
 - **Queries** never change state. Their handlers depend on interfaces too: the repository (`GetByIdAsync`, `GetAllAsync`) or a dedicated read interface such as `IDailyReportReader`. The EF Core implementations read with `AsNoTracking()` and `Select` straight into DTOs, and `GetDailyReport` never materialises entities. Handlers never see `DbContext`, so they are unit-testable with fakes and do not change when the store changes.
 - No MediatR: handlers implement our own `ICommandHandler<TCommand, TResult>` / `IQueryHandler<TQuery, TResult>` and are registered explicitly.
@@ -431,11 +433,12 @@ flowchart LR
 campus-canteen/
 ├── src/
 │   ├── CampusCanteen.Api/              # minimal API host, DI, appsettings, error mapping
-│   │   ├── Common/                     # ErrorHttpMapping, RequestErrors, CanteenOptions, CanteenClock
+│   │   ├── Common/                     # ErrorHttpMapping, RequestErrors, CanteenOptions, CanteenClock; Cqrs/ handler interfaces
 │   │   └── Features/                   # one folder per vertical slice
 │   │       ├── MenuItems/
 │   │       │   ├── MenuItemsEndpoints.cs      # MapGroup("/menu-items") inside the /api/v1 group, calls each slice's Map
-│   │       │   ├── CreateMenuItem/            # CreateMenuItemEndpoint.cs, …Request.cs, …Response.cs (+ …Command.cs, …Handler.cs from Sprint 2)
+│   │       │   ├── MenuItemsHandlers.cs       # AddMenuItemsHandlers(): one AddScoped per handler
+│   │       │   ├── CreateMenuItem/            # CreateMenuItemEndpoint.cs, …Request.cs, …Command.cs (or …Query.cs), …Handler.cs, …Response.cs
 │   │       │   ├── GetMenuItemById/
 │   │       │   ├── GetMenuItems/
 │   │       │   ├── UpdateMenuItem/
@@ -453,7 +456,7 @@ campus-canteen/
 │   │       ├── Reports/GetDailyReport/
 │   │       └── Forecast/GetDemandForecast/
 │   ├── CampusCanteen.Domain/           # no ASP.NET, no EF Core
-│   │   ├── Common/                     # Result<T>, Error, ErrorType, ConcurrencyErrors
+│   │   ├── Common/                     # Result<T>, Error, ErrorType, ConcurrencyErrors, ResultList, IUnitOfWork
 │   │   ├── MenuItems/                  # MenuItem, Price, IMenuItemRepository, MenuItemErrors
 │   │   ├── DailyMenus/                 # DailyMenu, DailyMenuEntry, PickupSlot, PickupWindow, IDailyMenuRepository
 │   │   └── Orders/                     # Order, OrderLine, OrderStatus (IOrderRepository: Sprint 2)
@@ -483,7 +486,7 @@ campus-canteen/
 
 **File naming:** every file in a slice folder starts with the slice name (`CreateMenuItemEndpoint.cs`, `CreateMenuItemRequest.cs`, …), so class names are unique across the solution and tests can mirror them (`CreateMenuItemHandlerTests`). Each slice exposes `public static void Map(RouteGroupBuilder group)`; `<Resource>Endpoints.cs` already calls every slice, so a slice owner only edits their own folder.
 
-**Status:** Sprint 1 is implemented: the domain of all three aggregates, the in-memory repositories, the 10 CRUD slices plus `GetDailyMenu` (by date), and the Postman collection. The nested entry/slot DTOs shared by the DailyMenus slices live in `Features/DailyMenus/Shared/`; `Api/Common/` holds the error mapping (`ErrorHttpMapping` for domain errors, `RequestErrors` for HTTP-layer errors), `CanteenOptions` and `CanteenClock` (the canteen's "today" in `Canteen:TimeZone`, from `TimeProvider`). `CampusCanteen.Forecasting`, `tools/` and `tests/` are created in the sprint that needs them.
+**Status:** Sprint 1 is implemented: the domain of all three aggregates, the in-memory repositories, the 10 CRUD slices plus `GetDailyMenu` (by date), and the Postman collection. Sprint 2 turned every slice into a command or query with a hand-written handler (`cqrs` skill). The nested entry/slot DTOs shared by the DailyMenus slices live in `Features/DailyMenus/Shared/`; `Api/Common/` holds the error mapping (`ErrorHttpMapping` for domain errors, `RequestErrors` for HTTP-layer errors), `CanteenOptions` and `CanteenClock` (the canteen's "today" in `Canteen:TimeZone`, from `TimeProvider`). `CampusCanteen.Forecasting`, `tools/` and `tests/` are created in the sprint that needs them.
 
 The domain lives in its own **project** (`CampusCanteen.Domain`, one folder per aggregate), so the compiler enforces "the domain does not depend on ASP.NET" (Sprint 1). Each repository interface sits next to its aggregate, for example `src/CampusCanteen.Domain/MenuItems/IMenuItemRepository.cs`.
 
@@ -884,7 +887,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [ ] `PROMPTS.md` with at least one before/after skill improvement
 - [ ] `REVIEW.md` with our table and the classmate's table
 - [ ] 5 README lines: run the tests, get the coverage report
-- [ ] Sprint 1 feedback fixed: ids created by every entity's own factory with `Guid.CreateVersion7()`, no method above complexity 10
+- [x] Sprint 1 feedback fixed: ids created by every entity's own factory with `Guid.CreateVersion7()`, no method above complexity 10 (highest is now 7, was 18)
 
 ### Brief backlog not yet assigned to a sprint
 
@@ -920,7 +923,8 @@ flowchart LR
 | File | Purpose |
 | --- | --- |
 | `global.json` | Pins the .NET 10 SDK band (any `10.0.x` from `10.0.100`, newest feature band installed) so every laptop and CI build alike |
-| `Directory.Build.props` | Shared for every project: `net10.0`, nullable, implicit usings, warnings as errors, recommended analyzers, and `EnforceCodeStyleInBuild` so the `.editorconfig` style rules fail the build too |
+| `CodeMetricsConfig.txt` | `CA1502: 10`: with CA1502 switched on in `.editorconfig`, any method above a cyclomatic complexity of 10 fails the build (D22) |
+| `Directory.Build.props` | Shared for every project: `net10.0`, nullable, implicit usings, warnings as errors, recommended analyzers, `CodeMetricsConfig.txt` as an analyzer file, and `EnforceCodeStyleInBuild` so the `.editorconfig` style rules fail the build too |
 | `Directory.Packages.props` | Central Package Management: every NuGet version lives here once; FluentAssertions is pinned to `7.*` |
 | `.editorconfig` | One code style for everyone (file-scoped namespaces, `var`, UTF-8, final newline); its `warning` rules are build errors |
 | `.gitattributes` / `.gitignore` | Line-ending normalisation (LF in the repository, LF always for `*.sh`); ignores build output, local `*.db`, raw coverage and personal Claude files |
@@ -961,7 +965,7 @@ Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (bo
 ### CI pipeline (`.github/workflows/ci.yml`)
 
 1. `actions/setup-dotnet` with `10.0.x`
-2. `dotnet restore` → `dotnet build -c Release` (warnings as errors)
+2. `dotnet restore` → `dotnet build -c Release` (warnings as errors, so also code style and complexity above 10)
 3. `dotnet test` (unit + handler + integration) with coverlet; ReportGenerator publishes the HTML report as a build artifact; the build fails if domain or handler coverage drops below 100 %
 4. **Forbidden-API check:** fail if `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` appears under `src/` (same pattern as `.claude/hooks/forbid-system-clock.sh`)
 5. Start the API on a temporary SQLite file and run the Postman collection with Newman (once the API runs on EF Core, Sprint 2 onward)

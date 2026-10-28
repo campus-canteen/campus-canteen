@@ -10,6 +10,7 @@ public sealed class CanteenClock
 {
     private readonly TimeProvider _timeProvider;
     private readonly TimeZoneInfo _timeZone;
+    private readonly TimeOnly _orderCutoffLocal;
 
     public CanteenClock(TimeProvider timeProvider, IOptions<CanteenOptions> options)
     {
@@ -19,7 +20,16 @@ public sealed class CanteenClock
         // The id is validated at startup (Program.cs, ValidateOnStart), so this lookup cannot fail on a live request.
         _timeProvider = timeProvider;
         _timeZone = TimeZoneInfo.FindSystemTimeZoneById(options.Value.TimeZone);
+        _orderCutoffLocal = options.Value.OrderCutoffLocal;
     }
 
-    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_timeProvider.GetUtcNow(), _timeZone).DateTime);
+    public DateOnly Today => DateOnly.FromDateTime(LocalNow);
+
+    /// <summary>
+    /// Whether the order cutoff of <paramref name="date"/> (<c>Canteen:OrderCutoffLocal</c> on that date, canteen time)
+    /// has passed. A past date is always past its cutoff (R1, R14).
+    /// </summary>
+    public bool IsPastCutoff(DateOnly date) => LocalNow >= date.ToDateTime(_orderCutoffLocal);
+
+    private DateTime LocalNow => TimeZoneInfo.ConvertTime(_timeProvider.GetUtcNow(), _timeZone).DateTime;
 }
