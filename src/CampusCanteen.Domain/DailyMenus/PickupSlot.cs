@@ -10,6 +10,14 @@ public sealed class PickupSlot
         Capacity = capacity;
     }
 
+    // For EF Core materialisation only: EF sets Window (a complex property) and Booked right after.
+    private PickupSlot(Guid id, int capacity)
+    {
+        Id = id;
+        Window = null!;
+        Capacity = capacity;
+    }
+
     public Guid Id { get; }
 
     public PickupWindow Window { get; private set; }

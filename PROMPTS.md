@@ -48,6 +48,31 @@ This file logs each run: what we asked, which skill ran, what it produced, and w
   2. the endpoint-mapping convention (`ToCommand()` / `ToQuery()` on the request);
   3. one shared helper for a rule used by two handlers, which keeps `Guid.Empty` errors in the domain.
 
+### 3 · 2026-10-28 · `efcore-sqlite-repositories`: EF Core + SQLite behind the same interfaces
+
+- **Asked:** "Start the efcore-sqlite-repositories skill." (Replace the in-memory repositories and unit of work with EF Core + SQLite implementations of the same interfaces, without changing anything under `src/CampusCanteen.Api/Features/`.)
+- **Skill:** `efcore-sqlite-repositories`
+- **Result:**
+  - **Persistence:** `CampusCanteenDbContext`, four entity configurations, `EfMenuItemRepository`, `EfDailyMenuRepository`, `EfUnitOfWork` and `UtcDateTimeConverter`. The `InMemory/` folder is deleted.
+  - **Packages:** EF Core SQLite **10.0.12**, with every `Microsoft.*` package on the same patch.
+  - **Domain:** two private EF-only constructors (`DailyMenu`, `PickupSlot`).
+  - **Startup:** `Program.cs` passes the configuration to `AddInfrastructure` and calls `EnsureDatabaseCreated` (D23). Those are its only changes.
+  - **`Features/`:** 0 files changed (checked with `git status`).
+  - **Build and formatting:** `dotnet build` 0 warnings (CA1502 included); `dotnet format` clean.
+  - **Newman:** **56 requests, 161/161 assertions** on a fresh `canteen.db`, and again on the same file after a restart. The data survives the restart.
+  - **Throwaway EF check, 19/19** (scratch console; the real tests come from `unit-testing` / `integration-testing`):
+    - Price round-trip;
+    - NOCASE name lookup (R12);
+    - dish in use (R13);
+    - AlreadyPublished (R9);
+    - **two `DbContext`s on one entry: the second save returns `Concurrency.Conflict` and `PortionsLeft` stays 0** (R4/R5, D14);
+    - an update adds a dish as an `INSERT` (D21) and keeps the kept dish's id and reservations;
+    - removed children are deleted;
+    - the FK `Restrict` refuses deleting a dish on a menu;
+    - deleting a menu cascades.
+  - **README:** §8.2, §9.2, §13, §16, D19 and D23 synced. A false claim (the API already runs in "WAL mode with a busy timeout") is corrected to "planned with the load test".
+- **Skill change:** yes, the child relationships must be required (see [before → after 2](#2--efcore-sqlite-repositories-child-relationships-must-be-required)).
+
 <!--
 Template for the next entries:
 
@@ -92,3 +117,38 @@ GET /api/v1/menu-items                            →  ["Pasta", "Soup"]
 The same run added two conventions the first version left open:
 - **Endpoint mapping:** it lives on the request (`ToCommand()`, `ToCommand(id)`, `ToQuery()`), so every endpoint is two statements at complexity 2.
 - **A rule shared by two handlers:** it is one static helper in `Features/<Resource>/Shared/`, and it leaves `Guid.Empty` ids to the domain, so `DailyMenu.MenuItemRequired` (400) still wins and the Postman codes don't change.
+
+### 2 · `efcore-sqlite-repositories`: child relationships must be required
+
+**Before** (mapping rule 4 and its example, as first written):
+
+> `HasMany(m => m.Entries).WithOne().HasForeignKey("DailyMenuId").OnDelete(DeleteBehavior.Cascade)`
+
+**Bad output it produces.** The generated `DailyMenuConfiguration` followed the rule. A shadow foreign key is nullable by default, so the relationship was *optional*. The EF check showed it:
+
+```text
+dropping salad and the second slot saves     ok
+their rows are gone                          FAIL
+     entry row: dish=soup  DailyMenuId=01a18389-70e3-…
+     entry row: dish=salad DailyMenuId=NULL        (orphan kept, not deleted)
+     DailyMenuId nullable in model: True
+children cascaded                            FAIL  (the orphan survives the menu's delete)
+```
+
+A dish removed from a menu would stay in `DailyMenuEntries` forever, with no menu.
+
+**After** (rule 4 now):
+
+> `HasMany(m => m.Entries).WithOne().HasForeignKey("DailyMenuId").IsRequired().OnDelete(DeleteBehavior.Cascade)`, with **`.IsRequired()` mandatory**: a shadow foreign key is nullable by default, which makes the relationship optional; a dish or slot removed from the menu then stays in its table with `DailyMenuId = NULL` instead of being deleted, and survives the menu's cascade delete.
+
+The example in the skill was fixed the same way, and a new *Done when* item checks for rows left with a `NULL` `DailyMenuId`.
+
+**Re-run** (configuration regenerated from the fixed skill, local `canteen.db` deleted once because `EnsureCreated` never alters an existing schema):
+
+```text
+     entry row: dish=soup DailyMenuId=01a18389-fe8a-…
+     DailyMenuId nullable in model: False
+their rows are gone                          ok
+children cascaded                            ok
+ALL PASSED (19/19)
+```

@@ -1,0 +1,64 @@
+using CampusCanteen.Domain.DailyMenus;
+using CampusCanteen.Domain.MenuItems;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace CampusCanteen.Infrastructure.Persistence;
+
+/// <summary>
+/// The SQLite database behind the repositories. Only aggregates with a repository are mapped (no Order yet).
+/// Every stock or slot change gets a new <c>Version</c> on save, so two concurrent writes on the same dish entry or
+/// pickup slot cannot both succeed (R5, D14).
+/// </summary>
+public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbContext> options) : DbContext(options)
+{
+    /// <summary>Name of the concurrency-token shadow property on <see cref="DailyMenuEntry"/> and <see cref="PickupSlot"/>.</summary>
+    public const string VersionProperty = "Version";
+
+    public DbSet<MenuItem> MenuItems => Set<MenuItem>();
+
+    public DbSet<DailyMenu> DailyMenus => Set<DailyMenu>();
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        StampVersions();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        StampVersions();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CampusCanteenDbContext).Assembly);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(configurationBuilder);
+
+        // SQLite gives DateTime back as Unspecified; the domain only accepts UTC instants (README §9).
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    /// <summary>
+    /// A new Version for every added or changed dish entry and pickup slot. EF Core then updates
+    /// <c>WHERE Version = @original</c>; 0 rows affected becomes a concurrency conflict (README §9.2).
+    /// </summary>
+    private void StampVersions()
+    {
+        var stamped = ChangeTracker.Entries()
+            .Where(entry => entry.Entity is DailyMenuEntry or PickupSlot)
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified);
+
+        foreach (var entry in stamped)
+        {
+            entry.Property(VersionProperty).CurrentValue = Guid.NewGuid();
+        }
+    }
+}
