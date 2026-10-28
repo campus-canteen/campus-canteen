@@ -110,6 +110,43 @@ This file logs each run: what we asked, which skill ran, what it produced, and w
   - **README:** §11 (integration tests, current state) and §12 ("all green" deliverable ticked).
 - **Skill change:** none. The skill's instructions produced working tests on the first run. One thing noted: in EF Core 10, removing only `DbContextOptions<T>` still leaves the app's own `UseSqlite("Data Source=canteen.db")` configuration registered. It is harmless here, because the test's `UseSqlite(connection)` is applied last and wins, which the "no `canteen.db` created" check confirms.
 
+### 6 · 2026-10-28 · `code-review`: the whole repository
+
+- **Asked:** "Use the skill on this project." (Review `src/` and `tests/` of CampusCanteen, judged by its README and `CLAUDE.md`, and return the single findings table.)
+- **Skill:** `code-review` (read-only: `Read`, `Grep`, `Glob`)
+- **Result:**
+  - **Checks:** the skill's Grep signals across all six categories:
+    - `throw new` appears only in documented programming-error guards;
+    - no unit of work or mutating call in a query handler, and no repository in an endpoint;
+    - no system clock;
+    - `Guid.NewGuid()` appears only for the `Version` token;
+    - no `if`, loops or mocks in tests.
+  - **Findings:** **0 Critical · 0 Major · 2 Minor**. Every row cites a line that was read.
+    1. The `UpdateAsync` doc promises a conflict that `MenuItem` cannot detect.
+    2. `TestClock` is copied in two test projects.
+  - **Dropped after verification:** two candidates that could not be shown to be problems.
+    - `CreatedAtRoute` using the `GetById` slice's route-name constant is a route name, not a call to another slice's handler.
+    - `CanteenApiFactory` keeping the app's options configuration is harmless: no `canteen.db` file is created by the tests.
+  - The table is in [`REVIEW.md`](REVIEW.md).
+- **Skill change:** none. The output matched the format on the first run.
+
+### 7 · 2026-10-28 · Review findings fixed through the skills
+
+- **Asked:** "Fix the problems the table flagged." (Both findings, through the skills, not by hand.)
+- **Skills:** `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`
+- **Result:**
+  - **Finding 1:** the `UpdateAsync` XML docs of `IMenuItemRepository` and `IDailyMenuRepository` were regenerated to say what the mapping detects. Dishes: deleted or name taken meanwhile, edits last-write-wins. Menus: a dish or slot changed or removed meanwhile. No code changed.
+  - **Finding 2:** one `tests/Shared/TestClock.cs`, linked into both test projects; `ToCanteenClock()` moved into `Fakes/TestClockExtensions.cs`; both copies deleted. No test method changed.
+  - **Checks:** `dotnet build` 0 warnings, `dotnet format` clean. **225/225 tests** pass. Coverage is still **100%** (665/665, 232/232, 146/146), so the committed report did not need regenerating.
+  - **README:**
+    - §8.2 layout;
+    - §9.2: `MenuItem` is last-write-wins;
+    - §11 `TestClock`;
+    - §12 Sprint 2 deliverables ticked;
+    - §13 (`REVIEW.md`, `tests/Shared/TestClock.cs`);
+    - D14.
+- **Skill change:** yes, in all three skills, because the earlier runs produced both problems (before/after 5).
+
 <!--
 Template for the next entries:
 
@@ -235,3 +272,40 @@ The rules left two bad options: delete the guards, or hide them from the report.
 - **Repository-only error factories** are reachable code, tested in `<Aggregate>ErrorsTests`.
 
 **Re-run:** 7 new tests (`DailyMenuEntryTests`, `PickupSlotTests`, `MenuItemErrorsTests`, `DailyMenuErrorsTests`), and **100%: 665/665 lines, 232/232 branches, 146/146 methods**.
+
+### 5 · `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`: found by `code-review`
+
+**Before:**
+
+> *efcore:* "Error codes are **exactly** those in the interface's XML docs." (Nothing said the docs must match what the mapping can detect.)
+>
+> *unit-testing:* "`TestClock : TimeProvider`: a settable UTC now and `Advance(TimeSpan)`." (In `Api.Tests/Fakes/`.)
+>
+> *integration-testing:* "replace `TimeProvider` with a `TestClock` fixed at Monday 2 Nov 2026, 09:30."
+
+**Bad output it produces.** The generated code passed every test, so the problems only showed up in the `code-review` run (log entry 6):
+
+```text
+1 | src/CampusCanteen.Domain/MenuItems/IMenuItemRepository.cs:29 | Minor | error handling
+    "Concurrency.Conflict (409) when another request changed it since it was read"
+    -> MenuItems has no concurrency token: two concurrent edits are last-write-wins, no 409
+2 | tests/CampusCanteen.Api.IntegrationTests/Infrastructure/TestClock.cs:7 | Minor | test quality
+    a second copy of tests/CampusCanteen.Api.Tests/Fakes/TestClock.cs (each skill run wrote its own)
+```
+
+**After:**
+
+> *efcore:* "**The interface docs promise only what the mapping can detect.** (…) `MenuItem` has **no** token (D14): a delete by another request, or its name taken meanwhile, is a `Concurrency.Conflict`; two edits at the same time are last-write-wins. (…) Never write 'when another request changed it' for an aggregate without a token."
+>
+> *unit-testing:* "**One shared file for every test project**, `tests/Shared/TestClock.cs` (…) Never a copy per project: two copies drift apart." `ToCanteenClock()` becomes an `Api.Tests` extension, so the shared file references nothing from `src/`.
+>
+> *integration-testing:* "replace `TimeProvider` with the **shared** `TestClock` (…) never a second copy in `Infrastructure/`."
+
+**Re-run:**
+
+```text
+Glob tests/**/TestClock.cs   ->  tests/Shared/TestClock.cs   (1 file, was 2)
+IMenuItemRepository.UpdateAsync  ->  "Concurrency.Conflict (409) when another request deleted it or took its name
+                                      since it was read. (...) two edits at the same time are last-write-wins."
+dotnet build 0 warnings · 225/225 tests · coverage 100% (665/665, 232/232)
+```

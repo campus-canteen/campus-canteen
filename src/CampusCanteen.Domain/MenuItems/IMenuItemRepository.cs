@@ -25,8 +25,9 @@ public interface IMenuItemRepository
     Task<bool> ExistsWithNameAsync(string name, Guid? excludingId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Fails with <c>MenuItem.NotFound</c> (404) when the item no longer exists, or <c>Concurrency.Conflict</c> (409)
-    /// when another request changed it since it was read.
+    /// Fails with <c>MenuItem.NotFound</c> (404) when the item no longer exists. A tracked item is checked when the unit
+    /// of work saves: <c>Concurrency.Conflict</c> (409) when another request deleted it or took its name since it was
+    /// read. Items have no concurrency token (D14), so two edits at the same time are last-write-wins.
     /// </summary>
     Task<Result<MenuItem>> UpdateAsync(MenuItem item, CancellationToken cancellationToken = default);
 

@@ -44,8 +44,8 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
 4. **Hand-written fakes** in `tests/CampusCanteen.Api.Tests/Fakes/`:
    - `FakeMenuItemRepository`, `FakeDailyMenuRepository`: in-memory lists that honour the interface's error contract;
    - `FakeUnitOfWork`: counts saves; can be told to fail the next save with a given error;
-   - `TestClock : TimeProvider`: a settable UTC now and `Advance(TimeSpan)`;
-   - `CanteenClock` built from `TestClock` and `Options.Create(new CanteenOptions { ... })`.
+   - `TestClock : TimeProvider`: a settable UTC now (`AtLocal`, `MondayMorning()`) and `Advance(TimeSpan)`. **One shared file for every test project**, `tests/Shared/TestClock.cs` (namespace `CampusCanteen.Testing`, BCL only), linked in with `<Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />` and `<Using Include="CampusCanteen.Testing" />`. Never a copy per project: two copies drift apart;
+   - `CanteenClock` built with the `ToCanteenClock()` extension in `Fakes/TestClockExtensions.cs` (`new(clock, Options.Create(new CanteenOptions()))`). It stays in `Api.Tests`, so the shared `TestClock` references nothing from `src/`.
 5. **Never the real clock:** no `DateTime.Now`, `TimeProvider.System` or `DateTime.Today`. Dates are fixed: `TestClock.AtLocal(2026, 11, 2, 9, 30)` (a Monday, 09:30 Bucharest).
 6. **No dependence on order or shared state:** each test builds its own fakes. No static mutable fields, no class fixtures that hold state.
 7. **Assert behaviour, not implementation:**

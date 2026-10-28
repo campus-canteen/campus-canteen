@@ -472,7 +472,8 @@ campus-canteen/
 │   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects
 │   ├── CampusCanteen.Api.Tests/                # handlers with hand-written fakes (Features/... mirrored)
 │   ├── CampusCanteen.Api.IntegrationTests/     # WebApplicationFactory<Program> + in-memory SQLite
-│   └── CampusCanteen.Forecasting.Tests/        # fake forecaster, baseline, calendar
+│   ├── CampusCanteen.Forecasting.Tests/        # fake forecaster, baseline, calendar
+│   └── Shared/TestClock.cs                     # the one TestClock, linked into every test project
 ├── .claude/skills/                     # cqrs, efcore-sqlite-repositories, unit-testing, integration-testing, code-review
 ├── postman/                            # collection + environment
 ├── data/synthetic/                     # generated CSVs, every file marked SYNTHETIC
@@ -560,6 +561,7 @@ sequenceDiagram
 - The Unit of Work catches `DbUpdateConcurrencyException` and turns it into `Result.Failure(Errors.Concurrency.Conflict)`. **Exceptions do not escape the handler for expected errors.**
 - **Retry (D1):** after a conflict, the entities EF Core is tracking are stale. The handler calls `IUnitOfWork.Reset()` (clears the change tracker), reloads through the repository and runs once more from the clock check.
 - The `Version` lives on each `DailyMenuEntry` (per dish) and each `PickupSlot`, not on the whole menu, so orders for different dishes do not block each other unnecessarily.
+- `MenuItem` has **no** `Version`: two edits of the same dish at the same time are last-write-wins. Only a dish deleted, or its name taken, by another request since it was read is a `Concurrency.Conflict` (unit of work, SQLite error 19 or 0 rows affected). The repository interfaces' docs say exactly this.
 - R3 (window capacity) is enforced with the same mechanism: a `Booked` counter with a concurrency token, not a `COUNT(*)` query. A count query has a race window and can overshoot by one under load.
 - Since Sprint 2 the repositories are EF Core + SQLite, one `DbContext` per request. They never save; `EfUnitOfWork` saves once per command and turns a lost race into `Concurrency.Conflict` (409): a stale `Version` (`DbUpdateConcurrencyException`), or a unique index or foreign key refusing the write (SQLite error 19).
 - The database enforces the rules a race could slip past: a unique index on `DailyMenus.Date` (R9), a unique `NOCASE` index on `MenuItems.Name` (R12), and `DailyMenuEntries.MenuItemId` → `MenuItems` with `Restrict` (R13). A menu's entries and slots use a **required** foreign key with cascade delete, so a child removed from the menu is deleted, never left behind with an empty key.
@@ -708,7 +710,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 
 **Hand-written fakes:**
 
-- `TestClock : TimeProvider`: a fixed "now" given in canteen local time (`TestClock.AtLocal(...)`, `MondayMorning()` = Mon 2 Nov 2026 09:30 Bucharest), `Advance(TimeSpan)`, and `ToCanteenClock()` for the real `CanteenClock` on top of it.
+- `TestClock : TimeProvider`: a fixed "now" given in canteen local time (`TestClock.AtLocal(...)`, `MondayMorning()` = Mon 2 Nov 2026 09:30 Bucharest) and `Advance(TimeSpan)`. One file, `tests/Shared/TestClock.cs`, linked into the handler and integration test projects. The handler tests add `ToCanteenClock()` (an extension in `Fakes/`) for the real `CanteenClock` on top of it.
 - `FakeMenuItemRepository`, `FakeDailyMenuRepository` (honour the interfaces' error contract; can be told to fail the next add, update or delete), `MenuItemBuilder` and `DailyMenuBuilder` (valid data through the real domain factories), `FakeUnitOfWork` (can be told to simulate a concurrency conflict on the next commit), fake read interfaces for the query handlers.
 - `FakeDemandForecaster`: a fixed formula (for example `100 + 10 × weekday`) so forecast endpoint tests are deterministic and never touch ML.NET.
 
@@ -738,7 +740,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
 - **Current (Sprint 2): 29 tests in `tests/CampusCanteen.Api.IntegrationTests`**, at least one happy path and one failure for each of the 11 slices, every one asserting status, body (the slice's response or the `ProblemDetails` `code`) and database state.
-- `CanteenApiFactory` (`WebApplicationFactory<Program>`) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for a `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
+- `CanteenApiFactory` (`WebApplicationFactory<Program>`) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`). The only state seeded through the `DbContext` is a menu with orders, which no endpoint can produce yet.
 
 ### Rule → test traceability
@@ -893,11 +895,11 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 **Deliverables**
 
-- [ ] `.claude/skills/` with the 5 skills
+- [x] `.claude/skills/` with the 5 skills
 - [x] Generated CQRS code, EF Core repositories, unit and integration tests, all green (225 tests)
 - [x] Coverage report: 100 % domain and handlers, exclusions listed in §11
-- [ ] `PROMPTS.md` with at least one before/after skill improvement
-- [ ] `REVIEW.md` with our table and the classmate's table
+- [x] `PROMPTS.md` with at least one before/after skill improvement (5)
+- [x] `REVIEW.md`: the `code-review` table and how each finding was resolved
 - [x] 5 README lines: run the tests, get the coverage report
 - [x] Sprint 1 feedback fixed: ids created by every entity's own factory with `Guid.CreateVersion7()`, no method above complexity 10 (highest is now 7, was 18)
 
@@ -947,8 +949,10 @@ flowchart LR
 | `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | PRs carry the Definition of Done; issues follow the Definition of Ready (slice, task, bug) |
 | `.claude/skills/<name>/SKILL.md` | The five Sprint 2 skills: `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `code-review` (read-only). Each has a YAML header, rules, layout and an output example |
 | `PROMPTS.md` | Sprint 2 log of every skill run: what was asked, which skill ran, the result, and each skill change with its before/after |
+| `REVIEW.md` | Sprint 2 output of the `code-review` skill: the findings table and how each finding was resolved |
 | `tests/.editorconfig` | Test-only analyzer exceptions, each with its reason (CA1707 off: the `Given_When_Then` names need underscores) |
 | `tests/coverage.runsettings` | Coverage scope: the domain and the handlers (§11) |
+| `tests/Shared/TestClock.cs` | The one `TestClock`, linked into the test projects with `<Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />` |
 | `.config/dotnet-tools.json` | Local tools: ReportGenerator 5.5.12 (`dotnet tool restore`) |
 
 Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (both gitignored). Claude's memory is per machine: anything the whole team must know goes in `CLAUDE.md` or this README.
@@ -1027,7 +1031,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D11 | Can a student order for a future date? | Yes, for any published menu, until the cutoff of that date (R1) |
 | D12 | Route of `GetDailyMenu` (by date) next to `GetDailyMenuById` | `GET /api/v1/daily-menus/by-date/{date}`, so it never clashes with `/{id}` |
 | D13 | How do repositories report a missing item or a duplicate `Id`? | **Decided:** `Result<T>` (`NotFound` / `Conflict`) everywhere, never `null` or an exception |
-| D14 | Who maintains the `Version` concurrency token? | **Decided:** EF Core, as a `Guid` shadow property renewed in `SaveChangesAsync`; not part of the domain |
+| D14 | Who maintains the `Version` concurrency token? | **Decided:** EF Core, as a `Guid` shadow property renewed in `SaveChangesAsync`; not part of the domain. Only on `DailyMenuEntry` and `PickupSlot` (the stock the brief's hard rule protects); dish edits (`MenuItem`) are last-write-wins |
 | D15 | Deleting a menu item that is on a menu | **Decided:** 409 `MenuItem.InUse` (R13); deactivate through `UpdateMenuItem` instead |
 | D16 | One web project with folders, or separate projects? | **Decided:** separate `Api` / `Domain` / `Infrastructure` / `Forecasting` projects; the domain has one folder per aggregate |
 | D17 | Is the API versioned? | **Decided:** yes, URL-segment versioning: every route under `/api/v1`, a breaking change gets `/api/v2`. The brief's forecast route `GET /api/menu/forecast` is also kept as an alias of `/api/v1/menu/forecast` |
