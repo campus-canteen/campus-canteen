@@ -5,4 +5,9 @@
     No references to ASP.NET Core or EF Core (Sprint 1, README §8.2): keep this file free of PackageReferences.
   -->
 
+  <ItemGroup>
+    <!-- Only for testing guard clauses that the aggregate roots make unreachable (unit-testing skill). -->
+    <InternalsVisibleTo Include="CampusCanteen.Domain.Tests" />
+  </ItemGroup>
+
 </Project>

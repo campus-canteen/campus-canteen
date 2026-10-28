@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Coverage scope of the unit tests (unit-testing skill): the whole domain and every CQRS handler,
+  plus the R9 helper the Publish/Update handlers share. Endpoints are covered by the integration tests.
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[CampusCanteen.Domain]*,[CampusCanteen.Api]CampusCanteen.Api.Features.*</Include>
+          <!-- Everything in Features that is not a handler (or the shared R9 helper): covered by the integration tests. -->
+          <Exclude>[CampusCanteen.Api]*Endpoint*,[CampusCanteen.Api]*Request*,[CampusCanteen.Api]*Response*,[CampusCanteen.Api]*Command,[CampusCanteen.Api]*Query,[CampusCanteen.Api]*Handlers</Exclude>
+          <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
+          <SkipAutoProps>true</SkipAutoProps>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

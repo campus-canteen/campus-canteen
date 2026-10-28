@@ -4,4 +4,8 @@
     <Project Path="src/CampusCanteen.Domain/CampusCanteen.Domain.csproj" />
     <Project Path="src/CampusCanteen.Infrastructure/CampusCanteen.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CampusCanteen.Api.Tests/CampusCanteen.Api.Tests.csproj" />
+    <Project Path="tests/CampusCanteen.Domain.Tests/CampusCanteen.Domain.Tests.csproj" />
+  </Folder>
 </Solution>

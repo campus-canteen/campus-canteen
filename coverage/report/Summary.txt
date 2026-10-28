@@ -1,0 +1,55 @@
+Summary
+  Generated on: 10/28/2026 - 8:10:22 PM
+  Coverage date: 10/28/2026 - 8:10:19 PM - 10/28/2026 - 8:10:20 PM
+  Parser: MultiReport (2x Cobertura)
+  Assemblies: 2
+  Classes: 31
+  Files: 30
+  Line coverage: 100%
+  Covered lines: 665
+  Uncovered lines: 0
+  Coverable lines: 665
+  Total lines: 1472
+  Branch coverage: 100% (232 of 232)
+  Covered branches: 232
+  Total branches: 232
+  Method coverage: 100% (146 of 146)
+  Full method coverage: 100% (146 of 146)
+  Covered methods: 146
+  Fully covered methods: 146
+  Total methods: 146
+
+CampusCanteen.Api                                                                   100%
+  CampusCanteen.Api.Features.DailyMenus.DeleteDailyMenu.DeleteDailyMenuHandler      100%
+  CampusCanteen.Api.Features.DailyMenus.GetDailyMenu.GetDailyMenuHandler            100%
+  CampusCanteen.Api.Features.DailyMenus.GetDailyMenuById.GetDailyMenuByIdHandler    100%
+  CampusCanteen.Api.Features.DailyMenus.GetDailyMenus.GetDailyMenusHandler          100%
+  CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu.PublishDailyMenuHandler    100%
+  CampusCanteen.Api.Features.DailyMenus.Shared.DishAvailability                     100%
+  CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu.UpdateDailyMenuHandler      100%
+  CampusCanteen.Api.Features.MenuItems.CreateMenuItem.CreateMenuItemHandler         100%
+  CampusCanteen.Api.Features.MenuItems.DeleteMenuItem.DeleteMenuItemHandler         100%
+  CampusCanteen.Api.Features.MenuItems.GetMenuItemById.GetMenuItemByIdHandler       100%
+  CampusCanteen.Api.Features.MenuItems.GetMenuItems.GetMenuItemsHandler             100%
+  CampusCanteen.Api.Features.MenuItems.UpdateMenuItem.UpdateMenuItemHandler         100%
+
+CampusCanteen.Domain                                                                100%
+  CampusCanteen.Domain.Common.ConcurrencyErrors                                     100%
+  CampusCanteen.Domain.Common.Error                                                 100%
+  CampusCanteen.Domain.Common.Result                                                100%
+  CampusCanteen.Domain.Common.Result<T>                                             100%
+  CampusCanteen.Domain.Common.ResultList                                            100%
+  CampusCanteen.Domain.DailyMenus.DailyMenu                                         100%
+  CampusCanteen.Domain.DailyMenus.DailyMenuEntry                                    100%
+  CampusCanteen.Domain.DailyMenus.DailyMenuErrors                                   100%
+  CampusCanteen.Domain.DailyMenus.NewMenuEntry                                      100%
+  CampusCanteen.Domain.DailyMenus.NewPickupSlot                                     100%
+  CampusCanteen.Domain.DailyMenus.PickupSlot                                        100%
+  CampusCanteen.Domain.DailyMenus.PickupWindow                                      100%
+  CampusCanteen.Domain.MenuItems.MenuItem                                           100%
+  CampusCanteen.Domain.MenuItems.MenuItemErrors                                     100%
+  CampusCanteen.Domain.MenuItems.Price                                              100%
+  CampusCanteen.Domain.Orders.NewOrderLine                                          100%
+  CampusCanteen.Domain.Orders.Order                                                 100%
+  CampusCanteen.Domain.Orders.OrderErrors                                           100%
+  CampusCanteen.Domain.Orders.OrderLine                                             100%

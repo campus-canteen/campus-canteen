@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace CampusCanteen.Domain.DailyMenus;
 
 /// <summary>
@@ -20,6 +22,7 @@ public sealed class DailyMenu
     }
 
     // For EF Core materialisation only: EF fills _entries and _slots through the fields afterwards.
+    [ExcludeFromCodeCoverage(Justification = "Called only by EF Core; exercised by the integration tests (README §11).")]
     private DailyMenu(Guid id, DateOnly date)
         : this(id, date, [], [])
     {

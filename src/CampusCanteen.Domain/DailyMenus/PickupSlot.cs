@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace CampusCanteen.Domain.DailyMenus;
 
 /// <summary>A pickup window of a daily menu with its order capacity (R3). Created and changed only through <see cref="DailyMenu"/>.</summary>
@@ -11,6 +13,7 @@ public sealed class PickupSlot
     }
 
     // For EF Core materialisation only: EF sets Window (a complex property) and Booked right after.
+    [ExcludeFromCodeCoverage(Justification = "Called only by EF Core; exercised by the integration tests (README §11).")]
     private PickupSlot(Guid id, int capacity)
     {
         Id = id;

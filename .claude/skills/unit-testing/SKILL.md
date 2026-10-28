@@ -51,20 +51,24 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
 7. **Assert behaviour, not implementation:**
    - assert the `Result` (success, `Error.Code`), returned data, and fake repository contents or save count;
    - never assert private state through reflection, and never which private method ran;
-   - internal domain methods are covered through the aggregate root's public methods.
+   - internal domain methods are covered through the aggregate root's public methods. **One exception:** a guard clause that the root makes unreachable (for example `ChangeTotal` throwing when `CanChangeTotal` would refuse) is tested directly. `CampusCanteen.Domain.csproj` declares `<InternalsVisibleTo Include="CampusCanteen.Domain.Tests" />` for that, and nothing else uses it.
 8. Error assertions use the code: `result.Error.Code.Should().Be("DailyMenu.DateInPast")`.
 
 ## Coverage: 100% of the domain and the handlers
 
 - **Collect:** `dotnet test --collect:"XPlat Code Coverage" --settings tests/coverage.runsettings --results-directory coverage/raw`.
-- **`tests/coverage.runsettings`** (coverlet) includes:
-  - `[CampusCanteen.Domain]*`;
-  - `[CampusCanteen.Api]CampusCanteen.Api.Features.*Handler`.
+- **`tests/coverage.runsettings`** (coverlet) selects the domain and the handlers by including whole namespaces, then excluding what is not a handler:
+  - `<Include>[CampusCanteen.Domain]*,[CampusCanteen.Api]CampusCanteen.Api.Features.*</Include>`;
+  - `<Exclude>[CampusCanteen.Api]*Endpoint*,[CampusCanteen.Api]*Request*,[CampusCanteen.Api]*Response*,[CampusCanteen.Api]*Command,[CampusCanteen.Api]*Query,[CampusCanteen.Api]*Handlers</Exclude>`;
+  - **Never select handlers with a type pattern such as `...Features.*Handler`.** Combined with other filters, it made coverlet drop the whole Api assembly, and the report silently measured no handler at all. An async method's code also lives in a nested state-machine type (`CreateMenuItemHandler/<HandleAsync>d__1`), which an end-anchored pattern misses.
+  - After every run, check that the report lists **both** assemblies and all 11 `*Handler` classes before trusting the percentages.
 - **Report:** ReportGenerator, as a local tool in `.config/dotnet-tools.json` (`dotnet-reportgenerator-globaltool` 5.5.12):
   `dotnet tool restore` then `dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:"Html;TextSummary"`.
   `coverage/report/` is committed (deliverable); `coverage/raw/` is gitignored.
 - **Target:** 100% **line and branch** coverage of every included class. A missed branch means a missing test, not an exclusion.
-- **Exclusions:** only what cannot be unit-tested, each listed in README §11's exclusion table with a one-line reason. The table starts with `Program.cs` (host wiring, covered by integration tests) and EF Core generated code. No `[ExcludeFromCodeCoverage]` to hide reachable code.
+- **Exclusions:** only what cannot be unit-tested, each listed in README §11's exclusion table with a one-line reason. The table starts with `Program.cs` (host wiring, covered by integration tests) and EF Core generated code.
+  - A constructor that only EF Core calls (by reflection, marked `// For EF Core materialisation only.`) gets `[ExcludeFromCodeCoverage(Justification = "...")]` and a row in that table. It is exercised by the integration tests.
+  - No `[ExcludeFromCodeCoverage]` on anything a test can reach. Error factories used only by repositories (`DuplicateId`) are reachable: test them in an `<Aggregate>ErrorsTests` class.
 - README §17 keeps the 5 lines: run the tests, get the coverage report.
 
 ## Example

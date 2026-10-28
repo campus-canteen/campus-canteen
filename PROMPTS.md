@@ -73,6 +73,25 @@ This file logs each run: what we asked, which skill ran, what it produced, and w
   - **README:** §8.2, §9.2, §13, §16, D19 and D23 synced. A false claim (the API already runs in "WAL mode with a busy timeout") is corrected to "planned with the load test".
 - **Skill change:** yes, the child relationships must be required (see [before → after 2](#2--efcore-sqlite-repositories-child-relationships-must-be-required)).
 
+### 4 · 2026-10-28 · `unit-testing`: domain and handlers, 100% covered
+
+- **Asked:** "Start the unit-testing skill." (Unit tests for the whole domain and all 11 handlers, with hand-written fakes, 100% line and branch coverage measured with coverlet and ReportGenerator, the coverage report, README §11 and §17.)
+- **Skill:** `unit-testing`
+- **Result:**
+  - **Projects:** `tests/CampusCanteen.Domain.Tests` (**123 tests**) and `tests/CampusCanteen.Api.Tests` (**73 tests**), mirroring the production folders.
+  - **Hand-written fakes:**
+    - `FakeMenuItemRepository` and `FakeDailyMenuRepository` honour the interfaces' error contract and can fail on demand;
+    - `FakeUnitOfWork`, `TestClock` (`MondayMorning()` = Mon 2 Nov 2026 09:30 Bucharest), and two builders.
+    - No mocking library.
+  - **Conventions:** every name matches `Given_*_When_*_Then_*`; no `if`, loop, `switch` or `try` in a test; no real clock; no shared mutable state (checked with `grep`); rule tests carry `[Trait("Rule", "R…")]`.
+  - **Coverage:** **100%: 665/665 lines, 232/232 branches, 146/146 methods** of the domain and the 11 handlers (plus `DishAvailability`). The report is in `coverage/report/`.
+  - **Build and formatting:** `dotnet build` 0 warnings; `dotnet format` clean.
+  - **Setup:** pinned test packages; `tests/.editorconfig` (CA1707 off for tests only); `tests/coverage.runsettings`; ReportGenerator as a local tool (`.config/dotnet-tools.json`).
+  - **README:** §11 (fakes, coverage, full exclusion table), §12 (two deliverables ticked), §13 and §17 (the 5 lines).
+- **Skill change:** yes, twice, both found by measuring:
+  - the coverage filter silently dropped every handler (see [before → after 3](#3--unit-testing-the-coverage-filter-must-not-drop-the-handlers));
+  - the skill left no honest way to reach 100% on code a unit test cannot reach (see [before → after 4](#4--unit-testing-unreachable-code-test-the-guard-exclude-only-ef-only-constructors)).
+
 <!--
 Template for the next entries:
 
@@ -152,3 +171,49 @@ their rows are gone                          ok
 children cascaded                            ok
 ALL PASSED (19/19)
 ```
+
+### 3 · `unit-testing`: the coverage filter must not drop the handlers
+
+**Before** (the coverage section as first written):
+
+> `tests/coverage.runsettings` (coverlet) includes `[CampusCanteen.Domain]*` and `[CampusCanteen.Api]CampusCanteen.Api.Features.*Handler`.
+
+**Bad output it produces.** The generated runsettings used those two filters. All 189 tests passed and the report looked healthy, but it measured **only the domain**:
+
+```text
+Assemblies: 1                         (CampusCanteen.Api missing)
+Line coverage: 97%   Branch coverage: 98.1%
+handler classes in the report: 0 of 11
+```
+
+A "near 100%" number would have been reported for the handlers without a single handler line being measured.
+
+**After:** include whole namespaces, then exclude what is not a handler:
+
+> `<Include>[CampusCanteen.Domain]*,[CampusCanteen.Api]CampusCanteen.Api.Features.*</Include>` and `<Exclude>[CampusCanteen.Api]*Endpoint*,…*Request*,…*Response*,…*Command,…*Query,…*Handlers</Exclude>`. Never select handlers with a type pattern such as `...Features.*Handler` (async code also lives in nested state-machine types). After every run, check that the report lists both assemblies and all 11 `*Handler` classes before trusting the percentages.
+
+**Re-run:** `Assemblies: 2`, all 11 handlers plus `DishAvailability` measured, and no endpoint, request, response, command or query type leaks in.
+
+### 4 · `unit-testing`: unreachable code (test the guard, exclude only EF-only constructors)
+
+**Before** (rule 7 and the exclusion rule as first written):
+
+> Internal domain methods are covered through the aggregate root's public methods. (…) No `[ExcludeFromCodeCoverage]` to hide reachable code.
+
+**Bad output it produces.** With the filter fixed, the measured gaps were all code that no test following those rules can reach:
+
+```text
+DailyMenuEntry.cs:65-67   [branch 1/2]  if (CanChangeTotal(total).IsFailure) throw …   (guard: Update never calls it with a bad total)
+PickupSlot.cs:54-56       [branch 2/4]  if (capacity <= 0 || capacity < Booked) throw … (same, for slots)
+DailyMenu.cs:24-26, PickupSlot.cs:14-19 [not run]  constructors only EF Core calls
+MenuItemErrors.cs:11, DailyMenuErrors.cs:30 [not run]  DuplicateId: only repositories return it
+```
+
+The rules left two bad options: delete the guards, or hide them from the report.
+
+**After:**
+- **Guard clauses** the roots make unreachable are tested **directly**, through `InternalsVisibleTo` for `CampusCanteen.Domain.Tests` only.
+- **EF-only constructors** get `[ExcludeFromCodeCoverage(Justification = …)]` plus a row in README §11's exclusion table.
+- **Repository-only error factories** are reachable code, tested in `<Aggregate>ErrorsTests`.
+
+**Re-run:** 7 new tests (`DailyMenuEntryTests`, `PickupSlotTests`, `MenuItemErrorsTests`, `DailyMenuErrorsTests`), and **100%: 665/665 lines, 232/232 branches, 146/146 methods**.

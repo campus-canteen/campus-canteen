@@ -1,0 +1,5 @@
+# Test-only analyzer exceptions. Each one has a one-line reason; nothing here applies to src/.
+[*.cs]
+
+# CA1707: Given_<state>_When_<action>_Then_<expected> names require underscores (Sprint 2 assignment).
+dotnet_diagnostic.CA1707.severity = none
