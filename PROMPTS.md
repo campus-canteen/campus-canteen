@@ -92,6 +92,24 @@ This file logs each run: what we asked, which skill ran, what it produced, and w
   - the coverage filter silently dropped every handler (see [before → after 3](#3--unit-testing-the-coverage-filter-must-not-drop-the-handlers));
   - the skill left no honest way to reach 100% on code a unit test cannot reach (see [before → after 4](#4--unit-testing-unreachable-code-test-the-guard-exclude-only-ef-only-constructors)).
 
+### 5 · 2026-10-28 · `integration-testing`: real HTTP on in-memory SQLite, all 11 slices
+
+- **Asked:** "Start the integration-testing skill." (Integration tests for all 11 slices through `WebApplicationFactory<Program>` on in-memory SQLite, with a fresh database per test, asserting status code, response body and database state, and at least one happy path and one failure per slice.)
+- **Skill:** `integration-testing`
+- **Result:**
+  - **Project:** `tests/CampusCanteen.Api.IntegrationTests` with **29 tests**, mirroring the slice folders.
+  - **`CanteenApiFactory`:** one open `DataSource=:memory:` connection per factory, the app's `DbContext` moved onto it, `TimeProvider` replaced by a `TestClock` (Mon 2 Nov 2026 09:30 Bucharest). One factory per test class instance, so every test starts on an empty database; no fixtures, no static state.
+  - **Coverage of the slices:** all **11 slices** have a happy path and at least one failure, preferring domain codes:
+    - `MenuItem.DuplicateName`, `MenuItem.InUse`, `DailyMenu.AlreadyPublished`, `MenuItem.Inactive`;
+    - `DailyMenu.Locked` (clock moved past 10:00), `DailyMenu.BelowReserved`, `DailyMenu.UnknownMenuItem`, `DailyMenu.InUse`, and others.
+    - **The bug from before/after 1 is covered end to end:** a rename refused with 409 leaves both names unchanged in SQLite.
+  - **Assertions, checked by a script over every test method:** status code, body (response type or the `ProblemDetails` `code`) and database state, read through a fresh `DbContext` with `AsNoTracking`. `Given_When_Then` names, no logic in tests.
+  - **Test runs:** **29/29 alone, twice in a row**, and with the whole suite: **225 tests** (123 + 73 + 29). The collection runs test classes in parallel, which also shows the tests are independent.
+  - **No stray file:** no `canteen.db` is created during the run, which confirms the tests never touch the file database.
+  - **Build and formatting:** `dotnet build` 0 warnings; `dotnet format` clean.
+  - **README:** §11 (integration tests, current state) and §12 ("all green" deliverable ticked).
+- **Skill change:** none. The skill's instructions produced working tests on the first run. One thing noted: in EF Core 10, removing only `DbContextOptions<T>` still leaves the app's own `UseSqlite("Data Source=canteen.db")` configuration registered. It is harmless here, because the test's `UseSqlite(connection)` is applied last and wins, which the "no `canteen.db` created" check confirms.
+
 <!--
 Template for the next entries:
 

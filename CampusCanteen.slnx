@@ -5,6 +5,7 @@
     <Project Path="src/CampusCanteen.Infrastructure/CampusCanteen.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/CampusCanteen.Api.IntegrationTests/CampusCanteen.Api.IntegrationTests.csproj" />
     <Project Path="tests/CampusCanteen.Api.Tests/CampusCanteen.Api.Tests.csproj" />
     <Project Path="tests/CampusCanteen.Domain.Tests/CampusCanteen.Domain.Tests.csproj" />
   </Folder>
