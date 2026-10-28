@@ -12,6 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- One TestClock for every test project (unit-testing skill). -->
+    <Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
@@ -27,6 +32,7 @@
     <Using Include="FluentAssertions" />
     <Using Include="Microsoft.EntityFrameworkCore" />
     <Using Include="CampusCanteen.Api.IntegrationTests.Infrastructure" />
+    <Using Include="CampusCanteen.Testing" />
     <Using Include="CampusCanteen.Infrastructure.Persistence" />
   </ItemGroup>
 

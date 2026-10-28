@@ -25,8 +25,9 @@ public interface IDailyMenuRepository
     Task<bool> IsMenuItemUsedAsync(Guid menuItemId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Fails with <c>DailyMenu.NotFound</c> (404) when the menu no longer exists, or <c>Concurrency.Conflict</c> (409)
-    /// when another request changed it since it was read.
+    /// Fails with <c>DailyMenu.NotFound</c> (404) when the menu no longer exists. A tracked menu is checked when the unit
+    /// of work saves: <c>Concurrency.Conflict</c> (409, R5) when another request changed or removed one of its dishes
+    /// or slots since it was read (their <c>Version</c>, D14).
     /// </summary>
     Task<Result<DailyMenu>> UpdateAsync(DailyMenu menu, CancellationToken cancellationToken = default);
 

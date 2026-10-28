@@ -29,7 +29,7 @@ Run after `efcore-sqlite-repositories` (the API must run on EF Core + SQLite).
    - `UseEnvironment("Testing")`;
    - remove the app's `DbContextOptions<CampusCanteenDbContext>` registration;
    - `AddDbContext<CampusCanteenDbContext>(o => o.UseSqlite(_connection))`;
-   - replace `TimeProvider` with a `TestClock` fixed at **Monday 2 Nov 2026, 09:30 Europe/Bucharest**, so "today", the cutoff and past/future dates are deterministic.
+   - replace `TimeProvider` with the **shared** `TestClock` (`tests/Shared/TestClock.cs`, linked into the project as the `unit-testing` skill describes; never a second copy in `Infrastructure/`) fixed at **Monday 2 Nov 2026, 09:30 Europe/Bucharest**, so "today", the cutoff and past/future dates are deterministic.
 3. The database is created by the app's own `EnsureDatabaseCreated()` at startup.
 4. `Dispose` disposes the factory, then the connection.
 

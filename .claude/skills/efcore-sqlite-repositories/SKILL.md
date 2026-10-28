@@ -9,7 +9,7 @@ The repository interfaces in `CampusCanteen.Domain` and `IUnitOfWork` are the co
 
 ## When to use
 
-- Creating or changing anything under `src/CampusCanteen.Infrastructure/Persistence/`.
+- Creating or changing anything under `src/CampusCanteen.Infrastructure/Persistence/`, and the repository interfaces' XML docs when they describe what persistence does.
 - Mapping a new aggregate, adding an index, or adding a repository method's EF implementation.
 
 Run it after `cqrs` (handlers and `IUnitOfWork` must exist). Not for slices or tests.
@@ -55,6 +55,11 @@ The `InMemory/` folder and its registrations are deleted in the same change (uni
 ## Repository and unit-of-work contract (D13)
 
 - Error codes are **exactly** those in the interface's XML docs and the in-memory version: `NotFound`, `DuplicateId`, `AlreadyPublished`, and so on. Never `null`, never an exception for an expected failure.
+- **The interface docs promise only what the mapping can detect.** `UpdateAsync` on a tracked entity returns it unchanged, so a conflict can only come from `EfUnitOfWork.SaveChangesAsync`, and only where a concurrency token or a constraint sees it:
+  - `MenuItem` has **no** token (D14): a delete by another request, or its name taken meanwhile, is a `Concurrency.Conflict`; two edits at the same time are last-write-wins;
+  - `DailyMenu`: a stale `Version` on one of its dishes or slots, or one of them removed meanwhile, is a `Concurrency.Conflict` (R5).
+
+  Never write "when another request changed it" for an aggregate without a token. When the mapping and an interface doc disagree, correct the doc in `CampusCanteen.Domain` in the same change (XML docs only; no domain code).
 - A repository **never calls `SaveChangesAsync`**. `AddAsync` checks what the interface promises (e.g. `AnyAsync(m => m.Date == menu.Date)` → `DailyMenu.AlreadyPublished`), then `context.Add`. `UpdateAsync` confirms the entity is tracked or exists. `DeleteAsync` finds and removes.
 - Reads used by commands (`GetByIdAsync`, `GetByDateAsync`) are **tracked** and `Include` the children. Lists for queries (`GetAllAsync`) use `AsNoTracking()` and keep the ordering the interface states.
 - `EfUnitOfWork.SaveChangesAsync`:
