@@ -836,7 +836,7 @@ Every slice owner writes the ≥ 3 Postman requests for their own slices. The wo
 - A skill is `.claude/skills/<skill-name>/SKILL.md`: a YAML header (`name`, `description`: what it does and when to use it), then Markdown with rules, naming, folder layout and a small example of the expected output.
 - Skills, in this order:
   1. **`cqrs`:** Create/Update/Delete become commands, GetById/GetAll become queries; one folder per use case (command or query, handler, request/response, endpoint); hand-written handlers behind small interfaces, resolved through DI, no mediator; handlers return a result type for expected failures and never throw for them; endpoints only map the result to HTTP; queries never change state.
-  2. **`efcore-sqlite-repositories`:** replace the in-memory repositories with EF Core + SQLite implementations of the same interfaces; no slice or handler may change.
+  2. **`efcore-sqlite-repositories`** (persistence for the integration tests): replace the in-memory repositories with EF Core + SQLite implementations of the same interfaces; no slice or handler may change.
   3. **`unit-testing`:** xUnit + FluentAssertions 7.*; naming and practices as in [§11](#11-testing-strategy); 100 % coverage of the domain and handlers, measured, with every exclusion justified; endpoints are covered by integration tests.
   4. **`integration-testing`:** `WebApplicationFactory<Program>`, in-memory SQLite with one connection open per test and a fresh database per test, real HTTP; every test asserts status, body and database state; at least one happy path and one failure per slice.
   5. **`code-review`** (last): read-only; returns one Markdown table `# | File:Line | Severity | Category | Problem | Proposed fix`; every row cites a real file and line; severities defined (for example Critical / Major / Minor); fixed categories (slice boundaries, CQRS violations, domain invariants, test quality, naming, error handling); rows sorted by severity; a one-line summary with counts first; says so when it finds nothing instead of inventing problems. Run on our repo **and** on a classmate's repo.
@@ -847,6 +847,20 @@ Every slice owner writes the ≥ 3 Postman requests for their own slices. The wo
 
 - `cqrs` turns the 10 Sprint 1 CRUD slices into commands and queries and introduces `ICommandHandler`/`IQueryHandler` and `IUnitOfWork` (in-memory no-op), so the next skill changes no handler. R12 (unique name), R13 and R14 move into the handlers here.
 - `efcore-sqlite-repositories` adds the `DbContext`, configurations, the first migration (M1) and the automatic `Version` token ([§9.2](#92-design-notes-for-sqlite)), and removes the in-memory repositories from DI.
+
+**Teacher feedback on Sprint 1, fixed in this sprint**
+
+The feedback named two problems: ids were not initialised correctly, and cyclomatic complexity is too high. Both are fixed through the skills, so the fix is also part of the generated code.
+
+| Problem in the Sprint 1 code | Fix | Carried by |
+| --- | --- | --- |
+| `MenuItem`'s id is created by the endpoint and passed into `MenuItem.Create(id, …)`; every other entity creates its own | Every entity creates its id inside its own factory; `MenuItem.Create` takes no id, so `MenuItem.IdRequired` disappears (D21) | `cqrs` |
+| Ids are random v4 GUIDs (`Guid.NewGuid()`): unordered, they fragment database indexes | `Guid.CreateVersion7()`: time-ordered GUIDs (D21) | `cqrs` |
+| EF Core treats a client-set `Guid` key as "already saved", so a new dish added to a loaded menu would be sent as an `UPDATE` and fail | `ValueGeneratedNever()` on every key in the EF configurations (D21) | `efcore-sqlite-repositories` |
+| `DailyMenu.Update` has a cyclomatic complexity of **18** (measured with CA1502); `Publish`, `Order.Place` and `UpdateMenuItemEndpoint` are at 8 | No method above **10** (D22). `Update` is split into small private steps; the "create each child, stop at the first error" loop becomes one helper; endpoints call one handler and map the result; the `isActive` decision moves into the domain | `cqrs` |
+| Nothing stops complexity from growing again | `CodeMetricsConfig.txt` sets CA1502 to 10 with the rule as a build error, so a method above 10 fails the build | repository configuration, set before the skills run |
+
+Also carried by `efcore-sqlite-repositories`: a unique index on `DailyMenu.Date` (replacing the in-memory lock), and a value converter so `DateTime` values read from SQLite are UTC (the `Order` methods reject any other kind).
 - Our test conventions in §11 are written to match this sprint; the `unit-testing` and `integration-testing` skills encode them.
 - The skills-only rule and the `PROMPTS.md` log are required **for this sprint only**. Later sprints may keep using the skills, but nothing forces it (D20).
 
@@ -870,6 +884,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [ ] `PROMPTS.md` with at least one before/after skill improvement
 - [ ] `REVIEW.md` with our table and the classmate's table
 - [ ] 5 README lines: run the tests, get the coverage report
+- [ ] Sprint 1 feedback fixed: ids created by every entity's own factory with `Guid.CreateVersion7()`, no method above complexity 10
 
 ### Brief backlog not yet assigned to a sprint
 
@@ -997,6 +1012,8 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D18 | How are prices rounded, and is the rule checked before or after rounding? | **Decided:** rounded to 2 decimals, midpoint away from zero (2.345 → 2.35), and "price > 0" (R12) is checked on the rounded value, so 0.004 is rejected |
 | D19 | What isolation do the Sprint 1 in-memory repositories give? | **Decided:** none: `GetById` returns the stored instance and the endpoint changes it in place, so `Update` only confirms the item still exists. `DailyMenu.Update` swaps in new lists instead of clearing the old ones, so a concurrent read never sees a half-updated menu. Real isolation and R5 arrive with EF Core (a `DbContext` per request and the `Version` token, Sprint 2) |
 | D20 | How do we write code after Sprint 2? | **Decided:** by hand or with a skill, whichever fits the task. The skills-only rule and `PROMPTS.md` were a Sprint 2 requirement; from Sprint 3 the teacher no longer requires them. The Sprint 2 skills stay as our written conventions |
+| D21 | Who creates an entity's id, and how? | **Decided (Sprint 2, teacher feedback):** the entity's own factory, with `Guid.CreateVersion7()` (time-ordered, index-friendly). No id is accepted from outside the domain. EF Core maps every key with `ValueGeneratedNever()` |
+| D22 | How complex may a method be? | **Decided (Sprint 2, teacher feedback):** cyclomatic complexity of at most 10 per method, enforced by CA1502 through `CodeMetricsConfig.txt` as a build error |
 
 ---
 
