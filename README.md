@@ -8,7 +8,7 @@
 
 **Shape:** 3 aggregates · 9 business slices + 1 AI slice (from the brief) · 8 CRUD slices (from Sprint 1) · 1 hard concurrency rule.
 
-> **Sources of truth.** Two documents are **binding** and are not ours to change: the project brief (*"5 new projects with an AI module"*, F. Olariu, Oct 2026, project 3 CampusCanteen) and the **weekly sprint assignments** given by the teacher (summarised in [§12](#12-sprint-plan)). This README is our plan: it can change at any time, but it must always comply with those two documents. When they disagree with this README, the README is wrong and gets fixed in the same week.
+> **Sources of truth.** Two documents are **binding** and are not ours to change: the project brief (*"5 new projects with an AI module"*, F. Olariu, Oct 2026, project 3 CampusCanteen) and the teacher's **sprint assignments for Sprints 0, 1 and 2** (summarised in [§12](#12-sprint-plan)). From Sprint 3 the team plans its own sprints. This README is our plan: it can change at any time, but it must always comply with those documents. When they disagree with this README, the README is wrong and gets fixed in the same week.
 
 ---
 
@@ -749,17 +749,20 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 
 ## 12. Sprint plan
 
-Sprints are **one week** long, run back to back from **Thursday to Thursday**, and are **set by the teacher**. Their requirements are binding, like the brief. Each sprint is added here, summarised, in the week it is given; the original text stays with the team. When a sprint changes our plan, the rest of this README is updated in the same PR.
+Sprints are **one week** long and run back to back from **Thursday to Thursday**.
 
+- **Sprints 0–2 are set by the teacher.** Their requirements are binding, like the brief, and are summarised below.
+- **From Sprint 3 the team plans its own sprints.** At the start of each sprint we pick work from the [brief backlog](#brief-backlog-not-yet-assigned-to-a-sprint) and add the sprint here with its goal, scope, owners and deliverables. The brief stays binding; how we reach it is our choice.
+- **When a sprint changes our plan,** the rest of this README is updated in the same PR.
 - **Calendar:** Sprint *N* starts on 8 Oct 2026 + *N* weeks and ends when Sprint *N + 1* starts.
-- **Final presentation:** around **February 2027** (exact date to be announced). Sprints continue weekly until then; any break the teacher announces is recorded in the table below.
+- **Final presentation:** around **February 2027** (exact date to be announced). Sprints continue weekly until then; any break is recorded in the table below.
 
 | Sprint | Topic | Start | End | Status |
 | --- | --- | --- | --- | --- |
 | 0 | Team, project choice, full plan in this README, private repository | Thu 8 Oct 2026 | Thu 15 Oct 2026 | Done |
-| 1 | Domain, in-memory repositories, CRUD vertical slices | Thu 15 Oct 2026 | Thu 22 Oct 2026 | In progress |
-| 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Upcoming |
-| 3 … | *added when given* | Thu 29 Oct 2026 | | |
+| 1 | Domain, in-memory repositories, CRUD vertical slices | Thu 15 Oct 2026 | Thu 22 Oct 2026 | Done |
+| 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | In progress |
+| 3 … | *Planned by the team at the start of each sprint* | Thu 29 Oct 2026 | | |
 | – | **Final presentation** | ~February 2027 | | |
 
 ### Sprint 0: Team and plan
@@ -817,7 +820,7 @@ Every slice owner writes the ≥ 3 Postman requests for their own slices. The wo
 
 **Deliverables**
 
-- [ ] Repository link
+- [x] Repository link
 - [x] Domain for the 3 aggregates with the required relationships
 - [x] In-memory repositories for MenuItems and DailyMenus, Singleton in DI
 - [x] 10 CRUD slices behind `MenuItemsEndpoints.cs` / `DailyMenusEndpoints.cs`
@@ -845,6 +848,7 @@ Every slice owner writes the ≥ 3 Postman requests for their own slices. The wo
 - `cqrs` turns the 10 Sprint 1 CRUD slices into commands and queries and introduces `ICommandHandler`/`IQueryHandler` and `IUnitOfWork` (in-memory no-op), so the next skill changes no handler. R12 (unique name), R13 and R14 move into the handlers here.
 - `efcore-sqlite-repositories` adds the `DbContext`, configurations, the first migration (M1) and the automatic `Version` token ([§9.2](#92-design-notes-for-sqlite)), and removes the in-memory repositories from DI.
 - Our test conventions in §11 are written to match this sprint; the `unit-testing` and `integration-testing` skills encode them.
+- The skills-only rule and the `PROMPTS.md` log are required **for this sprint only**. Later sprints may keep using the skills, but nothing forces it (D20).
 
 **Who does what**
 
@@ -869,7 +873,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 ### Brief backlog not yet assigned to a sprint
 
-`PlaceOrder`, `CancelOrder`, `MarkPickedUp`, `MarkNoShow`, `GetMyOrders`, `GetDailyReport`, `GetDemandForecast`; the hard-rule proofs (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. They are scheduled as the teacher's sprints make room for them.
+`PlaceOrder`, `CancelOrder`, `MarkPickedUp`, `MarkNoShow`, `GetMyOrders`, `GetDailyReport`, `GetDemandForecast`; the hard-rule proofs (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. From Sprint 3 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 
@@ -905,18 +909,18 @@ flowchart LR
 | `Directory.Packages.props` | Central Package Management: every NuGet version lives here once; FluentAssertions is pinned to `7.*` |
 | `.editorconfig` | One code style for everyone (file-scoped namespaces, `var`, UTF-8, final newline); its `warning` rules are build errors |
 | `.gitattributes` / `.gitignore` | Line-ending normalisation (LF in the repository, LF always for `*.sh`); ignores build output, local `*.db`, raw coverage and personal Claude files |
-| `CLAUDE.md` | Process rules for Claude Code: sources of truth, README sync, skills-only code from Sprint 2, project rules |
+| `CLAUDE.md` | Process rules for Claude Code: sources of truth, README sync, the Sprint 2 skills-only rule, project rules |
 | `.claude/settings.json` | Shared Claude Code permissions (build/test/git read-only allowed; force-push and every `dotnet ef` / `dotnet-ef` command denied) and the clock-guard hook |
 | `.claude/hooks/forbid-system-clock.sh` | Rejects `DateTime.Now`/`UtcNow`/`Today` and `DateTimeOffset.Now`/`UtcNow` in `src/**/*.cs` the moment Claude writes them. Needs `bash` on `PATH` (Git for Windows provides it); without it the hook does not run and only CI catches a violation |
 | `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | PRs carry the Definition of Done; issues follow the Definition of Ready (slice, task, bug) |
 
 Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (both gitignored). Claude's memory is per machine: anything the whole team must know goes in `CLAUDE.md` or this README.
 
-### Code generated from Claude skills (from Sprint 2)
+### Code generated from Claude skills
 
-- Production and test code is generated by Claude from the skills in `.claude/skills/`; generated code is not edited by hand. A wrong result means a change to the `SKILL.md`, a re-run, and a `PROMPTS.md` entry.
-- A change to a skill is a PR like any other (label `skill`), reviewed by the skill's reviewer (§12, Sprint 2).
-- We keep working this way in later sprints unless a teacher's sprint says otherwise.
+- **Sprint 2 (required by the teacher):** production and test code is generated by Claude from the skills in `.claude/skills/`; generated code is not edited by hand. A wrong result means a change to the `SKILL.md`, a re-run, and a `PROMPTS.md` entry.
+- **From Sprint 3 (our choice, D20):** code may be written by hand or generated by a skill. The Sprint 2 skills stay in the repository as our written conventions (CQRS, persistence, tests, review) and can be reused or improved; when a skill no longer matches the code, the skill is updated or removed in the same PR. `PROMPTS.md` is no longer required.
+- A change to a skill is a PR like any other (label `skill`).
 
 ### Definition of Ready (an issue can be started when…)
 
@@ -932,7 +936,7 @@ Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (bo
 - [ ] domain and handler unit tests (`Given_When_Then`, `[Trait("Rule", …)]`) cover every rule the slice touches, and coverage stays at 100 % for domain and handlers;
 - [ ] an integration test covers at least one happy path and one failure, asserting status, body and database state;
 - [ ] Postman has at least 3 requests for the slice (happy path, 404/400, one edge case) plus one for every error code of the slice;
-- [ ] the code was generated by our skills, and `PROMPTS.md` is updated (from Sprint 2);
+- [ ] Sprint 2 only: the code was generated by our skills, and `PROMPTS.md` is updated;
 - [ ] CI is green (build, tests, coverage, forbidden-API check, Newman);
 - [ ] reviewed and approved by the assigned reviewer;
 - [ ] README / ADR updated if behaviour or a rule changed.
@@ -963,7 +967,7 @@ Decisions are recorded as ADRs in `docs/adr/` (`NNN-title.md`: context, decision
 | 8 | EF Core SQLite limitations (e.g. `DateTimeOffset` or `decimal` comparisons and aggregates in queries) | Medium | Medium | Store UTC `DateTime`; report on integer portions; check the EF Core SQLite limitations page in Spike B | M1, M4 |
 | 9 | End-of-semester crunch before the February presentation | High | High | Every weekly sprint ends shippable; the brief backlog (§12) is pulled into sprints as early as they allow; the winter break is buffer, not plan | All |
 | 10 | Skills generate wrong or inconsistent code, and we may not hand-fix it | High | High | Specific rules and a small output example in every `SKILL.md`; start each skill early in the sprint; iterate and log in `PROMPTS.md` | Skill owners |
-| 11 | A teacher's sprint conflicts with our plan (layout, slices, conventions) | Medium | Medium | The sprint wins; update this README in the same week; record the change as an ADR | M1 |
+| 11 | From Sprint 3 nobody sets our sprints, so the brief backlog slips toward February | Medium | High | Plan each sprint at its start from the backlog (§12) with owners and a milestone; check the remaining backlog against the weeks left at every sprint start | M1 |
 
 ---
 
@@ -992,6 +996,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D17 | Is the API versioned? | **Decided:** yes, URL-segment versioning: every route under `/api/v1`, a breaking change gets `/api/v2`. The brief's forecast route `GET /api/menu/forecast` is also kept as an alias of `/api/v1/menu/forecast` |
 | D18 | How are prices rounded, and is the rule checked before or after rounding? | **Decided:** rounded to 2 decimals, midpoint away from zero (2.345 → 2.35), and "price > 0" (R12) is checked on the rounded value, so 0.004 is rejected |
 | D19 | What isolation do the Sprint 1 in-memory repositories give? | **Decided:** none: `GetById` returns the stored instance and the endpoint changes it in place, so `Update` only confirms the item still exists. `DailyMenu.Update` swaps in new lists instead of clearing the old ones, so a concurrent read never sees a half-updated menu. Real isolation and R5 arrive with EF Core (a `DbContext` per request and the `Version` token, Sprint 2) |
+| D20 | How do we write code after Sprint 2? | **Decided:** by hand or with a skill, whichever fits the task. The skills-only rule and `PROMPTS.md` were a Sprint 2 requirement; from Sprint 3 the teacher no longer requires them. The Sprint 2 skills stay as our written conventions |
 
 ---
 
@@ -1108,4 +1113,4 @@ dotnet run --project src/CampusCanteen.Api
 
 ---
 
-*Binding sources: project brief "5 new projects with an AI module" (F. Olariu, Oct 2026) and the teacher's weekly sprint assignments (§12). Everything else in this README is our plan: rules and thresholds can be changed by the team, and every change is recorded as an ADR.*
+*Binding sources: project brief "5 new projects with an AI module" (F. Olariu, Oct 2026) and the teacher's assignments for Sprints 0–2 (§12). Everything else in this README is our plan, including the sprints from Sprint 3 on: rules and thresholds can be changed by the team, and every change is recorded as an ADR.*

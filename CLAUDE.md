@@ -4,7 +4,7 @@ University team project (5 people, .NET 10). `README.md` is the full plan; read 
 
 ## Sources of truth
 
-1. **Binding, never change them, always comply:** the project brief (*"5 new projects with an AI module"*, project 3 CampusCanteen) and the teacher's weekly sprint assignments, summarised in README §12.
+1. **Binding, never change them, always comply:** the project brief (*"5 new projects with an AI module"*, project 3 CampusCanteen) and the teacher's assignments for Sprints 0–2, summarised in README §12. From Sprint 3 the team plans its own sprints; those plans live in README §12 and can change.
 2. **Our plan, can change:** `README.md`. If it disagrees with a binding source, the README is wrong: say so and propose the README fix.
 3. If a request conflicts with the brief or the current sprint, stop and point out the conflict before doing anything.
 
@@ -12,13 +12,17 @@ University team project (5 people, .NET 10). `README.md` is the full plan; read 
 
 Any change to behaviour, a rule, a route, an error code, the layout or a decision must update the README in the **same change**: rules in §5, routes and error mapping in §7, layout in §8.2, tests in §11, decisions in §15. Rule IDs (`R1`…) and decision IDs (`D1`…) are stable: add new ones, never renumber.
 
-When the user hands over a new sprint assignment: add it to the §12 table and give it its own subsection (requirements summary → how it maps to our plan → who does what → deliverables), then list the other README sections it affects.
+When a new sprint starts (Sprint 3 on, planned by the team): add it to the §12 table and give it its own subsection (goal → scope taken from the brief backlog → who does what → deliverables), remove its items from the backlog, then list the other README sections it affects.
 
-## Code generation (from Sprint 2 onward)
+## Code generation
+
+**Sprint 2 (required by the teacher):**
 
 - All production and test code is generated from the team's skills in `.claude/skills/`. Use the skill that covers the task; if none does, say so instead of improvising.
 - **Never hand-edit generated code.** If the output is wrong, fix the `SKILL.md` and generate again.
 - Every run that matters gets a `PROMPTS.md` entry: what was asked, which skill ran, what changed in the skill and why.
+
+**From Sprint 3 (README D20):** code may be written directly or generated with a skill. Follow the conventions the skills describe either way, and when code and a skill stop matching, update the skill in the same change.
 
 ## Hard project rules
 
