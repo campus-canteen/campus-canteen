@@ -1,0 +1,138 @@
+---
+name: unit-testing
+description: Writes xUnit + FluentAssertions 7 unit tests for the CampusCanteen domain and CQRS handlers with hand-written fakes, Given_When_Then names and Arrange-Act-Assert, and measures coverage (coverlet + ReportGenerator) to 100% of the domain and handlers. Use when adding or changing tests under tests/CampusCanteen.Domain.Tests or tests/CampusCanteen.Api.Tests, when a domain class or handler changes, or when the coverage report must be produced.
+---
+
+# unit-testing: domain and handler tests, 100% covered
+
+Unit tests prove the **domain** and the **handlers** in isolation: no web host, no database, no real clock. Endpoints are covered by `integration-testing`, not here.
+
+## When to use
+
+- A domain class or a handler is added or changed: write or update its tests in the same change.
+- The coverage report must be regenerated (Sprint 2 deliverable).
+
+## Projects and packages
+
+| Project | References | Tests |
+| --- | --- | --- |
+| `tests/CampusCanteen.Domain.Tests` | `CampusCanteen.Domain` | aggregates, value objects, `Result` |
+| `tests/CampusCanteen.Api.Tests` | `CampusCanteen.Api`, `CampusCanteen.Domain` | handlers (`Features/**/<Slice>Handler`) |
+
+- Versions are pinned in `Directory.Packages.props`:
+  - `xunit` 2.9.3, `xunit.runner.visualstudio` 3.1.5;
+  - `Microsoft.NET.Test.Sdk` 18.11.0, `coverlet.collector` 10.1.0;
+  - `FluentAssertions` **7.\*** (7.x is Apache 2.0; never 8).
+- **No mocking library** (no Moq, NSubstitute, FakeItEasy).
+- `tests/.editorconfig` holds test-only analyzer exceptions, each with a one-line reason. It starts with:
+  `dotnet_diagnostic.CA1707.severity = none` (`# Given_<state>_When_<action>_Then_<expected> names require underscores (Sprint 2 assignment).`).
+  Never relax a rule for `src/`.
+- Both projects are added to `CampusCanteen.slnx`.
+
+## Naming and layout
+
+- Test class: `<ClassUnderTest>Tests` (`DailyMenuTests`, `PublishDailyMenuHandlerTests`).
+- Test method: `Given_<state>_When_<action>_Then_<expected>`, in PascalCase words: `Given_PastDate_When_Publishing_Then_ReturnsDateInPast`.
+- Files mirror production: `src/CampusCanteen.Api/Features/DailyMenus/PublishDailyMenu/PublishDailyMenuHandler.cs` → `tests/CampusCanteen.Api.Tests/Features/DailyMenus/PublishDailyMenu/PublishDailyMenuHandlerTests.cs`.
+- A test of a README §5 rule carries `[Trait("Rule", "R9")]`.
+
+## Rules for every test
+
+1. **Arrange / Act / Assert**, separated by exactly one blank line; no `// Arrange` comments needed.
+2. **One behaviour per test.** Several assertions are fine when they describe that one behaviour.
+3. **No logic in tests:** no `if`, `switch`, loops or `try`. Input variants use `[Theory]` with `[InlineData]` or `[MemberData]`.
+4. **Hand-written fakes** in `tests/CampusCanteen.Api.Tests/Fakes/`:
+   - `FakeMenuItemRepository`, `FakeDailyMenuRepository`: in-memory lists that honour the interface's error contract;
+   - `FakeUnitOfWork`: counts saves; can be told to fail the next save with a given error;
+   - `TestClock : TimeProvider`: a settable UTC now and `Advance(TimeSpan)`;
+   - `CanteenClock` built from `TestClock` and `Options.Create(new CanteenOptions { ... })`.
+5. **Never the real clock:** no `DateTime.Now`, `TimeProvider.System` or `DateTime.Today`. Dates are fixed: `TestClock.AtLocal(2026, 11, 2, 9, 30)` (a Monday, 09:30 Bucharest).
+6. **No dependence on order or shared state:** each test builds its own fakes. No static mutable fields, no class fixtures that hold state.
+7. **Assert behaviour, not implementation:**
+   - assert the `Result` (success, `Error.Code`), returned data, and fake repository contents or save count;
+   - never assert private state through reflection, and never which private method ran;
+   - internal domain methods are covered through the aggregate root's public methods.
+8. Error assertions use the code: `result.Error.Code.Should().Be("DailyMenu.DateInPast")`.
+
+## Coverage: 100% of the domain and the handlers
+
+- **Collect:** `dotnet test --collect:"XPlat Code Coverage" --settings tests/coverage.runsettings --results-directory coverage/raw`.
+- **`tests/coverage.runsettings`** (coverlet) includes:
+  - `[CampusCanteen.Domain]*`;
+  - `[CampusCanteen.Api]CampusCanteen.Api.Features.*Handler`.
+- **Report:** ReportGenerator, as a local tool in `.config/dotnet-tools.json` (`dotnet-reportgenerator-globaltool` 5.5.12):
+  `dotnet tool restore` then `dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:"Html;TextSummary"`.
+  `coverage/report/` is committed (deliverable); `coverage/raw/` is gitignored.
+- **Target:** 100% **line and branch** coverage of every included class. A missed branch means a missing test, not an exclusion.
+- **Exclusions:** only what cannot be unit-tested, each listed in README §11's exclusion table with a one-line reason. The table starts with `Program.cs` (host wiring, covered by integration tests) and EF Core generated code. No `[ExcludeFromCodeCoverage]` to hide reachable code.
+- README §17 keeps the 5 lines: run the tests, get the coverage report.
+
+## Example
+
+```csharp
+namespace CampusCanteen.Domain.Tests.DailyMenus;
+
+public class DailyMenuTests
+{
+    private static readonly DateOnly Today = new(2026, 11, 2);
+
+    [Fact]
+    [Trait("Rule", "R9")]
+    public void Given_PastDate_When_Publishing_Then_ReturnsDateInPast()
+    {
+        var yesterday = Today.AddDays(-1);
+
+        var result = DailyMenu.Publish(yesterday, [ValidEntry()], [ValidSlot()], Today);
+
+        result.Error.Code.Should().Be("DailyMenu.DateInPast");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Given_PortionsNotAboveZero_When_Publishing_Then_ReturnsInvalidPortions(int portions)
+    {
+        var entry = new NewMenuEntry(Guid.CreateVersion7(), portions);
+
+        var result = DailyMenu.Publish(Today, [entry], [ValidSlot()], Today);
+
+        result.Error.Code.Should().Be("DailyMenu.InvalidPortions");
+    }
+
+    private static NewMenuEntry ValidEntry() => new(Guid.CreateVersion7(), 10);
+
+    private static NewPickupSlot ValidSlot() => new(new TimeOnly(12, 0), new TimeOnly(12, 15), 20);
+}
+```
+
+```csharp
+namespace CampusCanteen.Api.Tests.Features.MenuItems.DeleteMenuItem;
+
+public class DeleteMenuItemHandlerTests
+{
+    [Fact]
+    [Trait("Rule", "R13")]
+    public async Task Given_DishOnAMenu_When_Deleting_Then_ReturnsInUseAndSavesNothing()
+    {
+        var dish = MenuItemBuilder.Active("Tomato soup");
+        var menuItems = new FakeMenuItemRepository(dish);
+        var dailyMenus = new FakeDailyMenuRepository(DailyMenuBuilder.With(dish.Id));
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = new DeleteMenuItemHandler(menuItems, dailyMenus, unitOfWork);
+
+        var result = await handler.HandleAsync(new DeleteMenuItemCommand(dish.Id), CancellationToken.None);
+
+        result.Error.Code.Should().Be("MenuItem.InUse");
+        menuItems.Items.Should().ContainSingle();
+        unitOfWork.SaveCount.Should().Be(0);
+    }
+}
+```
+
+## Done when
+
+- [ ] `dotnet test` passes, and every test name matches `Given_*_When_*_Then_*`.
+- [ ] The coverage summary shows 100% line and branch for the domain and handlers.
+- [ ] `coverage/report/` is regenerated, and README §11's exclusion table is complete.
+- [ ] No test uses a mocking library, the real clock, `if`, a loop, or shared state.
+- [ ] A `PROMPTS.md` entry for the run (Sprint 2).

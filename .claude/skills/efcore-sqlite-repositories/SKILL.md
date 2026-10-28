@@ -1,0 +1,110 @@
+---
+name: efcore-sqlite-repositories
+description: Replaces the CampusCanteen in-memory repositories with EF Core + SQLite implementations of the same repository and unit-of-work interfaces, without changing any slice or handler. Covers the DbContext, entity configurations, the automatic Version concurrency token, UTC dates, unique indexes and DI. Use when persistence code under src/CampusCanteen.Infrastructure is created or changed, or when a domain type must be mapped to the database.
+---
+
+# efcore-sqlite-repositories: persistence behind the same interfaces
+
+The repository interfaces in `CampusCanteen.Domain` and `IUnitOfWork` are the contract. This skill swaps what sits behind them. **No file under `src/CampusCanteen.Api/Features/` changes.**
+
+## When to use
+
+- Creating or changing anything under `src/CampusCanteen.Infrastructure/Persistence/`.
+- Mapping a new aggregate, adding an index, or adding a repository method's EF implementation.
+
+Run it after `cqrs` (handlers and `IUnitOfWork` must exist). Not for slices or tests.
+
+## Packages
+
+- `Microsoft.EntityFrameworkCore.Sqlite` **10.0.12** in `Directory.Packages.props`, referenced by `CampusCanteen.Infrastructure` only.
+- Every `Microsoft.*` package of the 10.0 line stays on the **same patch version** (bump `Microsoft.Extensions.DependencyInjection.Abstractions` to 10.0.12 too), or restore fails with a downgrade error. 10.0.12 matches the installed ASP.NET Core runtime.
+- No migrations this sprint: the database is created with `EnsureCreated` (README D23). Claude never runs `dotnet ef` (denied in `.claude/settings.json`); migrations are M1's, later.
+
+## Layout
+
+```text
+src/CampusCanteen.Infrastructure/
+  Persistence/
+    CampusCanteenDbContext.cs            DbSets, ApplyConfigurationsFromAssembly, conventions, Version stamping
+    Configurations/<Entity>Configuration.cs   one IEntityTypeConfiguration<T> per entity
+    Repositories/Ef<Aggregate>Repository.cs   implements I<Aggregate>Repository
+    EfUnitOfWork.cs                       implements IUnitOfWork
+    UtcDateTimeConverter.cs               ValueConverter<DateTime, DateTime>
+  DependencyInjection.cs                  AddInfrastructure(services, configuration) + EnsureDatabaseCreated(app services)
+```
+
+The `InMemory/` folder and its registrations are deleted in the same change (unit tests use their own hand-written fakes).
+
+## Mapping rules
+
+1. **Keys (D21):** every entity: `builder.HasKey(x => x.Id); builder.Property(x => x.Id).ValueGeneratedNever();`. Ids come from the domain (`Guid.CreateVersion7()`). Without `ValueGeneratedNever`, EF treats a new child with an id as already saved and sends an `UPDATE` instead of an `INSERT`.
+2. **Tables:** plural names: `MenuItems`, `DailyMenus`, `DailyMenuEntries`, `PickupSlots`. Only aggregates with a repository are mapped (no `Order` this sprint).
+3. **Value objects:**
+   - `Price` → one column through a value converter: `HasConversion(p => p.Amount, v => Price.Create(v).Value)`;
+   - `PickupWindow` → `ComplexProperty` with columns `WindowStart`, `WindowEnd`.
+4. **Child collections:** `HasMany(m => m.Entries).WithOne().HasForeignKey("DailyMenuId").OnDelete(DeleteBehavior.Cascade)` and `Navigation(m => m.Entries).HasField("_entries").UsePropertyAccessMode(PropertyAccessMode.Field)`; the same for `Slots` / `_slots`. `DailyMenuEntry.MenuItemId` is a foreign key to `MenuItems` with `DeleteBehavior.Restrict` (R13 at database level too).
+5. **Constructors:** EF binds a constructor whose parameters match scalar or converted properties only. When an entity's constructor takes a navigation or a complex type, add a `private` constructor for EF with the scalar parameters, set the rest to empty lists or `null!`, and mark it `// For EF Core materialisation only.` Domain setters stay private.
+6. **Unique indexes:**
+   - `DailyMenus.Date` (R9, replaces the in-memory lock);
+   - `MenuItems.Name` with `UseCollation("NOCASE")` (R12, case-insensitive).
+7. **Concurrency token (D14):** a `Guid` shadow property `Version` on `DailyMenuEntry` and `PickupSlot`, `.IsConcurrencyToken()`. `SaveChangesAsync` is overridden to set `Version = Guid.NewGuid()` on every `Added` or `Modified` entry of those two types. The domain never sees it.
+8. **UTC (README §9):** in `ConfigureConventions`, every `DateTime` uses `UtcDateTimeConverter` (`v => v`, `v => DateTime.SpecifyKind(v, DateTimeKind.Utc)`): SQLite returns `Unspecified`, and the domain rejects non-UTC instants.
+
+## Repository and unit-of-work contract (D13)
+
+- Error codes are **exactly** those in the interface's XML docs and the in-memory version: `NotFound`, `DuplicateId`, `AlreadyPublished`, and so on. Never `null`, never an exception for an expected failure.
+- A repository **never calls `SaveChangesAsync`**. `AddAsync` checks what the interface promises (e.g. `AnyAsync(m => m.Date == menu.Date)` → `DailyMenu.AlreadyPublished`), then `context.Add`. `UpdateAsync` confirms the entity is tracked or exists. `DeleteAsync` finds and removes.
+- Reads used by commands (`GetByIdAsync`, `GetByDateAsync`) are **tracked** and `Include` the children. Lists for queries (`GetAllAsync`) use `AsNoTracking()` and keep the ordering the interface states.
+- `EfUnitOfWork.SaveChangesAsync`:
+  - `DbUpdateConcurrencyException` → `ConcurrencyErrors.Conflict` (R5, 409);
+  - a SQLite constraint violation (`SqliteException` with `SqliteErrorCode == 19`, inside `DbUpdateException`) → `ConcurrencyErrors.Conflict`, because a racing request got there first;
+  - anything else is a bug and is not caught.
+
+## DI and startup
+
+- `AddInfrastructure(this IServiceCollection services, IConfiguration configuration)`:
+  - `AddDbContext<CampusCanteenDbContext>(o => o.UseSqlite(configuration.GetConnectionString("Canteen")))`;
+  - repositories and `EfUnitOfWork` as **Scoped**.
+- `appsettings.json`: `"ConnectionStrings": { "Canteen": "Data Source=canteen.db" }` (`*.db` is gitignored).
+- `Program.cs` passes `builder.Configuration` and calls `app.Services.EnsureDatabaseCreated()` once after `Build()`. These are the only `Program.cs` changes.
+
+## Example
+
+```csharp
+internal sealed class DailyMenuConfiguration : IEntityTypeConfiguration<DailyMenu>
+{
+    public void Configure(EntityTypeBuilder<DailyMenu> builder)
+    {
+        builder.ToTable("DailyMenus");
+        builder.HasKey(m => m.Id);
+        builder.Property(m => m.Id).ValueGeneratedNever();
+        builder.HasIndex(m => m.Date).IsUnique();
+
+        builder.HasMany(m => m.Entries).WithOne().HasForeignKey("DailyMenuId").OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(m => m.Entries).HasField("_entries").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(m => m.Slots).WithOne().HasForeignKey("DailyMenuId").OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(m => m.Slots).HasField("_slots").UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+```
+
+```csharp
+public async Task<Result<DailyMenu>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+{
+    var menu = await context.DailyMenus
+        .Include(m => m.Entries)
+        .Include(m => m.Slots)
+        .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+
+    return menu is null ? DailyMenuErrors.NotFound(id) : menu;
+}
+```
+
+## Done when
+
+- [ ] `git diff --stat` shows **no** change under `src/CampusCanteen.Api/Features/`.
+- [ ] `dotnet build` passes with 0 warnings (CA1502 included).
+- [ ] The API starts, creates `canteen.db`, and the whole Postman collection passes with Newman.
+- [ ] Restarting the API keeps the data (it is no longer in memory).
+- [ ] README updated in the same change: §8.2 layout, §9.2 (token and unique index now real), §13 repository configuration, D23 (`EnsureCreated` this sprint, migrations later).
+- [ ] A `PROMPTS.md` entry for the run (Sprint 2).

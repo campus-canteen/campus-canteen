@@ -846,7 +846,7 @@ Every slice owner writes the ≥ 3 Postman requests for their own slices. The wo
 **How it maps to our plan**
 
 - `cqrs` turns the 10 Sprint 1 CRUD slices into commands and queries and introduces `ICommandHandler`/`IQueryHandler` and `IUnitOfWork` (in-memory no-op), so the next skill changes no handler. R12 (unique name), R13 and R14 move into the handlers here.
-- `efcore-sqlite-repositories` adds the `DbContext`, configurations, the first migration (M1) and the automatic `Version` token ([§9.2](#92-design-notes-for-sqlite)), and removes the in-memory repositories from DI.
+- `efcore-sqlite-repositories` adds the `DbContext`, configurations, `EnsureCreated` at startup (migrations come later, D23) and the automatic `Version` token ([§9.2](#92-design-notes-for-sqlite)), and removes the in-memory repositories from DI.
 
 **Teacher feedback on Sprint 1, fixed in this sprint**
 
@@ -928,6 +928,8 @@ flowchart LR
 | `.claude/settings.json` | Shared Claude Code permissions (build/test/git read-only allowed; force-push and every `dotnet ef` / `dotnet-ef` command denied) and the clock-guard hook |
 | `.claude/hooks/forbid-system-clock.sh` | Rejects `DateTime.Now`/`UtcNow`/`Today` and `DateTimeOffset.Now`/`UtcNow` in `src/**/*.cs` the moment Claude writes them. Needs `bash` on `PATH` (Git for Windows provides it); without it the hook does not run and only CI catches a violation |
 | `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | PRs carry the Definition of Done; issues follow the Definition of Ready (slice, task, bug) |
+| `.claude/skills/<name>/SKILL.md` | The five Sprint 2 skills: `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `code-review` (read-only). Each has a YAML header, rules, layout and an output example |
+| `PROMPTS.md` | Sprint 2 log of every skill run: what was asked, which skill ran, the result, and each skill change with its before/after |
 
 Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (both gitignored). Claude's memory is per machine: anything the whole team must know goes in `CLAUDE.md` or this README.
 
@@ -1014,6 +1016,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D20 | How do we write code after Sprint 2? | **Decided:** by hand or with a skill, whichever fits the task. The skills-only rule and `PROMPTS.md` were a Sprint 2 requirement; from Sprint 3 the teacher no longer requires them. The Sprint 2 skills stay as our written conventions |
 | D21 | Who creates an entity's id, and how? | **Decided (Sprint 2, teacher feedback):** the entity's own factory, with `Guid.CreateVersion7()` (time-ordered, index-friendly). No id is accepted from outside the domain. EF Core maps every key with `ValueGeneratedNever()` |
 | D22 | How complex may a method be? | **Decided (Sprint 2, teacher feedback):** cyclomatic complexity of at most 10 per method, enforced by CA1502 through `CodeMetricsConfig.txt` as a build error |
+| D23 | How is the SQLite database created in Sprint 2? | **Decided:** `EnsureCreated` at startup; the integration tests create a fresh in-memory database the same way. Migrations (owned by M1) start when the schema has to evolve with real data, from Sprint 3 |
 
 ---
 
