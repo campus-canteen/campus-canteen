@@ -42,7 +42,9 @@ The `InMemory/` folder and its registrations are deleted in the same change (uni
 3. **Value objects:**
    - `Price` → one column through a value converter: `HasConversion(p => p.Amount, v => Price.Create(v).Value)`;
    - `PickupWindow` → `ComplexProperty` with columns `WindowStart`, `WindowEnd`.
-4. **Child collections:** `HasMany(m => m.Entries).WithOne().HasForeignKey("DailyMenuId").OnDelete(DeleteBehavior.Cascade)` and `Navigation(m => m.Entries).HasField("_entries").UsePropertyAccessMode(PropertyAccessMode.Field)`; the same for `Slots` / `_slots`. `DailyMenuEntry.MenuItemId` is a foreign key to `MenuItems` with `DeleteBehavior.Restrict` (R13 at database level too).
+4. **Child collections:** `HasMany(m => m.Entries).WithOne().HasForeignKey("DailyMenuId").IsRequired().OnDelete(DeleteBehavior.Cascade)` and `Navigation(m => m.Entries).HasField("_entries").UsePropertyAccessMode(PropertyAccessMode.Field)`; the same for `Slots` / `_slots`.
+   - **`.IsRequired()` is mandatory:** a shadow foreign key is nullable by default, which makes the relationship optional. A dish or slot removed from the menu then stays in its table with `DailyMenuId = NULL` instead of being deleted, and survives the menu's cascade delete.
+   - `DailyMenuEntry.MenuItemId` is a foreign key to `MenuItems` with `DeleteBehavior.Restrict` (R13 at database level too).
 5. **Constructors:** EF binds a constructor whose parameters match scalar or converted properties only. When an entity's constructor takes a navigation or a complex type, add a `private` constructor for EF with the scalar parameters, set the rest to empty lists or `null!`, and mark it `// For EF Core materialisation only.` Domain setters stay private.
 6. **Unique indexes:**
    - `DailyMenus.Date` (R9, replaces the in-memory lock);
@@ -80,9 +82,10 @@ internal sealed class DailyMenuConfiguration : IEntityTypeConfiguration<DailyMen
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.HasIndex(m => m.Date).IsUnique();
 
-        builder.HasMany(m => m.Entries).WithOne().HasForeignKey("DailyMenuId").OnDelete(DeleteBehavior.Cascade);
+        // IsRequired: a child removed from the menu is deleted, not left behind with a NULL DailyMenuId.
+        builder.HasMany(m => m.Entries).WithOne().HasForeignKey("DailyMenuId").IsRequired().OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(m => m.Entries).HasField("_entries").UsePropertyAccessMode(PropertyAccessMode.Field);
-        builder.HasMany(m => m.Slots).WithOne().HasForeignKey("DailyMenuId").OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(m => m.Slots).WithOne().HasForeignKey("DailyMenuId").IsRequired().OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(m => m.Slots).HasField("_slots").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
@@ -106,5 +109,6 @@ public async Task<Result<DailyMenu>> GetByIdAsync(Guid id, CancellationToken can
 - [ ] `dotnet build` passes with 0 warnings (CA1502 included).
 - [ ] The API starts, creates `canteen.db`, and the whole Postman collection passes with Newman.
 - [ ] Restarting the API keeps the data (it is no longer in memory).
+- [ ] Removing a dish or slot from a menu deletes its row, and deleting a menu deletes its children (no rows left with a `NULL` `DailyMenuId`).
 - [ ] README updated in the same change: §8.2 layout, §9.2 (token and unique index now real), §13 repository configuration, D23 (`EnsureCreated` this sprint, migrations later).
 - [ ] A `PROMPTS.md` entry for the run (Sprint 2).

@@ -418,7 +418,7 @@ flowchart LR
 
 - Every slice goes endpoint → handler (since Sprint 2). The endpoint only builds the command or query from the request (`request.ToCommand()` / `ToQuery()`), calls its handler interface and maps the `Result`; it never touches a repository or the domain.
 - `ICommandHandler<TCommand, TResponse>`, `ICommandHandler<TCommand>` and `IQueryHandler<TQuery, TResponse>` live in `Api/Common/Cqrs/`; every handler is registered explicitly in `Features/<Resource>/<Resource>Handlers.cs`.
-- A command handler calls `IUnitOfWork.SaveChangesAsync` exactly once, last (the in-memory unit of work is a no-op); a query handler never injects it.
+- A command handler calls `IUnitOfWork.SaveChangesAsync` exactly once, last (`EfUnitOfWork`, one SQLite transaction); a query handler never injects it.
 - **Commands** go through repositories and the Unit of Work and load aggregates.
 - **Queries** never change state. Their handlers depend on interfaces too: the repository (`GetByIdAsync`, `GetAllAsync`) or a dedicated read interface such as `IDailyReportReader`. The EF Core implementations read with `AsNoTracking()` and `Select` straight into DTOs, and `GetDailyReport` never materialises entities. Handlers never see `DbContext`, so they are unit-testable with fakes and do not change when the store changes.
 - No MediatR: handlers implement our own `ICommandHandler<TCommand, TResult>` / `IQueryHandler<TQuery, TResult>` and are registered explicitly.
@@ -461,8 +461,8 @@ campus-canteen/
 │   │   ├── DailyMenus/                 # DailyMenu, DailyMenuEntry, PickupSlot, PickupWindow, IDailyMenuRepository
 │   │   └── Orders/                     # Order, OrderLine, OrderStatus (IOrderRepository: Sprint 2)
 │   ├── CampusCanteen.Infrastructure/
-│   │   ├── InMemory/                   # Sprint 1: ConcurrentDictionary<Guid, T> repositories (replaced in Sprint 2)
-│   │   └── Persistence/                # Sprint 2: DbContext, configurations, migrations, EF repositories, UoW, read queries
+│   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), EnsureDatabaseCreated()
+│   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Repositories/Ef*Repository, EfUnitOfWork (since Sprint 2)
 │   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, ML.NET forecaster, baseline, ML schema
 ├── tools/
 │   ├── CampusCanteen.Seed/             # generates SYNTHETIC weeks of orders
@@ -486,7 +486,7 @@ campus-canteen/
 
 **File naming:** every file in a slice folder starts with the slice name (`CreateMenuItemEndpoint.cs`, `CreateMenuItemRequest.cs`, …), so class names are unique across the solution and tests can mirror them (`CreateMenuItemHandlerTests`). Each slice exposes `public static void Map(RouteGroupBuilder group)`; `<Resource>Endpoints.cs` already calls every slice, so a slice owner only edits their own folder.
 
-**Status:** Sprint 1 is implemented: the domain of all three aggregates, the in-memory repositories, the 10 CRUD slices plus `GetDailyMenu` (by date), and the Postman collection. Sprint 2 turned every slice into a command or query with a hand-written handler (`cqrs` skill). The nested entry/slot DTOs shared by the DailyMenus slices live in `Features/DailyMenus/Shared/`; `Api/Common/` holds the error mapping (`ErrorHttpMapping` for domain errors, `RequestErrors` for HTTP-layer errors), `CanteenOptions` and `CanteenClock` (the canteen's "today" in `Canteen:TimeZone`, from `TimeProvider`). `CampusCanteen.Forecasting`, `tools/` and `tests/` are created in the sprint that needs them.
+**Status:** Sprint 1 is implemented: the domain of all three aggregates, the in-memory repositories, the 10 CRUD slices plus `GetDailyMenu` (by date), and the Postman collection. Sprint 2 turned every slice into a command or query with a hand-written handler (`cqrs` skill) and moved storage to EF Core + SQLite behind the same interfaces (`efcore-sqlite-repositories` skill; the Sprint 1 in-memory store is gone). The nested entry/slot DTOs shared by the DailyMenus slices live in `Features/DailyMenus/Shared/`; `Api/Common/` holds the error mapping (`ErrorHttpMapping` for domain errors, `RequestErrors` for HTTP-layer errors), `CanteenOptions` and `CanteenClock` (the canteen's "today" in `Canteen:TimeZone`, from `TimeProvider`). `CampusCanteen.Forecasting`, `tools/` and `tests/` are created in the sprint that needs them.
 
 The domain lives in its own **project** (`CampusCanteen.Domain`, one folder per aggregate), so the compiler enforces "the domain does not depend on ASP.NET" (Sprint 1). Each repository interface sits next to its aggregate, for example `src/CampusCanteen.Domain/MenuItems/IMenuItemRepository.cs`.
 
@@ -554,16 +554,18 @@ sequenceDiagram
 ### 9.2 Design notes for SQLite
 
 - **SQLite cannot generate concurrency tokens.** SQL Server has `rowversion`, which the database updates by itself; the EF Core SQLite provider lists database-generated concurrency tokens as [not supported](https://learn.microsoft.com/ef/core/providers/sqlite/limitations). The brief requires a `Version` on the menu entry, so we keep one, but **nobody writes it by hand** (decision D14):
-  - `Version` is an EF Core **shadow property** (`Guid`) on `DailyMenuEntry` and `PickupSlot`, configured with `.IsConcurrencyToken()`. It does not exist in the domain classes.
+  - `Version` is an EF Core **shadow property** (`Guid`) on `DailyMenuEntry` and `PickupSlot`, configured with `.IsConcurrencyToken()`. It does not exist in the domain classes. **In place since Sprint 2**, checked with two `DbContext`s on one database: the second save of the same entry returns `Concurrency.Conflict` and `PortionsLeft` stays at 0.
   - The `DbContext` overrides `SaveChangesAsync`: every `Added` or `Modified` entry of those two types gets `Version = Guid.NewGuid()` before saving.
   - EF Core then adds `AND Version = @original` to each `UPDATE`; 0 rows affected → `DbUpdateConcurrencyException`.
 - The Unit of Work catches `DbUpdateConcurrencyException` and turns it into `Result.Failure(Errors.Concurrency.Conflict)`. **Exceptions do not escape the handler for expected errors.**
 - **Retry (D1):** after a conflict, the entities EF Core is tracking are stale. The handler calls `IUnitOfWork.Reset()` (clears the change tracker), reloads through the repository and runs once more from the clock check.
 - The `Version` lives on each `DailyMenuEntry` (per dish) and each `PickupSlot`, not on the whole menu, so orders for different dishes do not block each other unnecessarily.
 - R3 (window capacity) is enforced with the same mechanism: a `Booked` counter with a concurrency token, not a `COUNT(*)` query. A count query has a race window and can overshoot by one under load.
-- Sprint 1's in-memory repositories have no concurrency token; the hard rule is built and proven on EF Core + SQLite. They hand out the live instances they store (D19), so they give no isolation; the one race they do detect, an entry replaced between read and write, already returns `Concurrency.Conflict`.
+- Since Sprint 2 the repositories are EF Core + SQLite, one `DbContext` per request. They never save; `EfUnitOfWork` saves once per command and turns a lost race into `Concurrency.Conflict` (409): a stale `Version` (`DbUpdateConcurrencyException`), or a unique index or foreign key refusing the write (SQLite error 19).
+- The database enforces the rules a race could slip past: a unique index on `DailyMenus.Date` (R9), a unique `NOCASE` index on `MenuItems.Name` (R12), and `DailyMenuEntries.MenuItemId` → `MenuItems` with `Restrict` (R13). A menu's entries and slots use a **required** foreign key with cascade delete, so a child removed from the menu is deleted, never left behind with an empty key.
+- Every key is `ValueGeneratedNever()` (D21): ids come from the domain, and a new child added to a loaded menu is inserted, not sent as an `UPDATE`. `DateTime` values are read back as UTC.
 - `DailyMenu.Update` changes every dish and slot that stays **in place** (same instance, same id, same reservations), adds new ones and drops the ones left out. EF Core therefore keeps tracking the instances it loaded: it sees modified rows, inserts and orphans to delete, never a second instance with the same key. The update validates everything first (`CanChangeTotal`, `CanChange`) and only then applies it, so it stays all-or-nothing.
-- SQLite serialises writers. The running API uses a file database with WAL mode and a busy timeout. Integration tests use in-memory SQLite (Sprint 2); see §9.3 for the load test.
+- SQLite serialises writers. The running API uses a file database (`canteen.db` in the API project folder, gitignored) with default settings; WAL mode and a busy timeout are planned with the load test (§9.3). Integration tests use in-memory SQLite (Sprint 2).
 
 ### 9.3 How we prove it
 
@@ -928,6 +930,7 @@ flowchart LR
 | `Directory.Packages.props` | Central Package Management: every NuGet version lives here once; FluentAssertions is pinned to `7.*` |
 | `.editorconfig` | One code style for everyone (file-scoped namespaces, `var`, UTF-8, final newline); its `warning` rules are build errors |
 | `.gitattributes` / `.gitignore` | Line-ending normalisation (LF in the repository, LF always for `*.sh`); ignores build output, local `*.db`, raw coverage and personal Claude files |
+| `src/CampusCanteen.Api/appsettings.json` | `ConnectionStrings:Canteen` (`Data Source=canteen.db`), the `Canteen` options (time zone, order cutoff, …) and the fixed URL `http://localhost:5080` |
 | `CLAUDE.md` | Process rules for Claude Code: sources of truth, README sync, the Sprint 2 skills-only rule, project rules |
 | `.claude/settings.json` | Shared Claude Code permissions (build/test/git read-only allowed; force-push and every `dotnet ef` / `dotnet-ef` command denied) and the clock-guard hook |
 | `.claude/hooks/forbid-system-clock.sh` | Rejects `DateTime.Now`/`UtcNow`/`Today` and `DateTimeOffset.Now`/`UtcNow` in `src/**/*.cs` the moment Claude writes them. Needs `bash` on `PATH` (Git for Windows provides it); without it the hook does not run and only CI catches a violation |
@@ -1016,11 +1019,11 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D16 | One web project with folders, or separate projects? | **Decided:** separate `Api` / `Domain` / `Infrastructure` / `Forecasting` projects; the domain has one folder per aggregate |
 | D17 | Is the API versioned? | **Decided:** yes, URL-segment versioning: every route under `/api/v1`, a breaking change gets `/api/v2`. The brief's forecast route `GET /api/menu/forecast` is also kept as an alias of `/api/v1/menu/forecast` |
 | D18 | How are prices rounded, and is the rule checked before or after rounding? | **Decided:** rounded to 2 decimals, midpoint away from zero (2.345 → 2.35), and "price > 0" (R12) is checked on the rounded value, so 0.004 is rejected |
-| D19 | What isolation do the Sprint 1 in-memory repositories give? | **Decided:** none: `GetById` returns the stored instance and the endpoint changes it in place, so `Update` only confirms the item still exists. `DailyMenu.Update` swaps in new lists instead of clearing the old ones, so a concurrent read never sees a half-updated menu. Real isolation and R5 arrive with EF Core (a `DbContext` per request and the `Version` token, Sprint 2) |
+| D19 | What isolation do the Sprint 1 in-memory repositories give? | **Decided:** none: `GetById` returns the stored instance and the endpoint changes it in place, so `Update` only confirms the item still exists. `DailyMenu.Update` swaps in new lists instead of clearing the old ones, so a concurrent read never sees a half-updated menu. Real isolation and R5 arrive with EF Core (a `DbContext` per request and the `Version` token, Sprint 2). **Superseded in Sprint 2:** the in-memory store was removed |
 | D20 | How do we write code after Sprint 2? | **Decided:** by hand or with a skill, whichever fits the task. The skills-only rule and `PROMPTS.md` were a Sprint 2 requirement; from Sprint 3 the teacher no longer requires them. The Sprint 2 skills stay as our written conventions |
 | D21 | Who creates an entity's id, and how? | **Decided (Sprint 2, teacher feedback):** the entity's own factory, with `Guid.CreateVersion7()` (time-ordered, index-friendly). No id is accepted from outside the domain. EF Core maps every key with `ValueGeneratedNever()` |
 | D22 | How complex may a method be? | **Decided (Sprint 2, teacher feedback):** cyclomatic complexity of at most 10 per method, enforced by CA1502 through `CodeMetricsConfig.txt` as a build error |
-| D23 | How is the SQLite database created in Sprint 2? | **Decided:** `EnsureCreated` at startup; the integration tests create a fresh in-memory database the same way. Migrations (owned by M1) start when the schema has to evolve with real data, from Sprint 3 |
+| D23 | How is the SQLite database created in Sprint 2? | **Decided:** `EnsureCreated` at startup; the integration tests create a fresh in-memory database the same way. Migrations (owned by M1) start when the schema has to evolve with real data, from Sprint 3. Until then a schema change needs the local `canteen.db` deleted once (`EnsureCreated` never alters an existing database) |
 
 ---
 
@@ -1032,7 +1035,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 | --- | --- |
 | ML.NET packages on net10.0 | `Microsoft.ML` and `Microsoft.ML.TimeSeries` **5.0.0** were released in Nov 2025 and target .NET Standard 2.0, so they should run on net10.0. Spike A confirms. |
 | `ForecastBySsa` parameters | Signature confirmed in the API docs (`windowSize`, `seriesLength`, `trainSize`, `horizon`, `confidenceLevel` with bound columns). The exact minimum history relative to `windowSize` is **not yet confirmed** (Spike A). |
-| SQLite optimistic concurrency | **Confirmed:** the SQLite provider does not support database-generated concurrency tokens, so the token is app-managed and set automatically in `SaveChangesAsync` (D14). Spike B proves it end to end. |
+| SQLite optimistic concurrency | **Confirmed (Sprint 2):** the SQLite provider does not support database-generated concurrency tokens, so the token is app-managed and set automatically in `SaveChangesAsync` (D14). Checked with two `DbContext`s on one database: the second save of the same dish entry returns `Concurrency.Conflict`. The parallel load test (§9.3) is still open (Spike B). |
 | In-memory SQLite under parallel requests | Check (Spike B): shared-cache locking vs a temp file with WAL. |
 | `Europe/Bucharest` time-zone id on Windows, Linux and the CI runner | Check (Spike B). |
 | EF Core SQLite query limitations | Check the provider limitations page (Spike B). |

@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Repository implementations: in-memory in Sprint 1 (InMemory/), EF Core + SQLite from Sprint 2 (Persistence/). -->
+  <!-- Repository and unit-of-work implementations: EF Core + SQLite (Persistence/) since Sprint 2. -->
 
   <ItemGroup>
     <ProjectReference Include="..\CampusCanteen.Domain\CampusCanteen.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
   </ItemGroup>
 

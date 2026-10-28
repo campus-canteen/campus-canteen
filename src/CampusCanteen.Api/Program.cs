@@ -21,13 +21,16 @@ builder.Services.AddOptions<CanteenOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton<CanteenClock>();
 
-builder.Services.AddInfrastructure();
+builder.Services.AddInfrastructure(builder.Configuration);
 
 // One hand-written handler per use case, registered explicitly by interface (README §8.1, no mediator).
 builder.Services.AddMenuItemsHandlers();
 builder.Services.AddDailyMenusHandlers();
 
 var app = builder.Build();
+
+// SQLite schema from the EF Core model (D23: EnsureCreated this sprint, migrations later).
+app.Services.EnsureDatabaseCreated();
 
 // A request that cannot be bound (malformed JSON, "2026-13-45" as a date) is the client's fault: keep its 400
 // instead of turning it into a 500.

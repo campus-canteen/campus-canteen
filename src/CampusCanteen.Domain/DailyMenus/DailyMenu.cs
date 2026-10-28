@@ -19,6 +19,12 @@ public sealed class DailyMenu
         _slots = slots;
     }
 
+    // For EF Core materialisation only: EF fills _entries and _slots through the fields afterwards.
+    private DailyMenu(Guid id, DateOnly date)
+        : this(id, date, [], [])
+    {
+    }
+
     public Guid Id { get; }
 
     public DateOnly Date { get; }
