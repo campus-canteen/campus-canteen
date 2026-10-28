@@ -1,0 +1,270 @@
+using CampusCanteen.Domain.DailyMenus;
+using CampusCanteen.Domain.Orders;
+
+namespace CampusCanteen.Domain.Tests.Orders;
+
+public class OrderTests
+{
+    private static readonly Guid Student = Guid.Parse("01a10000-0000-7000-8000-0000000000aa");
+    private static readonly Guid Soup = Guid.Parse("01a10000-0000-7000-8000-000000000001");
+    private static readonly Guid Pasta = Guid.Parse("01a10000-0000-7000-8000-000000000002");
+    private static readonly DateOnly MenuDate = new(2026, 11, 2);
+    private static readonly PickupWindow Noon = PickupWindow.Create(new TimeOnly(12, 0), new TimeOnly(12, 15)).Value;
+
+    // Monday 2 Nov 2026 in Bucharest (EET, UTC+2): 09:30 local, the 10:00 cutoff, the end of the 12:00-12:15 window.
+    private static readonly DateTime PlacedAt = new(2026, 11, 2, 7, 30, 0, DateTimeKind.Utc);
+    private static readonly DateTime Cutoff = new(2026, 11, 2, 8, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime PickupEnd = new(2026, 11, 2, 10, 15, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void Given_ValidInput_When_Placing_Then_ReturnsAPlacedOrderWithItsLines()
+    {
+        NewOrderLine[] lines = [new(Soup, 1), new(Pasta, 2)];
+
+        var order = Order.Place(Student, MenuDate, Noon, PlacedAt, lines);
+
+        order.Value.Status.Should().Be(OrderStatus.Placed);
+        order.Value.Id.Version.Should().Be(7);
+        order.Value.StudentId.Should().Be(Student);
+        order.Value.MenuDate.Should().Be(MenuDate);
+        order.Value.Pickup.Should().Be(Noon);
+        order.Value.PlacedAtUtc.Should().Be(PlacedAt);
+        order.Value.Lines.Should().HaveCount(2);
+        order.Value.Lines[1].Quantity.Should().Be(2);
+        order.Value.Lines[1].Id.Version.Should().Be(7);
+    }
+
+    [Fact]
+    public void Given_NoStudent_When_Placing_Then_ReturnsStudentRequired()
+    {
+        var student = Guid.Empty;
+
+        var order = Order.Place(student, MenuDate, Noon, PlacedAt, [new(Soup, 1)]);
+
+        order.Error.Code.Should().Be("Order.StudentRequired");
+    }
+
+    [Fact]
+    public void Given_NoMenuDate_When_Placing_Then_ReturnsMenuDateRequired()
+    {
+        var date = default(DateOnly);
+
+        var order = Order.Place(Student, date, Noon, PlacedAt, [new(Soup, 1)]);
+
+        order.Error.Code.Should().Be("Order.MenuDateRequired");
+    }
+
+    [Fact]
+    public void Given_NoPlacementTime_When_Placing_Then_ReturnsPlacedAtRequired()
+    {
+        var placedAt = default(DateTime);
+
+        var order = Order.Place(Student, MenuDate, Noon, placedAt, [new(Soup, 1)]);
+
+        order.Error.Code.Should().Be("Order.PlacedAtRequired");
+    }
+
+    [Fact]
+    public void Given_LocalPlacementTime_When_Placing_Then_Throws()
+    {
+        var local = DateTime.SpecifyKind(PlacedAt, DateTimeKind.Local);
+
+        var place = () => Order.Place(Student, MenuDate, Noon, local, [new(Soup, 1)]);
+
+        place.Should().Throw<ArgumentException>().WithParameterName("placedAtUtc");
+    }
+
+    [Fact]
+    public void Given_NoLines_When_Placing_Then_ReturnsEmptyLines()
+    {
+        NewOrderLine[] lines = [];
+
+        var order = Order.Place(Student, MenuDate, Noon, PlacedAt, lines);
+
+        order.Error.Code.Should().Be("Order.EmptyLines");
+    }
+
+    [Fact]
+    public void Given_SameDishTwice_When_Placing_Then_ReturnsDuplicateLine()
+    {
+        NewOrderLine[] lines = [new(Soup, 1), new(Soup, 2)];
+
+        var order = Order.Place(Student, MenuDate, Noon, PlacedAt, lines);
+
+        order.Error.Code.Should().Be("Order.DuplicateLine");
+    }
+
+    [Fact]
+    public void Given_LineWithoutDish_When_Placing_Then_ReturnsMenuItemRequired()
+    {
+        NewOrderLine[] lines = [new(Guid.Empty, 1)];
+
+        var order = Order.Place(Student, MenuDate, Noon, PlacedAt, lines);
+
+        order.Error.Code.Should().Be("Order.MenuItemRequired");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Given_QuantityBelowOne_When_Placing_Then_ReturnsInvalidQuantity(int quantity)
+    {
+        NewOrderLine[] lines = [new(Soup, quantity)];
+
+        var order = Order.Place(Student, MenuDate, Noon, PlacedAt, lines);
+
+        order.Error.Code.Should().Be("Order.InvalidQuantity");
+    }
+
+    [Fact]
+    public void Given_NoPickupWindow_When_Placing_Then_Throws()
+    {
+        var place = () => Order.Place(Student, MenuDate, null!, PlacedAt, [new(Soup, 1)]);
+
+        place.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void Given_NullLines_When_Placing_Then_Throws()
+    {
+        var place = () => Order.Place(Student, MenuDate, Noon, PlacedAt, null!);
+
+        place.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    [Trait("Rule", "R2")]
+    public void Given_PlacedOrderBeforeTheCutoff_When_Cancelling_Then_IsCancelled()
+    {
+        var order = PlacedOrder();
+
+        var result = order.Cancel(Cutoff.AddSeconds(-1), Cutoff);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Status.Should().Be(OrderStatus.Cancelled);
+    }
+
+    [Theory]
+    [Trait("Rule", "R2")]
+    [InlineData(0)]
+    [InlineData(60)]
+    public void Given_CutoffReachedOrPassed_When_Cancelling_Then_ReturnsCancelWindowClosed(int secondsAfterCutoff)
+    {
+        var order = PlacedOrder();
+
+        var result = order.Cancel(Cutoff.AddSeconds(secondsAfterCutoff), Cutoff);
+
+        result.Error.Code.Should().Be("Order.CancelWindowClosed");
+        order.Status.Should().Be(OrderStatus.Placed);
+    }
+
+    [Fact]
+    public void Given_CancelledOrder_When_CancellingAgain_Then_ReturnsInvalidTransition()
+    {
+        var order = PlacedOrder();
+        order.Cancel(PlacedAt, Cutoff);
+
+        var result = order.Cancel(PlacedAt, Cutoff);
+
+        result.Error.Code.Should().Be("Order.InvalidTransition");
+    }
+
+    [Fact]
+    public void Given_LocalTime_When_Cancelling_Then_Throws()
+    {
+        var order = PlacedOrder();
+        var local = DateTime.SpecifyKind(PlacedAt, DateTimeKind.Local);
+
+        var cancel = () => order.Cancel(local, Cutoff);
+
+        cancel.Should().Throw<ArgumentException>().WithParameterName("nowUtc");
+    }
+
+    [Fact]
+    [Trait("Rule", "R7")]
+    public void Given_PlacedOrderOnItsMenuDate_When_MarkingPickedUp_Then_IsPickedUp()
+    {
+        var order = PlacedOrder();
+
+        var result = order.MarkPickedUp(MenuDate);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Status.Should().Be(OrderStatus.PickedUp);
+    }
+
+    [Fact]
+    [Trait("Rule", "R7")]
+    public void Given_AnotherDay_When_MarkingPickedUp_Then_ReturnsNotOnMenuDate()
+    {
+        var order = PlacedOrder();
+
+        var result = order.MarkPickedUp(MenuDate.AddDays(1));
+
+        result.Error.Code.Should().Be("Order.NotOnMenuDate");
+        order.Status.Should().Be(OrderStatus.Placed);
+    }
+
+    [Fact]
+    [Trait("Rule", "R7")]
+    public void Given_PickedUpOrder_When_MarkingPickedUpAgain_Then_ReturnsInvalidTransition()
+    {
+        var order = PlacedOrder();
+        order.MarkPickedUp(MenuDate);
+
+        var result = order.MarkPickedUp(MenuDate);
+
+        result.Error.Code.Should().Be("Order.InvalidTransition");
+    }
+
+    [Theory]
+    [Trait("Rule", "R6")]
+    [InlineData(0)]
+    [InlineData(60)]
+    public void Given_PickupWindowEnded_When_MarkingNoShow_Then_IsNoShow(int secondsAfterEnd)
+    {
+        var order = PlacedOrder();
+
+        var result = order.MarkNoShow(PickupEnd.AddSeconds(secondsAfterEnd), PickupEnd);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Status.Should().Be(OrderStatus.NoShow);
+    }
+
+    [Fact]
+    [Trait("Rule", "R6")]
+    public void Given_PickupWindowNotEnded_When_MarkingNoShow_Then_ReturnsTooEarlyForNoShow()
+    {
+        var order = PlacedOrder();
+
+        var result = order.MarkNoShow(PickupEnd.AddSeconds(-1), PickupEnd);
+
+        result.Error.Code.Should().Be("Order.TooEarlyForNoShow");
+        order.Status.Should().Be(OrderStatus.Placed);
+    }
+
+    [Fact]
+    [Trait("Rule", "R6")]
+    public void Given_PickedUpOrder_When_MarkingNoShow_Then_ReturnsInvalidTransition()
+    {
+        var order = PlacedOrder();
+        order.MarkPickedUp(MenuDate);
+
+        var result = order.MarkNoShow(PickupEnd, PickupEnd);
+
+        result.Error.Code.Should().Be("Order.InvalidTransition");
+        order.Status.Should().Be(OrderStatus.PickedUp);
+    }
+
+    [Fact]
+    public void Given_LocalEndOfWindow_When_MarkingNoShow_Then_Throws()
+    {
+        var order = PlacedOrder();
+        var local = DateTime.SpecifyKind(PickupEnd, DateTimeKind.Local);
+
+        var markNoShow = () => order.MarkNoShow(PickupEnd, local);
+
+        markNoShow.Should().Throw<ArgumentException>().WithParameterName("pickupEndUtc");
+    }
+
+    private static Order PlacedOrder() => Order.Place(Student, MenuDate, Noon, PlacedAt, [new(Soup, 1)]).Value;
+}

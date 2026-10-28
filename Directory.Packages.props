@@ -18,5 +18,10 @@
   <ItemGroup>
     <!-- Sprint 2: FluentAssertions must stay on 7.x (Apache 2.0). Never upgrade to 8. -->
     <PackageVersion Include="FluentAssertions" Version="7.*" />
+    <!-- Tests (unit-testing skill): versions checked together on net10.0. No mocking library. -->
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.0" />
   </ItemGroup>
 </Project>
