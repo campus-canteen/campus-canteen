@@ -1,5 +1,6 @@
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Domain.Orders;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +19,8 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
 
     public DbSet<DailyMenu> DailyMenus => Set<DailyMenu>();
+
+    public DbSet<Order> Orders => Set<Order>();
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {

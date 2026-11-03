@@ -1,6 +1,7 @@
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Domain.Orders;
 using CampusCanteen.Infrastructure.Persistence;
 using CampusCanteen.Infrastructure.Persistence.Repositories;
 
@@ -26,6 +27,7 @@ public static class DependencyInjection
 
         services.AddScoped<IMenuItemRepository, EfMenuItemRepository>();
         services.AddScoped<IDailyMenuRepository, EfDailyMenuRepository>();
+        services.AddScoped<IOrderRepository, EfOrderRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         return services;

@@ -1,4 +1,5 @@
 using CampusCanteen.Domain.DailyMenus;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CampusCanteen.Domain.Orders;
 
@@ -19,6 +20,13 @@ public sealed class Order
         PlacedAtUtc = placedAtUtc;
         Status = OrderStatus.Placed;
         _lines = lines;
+    }
+
+    [ExcludeFromCodeCoverage(Justification = "Called only by EF Core; exercised by integration tests.")]
+    private Order(Guid id, Guid studentId, DateOnly menuDate, DateTime placedAtUtc, OrderStatus status)
+        : this(id, studentId, menuDate, null!, placedAtUtc, [])
+    {
+        Status = status;
     }
 
     public Guid Id { get; }

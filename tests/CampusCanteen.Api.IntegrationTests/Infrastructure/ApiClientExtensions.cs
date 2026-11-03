@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
 using CampusCanteen.Api.Features.DailyMenus.Shared;
 using CampusCanteen.Api.Features.MenuItems.CreateMenuItem;
+using CampusCanteen.Api.Features.Orders.PlaceOrder;
 
 namespace CampusCanteen.Api.IntegrationTests.Infrastructure;
 
@@ -9,6 +10,7 @@ public static class ApiClientExtensions
 {
     public const string MenuItems = "/api/v1/menu-items";
     public const string DailyMenus = "/api/v1/daily-menus";
+    public const string Orders = "/api/v1/orders";
 
     public static async Task<CreateMenuItemResponse> CreateMenuItemAsync(this HttpClient client, string name, decimal price = 10m)
     {
@@ -29,4 +31,7 @@ public static class ApiClientExtensions
         new(date, [.. dishIds.Select(id => new MenuEntryRequest(id, 10))], [Noon()]);
 
     public static PickupSlotRequest Noon(int capacity = 20) => new(new TimeOnly(12, 0), new TimeOnly(12, 15), capacity);
+
+    public static PlaceOrderRequest OrderRequest(Guid studentId, DateOnly date, Guid dishId) =>
+        new(studentId, date, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 1)]);
 }
