@@ -1,16 +1,27 @@
 ---
 name: efcore-sqlite-repositories
-description: Replaces the CampusCanteen in-memory repositories with EF Core + SQLite implementations of the same repository and unit-of-work interfaces, without changing any slice or handler. Covers the DbContext, entity configurations, the automatic Version concurrency token, UTC dates, unique indexes and DI. Use when persistence code under src/CampusCanteen.Infrastructure is created or changed, or when a domain type must be mapped to the database.
+description: Implements and changes CampusCanteen persistence with EF Core + SQLite behind the domain's repository, read and unit-of-work interfaces, without changing any slice or handler. Covers the DbContext, entity configurations, the automatic Version concurrency token, UTC dates, unique and filtered indexes, read-only projections for queries and DI. Use when persistence code under src/CampusCanteen.Infrastructure is created or changed, when a domain type must be mapped to the database, or when a query needs a read interface implemented.
 ---
 
 # efcore-sqlite-repositories: persistence behind the same interfaces
 
-The repository interfaces in `CampusCanteen.Domain` and `IUnitOfWork` are the contract. This skill swaps what sits behind them. **No file under `src/CampusCanteen.Api/Features/` changes.**
+The repository and read interfaces in `CampusCanteen.Domain`, and `IUnitOfWork`, are the contract; this skill implements them. A persistence change never needs a slice or handler change.
+
+## Context (read this instead of exploring)
+
+- **Packages:** `Microsoft.EntityFrameworkCore.Sqlite` 10.0.12, referenced by `CampusCanteen.Infrastructure` only; versions in `Directory.Packages.props`.
+- **DbContext:** `src/CampusCanteen.Infrastructure/Persistence/CampusCanteenDbContext.cs`: `MenuItems`, `DailyMenus`, `Orders`; `ApplyConfigurationsFromAssembly`; the UTC `DateTime` convention; `Version` stamped in `SaveChangesAsync` (D14).
+- **Mapped today** (`Persistence/Configurations/`): `MenuItem`, `DailyMenu`, `DailyMenuEntry`, `PickupSlot`, `Order`, `OrderLine`. Tables `MenuItems`, `DailyMenus`, `DailyMenuEntries`, `PickupSlots`, `Orders`, `OrderLines`.
+- **Repositories** (`Persistence/Repositories/`): `EfMenuItemRepository`, `EfDailyMenuRepository`, `EfOrderRepository`; `Persistence/EfUnitOfWork.cs` (`SaveChangesAsync`, `Reset`). All registered Scoped in `src/CampusCanteen.Infrastructure/DependencyInjection.cs`.
+- **Database:** `Data Source=canteen.db` (`ConnectionStrings:Canteen`), created by `EnsureCreated` at startup (D23); integration tests use in-memory SQLite the same way.
+- **Contract source:** each interface's XML docs in `src/CampusCanteen.Domain/<Aggregate>/I<Aggregate>Repository.cs`; error codes in `<Aggregate>Errors`; README §9.2 (SQLite design), §15 (D13, D14, D21, D23).
+- **Don't open:** `src/CampusCanteen.Api/Features/` (nothing there changes), `coverage/`, `bin/`, `obj/`.
 
 ## When to use
 
 - Creating or changing anything under `src/CampusCanteen.Infrastructure/Persistence/`, and the repository interfaces' XML docs when they describe what persistence does.
 - Mapping a new aggregate, adding an index, or adding a repository method's EF implementation.
+- Implementing a read interface a query needs (a report, a student's orders, the daily demand series).
 
 Run it after `cqrs` (handlers and `IUnitOfWork` must exist). Not for slices or tests.
 
@@ -18,7 +29,7 @@ Run it after `cqrs` (handlers and `IUnitOfWork` must exist). Not for slices or t
 
 - `Microsoft.EntityFrameworkCore.Sqlite` **10.0.12** in `Directory.Packages.props`, referenced by `CampusCanteen.Infrastructure` only.
 - Every `Microsoft.*` package of the 10.0 line stays on the **same patch version** (bump `Microsoft.Extensions.DependencyInjection.Abstractions` to 10.0.12 too), or restore fails with a downgrade error. 10.0.12 matches the installed ASP.NET Core runtime.
-- No migrations this sprint: the database is created with `EnsureCreated` (README D23). Claude never runs `dotnet ef` (denied in `.claude/settings.json`); migrations are M1's, later.
+- No migrations yet: the database is created with `EnsureCreated` (README D23), which never changes an existing database. Claude never runs `dotnet ef` (denied in `.claude/settings.json`); migrations are M1's. A schema change is described in the PR (tables, columns, indexes) for M1, and the PR tells the team to delete their local `canteen.db`.
 
 ## Layout
 
@@ -28,12 +39,12 @@ src/CampusCanteen.Infrastructure/
     CampusCanteenDbContext.cs            DbSets, ApplyConfigurationsFromAssembly, conventions, Version stamping
     Configurations/<Entity>Configuration.cs   one IEntityTypeConfiguration<T> per entity
     Repositories/Ef<Aggregate>Repository.cs   implements I<Aggregate>Repository
+    Repositories/Ef<Name>Reader.cs        implements a read interface for a query (I<Name>Reader)
     EfUnitOfWork.cs                       implements IUnitOfWork
     UtcDateTimeConverter.cs               ValueConverter<DateTime, DateTime>
   DependencyInjection.cs                  AddInfrastructure(services, configuration) + EnsureDatabaseCreated(app services)
 ```
 
-The `InMemory/` folder and its registrations are deleted in the same change (unit tests use their own hand-written fakes).
 
 ## Mapping rules
 
@@ -47,7 +58,7 @@ The `InMemory/` folder and its registrations are deleted in the same change (uni
    - `DailyMenuEntry.MenuItemId` is a foreign key to `MenuItems` with `DeleteBehavior.Restrict` (R13 at database level too).
 5. **Constructors:** EF binds a constructor whose parameters match scalar or converted properties only. When an entity's constructor takes a navigation or a complex type, add a `private` constructor for EF with the scalar parameters, set the rest to empty lists or `null!`, and mark it `// For EF Core materialisation only.` Domain setters stay private.
 6. **Unique indexes:**
-   - `DailyMenus.Date` (R9, replaces the in-memory lock);
+   - `DailyMenus.Date` (R9);
    - `MenuItems.Name` with `UseCollation("NOCASE")` (R12, case-insensitive);
    - `Orders (StudentId, MenuDate)` filtered to active orders (R11): `.HasFilter($"\"Status\" <> {(int)OrderStatus.Cancelled}")`. Build a filter from the enum, never a bare number; an enum stored as a number has explicit values in the domain (`Cancelled = 1`) and is never renumbered.
 7. **Concurrency token (D14):** a `Guid` shadow property `Version` on `DailyMenuEntry` and `PickupSlot`, `.IsConcurrencyToken()`. `SaveChangesAsync` is overridden to set `Version = Guid.NewGuid()` on every `Added` or `Modified` entry of those two types. The domain never sees it.
@@ -56,8 +67,7 @@ The `InMemory/` folder and its registrations are deleted in the same change (uni
 ## Repository and unit-of-work contract (D13)
 
 - `EfUnitOfWork.Reset()` detaches every tracked entry, so a retried command (D1) reads fresh rows and fresh `Version`s.
-
-- Error codes are **exactly** those in the interface's XML docs and the in-memory version: `NotFound`, `DuplicateId`, `AlreadyPublished`, and so on. Never `null`, never an exception for an expected failure.
+- Error codes are **exactly** those in the interface's XML docs and its hand-written fake: `NotFound`, `DuplicateId`, `AlreadyPublished`, and so on. Never `null`, never an exception for an expected failure.
 - **The interface docs promise only what the mapping can detect.** `UpdateAsync` on a tracked entity returns it unchanged, so a conflict can only come from `EfUnitOfWork.SaveChangesAsync`, and only where a concurrency token or a constraint sees it:
   - `MenuItem` has **no** token (D14): a delete by another request, or its name taken meanwhile, is a `Concurrency.Conflict`; two edits at the same time are last-write-wins;
   - `DailyMenu`: a stale `Version` on one of its dishes or slots, or one of them removed meanwhile, is a `Concurrency.Conflict` (R5).
@@ -70,13 +80,21 @@ The `InMemory/` folder and its registrations are deleted in the same change (uni
   - a SQLite constraint violation (`SqliteException` with `SqliteErrorCode == 19`, inside `DbUpdateException`) → `ConcurrencyErrors.Conflict`, because a racing request got there first;
   - anything else is a bug and is not caught.
 
+## Read interfaces (queries)
+
+- A query never gets `DbContext` (README §8): it gets a read interface declared in the domain, and this skill implements it as `Ef<Name>Reader`, registered Scoped next to the repositories.
+- Every read is `AsNoTracking()` and `Select`s straight into the interface's records: no aggregate is materialised for a report (`GetDailyReport`, UC-09).
+- Filtering, ordering and paging run in SQL (`Where`, `OrderBy`, `Skip`/`Take`), with a stable order (date, then id) so pages never overlap.
+- One daily-series query (portions per dish per day) feeds both `GetDailyReport` and the forecast (README §8.4, §10), so they always count the same way.
+- A read never fails for "no rows": it returns an empty list.
+
 ## DI and startup
 
 - `AddInfrastructure(this IServiceCollection services, IConfiguration configuration)`:
   - `AddDbContext<CampusCanteenDbContext>(o => o.UseSqlite(configuration.GetConnectionString("Canteen")))`;
   - repositories and `EfUnitOfWork` as **Scoped**.
 - `appsettings.json`: `"ConnectionStrings": { "Canteen": "Data Source=canteen.db" }` (`*.db` is gitignored).
-- `Program.cs` passes `builder.Configuration` and calls `app.Services.EnsureDatabaseCreated()` once after `Build()`. These are the only `Program.cs` changes.
+- `Program.cs` passes `builder.Configuration` and calls `app.Services.EnsureDatabaseCreated()` once after `Build()`.
 
 ## Example
 
@@ -115,8 +133,9 @@ public async Task<Result<DailyMenu>> GetByIdAsync(Guid id, CancellationToken can
 
 - [ ] `git diff --stat` shows **no** change under `src/CampusCanteen.Api/Features/`.
 - [ ] `dotnet build` passes with 0 warnings (CA1502 included).
-- [ ] The API starts, creates `canteen.db`, and the whole Postman collection passes with Newman.
-- [ ] Restarting the API keeps the data (it is no longer in memory).
-- [ ] Removing a dish or slot from a menu deletes its row, and deleting a menu deletes its children (no rows left with a `NULL` `DailyMenuId`).
-- [ ] README updated in the same change: §8.2 layout, §9.2 (token and unique index now real), §13 repository configuration, D23 (`EnsureCreated` this sprint, migrations later).
-- [ ] A `PROMPTS.md` entry for the run (Sprint 2).
+- [ ] The integration tests pass, and the whole Postman collection passes with Newman on a fresh `canteen.db`.
+- [ ] Removing a child from its aggregate deletes its row, and deleting an aggregate deletes its children (no rows left with a `NULL` foreign key).
+- [ ] A schema change is described in the PR for M1, with the reminder to delete the local `canteen.db`.
+- [ ] README updated in the same change: §8.2 layout, §9.2 (tokens, indexes, what the database enforces), §15 when a decision changes.
+- [ ] If the change made anything in *Context* untrue (a new table, repository or reader), *Context* is updated in the same change.
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).

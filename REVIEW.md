@@ -1,8 +1,12 @@
-# REVIEW.md: Sprint 2 code review
+# REVIEW.md: code reviews
 
-The output of the [`code-review`](.claude/skills/code-review/SKILL.md) skill on the CampusCanteen repository (`src/` and `tests/`, judged against `README.md` and `CLAUDE.md`), run on 2026-10-28 on `main` at `0406613`. The table is the skill's output, unchanged. The **Resolution** section below it says how each finding was fixed. The fixes follow the Sprint 2 rule: change the skill, then regenerate (`PROMPTS.md`, entries 6 and 7).
+The [`code-review`](.claude/skills/code-review/SKILL.md) skill's review of `main` at the end of every sprint, newest last (README §13, D26). Each entry is the skill's summary and table, unchanged, then a **Resolution** table that says, per finding, whether it was fixed (and in which PR) or kept (and why).
 
-## Findings
+## Sprint 2 · 2026-10-28 · `main` at `0406613`
+
+Reviewed: `src/` and `tests/`, judged against `README.md` and `CLAUDE.md`. The fixes followed the Sprint 2 rule: change the skill, then regenerate (`PROMPTS.md`, entries 6 and 7).
+
+### Findings
 
 **Summary:** 0 Critical · 0 Major · 2 Minor (2 findings) in `src/`, `tests/` of CampusCanteen.
 
@@ -11,7 +15,7 @@ The output of the [`code-review`](.claude/skills/code-review/SKILL.md) skill on 
 | 1 | src/CampusCanteen.Domain/MenuItems/IMenuItemRepository.cs:29 | Minor | error handling | The `UpdateAsync` doc promises `Concurrency.Conflict` "when another request changed it since it was read", but `MenuItems` has no concurrency token (`MenuItemConfiguration.cs`; D14 puts `Version` only on `DailyMenuEntry` and `PickupSlot`), so concurrent updates are last-write-wins and a conflict only happens when the item was deleted meanwhile | Change line 29 to "when another request deleted it since it was read; concurrent edits are last-write-wins (D14)", or add a `Version` shadow token to `MenuItem` if R5 should cover dishes too |
 | 2 | tests/CampusCanteen.Api.IntegrationTests/Infrastructure/TestClock.cs:7 | Minor | test quality | `TestClock` is copied almost line for line from `tests/CampusCanteen.Api.Tests/Fakes/TestClock.cs:11` (same time zone, `AtLocal`, `MondayMorning`, `Advance`), so a fix in one can silently miss the other | Keep one copy in `tests/Shared/TestClock.cs` linked into both projects with `<Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />`, and move `ToCanteenClock()` into an `Api.Tests`-only extension method |
 
-## Resolution
+### Resolution
 
 | # | Decision | Skill changed | Regenerated |
 | --- | --- | --- | --- |

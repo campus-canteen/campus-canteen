@@ -1,23 +1,32 @@
 ---
 name: code-review
-description: Read-only code review of a .NET minimal-API repository with vertical slices and CQRS (CampusCanteen or a classmate's project) that returns exactly one Markdown table of verified findings — number, File:Line, Severity, Category, Problem, Proposed fix — sorted by severity, with a one-line summary first. Never edits anything and never invents problems. Use when asked to review the code, a folder, a branch or a PR, or to produce REVIEW.md content.
-allowed-tools: Read, Grep, Glob
+description: Code review of the CampusCanteen repository (.NET minimal APIs, vertical slices, CQRS) that produces exactly one Markdown table of verified findings — number, File:Line, Severity, Category, Problem, Proposed fix — sorted by severity, with a one-line summary first. Never changes code and never invents problems. At a sprint's end it appends that sprint's entry to REVIEW.md; any other review returns the table. Use when asked to review the code, a folder, a branch, a teammate's PR or the commits pulled since a given commit, and for the sprint-end review.
+allowed-tools: Read, Grep, Glob, Edit, Write
 ---
 
 # code-review: one verified table, nothing invented
 
-This skill **reads only**. It never uses Edit, Write, NotebookEdit or Bash, never runs a build, and never changes a file. Its whole output is a summary line and one table. Anything else (writing `REVIEW.md`, fixing findings) is a separate step the user asks for.
+This skill **never changes code**. It reads, and the one file it may write is `REVIEW.md`: at a sprint's end it appends that sprint's entry; any other review (a PR, a branch, a folder) returns the summary line and the table in the reply, and goes into `REVIEW.md` only when asked. It never uses Bash and never runs a build. Fixing findings is a separate step.
+
+Running checks is not part of it either: the caller runs `dotnet build`, `dotnet format --verify-no-changes`, the tests with coverage and Newman separately and reports them next to the table. A failing check becomes a row only when a file and line show its cause.
+
+## Context (read this instead of exploring)
+
+- **The project's rules:** `CLAUDE.md` (hard rules), README §5 (R1–R14, where each is enforced), §6 (use cases), §7 (routes, error → HTTP), §8 (layout, how queries read), §11 (test conventions, coverage target 100%), §15 (decisions D1–D26).
+- **The conventions each area must follow** are the other skills: `cqrs` (slices, handlers, endpoints), `efcore-sqlite-repositories` (persistence), `unit-testing` and `integration-testing` (tests). Judge code against them.
+- **Layout:** `src/CampusCanteen.Domain` (aggregates `MenuItems`, `DailyMenus`, `Orders`; `Common/`), `src/CampusCanteen.Api` (`Features/<Resource>/<Slice>/`, `Common/`), `src/CampusCanteen.Infrastructure/Persistence`, `tests/` (Domain, Api handler, integration tests; `Shared/TestClock.cs`), `postman/`.
+- **Don't open:** `coverage/`, `bin/`, `obj/`.
 
 ## When to use
 
 - "Review the code / this folder / this branch / PR #n."
-- Producing the tables for `REVIEW.md` (Sprint 2): our repository, and a classmate's repository.
+- A teammate's work after a pull: the caller gives the changed files (for example `git diff --name-only <base>..HEAD`).
+- **The end of every sprint:** the whole repository on `main`, written to `REVIEW.md` (below).
 
 ## Scope
 
-- Default: every `.cs` file under `src/` and `tests/` of the repository at hand, plus `README.md` and `CLAUDE.md` (if any) as the source of that project's own rules.
-- When given a path, a branch diff or a PR: only those files, but read enough surrounding code to judge them.
-- **A classmate's repository:** judge it by the shared assignment rules (below) and by its **own** README conventions, never by CampusCanteen-specific rules (rule IDs, error codes, `/api/v1`).
+- Default: every `.cs` file under `src/` and `tests/`, plus `README.md` and `CLAUDE.md` as the source of the project's rules.
+- When given a path, a branch diff, a PR or a list of changed files: only those files (Postman and docs included when listed), but read enough surrounding code to judge them.
 
 ## Severities (defined)
 
@@ -34,13 +43,13 @@ This skill **reads only**. It never uses Edit, Write, NotebookEdit or Bash, neve
 | **slice boundaries** | Each use case in its own folder; endpoint ↔ handler ↔ domain only; no slice calling another slice's handler; no shared "service" bag; endpoints don't touch repositories |
 | **CQRS violations** | Commands change state, queries never do (no unit of work, no mutating domain call in a query); hand-written handlers behind interfaces, registered in DI; no mediator library |
 | **domain invariants** | State valid from the inside: private setters, read-only collections, validation in factories and methods; rules in the domain, not in endpoints or handlers; ids created by the entity |
-| **test quality** | Arrange-Act-Assert; one behaviour per test; no logic in tests; `[Theory]` for variants; hand-written fakes; fake clock; tests mirror the production folders; assertions check behaviour; integration tests assert status, body and database state |
+| **test quality** | Arrange-Act-Assert; one behaviour per test; no logic in tests; `[Theory]` for variants; hand-written fakes; fake clock; tests mirror the production folders; assertions check behaviour; integration tests assert status, body and database state; every Postman request checks its status and code and the folder can run on its own |
 | **naming** | `<ClassUnderTest>Tests`, `Given_<state>_When_<action>_Then_<expected>`; slice-prefixed file names; names that say what the thing is |
 | **error handling** | Expected failures as a result type, never thrown; one place maps errors to HTTP; consistent status codes; no swallowed exceptions; no `null` for "not found" |
 
 ## Method
 
-1. Read the project's README (and `CLAUDE.md`) for its own rules. List the files in scope with Glob.
+1. Read the README sections and skills that *Context* names for the files in scope; list the files with Glob.
 2. Walk the categories one by one, using Grep for the cheap signals:
    - `throw new` in handlers or the domain;
    - `IUnitOfWork` or a repository in a query handler or an endpoint;
@@ -75,10 +84,36 @@ This skill **reads only**. It never uses Edit, Write, NotebookEdit or Bash, neve
 **Summary:** No findings in `src/`, `tests/` of CampusCanteen. Checked all six categories.
 ```
 
+## The sprint-end entry in `REVIEW.md`
+
+Append one section at the end of `REVIEW.md`, after the last sprint's. The caller gives the sprint number, the date, the short commit of `main` and the results of the checks it ran; never guess them.
+
+```markdown
+## Sprint <N> · <YYYY-MM-DD> · `main` at `<short commit>`
+
+Reviewed: `src/`, `tests/` and `postman/`, judged against README.md, CLAUDE.md and the skills. Checks run by the caller: build <0 warnings>, format <clean>, tests <n/n>, coverage <lines %, branches %>, Newman <passed/total>.
+
+### Findings
+
+<the summary line and the table, exactly as in Output format>
+
+### Resolution
+
+| # | Decision | Where |
+| --- | --- | --- |
+| 1 | *open* | |
+```
+
+- One *Resolution* row per finding, every row *open* at first. Whoever fixes a finding fills its row in the same PR: **Fixed** (with the PR number) or **Kept** (with the reason).
+- Earlier entries are never rewritten, except to fill their *Resolution* rows.
+- With no findings, the entry holds the one-line summary and no *Resolution* table.
+
 ## Rules
 
+- Never change code, tests, Postman or docs; the only file this skill writes is `REVIEW.md`.
 - Never invent a problem to fill the table; an empty review is a valid result.
 - Every row cites a file that exists and a line that shows the problem.
 - Paths are relative to the repository root, with forward slashes.
 - Only the six categories and three severities above.
-- No praise, no general advice, no text outside the summary and the table.
+- No praise, no general advice, no text outside the summary and the table (and, in `REVIEW.md`, the entry's heading, scope line and *Resolution* table).
+- If the review shows a gap in a skill (a rule the code broke that no skill states), say so after the table; fixing the skill and its `PROMPTS.md` entry is the caller's step (D26).

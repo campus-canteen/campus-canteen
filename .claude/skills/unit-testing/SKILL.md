@@ -7,10 +7,20 @@ description: Writes xUnit + FluentAssertions 7 unit tests for the CampusCanteen 
 
 Unit tests prove the **domain** and the **handlers** in isolation: no web host, no database, no real clock. Endpoints are covered by `integration-testing`, not here.
 
+## Context (read this instead of exploring)
+
+- **Projects:** `tests/CampusCanteen.Domain.Tests` (aggregates, value objects, `Result`, `<Aggregate>ErrorsTests`) and `tests/CampusCanteen.Api.Tests` (one `<Slice>HandlerTests` per handler, under `Features/` mirroring `src/`).
+- **Fakes and builders that exist** (`tests/CampusCanteen.Api.Tests/Fakes/`): `FakeMenuItemRepository`, `FakeDailyMenuRepository`, `FakeOrderRepository`, `FakeUnitOfWork`, `MenuItemBuilder` (`Active`, `Inactive`), `DailyMenuBuilder` (`On(date, dishIds)`, 10 portions each, one 12:00–12:15 slot for 20; `Noon`), `OrderBuilder` (`Placed`, `PlacedWithoutReservation`), `TestClockExtensions.ToCanteenClock()`.
+- **Clock:** `tests/Shared/TestClock.cs` (`MondayMorning()` = Mon 2 Nov 2026 09:30 Bucharest, `AtLocal`, `Advance`), linked into every test project.
+- **Global usings** (csproj): `Xunit`, `FluentAssertions`, `CampusCanteen.Testing`, `CampusCanteen.Domain.Common`, and `CampusCanteen.Api.Tests.Fakes` in `Api.Tests`.
+- **Coverage today:** 100% of domain and handlers (README §11 has the numbers and the exclusion table); scope in `tests/coverage.runsettings`.
+- **What to test:** the rule IDs in README §5 (each test of a rule carries its `[Trait("Rule", "Rn")]`), the codes in `<Aggregate>Errors`.
+- **Don't open:** `coverage/`, `bin/`, `obj/`, `tests/CampusCanteen.Api.IntegrationTests/` (other skill).
+
 ## When to use
 
 - A domain class or a handler is added or changed: write or update its tests in the same change.
-- The coverage report must be regenerated (Sprint 2 deliverable).
+- The coverage report must be regenerated (it is committed in `coverage/report/`).
 
 ## Projects and packages
 
@@ -46,7 +56,8 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
    - `MenuItemBuilder`, `DailyMenuBuilder`, `OrderBuilder`: valid data through the real domain factories (`OrderBuilder.Placed` also reserves and books on the menu, as `PlaceOrder` leaves it);
    - `FakeUnitOfWork`: counts saves and resets; `NextSaveError` fails the next save, `FailNextSaves(error, times)` several; `OnReset` runs on `Reset()`, so a retry test can drop what the failed attempt left in the fakes (`unitOfWork.OnReset = orders.Clear`), as EF Core's change tracker would;
    - `TestClock : TimeProvider`: a settable UTC now (`AtLocal`, `MondayMorning()`) and `Advance(TimeSpan)`. **One shared file for every test project**, `tests/Shared/TestClock.cs` (namespace `CampusCanteen.Testing`, BCL only), linked in with `<Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />` and `<Using Include="CampusCanteen.Testing" />`. Never a copy per project: two copies drift apart;
-   - `CanteenClock` built with the `ToCanteenClock()` extension in `Fakes/TestClockExtensions.cs` (`new(clock, Options.Create(new CanteenOptions()))`). It stays in `Api.Tests`, so the shared `TestClock` references nothing from `src/`.
+   - `CanteenClock` built with the `ToCanteenClock()` extension in `Fakes/TestClockExtensions.cs` (`new(clock, Options.Create(new CanteenOptions()))`). It stays in `Api.Tests`, so the shared `TestClock` references nothing from `src/`;
+   - a read interface (`I<Name>Reader`) gets a `Fake<Name>Reader` that returns the rows the test gives it, so a query handler test checks mapping, filters and paging without a database.
 5. **Never the real clock:** no `DateTime.Now`, `TimeProvider.System` or `DateTime.Today`. Dates are fixed: `TestClock.AtLocal(2026, 11, 2, 9, 30)` (a Monday, 09:30 Bucharest).
 6. **No dependence on order or shared state:** each test builds its own fakes. No static mutable fields, no class fixtures that hold state.
 7. **Assert behaviour, not implementation:**
@@ -62,7 +73,7 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
   - `<Include>[CampusCanteen.Domain]*,[CampusCanteen.Api]CampusCanteen.Api.Features.*</Include>`;
   - `<Exclude>[CampusCanteen.Api]*Endpoint*,[CampusCanteen.Api]*Request*,[CampusCanteen.Api]*Response*,[CampusCanteen.Api]*Command,[CampusCanteen.Api]*Query,[CampusCanteen.Api]*Handlers</Exclude>`;
   - **Never select handlers with a type pattern such as `...Features.*Handler`.** Combined with other filters, it made coverlet drop the whole Api assembly, and the report silently measured no handler at all. An async method's code also lives in a nested state-machine type (`CreateMenuItemHandler/<HandleAsync>d__1`), which an end-anchored pattern misses.
-  - After every run, check that the report lists **both** assemblies and all 11 `*Handler` classes before trusting the percentages.
+  - After every run, check that the report lists **both** assemblies and every `*Handler` class (15 today) before trusting the percentages.
 - **Report:** ReportGenerator, as a local tool in `.config/dotnet-tools.json` (`dotnet-reportgenerator-globaltool` 5.5.12):
   `dotnet tool restore` then `dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:"Html;TextSummary"`.
   `coverage/report/` is committed (deliverable); `coverage/raw/` is gitignored.
@@ -140,4 +151,5 @@ public class DeleteMenuItemHandlerTests
 - [ ] The coverage summary shows 100% line and branch for the domain and handlers.
 - [ ] `coverage/report/` is regenerated, and README §11's exclusion table is complete.
 - [ ] No test uses a mocking library, the real clock, `if`, a loop, or shared state.
-- [ ] A `PROMPTS.md` entry for the run (Sprint 2).
+- [ ] If the change made anything in *Context* untrue (a new fake, builder or test project), *Context* is updated in the same change.
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).

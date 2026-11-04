@@ -7,6 +7,15 @@ description: Writes CampusCanteen integration tests that call the real API over 
 
 Integration tests prove that a slice works **end to end**: routing, binding, handler, domain, EF Core, the error mapping. They are the tests that cover the endpoints.
 
+## Context (read this instead of exploring)
+
+- **Project:** `tests/CampusCanteen.Api.IntegrationTests`, one `<Slice>EndpointTests` per slice under `Features/` mirroring `src/`.
+- **Host:** `Infrastructure/CanteenApiFactory.cs` exists: fresh in-memory SQLite per factory, `Clock` (the shared `TestClock`, Mon 2 Nov 2026 09:30 Bucharest; move it with `_factory.Clock.Advance`), `InDatabaseAsync(db => ...)` for a fresh `DbContext` scope.
+- **Helpers that exist** (`Infrastructure/`): `ApiClientExtensions` (`MenuItems`, `DailyMenus`, `Orders` routes; `CreateMenuItemAsync`, `PublishMenuAsync`, `PublishRequest`, `Noon(capacity)`, `OrderRequest`, `PlaceOrderAsync`, `CancelOrderAsync`, `MarkPickedUpAsync`, `MarkNoShowAsync`) and `ProblemDetailsExtensions.ReadProblemCodeAsync`.
+- **Global usings** (csproj): `System.Net`, `System.Net.Http.Json`, `Xunit`, `FluentAssertions`, `Microsoft.EntityFrameworkCore`, `CampusCanteen.Testing`, the `Infrastructure` and `Persistence` namespaces.
+- **Routes and codes:** README §7; rules README §5. Today 48 tests cover all 15 slices.
+- **Don't open:** `coverage/`, `bin/`, `obj/`, `tests/CampusCanteen.Api.Tests/` (other skill).
+
 ## When to use
 
 - A slice or endpoint is added or changed: add or update its tests in the same change.
@@ -44,13 +53,14 @@ Run after `efcore-sqlite-repositories` (the API must run on EF Core + SQLite).
 ## Rules for every test
 
 1. **Real HTTP:** `factory.CreateClient()` and `PostAsJsonAsync` / `GetAsync` / `PutAsJsonAsync` / `DeleteAsync` on the **`/api/v1/...`** routes. Never call a handler or repository directly to act.
-2. **Arrange through the API** when there is an endpoint for it (create the dish, publish the menu). Seed through the `DbContext` only for states the API cannot produce.
+2. **Arrange through the API** when there is an endpoint for it (create the dish, publish the menu, place an order to reserve stock). Seed through the `DbContext` only for states the API refuses or cannot produce.
 3. **Assert three things, every time:**
    - the **status code**;
    - the **body**: the slice's response type via `ReadFromJsonAsync<…>()`, or for an error, the `ProblemDetails` and its `code`;
-   - the **database state**: open a scope (`factory.Services.CreateScope()`), get the `CampusCanteenDbContext`, and query with `AsNoTracking()`. A rejected request must leave the database unchanged.
+   - the **database state**: `_factory.InDatabaseAsync(db => ...)` with `AsNoTracking()`. A rejected request must leave the database unchanged. For a **query**, the check is that the body matches what the database holds (counts, totals), and that the query changed nothing.
 4. **Coverage per slice:** at least one happy path and one failure for **every** slice (15 slices: 5 MenuItems, 6 DailyMenus, 4 Orders). Failures prefer domain codes (`DailyMenu.AlreadyPublished`, `MenuItem.InUse`) over framework ones.
 5. Tests are independent and pass in any order, alone or together.
+6. **Queries:** an empty range returns `200` with an empty list; paging is tested with more rows than one page (the second page continues the first, no overlap); a bad filter (`from` after `to`) is a `400` with its code.
 
 ## Helpers (keep them small)
 
@@ -102,4 +112,5 @@ public sealed class PublishDailyMenuEndpointTests : IDisposable
 - [ ] Every one of the 15 slices has at least one happy-path and one failure test.
 - [ ] Every test asserts status, body and database state.
 - [ ] No fixture shares a database between tests.
-- [ ] A `PROMPTS.md` entry for the run (Sprint 2).
+- [ ] If the change made anything in *Context* untrue (a new helper, route or slice count), *Context* is updated in the same change.
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
