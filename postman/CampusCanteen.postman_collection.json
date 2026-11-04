@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6f1d0f5e-3b8e-4c5a-9a59-2c7f0c3b1a01",
     "name": "CampusCanteen API v1",
-    "description": "MenuItems, DailyMenus (with GetDailyMenu by date) and Orders.\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, students are new GUIDs, and every folder that publishes a menu asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code. Conventions: the `postman-newman` skill.",
+    "description": "MenuItems, DailyMenus (with GetDailyMenu by date), Orders (with GetMyOrders) and Reports.\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, students are new GUIDs, and every folder that publishes a menu asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code. Conventions: the `postman-newman` skill.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -106,6 +106,22 @@
     },
     {
       "key": "dailyInactiveDishId",
+      "value": ""
+    },
+    {
+      "key": "reportDate",
+      "value": ""
+    },
+    {
+      "key": "reportNoMenuDate",
+      "value": ""
+    },
+    {
+      "key": "reportDishId",
+      "value": ""
+    },
+    {
+      "key": "reportCancelledOrderId",
       "value": ""
     }
   ],
@@ -3339,6 +3355,290 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/students/00000000-0000-0000-0000-000000000000/orders"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "description": "Self-contained: `Setup` creates its own dish, menu and orders, so it runs on its own or after the other folders.",
+      "item": [
+        {
+          "name": "Setup",
+          "description": "Creates this folder's own data: a dish, a menu on the first free day 30+ days ahead, and two orders, one of them cancelled.",
+          "item": [
+            {
+              "name": "Setup - create the report dish",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get('runId')) { pm.collectionVariables.set('runId', Date.now().toString(36)); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('reportDishId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/menu-items",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Report soup {{runId}}\",\n  \"category\": \"Soup\",\n  \"price\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - publish the report menu",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// The first free day 30+ days ahead, after every menu the earlier folders made; the day after stays free.",
+                      "const baseUrl = pm.variables.replaceIn('{{baseUrl}}');",
+                      "const day = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };",
+                      "const today = new Date().toISOString().slice(0, 10);",
+                      "pm.sendRequest(baseUrl + '/api/v1/daily-menus?from=' + day(today, 30), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    const latest = res.json().items.map(m => m.date).sort().pop();",
+                      "    const date = latest ? day(latest, 1) : day(today, 30);",
+                      "    pm.collectionVariables.set('reportDate', date);",
+                      "    pm.collectionVariables.set('reportNoMenuDate', day(date, 1));",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/daily-menus",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{reportDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{reportDishId}}\",\n      \"portionsTotal\": 10\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - place an order",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{reportDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{reportDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - place an order to cancel",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('reportCancelledOrderId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{reportDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{reportDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - cancel it",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders/{{reportCancelledOrderId}}/cancel"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetDailyReport",
+          "description": "Not here: picked-up and no-show portions need the real clock on the menu's day; the integration tests cover them with a test clock.",
+          "item": [
+            {
+              "name": "Report - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "const dish = json.dishes[0];",
+                      "pm.test('one dish, named', function () { pm.expect([json.dishes.length, dish.name]).to.eql([1, 'Report soup ' + pm.collectionVariables.get('runId')]); });",
+                      "pm.test('the cancelled order does not count', function () { pm.expect([dish.portionsTotal, dish.portionsLeft, dish.portionsOrdered, dish.toCollect]).to.eql([10, 9, 1, 1]); });",
+                      "pm.test('day totals', function () { pm.expect([json.portionsTotal, json.portionsOrdered, json.pickedUp, json.noShow]).to.eql([10, 1, 0, 0]); });",
+                      "pm.test('the slot has one booking', function () { pm.expect([json.slots.length, json.slots[0].booked]).to.eql([1, 1]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/reports/daily?date={{reportDate}}"
+              }
+            },
+            {
+              "name": "Report - day without a menu -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is DailyMenu.NotFound', function () { pm.expect(pm.response.json().code).to.eql('DailyMenu.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/reports/daily?date={{reportNoMenuDate}}"
+              }
+            },
+            {
+              "name": "Report - no date -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is DailyMenu.DateRequired', function () { pm.expect(pm.response.json().code).to.eql('DailyMenu.DateRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/reports/daily"
+              }
+            },
+            {
+              "name": "Report - invalid date -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(pm.response.json().code).to.eql('Request.Malformed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/reports/daily?date=2026-13-45"
               }
             }
           ]

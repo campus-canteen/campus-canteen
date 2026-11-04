@@ -10,9 +10,9 @@ The collection is the API's black-box test: real HTTP against a running API on a
 ## Context (read this instead of exploring)
 
 - **Files:** `postman/CampusCanteen.postman_collection.json` (one collection, schema v2.1) and `postman/local.postman_environment.json` (`baseUrl` = `http://localhost:5080`, nothing else).
-- **Layout today:** three top-level folders, run in this order: `MenuItems` (5 slice folders, 25 requests), `DailyMenus` (6, 39), `Orders` (`Setup` + 5 slice folders, 38). A Newman run of all 102 shows **109 requests** (it also counts pre-request `pm.sendRequest` calls) and **289 assertions**, green twice in a row on one database.
+- **Layout today:** four top-level folders, run in this order: `MenuItems` (5 slice folders, 25 requests), `DailyMenus` (6, 39), `Orders` (`Setup` + 5 slice folders, 38), `Reports` (`Setup` + 1, 9). A Newman run of all 111 shows **119 requests** (it also counts pre-request `pm.sendRequest` calls) and **308 assertions**, green twice in a row on one database.
 - **Collection-level test** (on `event` of the collection, runs after every request): when the status is ≥ 400, the response is `application/problem+json`, its `status` equals the HTTP status, and it has a non-empty `code`. Never repeat that check in a request.
-- **Collection variables** (each set by the folder that uses it): `runId`; MenuItems: `menuItemId`, `secondItemId`; DailyMenus: `dailyMenuId`, `secondMenuId`, `entryId`, `menuDate`, `menuDate2`, `rangeFrom`, `rangeTo`, `pastDate`, `dailyInactiveDishId`; Orders: `orderDate`, `orderNoMenuDate`, `orderPastDate`, `orderStudentId`, `orderDishId`, `offMenuDishId`, `inactiveDishId`, `orderId`, `orderId2`.
+- **Collection variables** (each set by the folder that uses it): `runId`; MenuItems: `menuItemId`, `secondItemId`; DailyMenus: `dailyMenuId`, `secondMenuId`, `entryId`, `menuDate`, `menuDate2`, `rangeFrom`, `rangeTo`, `pastDate`, `dailyInactiveDishId`; Orders: `orderDate`, `orderNoMenuDate`, `orderPastDate`, `orderStudentId`, `orderDishId`, `offMenuDishId`, `inactiveDishId`, `orderId`, `orderId2`; Reports: `reportDate`, `reportNoMenuDate`, `reportDishId`, `reportCancelledOrderId`.
 - **Patterns to copy, not reinvent:** the `runId` pre-request of `MenuItems/CreateMenuItem/Create - happy path`; the date picker in the pre-request of `DailyMenus/PublishDailyMenu/Publish - happy path` and `Orders/Setup/Setup - publish the order menu` (first free day 30+ days ahead, from `GET /api/v1/daily-menus?from=`); arranging state in a pre-request with `pm.sendRequest` (`MenuItems/DeleteMenuItem/Delete - dish on a menu -> 409` publishes a menu, `DailyMenus/UpdateDailyMenu/Update - total below what is ordered -> 422` places an order, `Publish - inactive dish -> 422` creates and deactivates a dish), throwing when the setup call does not return its expected status.
 - **What each slice must return:** routes and error codes in README §7, rules in §5; the use case's checks in §6 (UC-04 for `PlaceOrder`).
 - **Run it:** README §17 (`newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json`).
@@ -36,7 +36,7 @@ Not for API tests that need a fixed clock, a past date or parallel requests: tho
     <Verb> - <case> -> <status>   one per failure or edge case
 ```
 
-- `<Verb>` is the slice's short verb, the same for all its requests: `Create`, `Get by id`, `List`, `Update`, `Delete`, `Publish`, `Get by date`, `Place`, `Cancel`, `Pickup`, `No-show`; `List` also for `GetMyOrders`.
+- `<Verb>` is the slice's short verb, the same for all its requests: `Create`, `Get by id`, `List`, `Update`, `Delete`, `Publish`, `Get by date`, `Place`, `Cancel`, `Pickup`, `No-show`; `List` also for `GetMyOrders`; `Report` for `GetDailyReport`.
 - A request that checks a result rather than calls the slice names what it checks: `Update - failed update left the menu unchanged`, `Delete - deleted item is gone -> 404`.
 - A new resource's folder goes **after** the existing ones, so earlier folders never depend on it.
 - A request or folder that needs explaining has a one-line `description` (why it exists, what it depends on). The collection's own description stays true.
