@@ -19,6 +19,24 @@ public sealed class PlaceOrderHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var result = await TryPlaceOrderAsync(command, cancellationToken);
+            if (result.IsSuccess || result.Error.Code != ConcurrencyErrors.Conflict.Code)
+            {
+                return result;
+            }
+
+            unitOfWork.Reset();
+        }
+
+        return ConcurrencyErrors.Conflict;
+    }
+
+    private async Task<Result<PlaceOrderResponse>> TryPlaceOrderAsync(
+        PlaceOrderCommand command,
+        CancellationToken cancellationToken)
+    {
         if (clock.IsPastCutoff(command.MenuDate))
         {
             return OrderErrors.OrdersClosed;
@@ -104,10 +122,18 @@ public sealed class PlaceOrderHandler(
 
         foreach (var line in command.Lines)
         {
-            menu.ReservePortions(line.MenuItemId, line.Quantity);
+            var reserved = menu.ReservePortions(line.MenuItemId, line.Quantity);
+            if (reserved.IsFailure)
+            {
+                return reserved.Error;
+            }
         }
 
-        menu.BookSlot(command.PickupStart);
+        var booked = menu.BookSlot(command.PickupStart);
+        if (booked.IsFailure)
+        {
+            return booked.Error;
+        }
         var added = await orders.AddAsync(order.Value, cancellationToken);
         if (added.IsFailure)
         {

@@ -34,4 +34,13 @@ public static class ApiClientExtensions
 
     public static PlaceOrderRequest OrderRequest(Guid studentId, DateOnly date, Guid dishId) =>
         new(studentId, date, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 1)]);
+
+    public static Task<HttpResponseMessage> CancelOrderAsync(this HttpClient client, Guid orderId) =>
+        client.PostAsync($"{Orders}/{orderId}/cancel", content: null);
+
+    public static Task<HttpResponseMessage> MarkPickedUpAsync(this HttpClient client, Guid orderId) =>
+        client.PostAsync($"{Orders}/{orderId}/pickup", content: null);
+
+    public static Task<HttpResponseMessage> MarkNoShowAsync(this HttpClient client, Guid orderId) =>
+        client.PostAsync($"{Orders}/{orderId}/no-show", content: null);
 }

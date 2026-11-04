@@ -25,11 +25,19 @@ public sealed class CanteenClock
 
     public DateOnly Today => DateOnly.FromDateTime(LocalNow);
 
+    public DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
+
     /// <summary>
     /// Whether the order cutoff of <paramref name="date"/> (<c>Canteen:OrderCutoffLocal</c> on that date, canteen time)
     /// has passed. A past date is always past its cutoff (R1, R14).
     /// </summary>
     public bool IsPastCutoff(DateOnly date) => LocalNow >= date.ToDateTime(_orderCutoffLocal);
+
+    public DateTime CutoffUtc(DateOnly date) =>
+        TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(_orderCutoffLocal), _timeZone);
+
+    public DateTime ToUtc(DateOnly date, TimeOnly time) =>
+        TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(time), _timeZone);
 
     private DateTime LocalNow => TimeZoneInfo.ConvertTime(_timeProvider.GetUtcNow(), _timeZone).DateTime;
 }

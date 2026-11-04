@@ -185,12 +185,12 @@ postman/CampusCanteen.postman_collection.json
 
 ## 7. Ce urmează
 
-`PlaceOrder` este intenționat un MVP. Nu modificați acest slice pentru a implementa acum:
+Sprintul 3 extinde fluxul cu două comenzi separate:
 
-- anularea comenzii;
-- marcarea comenzii ca ridicată sau no-show;
-- lista comenzilor studentului;
-- retry automat și test de load pentru concurență;
-- raportarea zilnică sau forecast-ul AI.
+- `POST /api/v1/orders/{id}/cancel` anulează o comandă plasată înainte de cutoff și eliberează porția și locul din slot;
+- `POST /api/v1/orders/{id}/pickup` marchează comanda ca ridicată în ziua meniului.
+- `POST /api/v1/orders/{id}/no-show` marchează comanda ca `NoShow` după terminarea slotului, fără să elibereze porția sau locul rezervat.
 
-Acestea sunt slice-uri separate și trebuie adăugate fără a muta logica în endpoint.
+`PlaceOrder` reia o singură dată fluxul complet după un conflict de concurență, resetând starea urmărită de unit of work. Dacă a doua încercare pierde cursa, răspunsul rămâne `409 Concurrency.Conflict`.
+
+Lista comenzilor studentului, raportarea zilnică, forecast-ul AI și testul de load pentru concurență rămân slice-uri separate pentru sprinturile următoare. Logica rămâne în handlers și domeniu, nu în endpointuri.

@@ -6,5 +6,8 @@ namespace CampusCanteen.Domain.Common;
 /// </summary>
 public interface IUnitOfWork
 {
+    /// <summary>Discards tracked changes after an expected concurrency conflict before a command retry.</summary>
+    void Reset();
+
     Task<Result> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
