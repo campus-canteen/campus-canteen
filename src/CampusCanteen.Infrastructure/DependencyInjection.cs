@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IMenuItemRepository, EfMenuItemRepository>();
         services.AddScoped<IDailyMenuRepository, EfDailyMenuRepository>();
         services.AddScoped<IOrderRepository, EfOrderRepository>();
+        services.AddScoped<IStudentOrdersReader, EfStudentOrdersReader>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         return services;

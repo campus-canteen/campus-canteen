@@ -1,5 +1,6 @@
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Orders.CancelOrder;
+using CampusCanteen.Api.Features.Orders.GetMyOrders;
 using CampusCanteen.Api.Features.Orders.MarkNoShow;
 using CampusCanteen.Api.Features.Orders.MarkPickedUp;
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
@@ -14,6 +15,7 @@ public static class OrdersHandlers
         services.AddScoped<ICommandHandler<CancelOrderCommand>, CancelOrderHandler>();
         services.AddScoped<ICommandHandler<MarkPickedUpCommand>, MarkPickedUpHandler>();
         services.AddScoped<ICommandHandler<MarkNoShowCommand>, MarkNoShowHandler>();
+        services.AddScoped<IQueryHandler<GetMyOrdersQuery, GetMyOrdersResponse>, GetMyOrdersHandler>();
         return services;
     }
 }

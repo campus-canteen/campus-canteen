@@ -10,7 +10,7 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
 ## Context (read this instead of exploring)
 
 - **Projects:** `tests/CampusCanteen.Domain.Tests` (aggregates, value objects, `Result`, `<Aggregate>ErrorsTests`) and `tests/CampusCanteen.Api.Tests` (one `<Slice>HandlerTests` per handler, under `Features/` mirroring `src/`).
-- **Fakes and builders that exist** (`tests/CampusCanteen.Api.Tests/Fakes/`): `FakeMenuItemRepository`, `FakeDailyMenuRepository`, `FakeOrderRepository`, `FakeUnitOfWork`, `MenuItemBuilder` (`Active`, `Inactive`), `DailyMenuBuilder` (`On(date, dishIds)`, 10 portions each, one 12:00–12:15 slot for 20; `Noon`), `OrderBuilder` (`Placed`, `PlacedWithoutReservation`), `TestClockExtensions.ToCanteenClock()`.
+- **Fakes and builders that exist** (`tests/CampusCanteen.Api.Tests/Fakes/`): `FakeMenuItemRepository`, `FakeDailyMenuRepository`, `FakeOrderRepository`, `FakeStudentOrdersReader` (returns a given page, records `LastCall`), `FakeUnitOfWork`, `MenuItemBuilder` (`Active`, `Inactive`), `DailyMenuBuilder` (`On(date, dishIds)`, 10 portions each, one 12:00–12:15 slot for 20; `Noon`), `OrderBuilder` (`Placed`, `PlacedWithoutReservation`), `TestClockExtensions.ToCanteenClock()`.
 - **Clock:** `tests/Shared/TestClock.cs` (`MondayMorning()` = Mon 2 Nov 2026 09:30 Bucharest, `AtLocal`, `Advance`), linked into every test project.
 - **Global usings** (csproj): `Xunit`, `FluentAssertions`, `CampusCanteen.Testing`, `CampusCanteen.Domain.Common`, and `CampusCanteen.Api.Tests.Fakes` in `Api.Tests`.
 - **Coverage today:** 100% of domain and handlers (README §11 has the numbers and the exclusion table); scope in `tests/coverage.runsettings`.
@@ -73,7 +73,7 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
   - `<Include>[CampusCanteen.Domain]*,[CampusCanteen.Api]CampusCanteen.Api.Features.*</Include>`;
   - `<Exclude>[CampusCanteen.Api]*Endpoint*,[CampusCanteen.Api]*Request*,[CampusCanteen.Api]*Response*,[CampusCanteen.Api]*Command,[CampusCanteen.Api]*Query,[CampusCanteen.Api]*Handlers</Exclude>`;
   - **Never select handlers with a type pattern such as `...Features.*Handler`.** Combined with other filters, it made coverlet drop the whole Api assembly, and the report silently measured no handler at all. An async method's code also lives in a nested state-machine type (`CreateMenuItemHandler/<HandleAsync>d__1`), which an end-anchored pattern misses.
-  - After every run, check that the report lists **both** assemblies and every `*Handler` class (15 today) before trusting the percentages.
+  - After every run, check that the report lists **both** assemblies and every `*Handler` class (16 today) before trusting the percentages.
 - **Report:** ReportGenerator, as a local tool in `.config/dotnet-tools.json` (`dotnet-reportgenerator-globaltool` 5.5.12):
   `dotnet tool restore` then `dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:"Html;TextSummary"`.
   `coverage/report/` is committed (deliverable); `coverage/raw/` is gitignored.

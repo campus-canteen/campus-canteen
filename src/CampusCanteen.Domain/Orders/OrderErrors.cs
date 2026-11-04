@@ -31,5 +31,9 @@ public static class OrderErrors
 
     public static Error CancelWindowClosed => Error.BusinessRule("Order.CancelWindowClosed", "The cancellation window has closed.");
 
+    public static Error InvalidDateRange => Error.Validation("Order.InvalidDateRange", "'from' must not be after 'to'.");
+
+    public static Error InvalidPage => Error.Validation("Order.InvalidPage", "'page' must be 1 or more.");
+
     public static Error TooEarlyForNoShow => Error.BusinessRule("Order.TooEarlyForNoShow", "The pickup window has not ended yet.");
 }

@@ -13,4 +13,8 @@ public sealed class CanteenOptions
 
     /// <summary>Local time on a menu's date after which its orders close and the menu is locked (R1, R14).</summary>
     public TimeOnly OrderCutoffLocal { get; init; } = new(10, 0);
+
+    /// <summary>How many orders one page of <c>GetMyOrders</c> holds (UC-08, D27).</summary>
+    [Range(1, 100)]
+    public int OrdersPageSize { get; init; } = 20;
 }

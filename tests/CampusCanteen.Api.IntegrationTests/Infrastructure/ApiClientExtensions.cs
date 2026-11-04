@@ -12,6 +12,9 @@ public static class ApiClientExtensions
     public const string DailyMenus = "/api/v1/daily-menus";
     public const string Orders = "/api/v1/orders";
 
+    /// <summary><c>GetMyOrders</c>: a student's orders.</summary>
+    public static string StudentOrders(Guid studentId) => $"/api/v1/students/{studentId}/orders";
+
     public static async Task<CreateMenuItemResponse> CreateMenuItemAsync(this HttpClient client, string name, decimal price = 10m)
     {
         var response = await client.PostAsJsonAsync(MenuItems, new CreateMenuItemRequest(name, "Soup", price));
