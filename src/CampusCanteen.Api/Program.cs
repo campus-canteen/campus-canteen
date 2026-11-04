@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Features.DailyMenus;
 using CampusCanteen.Api.Features.MenuItems;
+using CampusCanteen.Api.Features.Orders;
 using CampusCanteen.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,6 +27,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // One hand-written handler per use case, registered explicitly by interface (README §8.1, no mediator).
 builder.Services.AddMenuItemsHandlers();
 builder.Services.AddDailyMenusHandlers();
+builder.Services.AddOrdersHandlers();
 
 var app = builder.Build();
 
@@ -46,5 +48,6 @@ app.UseStatusCodePages();
 var v1 = app.MapGroup("/api/v1");
 v1.MapMenuItemsEndpoints();
 v1.MapDailyMenusEndpoints();
+v1.MapOrdersEndpoints();
 
 app.Run();

@@ -2,6 +2,12 @@ namespace CampusCanteen.Domain.Orders;
 
 public static class OrderErrors
 {
+    public static Error DuplicateId(Guid id) => Error.Conflict("Order.DuplicateId", $"Order '{id}' already exists.");
+
+    public static Error OrdersClosed => Error.BusinessRule("Order.OrdersClosed", "Orders for this menu date are closed.");
+
+    public static Error AlreadyExists => Error.Conflict("Order.AlreadyExists", "The student already has an active order for this menu date.");
+
     public static Error StudentRequired => Error.Validation("Order.StudentRequired", "A student id is required.");
 
     public static Error MenuDateRequired => Error.Validation("Order.MenuDateRequired", "A menu date is required.");

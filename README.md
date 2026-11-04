@@ -384,7 +384,7 @@ Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 4
 | --- | --- | --- |
 | `Validation` | 400 | empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `days` outside 1..10, releasing a slot with no bookings (`PickupSlot.NotBooked`) |
 | `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` |
-| `Conflict` | 409 | `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse`, `MenuItem.DuplicateId`, `DailyMenu.DuplicateId` |
+| `Conflict` | 409 | `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `Order.DuplicateId`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse`, `MenuItem.DuplicateId`, `DailyMenu.DuplicateId` |
 | `BusinessRule` | 422 | `Order.OrdersClosed`, `Order.CancelWindowClosed`, `Order.TooEarlyForNoShow`, `Order.NotOnMenuDate`, `DailyMenu.ItemNotOnMenu`, `DailyMenu.UnknownMenuItem`, `PickupSlot.NotFound`, `MenuItem.Inactive`, `DailyMenu.Locked`, `DailyMenu.BelowReserved` |
 
 All errors are returned as RFC 9457 `ProblemDetails` with the error `code` in an extension field, so Postman tests can assert on the code and not only on the status. Errors raised by the HTTP layer itself, before a slice runs, get a code from `Api/Common/RequestErrors.cs`:
@@ -459,7 +459,7 @@ campus-canteen/
 │   │   ├── Common/                     # Result<T>, Error, ErrorType, ConcurrencyErrors, ResultList, IUnitOfWork
 │   │   ├── MenuItems/                  # MenuItem, Price, IMenuItemRepository, MenuItemErrors
 │   │   ├── DailyMenus/                 # DailyMenu, DailyMenuEntry, PickupSlot, PickupWindow, IDailyMenuRepository
-│   │   └── Orders/                     # Order, OrderLine, OrderStatus (IOrderRepository: Sprint 2)
+│   │   └── Orders/                     # Order, OrderLine, OrderStatus, IOrderRepository (Sprint 3)
 │   ├── CampusCanteen.Infrastructure/
 │   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), EnsureDatabaseCreated()
 │   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Repositories/Ef*Repository, EfUnitOfWork (since Sprint 2)
@@ -479,7 +479,9 @@ campus-canteen/
 ├── data/synthetic/                     # generated CSVs, every file marked SYNTHETIC
 ├── models/                             # demand-model.zip (see decision D9)
 ├── coverage/                           # generated coverage report (Sprint 2 deliverable)
-├── docs/adr/                           # architecture decision records
+├── docs/                               # feature guides and architecture decision records
+│   ├── PLACE-ORDER.md                  # ghidul echipei pentru fluxul PlaceOrder (Sprint 3)
+│   └── adr/                            # architecture decision records
 ├── PROMPTS.md                          # log of skill runs and skill changes (Sprint 2)
 ├── REVIEW.md                           # output of the code-review skill (Sprint 2)
 └── .github/workflows/ci.yml
@@ -778,8 +780,8 @@ Sprints are **one week** long and run back to back from **Thursday to Thursday**
 | --- | --- | --- | --- | --- |
 | 0 | Team, project choice, full plan in this README, private repository | Thu 8 Oct 2026 | Thu 15 Oct 2026 | Done |
 | 1 | Domain, in-memory repositories, CRUD vertical slices | Thu 15 Oct 2026 | Thu 22 Oct 2026 | Done |
-| 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | In progress |
-| 3 … | *Planned by the team at the start of each sprint* | Thu 29 Oct 2026 | | |
+| 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Done |
+| 3 | PlaceOrder MVP: student order, stock and pickup-slot reservation | Thu 29 Oct 2026 | Thu 5 Nov 2026 | In progress |
 | – | **Final presentation** | ~February 2027 | | |
 
 ### Sprint 0: Team and plan
@@ -903,9 +905,19 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] 5 README lines: run the tests, get the coverage report
 - [x] Sprint 1 feedback fixed: ids created by every entity's own factory with `Guid.CreateVersion7()`, no method above complexity 10 (highest is now 7, was 18)
 
+### Sprint 3: PlaceOrder MVP
+
+**Goal:** deliver the first complete student ordering flow in one three-day work window.
+
+**Scope:** `PlaceOrder` on `POST /api/v1/orders`, including cutoff validation (R1), active-menu-item validation (R9), stock validation (R4), pickup-slot capacity (R3), one active order per student and date (R11), EF Core persistence for `Order` and `OrderLine`, basic handler/integration tests, and three Postman requests. The concurrency proof, retry policy and the remaining fulfilment/reporting/AI slices stay in the backlog.
+
+**Owner:** M3, with M1 reviewing persistence and M1 creating any required migration later.
+
+**Deliverables:** command, handler, endpoint, repository, EF configurations, dependency injection, tests, Postman requests and README updates. No existing slice is refactored.
+
 ### Brief backlog not yet assigned to a sprint
 
-`PlaceOrder`, `CancelOrder`, `MarkPickedUp`, `MarkNoShow`, `GetMyOrders`, `GetDailyReport`, `GetDemandForecast`; the hard-rule proofs (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. From Sprint 3 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+`CancelOrder`, `MarkPickedUp`, `MarkNoShow`, `GetMyOrders`, `GetDailyReport`, `GetDemandForecast`; the hard-rule proofs (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. From Sprint 3 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 
