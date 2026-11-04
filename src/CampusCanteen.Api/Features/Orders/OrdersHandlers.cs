@@ -1,8 +1,8 @@
 using CampusCanteen.Api.Common.Cqrs;
-using CampusCanteen.Api.Features.Orders.PlaceOrder;
 using CampusCanteen.Api.Features.Orders.CancelOrder;
-using CampusCanteen.Api.Features.Orders.MarkPickedUp;
 using CampusCanteen.Api.Features.Orders.MarkNoShow;
+using CampusCanteen.Api.Features.Orders.MarkPickedUp;
+using CampusCanteen.Api.Features.Orders.PlaceOrder;
 
 namespace CampusCanteen.Api.Features.Orders;
 

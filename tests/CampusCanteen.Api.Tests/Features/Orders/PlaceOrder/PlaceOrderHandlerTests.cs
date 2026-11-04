@@ -1,23 +1,99 @@
-using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Domain.Orders;
 
 namespace CampusCanteen.Api.Tests.Features.Orders.PlaceOrder;
 
 public sealed class PlaceOrderHandlerTests
 {
+    private static readonly DateOnly Monday = new(2026, 11, 2);
+
+    private readonly TestClock _clock = TestClock.MondayMorning();
+    private readonly MenuItem _soup = MenuItemBuilder.Active("Soup");
+    private readonly FakeOrderRepository _orders = new();
+    private readonly FakeUnitOfWork _unitOfWork = new();
+
+    [Fact]
+    [Trait("Rule", "R4")]
+    public async Task Given_PublishedMenu_When_PlacingOrder_Then_ReservesStockBooksTheSlotAndSavesOnce()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        var studentId = Guid.CreateVersion7();
+        var handler = CreateHandler(menu, _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id, studentId: studentId), CancellationToken.None);
+
+        result.Value.StudentId.Should().Be(studentId);
+        result.Value.PickupStart.Should().Be(DailyMenuBuilder.Noon);
+        result.Value.Lines.Should().Equal(new PlaceOrderLineResponse(_soup.Id, 1));
+        _orders.Orders.Should().ContainSingle(order => order.Id == result.Value.Id);
+        menu.Entries.Single().PortionsLeft.Should().Be(9);
+        menu.Slots.Single().Booked.Should().Be(1);
+        _unitOfWork.SaveCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Given_NoLinesAndNoMenu_When_PlacingOrder_Then_ReturnsEmptyLinesBeforeLookingForTheMenu()
+    {
+        var handler = new PlaceOrderHandler(
+            _orders,
+            new FakeDailyMenuRepository(),
+            new FakeMenuItemRepository(),
+            _unitOfWork,
+            _clock.ToCanteenClock());
+        var command = new PlaceOrderCommand(Guid.CreateVersion7(), Monday, DailyMenuBuilder.Noon, []);
+
+        var result = await handler.HandleAsync(command, CancellationToken.None);
+
+        result.Error.Code.Should().Be("Order.EmptyLines");
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
     [Fact]
     [Trait("Rule", "R1")]
     public async Task Given_CutoffPassed_When_PlacingOrder_Then_ReturnsOrdersClosedAndDoesNotSave()
     {
         var clock = TestClock.AtLocal(2026, 11, 2, 10, 0);
-        var dish = MenuItemBuilder.Active("Soup");
-        var handler = CreateHandler(clock, dish, DailyMenuBuilder.On(new DateOnly(2026, 11, 2), dish.Id));
+        var handler = new PlaceOrderHandler(
+            _orders,
+            new FakeDailyMenuRepository(DailyMenuBuilder.On(Monday, _soup.Id)),
+            new FakeMenuItemRepository(_soup),
+            _unitOfWork,
+            clock.ToCanteenClock());
 
-        var result = await handler.HandleAsync(Command(dish.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
 
         result.Error.Code.Should().Be("Order.OrdersClosed");
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Given_NoMenuForTheDate_When_PlacingOrder_Then_ReturnsDailyMenuNotFoundAndDoesNotSave()
+    {
+        var handler = new PlaceOrderHandler(
+            _orders,
+            new FakeDailyMenuRepository(),
+            new FakeMenuItemRepository(_soup),
+            _unitOfWork,
+            _clock.ToCanteenClock());
+
+        var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
+
+        result.Error.Code.Should().Be("DailyMenu.NotFound");
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R11")]
+    public async Task Given_ActiveOrder_When_PlacingOrder_Then_ReturnsAlreadyExistsAndDoesNotSave()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+        _orders.HasActiveOrder = true;
+
+        var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Order.AlreadyExists");
         _unitOfWork.SaveCount.Should().Be(0);
     }
 
@@ -25,10 +101,7 @@ public sealed class PlaceOrderHandlerTests
     [Trait("Rule", "R4")]
     public async Task Given_UnknownDish_When_PlacingOrder_Then_ReturnsUnknownMenuItemAndDoesNotSave()
     {
-        var clock = TestClock.MondayMorning();
-        var dish = MenuItemBuilder.Active("Soup");
-        var menu = DailyMenuBuilder.On(new DateOnly(2026, 11, 2), dish.Id);
-        var handler = CreateHandler(clock, dish, menu);
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
 
         var result = await handler.HandleAsync(Command(Guid.CreateVersion7()), CancellationToken.None);
 
@@ -37,37 +110,130 @@ public sealed class PlaceOrderHandlerTests
     }
 
     [Fact]
-    [Trait("Rule", "R11")]
-    public async Task Given_ActiveOrder_When_PlacingOrder_Then_ReturnsAlreadyExistsAndDoesNotSave()
+    [Trait("Rule", "R4")]
+    public async Task Given_InactiveDish_When_PlacingOrder_Then_ReturnsInactiveAndDoesNotSave()
     {
-        var clock = TestClock.MondayMorning();
-        var dish = MenuItemBuilder.Active("Soup");
-        var menu = DailyMenuBuilder.On(new DateOnly(2026, 11, 2), dish.Id);
-        var handler = CreateHandler(clock, dish, menu);
-        _orders.HasActiveOrder = true;
+        var retired = MenuItemBuilder.Inactive("Old soup");
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, retired.Id), retired);
 
-        var result = await handler.HandleAsync(Command(dish.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(Command(retired.Id), CancellationToken.None);
 
-        result.Error.Code.Should().Be("Order.AlreadyExists");
+        result.Error.Code.Should().Be("MenuItem.Inactive");
         _unitOfWork.SaveCount.Should().Be(0);
     }
 
-    private FakeOrderRepository _orders = null!;
-    private FakeUnitOfWork _unitOfWork = null!;
-
-    private PlaceOrderHandler CreateHandler(TestClock clock, MenuItem dish, DailyMenu menu)
+    [Fact]
+    [Trait("Rule", "R4")]
+    public async Task Given_DishNotOnTheMenu_When_PlacingOrder_Then_ReturnsItemNotOnMenuAndDoesNotSave()
     {
-        _orders = new FakeOrderRepository();
-        _unitOfWork = new FakeUnitOfWork();
-        return new(
-            _orders,
-            new FakeDailyMenuRepository(menu),
-            new FakeMenuItemRepository(dish),
-            _unitOfWork,
-            clock.ToCanteenClock(),
-            clock);
+        var pasta = MenuItemBuilder.Active("Pasta");
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup, pasta);
+
+        var result = await handler.HandleAsync(Command(pasta.Id), CancellationToken.None);
+
+        result.Error.Code.Should().Be("DailyMenu.ItemNotOnMenu");
+        _unitOfWork.SaveCount.Should().Be(0);
     }
 
-    private static PlaceOrderCommand Command(Guid dishId) =>
-        new(Guid.CreateVersion7(), new DateOnly(2026, 11, 2), new TimeOnly(12, 0), [new(dishId, 1)]);
+    [Fact]
+    [Trait("Rule", "R4")]
+    public async Task Given_MorePortionsThanLeft_When_PlacingOrder_Then_ReturnsSoldOutAndDoesNotSave()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 11), CancellationToken.None);
+
+        result.Error.Code.Should().Be("DailyMenu.SoldOut");
+        _orders.Orders.Should().BeEmpty();
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R3")]
+    public async Task Given_SlotNotOnTheMenu_When_PlacingOrder_Then_ReturnsSlotNotFoundAndDoesNotSave()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id, pickupStart: new TimeOnly(13, 0)), CancellationToken.None);
+
+        result.Error.Code.Should().Be("PickupSlot.NotFound");
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R3")]
+    public async Task Given_FullSlot_When_PlacingOrder_Then_ReturnsSlotFullAndDoesNotSave()
+    {
+        var menu = DailyMenu.Publish(
+            Monday,
+            [new NewMenuEntry(_soup.Id, 10)],
+            [new NewPickupSlot(DailyMenuBuilder.Noon, DailyMenuBuilder.Noon.AddMinutes(15), 1)],
+            Monday).Value;
+        menu.BookSlot(DailyMenuBuilder.Noon);
+        var handler = CreateHandler(menu, _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
+
+        result.Error.Code.Should().Be("PickupSlot.Full");
+        _orders.Orders.Should().BeEmpty();
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Given_RepositoryRefusesTheOrder_When_PlacingOrder_Then_ReturnsItsErrorAndDoesNotSave()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+        _orders.NextAddError = OrderErrors.DuplicateId(Guid.CreateVersion7());
+
+        var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Order.DuplicateId");
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R5")]
+    public async Task Given_FirstSaveLosesARace_When_PlacingOrder_Then_ResetsAndSucceedsOnTheRetry()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+        _unitOfWork.NextSaveError = ConcurrencyErrors.Conflict;
+        _unitOfWork.OnReset = _orders.Clear;
+
+        var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _unitOfWork.ResetCount.Should().Be(1);
+        _unitOfWork.SaveCount.Should().Be(1);
+        _orders.Orders.Should().ContainSingle();
+    }
+
+    [Fact]
+    [Trait("Rule", "R5")]
+    public async Task Given_BothSavesLoseARace_When_PlacingOrder_Then_ReturnsConflictAfterOneRetry()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+        _unitOfWork.FailNextSaves(ConcurrencyErrors.Conflict, times: 2);
+        _unitOfWork.OnReset = _orders.Clear;
+
+        var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Concurrency.Conflict");
+        _unitOfWork.ResetCount.Should().Be(1);
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    private PlaceOrderHandler CreateHandler(DailyMenu menu, params MenuItem[] dishes) =>
+        new(
+            _orders,
+            new FakeDailyMenuRepository(menu),
+            new FakeMenuItemRepository(dishes),
+            _unitOfWork,
+            _clock.ToCanteenClock());
+
+    private static PlaceOrderCommand Command(
+        Guid dishId,
+        int quantity = 1,
+        TimeOnly? pickupStart = null,
+        Guid? studentId = null) =>
+        new(studentId ?? Guid.CreateVersion7(), Monday, pickupStart ?? DailyMenuBuilder.Noon, [new(dishId, quantity)]);
 }

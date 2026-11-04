@@ -42,8 +42,9 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
 2. **One behaviour per test.** Several assertions are fine when they describe that one behaviour.
 3. **No logic in tests:** no `if`, `switch`, loops or `try`. Input variants use `[Theory]` with `[InlineData]` or `[MemberData]`.
 4. **Hand-written fakes** in `tests/CampusCanteen.Api.Tests/Fakes/`:
-   - `FakeMenuItemRepository`, `FakeDailyMenuRepository`: in-memory lists that honour the interface's error contract;
-   - `FakeUnitOfWork`: counts saves; can be told to fail the next save with a given error;
+   - `FakeMenuItemRepository`, `FakeDailyMenuRepository`, `FakeOrderRepository`: in-memory lists that honour the interface's error contract;
+   - `MenuItemBuilder`, `DailyMenuBuilder`, `OrderBuilder`: valid data through the real domain factories (`OrderBuilder.Placed` also reserves and books on the menu, as `PlaceOrder` leaves it);
+   - `FakeUnitOfWork`: counts saves and resets; `NextSaveError` fails the next save, `FailNextSaves(error, times)` several; `OnReset` runs on `Reset()`, so a retry test can drop what the failed attempt left in the fakes (`unitOfWork.OnReset = orders.Clear`), as EF Core's change tracker would;
    - `TestClock : TimeProvider`: a settable UTC now (`AtLocal`, `MondayMorning()`) and `Advance(TimeSpan)`. **One shared file for every test project**, `tests/Shared/TestClock.cs` (namespace `CampusCanteen.Testing`, BCL only), linked in with `<Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />` and `<Using Include="CampusCanteen.Testing" />`. Never a copy per project: two copies drift apart;
    - `CanteenClock` built with the `ToCanteenClock()` extension in `Fakes/TestClockExtensions.cs` (`new(clock, Options.Create(new CanteenOptions()))`). It stays in `Api.Tests`, so the shared `TestClock` references nothing from `src/`.
 5. **Never the real clock:** no `DateTime.Now`, `TimeProvider.System` or `DateTime.Today`. Dates are fixed: `TestClock.AtLocal(2026, 11, 2, 9, 30)` (a Monday, 09:30 Bucharest).

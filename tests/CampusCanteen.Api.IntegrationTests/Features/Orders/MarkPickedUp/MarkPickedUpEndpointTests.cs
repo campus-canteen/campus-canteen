@@ -16,8 +16,7 @@ public sealed class MarkPickedUpEndpointTests : IDisposable
     {
         var dish = await _client.CreateMenuItemAsync("Soup");
         await _client.PublishMenuAsync(Today, dish.Id);
-        var placed = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), Today, dish.Id));
-        var orderId = (await placed.Content.ReadFromJsonAsync<CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderResponse>())!.Id;
+        var orderId = (await _client.PlaceOrderAsync(Guid.CreateVersion7(), Today, dish.Id)).Id;
 
         var response = await _client.MarkPickedUpAsync(orderId);
 
@@ -43,10 +42,7 @@ public sealed class MarkPickedUpEndpointTests : IDisposable
         var futureDate = Today.AddDays(1);
         var dish = await _client.CreateMenuItemAsync("Soup");
         await _client.PublishMenuAsync(futureDate, dish.Id);
-        var placed = await _client.PostAsJsonAsync(
-            ApiClientExtensions.Orders,
-            ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), futureDate, dish.Id));
-        var orderId = (await placed.Content.ReadFromJsonAsync<CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderResponse>())!.Id;
+        var orderId = (await _client.PlaceOrderAsync(Guid.CreateVersion7(), futureDate, dish.Id)).Id;
 
         var response = await _client.MarkPickedUpAsync(orderId);
 

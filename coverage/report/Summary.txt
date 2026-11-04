@@ -1,23 +1,23 @@
 Summary
-  Generated on: 10/28/2026 - 8:10:22 PM
-  Coverage date: 10/28/2026 - 8:10:19 PM - 10/28/2026 - 8:10:20 PM
-  Parser: MultiReport (2x Cobertura)
+  Generated on: 11/4/2026 - 10:26:29 PM
+  Coverage date: 11/4/2026 - 10:26:17 PM - 11/4/2026 - 10:26:26 PM
+  Parser: MultiReport (3x Cobertura)
   Assemblies: 2
-  Classes: 31
-  Files: 30
+  Classes: 35
+  Files: 34
   Line coverage: 100%
-  Covered lines: 665
+  Covered lines: 823
   Uncovered lines: 0
-  Coverable lines: 665
-  Total lines: 1472
-  Branch coverage: 100% (232 of 232)
-  Covered branches: 232
-  Total branches: 232
-  Method coverage: 100% (146 of 146)
-  Full method coverage: 100% (146 of 146)
-  Covered methods: 146
-  Fully covered methods: 146
-  Total methods: 146
+  Coverable lines: 823
+  Total lines: 1764
+  Branch coverage: 100% (290 of 290)
+  Covered branches: 290
+  Total branches: 290
+  Method coverage: 100% (163 of 163)
+  Full method coverage: 100% (163 of 163)
+  Covered methods: 163
+  Fully covered methods: 163
+  Total methods: 163
 
 CampusCanteen.Api                                                                   100%
   CampusCanteen.Api.Features.DailyMenus.DeleteDailyMenu.DeleteDailyMenuHandler      100%
@@ -32,6 +32,10 @@ CampusCanteen.Api                                                               
   CampusCanteen.Api.Features.MenuItems.GetMenuItemById.GetMenuItemByIdHandler       100%
   CampusCanteen.Api.Features.MenuItems.GetMenuItems.GetMenuItemsHandler             100%
   CampusCanteen.Api.Features.MenuItems.UpdateMenuItem.UpdateMenuItemHandler         100%
+  CampusCanteen.Api.Features.Orders.CancelOrder.CancelOrderHandler                  100%
+  CampusCanteen.Api.Features.Orders.MarkNoShow.MarkNoShowHandler                    100%
+  CampusCanteen.Api.Features.Orders.MarkPickedUp.MarkPickedUpHandler                100%
+  CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderHandler                    100%
 
 CampusCanteen.Domain                                                                100%
   CampusCanteen.Domain.Common.ConcurrencyErrors                                     100%

@@ -38,7 +38,7 @@ The `InMemory/` folder and its registrations are deleted in the same change (uni
 ## Mapping rules
 
 1. **Keys (D21):** every entity: `builder.HasKey(x => x.Id); builder.Property(x => x.Id).ValueGeneratedNever();`. Ids come from the domain (`Guid.CreateVersion7()`). Without `ValueGeneratedNever`, EF treats a new child with an id as already saved and sends an `UPDATE` instead of an `INSERT`.
-2. **Tables:** plural names: `MenuItems`, `DailyMenus`, `DailyMenuEntries`, `PickupSlots`. Only aggregates with a repository are mapped (no `Order` this sprint).
+2. **Tables:** plural names: `MenuItems`, `DailyMenus`, `DailyMenuEntries`, `PickupSlots`, `Orders`, `OrderLines`. Only aggregates with a repository are mapped.
 3. **Value objects:**
    - `Price` → one column through a value converter: `HasConversion(p => p.Amount, v => Price.Create(v).Value)`;
    - `PickupWindow` → `ComplexProperty` with columns `WindowStart`, `WindowEnd`.
@@ -48,11 +48,14 @@ The `InMemory/` folder and its registrations are deleted in the same change (uni
 5. **Constructors:** EF binds a constructor whose parameters match scalar or converted properties only. When an entity's constructor takes a navigation or a complex type, add a `private` constructor for EF with the scalar parameters, set the rest to empty lists or `null!`, and mark it `// For EF Core materialisation only.` Domain setters stay private.
 6. **Unique indexes:**
    - `DailyMenus.Date` (R9, replaces the in-memory lock);
-   - `MenuItems.Name` with `UseCollation("NOCASE")` (R12, case-insensitive).
+   - `MenuItems.Name` with `UseCollation("NOCASE")` (R12, case-insensitive);
+   - `Orders (StudentId, MenuDate)` filtered to active orders (R11): `.HasFilter($"\"Status\" <> {(int)OrderStatus.Cancelled}")`. Build a filter from the enum, never a bare number; an enum stored as a number has explicit values in the domain (`Cancelled = 1`) and is never renumbered.
 7. **Concurrency token (D14):** a `Guid` shadow property `Version` on `DailyMenuEntry` and `PickupSlot`, `.IsConcurrencyToken()`. `SaveChangesAsync` is overridden to set `Version = Guid.NewGuid()` on every `Added` or `Modified` entry of those two types. The domain never sees it.
 8. **UTC (README §9):** in `ConfigureConventions`, every `DateTime` uses `UtcDateTimeConverter` (`v => v`, `v => DateTime.SpecifyKind(v, DateTimeKind.Utc)`): SQLite returns `Unspecified`, and the domain rejects non-UTC instants.
 
 ## Repository and unit-of-work contract (D13)
+
+- `EfUnitOfWork.Reset()` detaches every tracked entry, so a retried command (D1) reads fresh rows and fresh `Version`s.
 
 - Error codes are **exactly** those in the interface's XML docs and the in-memory version: `NotFound`, `DuplicateId`, `AlreadyPublished`, and so on. Never `null`, never an exception for an expected failure.
 - **The interface docs promise only what the mapping can detect.** `UpdateAsync` on a tracked entity returns it unchanged, so a conflict can only come from `EfUnitOfWork.SaveChangesAsync`, and only where a concurrency token or a constraint sees it:

@@ -35,6 +35,14 @@ public static class ApiClientExtensions
     public static PlaceOrderRequest OrderRequest(Guid studentId, DateOnly date, Guid dishId) =>
         new(studentId, date, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 1)]);
 
+    /// <summary>One portion of <paramref name="dishId"/> in the 12:00 slot.</summary>
+    public static async Task<PlaceOrderResponse> PlaceOrderAsync(this HttpClient client, Guid studentId, DateOnly date, Guid dishId)
+    {
+        var response = await client.PostAsJsonAsync(Orders, OrderRequest(studentId, date, dishId));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<PlaceOrderResponse>())!;
+    }
+
     public static Task<HttpResponseMessage> CancelOrderAsync(this HttpClient client, Guid orderId) =>
         client.PostAsync($"{Orders}/{orderId}/cancel", content: null);
 

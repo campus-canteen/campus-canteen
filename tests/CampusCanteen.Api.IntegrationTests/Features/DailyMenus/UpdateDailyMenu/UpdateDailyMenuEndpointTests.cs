@@ -1,5 +1,6 @@
 using CampusCanteen.Api.Features.DailyMenus.Shared;
 using CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu;
+using CampusCanteen.Api.Features.Orders.PlaceOrder;
 using CampusCanteen.Domain.DailyMenus;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.DailyMenus.UpdateDailyMenu;
@@ -54,12 +55,8 @@ public sealed class UpdateDailyMenuEndpointTests : IDisposable
     {
         var soup = await _client.CreateMenuItemAsync("Tomato soup");
         var menu = await _client.PublishMenuAsync(Tomorrow, soup.Id);
-        await _factory.InDatabaseAsync(async db =>
-        {
-            var stored = await db.DailyMenus.Include(m => m.Entries).SingleAsync(m => m.Id == menu.Id);
-            stored.ReservePortions(soup.Id, 4);
-            return await db.SaveChangesAsync();
-        });
+        var order = new PlaceOrderRequest(Guid.CreateVersion7(), Tomorrow, new TimeOnly(12, 0), [new PlaceOrderLineRequest(soup.Id, 4)]);
+        (await _client.PostAsJsonAsync(ApiClientExtensions.Orders, order)).EnsureSuccessStatusCode();
         var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 3)], [ApiClientExtensions.Noon()]);
 
         var response = await _client.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);

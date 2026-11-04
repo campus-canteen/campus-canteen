@@ -25,7 +25,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.HasIndex(order => new { order.StudentId, order.MenuDate })
             .IsUnique()
-            .HasFilter("\"Status\" <> 1");
+            .HasFilter($"\"Status\" <> {(int)OrderStatus.Cancelled}");
         builder.HasMany(order => order.Lines)
             .WithOne()
             .HasForeignKey("OrderId")

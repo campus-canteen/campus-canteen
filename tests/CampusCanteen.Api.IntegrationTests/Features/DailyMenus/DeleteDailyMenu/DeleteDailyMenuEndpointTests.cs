@@ -33,12 +33,7 @@ public sealed class DeleteDailyMenuEndpointTests : IDisposable
     {
         var soup = await _client.CreateMenuItemAsync("Tomato soup");
         var menu = await _client.PublishMenuAsync(Tomorrow, soup.Id);
-        await _factory.InDatabaseAsync(async db =>
-        {
-            var stored = await db.DailyMenus.Include(m => m.Slots).SingleAsync(m => m.Id == menu.Id);
-            stored.BookSlot(new TimeOnly(12, 0));
-            return await db.SaveChangesAsync();
-        });
+        await _client.PlaceOrderAsync(Guid.CreateVersion7(), Tomorrow, soup.Id);
 
         var response = await _client.DeleteAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}");
 

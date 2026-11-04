@@ -1,23 +1,12 @@
-# PlaceOrder — ghid pentru echipă
+# PlaceOrder: a guide for the team
 
-Acest document explică implementarea adăugată în Sprint 3 pentru plasarea unei comenzi. Scopul este ca un membru nou al echipei să poată înțelege rapid fluxul, fișierele importante și modul de testare.
+How a student's order is placed (Sprint 3): the request, the checks in their order, the files involved and how it is tested. The rules themselves live in README §5; this guide only explains how `PlaceOrder` applies them.
 
-## 1. Ce problemă rezolvă
+## 1. What it does
 
-Un student poate trimite o comandă pentru un meniu existent pentru data
-respectivă (meniurile sunt create prin fluxul DailyMenus). API-ul verifică:
+A student orders dishes from a published menu and picks a pickup slot. If every check passes, the API creates the order, takes the portions off the menu's stock and books a place in the slot, all saved once through the unit of work.
 
-1. dacă încă se poate comanda pentru data respectivă;
-2. dacă studentul nu are deja o comandă activă în acea zi;
-3. dacă preparatele există și sunt active;
-4. dacă preparatele apar pe meniul zilei și mai au porții;
-5. dacă slotul de ridicare există și mai are capacitate.
-
-Dacă toate verificările trec, API-ul creează comanda, scade porțiile disponibile și rezervă un loc în slot. Modificările sunt salvate prin același `UnitOfWork`.
-
-## 2. Endpointul
-
-### Request
+## 2. The endpoint
 
 ```http
 POST /api/v1/orders
@@ -30,22 +19,14 @@ Content-Type: application/json
   "menuDate": "2026-11-02",
   "pickupStart": "12:00:00",
   "lines": [
-    {
-      "menuItemId": "22222222-2222-2222-2222-222222222222",
-      "quantity": 1
-    }
+    { "menuItemId": "22222222-2222-2222-2222-222222222222", "quantity": 1 }
   ]
 }
 ```
 
-`pickupStart` identifică slotul după ora de început. În acest moment răspunsul nu returnează ora de sfârșit, deoarece slotul este identificat suficient prin start în domeniul existent.
+`pickupStart` names the slot by its start time.
 
-### Răspuns de succes
-
-```http
-201 Created
-Location: /api/v1/orders/{orderId}
-```
+**Success:** `201 Created` with the order in the body. There is **no `Location` header**: the brief has no endpoint that reads one order back (D24); a student's orders will be listed by `GetMyOrders`.
 
 ```json
 {
@@ -54,143 +35,70 @@ Location: /api/v1/orders/{orderId}
   "menuDate": "2026-11-02",
   "pickupStart": "12:00:00",
   "lines": [
-    {
-      "menuItemId": "22222222-2222-2222-2222-222222222222",
-      "quantity": 1
-    }
+    { "menuItemId": "22222222-2222-2222-2222-222222222222", "quantity": 1 }
   ]
 }
 ```
 
-## 3. Fluxul intern
+## 3. The checks, in order (UC-04)
 
-Fluxul urmează arhitectura CQRS existentă:
+The first check that fails decides the answer, and nothing is saved.
 
-```text
-HTTP request
-    ↓
-PlaceOrderRequest.ToCommand()
-    ↓
-PlaceOrderHandler
-    ├── verifică cutoff-ul prin CanteenClock
-    ├── încarcă DailyMenu
-    ├── verifică existența unei comenzi active
-    ├── verifică preparatele, stock-ul și slotul
-    ├── creează Order prin Order.Place(...)
-    ├── rezervă porțiile și slotul
-    ├── adaugă Order prin IOrderRepository
-    └── salvează prin IUnitOfWork
-    ↓
-PlaceOrderResponse
-```
+| # | Check | Code | HTTP |
+| --- | --- | --- | --- |
+| 1 | The request itself: a student, a date, at least one line, quantity ≥ 1, each dish once (`Order.CanPlace`) | `Order.StudentRequired`, `Order.MenuDateRequired`, `Order.EmptyLines`, `Order.InvalidQuantity`, `Order.MenuItemRequired`, `Order.DuplicateLine` | 400 |
+| 2 | The 10:00 cutoff of the menu date has not passed (R1) | `Order.OrdersClosed` | 422 |
+| 3 | A menu is published for the date | `DailyMenu.NotFound` | 404 |
+| 4 | The student has no active order that day (R11) | `Order.AlreadyExists` | 409 |
+| 5 | Every dish exists and is active | `DailyMenu.UnknownMenuItem`, `MenuItem.Inactive` | 422 |
+| 6 | The menu reserves the portions: each dish is on the menu and has enough left (R4) | `DailyMenu.ItemNotOnMenu` (422), `DailyMenu.SoldOut` (409) | 422 / 409 |
+| 7 | The menu books the slot: it exists and has room (R3) | `PickupSlot.NotFound` (422), `PickupSlot.Full` (409) | 422 / 409 |
+| 8 | The unit of work saves once; a lost race is retried once (R5, D1) | `Concurrency.Conflict` | 409 |
 
-Endpointul nu accesează repository-uri și nu aplică reguli de business. Handlerul orchestrează use case-ul, iar `Order` și `DailyMenu` modifică starea internă.
+Checking the request first means a malformed request is always a 400, whatever the menu looks like.
 
-Fișierele principale sunt:
+**The retry.** Two requests can read the same stock or slot at once. The `Version` tokens (D14) let only one save win; the other gets `Concurrency.Conflict`. `PlaceOrder` then resets the tracked state (`IUnitOfWork.Reset()`), reads everything again and runs once more from step 2. If the second attempt also loses, the answer is `409 Concurrency.Conflict`. The same retry turns a race between two orders of one student into `Order.AlreadyExists`, because the unique index makes the second save fail and the retry finds the first order.
 
-| Zonă | Fișier |
-|---|---|
-| Rută și mapare HTTP | `src/CampusCanteen.Api/Features/Orders/PlaceOrder/PlaceOrderEndpoint.cs` |
-| Contract request | `src/CampusCanteen.Api/Features/Orders/PlaceOrder/PlaceOrderRequest.cs` |
-| Command | `src/CampusCanteen.Api/Features/Orders/PlaceOrder/PlaceOrderCommand.cs` |
+## 4. Files
+
+| Area | File |
+| --- | --- |
+| Route and HTTP mapping | `src/CampusCanteen.Api/Features/Orders/PlaceOrder/PlaceOrderEndpoint.cs` |
+| Request, command, response | `PlaceOrderRequest.cs`, `PlaceOrderCommand.cs`, `PlaceOrderResponse.cs` in the same folder |
 | Handler | `src/CampusCanteen.Api/Features/Orders/PlaceOrder/PlaceOrderHandler.cs` |
-| Contract response | `src/CampusCanteen.Api/Features/Orders/PlaceOrder/PlaceOrderResponse.cs` |
-| Repository contract | `src/CampusCanteen.Domain/Orders/IOrderRepository.cs` |
-| Repository EF Core | `src/CampusCanteen.Infrastructure/Persistence/Repositories/EfOrderRepository.cs` |
-| Configurare EF Core | `src/CampusCanteen.Infrastructure/Persistence/Configurations/OrderConfiguration.cs` și `OrderLineConfiguration.cs` |
-| Înregistrare DI | `src/CampusCanteen.Api/Program.cs` și `OrdersHandlers.cs` |
+| Domain | `src/CampusCanteen.Domain/Orders/Order.cs` (`CanPlace`, `Place`), `DailyMenu.ReservePortions` / `BookSlot` |
+| Repository | `src/CampusCanteen.Domain/Orders/IOrderRepository.cs`, `src/CampusCanteen.Infrastructure/Persistence/Repositories/EfOrderRepository.cs` |
+| EF Core mapping | `src/CampusCanteen.Infrastructure/Persistence/Configurations/OrderConfiguration.cs`, `OrderLineConfiguration.cs` |
+| DI and routes | `src/CampusCanteen.Api/Features/Orders/OrdersHandlers.cs`, `OrdersEndpoints.cs` |
 
-## 4. Reguli și erori
+The endpoint only maps the request and the result; the handler orchestrates; `Order` and `DailyMenu` change their own state.
 
-| Situație | Cod | HTTP |
-|---|---|---:|
-| Ora locală a trecut de cutoff-ul de 10:00 | `Order.OrdersClosed` | 422 |
-| Meniul nu există pentru data cerută | `DailyMenu.NotFound` | 404 |
-| Studentul are deja o comandă activă în ziua respectivă | `Order.AlreadyExists` | 409 |
-| Preparatul nu există | `DailyMenu.UnknownMenuItem` | 422 |
-| Preparatul este inactiv | `MenuItem.Inactive` | 422 |
-| Preparatul nu apare pe meniul zilei | `DailyMenu.ItemNotOnMenu` | 422 |
-| Nu mai sunt suficiente porții | `DailyMenu.SoldOut` | 409 |
-| Slotul nu există | `PickupSlot.NotFound` | 422 |
-| Slotul este plin | `PickupSlot.Full` | 409 |
-| Datele structurale sunt invalide | coduri de validare din `Order`/`DailyMenu` | 400 |
+## 5. Persistence
 
-Erorile sunt mapate în `ProblemDetails`, iar codul este disponibil în extensia JSON `code`.
-
-## 5. Persistența și regula unei comenzi active
-
-Au fost adăugate tabelele `Orders` și `OrderLines`. Relația este:
-
-```text
-Order 1 ─── * OrderLine
-```
-
-Relația este configurată cu ștergere în cascadă: dacă o comandă este ștearsă
-intern în cadrul unui use case viitor, liniile sale sunt șterse automat de EF
-Core. În prezent nu există endpoint `DELETE /orders/{id}`, handler sau
-repository `DeleteAsync` pentru comenzi, deci această regulă nu reprezintă o
-funcționalitate disponibilă prin API.
-
-Pentru regula R11 există un index unic filtrat pe:
+Two tables, `Orders` and `OrderLines` (one order, many lines, lines deleted with their order). R11 is also enforced by a filtered unique index:
 
 ```text
 (StudentId, MenuDate) WHERE Status <> Cancelled
 ```
 
-Handlerul verifică regula înainte de modificare pentru un mesaj clar (`Order.AlreadyExists`), iar indexul o protejează și în cazul unor cereri concurente. Nu există încă retry automat pentru conflicte; acesta rămâne muncă viitoare împreună cu testul de concurență.
+The handler checks R11 first for a clear `Order.AlreadyExists`; the index stops two concurrent requests. `OrderStatus` is stored as a number, so its values are fixed in the enum and never renumbered.
 
-Schema este creată prin `EnsureCreated`, ca în restul proiectului. Nu se rulează migrații pentru această schimbare; orice migrație viitoare este responsabilitatea lui M1.
+The schema is created with `EnsureCreated` (D23), which never changes an existing database: **delete your local `canteen.db`** after pulling a schema change. Migrations come later and are M1's.
 
-## 6. Testare
+## 6. Tests
 
-Testele pentru handler folosesc:
-
-```text
-tests/CampusCanteen.Api.Tests/Features/Orders/PlaceOrder/
-```
-
-Testele de integrare folosesc HTTP real și SQLite in-memory:
-
-```text
-tests/CampusCanteen.Api.IntegrationTests/Features/Orders/PlaceOrder/
-```
-
-Sunt acoperite:
-
-- comandă după cutoff;
-- preparat necunoscut;
-- student cu comandă activă;
-- plasare validă și rezervare de stock;
-- stock insuficient;
-- persistența comenzii în baza de date.
-
-Comenzile de verificare:
+- Handler tests: `tests/CampusCanteen.Api.Tests/Features/Orders/PlaceOrder/`, one per check in §3, including both retry outcomes.
+- Integration tests (real HTTP, in-memory SQLite): `tests/CampusCanteen.Api.IntegrationTests/Features/Orders/PlaceOrder/`, including R11 through the API and the unique index on its own.
+- Postman: the `Orders` folder runs on its own or after the others, with a request for every check in §3 (three of the 400 codes) except the lost race, which needs parallel requests (the load test, README §9.3).
 
 ```powershell
-dotnet build
-dotnet test
+dotnet test --filter "FullyQualifiedName~Orders"
 ```
 
-Pentru testele dedicate:
+## 7. The rest of the lifecycle
 
-```powershell
-dotnet test --filter "FullyQualifiedName~PlaceOrder"
-```
+- `POST /api/v1/orders/{id}/cancel`: a `Placed` order, before the cutoff (R2); gives the portions and the slot place back (R8).
+- `POST /api/v1/orders/{id}/pickup`: a `Placed` order, on its menu date (R7).
+- `POST /api/v1/orders/{id}/no-show`: a `Placed` order, after its pickup window ended (R6); keeps the portions and the slot place, because the food was cooked (R8).
 
-În colecția Postman există folderul `Orders`, cu requesturi pentru succes, stock insuficient și student duplicat:
-
-```text
-postman/CampusCanteen.postman_collection.json
-```
-
-## 7. Ce urmează
-
-Sprintul 3 extinde fluxul cu două comenzi separate:
-
-- `POST /api/v1/orders/{id}/cancel` anulează o comandă plasată înainte de cutoff și eliberează porția și locul din slot;
-- `POST /api/v1/orders/{id}/pickup` marchează comanda ca ridicată în ziua meniului.
-- `POST /api/v1/orders/{id}/no-show` marchează comanda ca `NoShow` după terminarea slotului, fără să elibereze porția sau locul rezervat.
-
-`PlaceOrder` reia o singură dată fluxul complet după un conflict de concurență, resetând starea urmărită de unit of work. Dacă a doua încercare pierde cursa, răspunsul rămâne `409 Concurrency.Conflict`.
-
-Lista comenzilor studentului, raportarea zilnică, forecast-ul AI și testul de load pentru concurență rămân slice-uri separate pentru sprinturile următoare. Logica rămâne în handlers și domeniu, nu în endpointuri.
+`GetMyOrders`, the daily report, the forecast and the load test are later sprints.

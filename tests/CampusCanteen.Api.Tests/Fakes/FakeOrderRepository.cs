@@ -2,11 +2,18 @@ using CampusCanteen.Domain.Orders;
 
 namespace CampusCanteen.Api.Tests.Fakes;
 
+/// <summary>
+/// In-memory <see cref="IOrderRepository"/> that honours the interface's error contract (not found). A test can force
+/// the R11 check, or make the next add or update fail.
+/// </summary>
 public sealed class FakeOrderRepository(params Order[] orders) : IOrderRepository
 {
     private readonly List<Order> _orders = [.. orders];
 
     public IReadOnlyList<Order> Orders => _orders;
+
+    /// <summary>Forgets every order; a test wires it to <see cref="FakeUnitOfWork.OnReset"/> for an unsaved add.</summary>
+    public void Clear() => _orders.Clear();
 
     public bool HasActiveOrder { get; set; }
 
