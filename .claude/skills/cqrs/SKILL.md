@@ -1,39 +1,45 @@
 ---
 name: cqrs
-description: Builds or rewrites a CampusCanteen API use case as a CQRS command or query with a hand-written handler, a thin minimal-API endpoint and explicit DI registration, and keeps domain ids and cyclomatic complexity within the team's rules (D21, D22). Use for any work on a slice under src/CampusCanteen.Api/Features (a new slice, turning a CRUD slice into a command or query, adding a cross-aggregate rule) and for the domain changes those handlers need.
+description: Builds or changes a CampusCanteen API use case as a CQRS command or query with a hand-written handler, a thin minimal-API endpoint and explicit DI registration, and keeps domain ids and cyclomatic complexity within the team's rules (D21, D22). Use for any work on a slice under src/CampusCanteen.Api/Features (a new command or query, a query over a read interface such as a report or a student's orders, a cross-aggregate or clock rule) and for the domain changes those handlers need.
 ---
 
 # cqrs: commands, queries and hand-written handlers
 
 Every use case is a **command** (changes state) or a **query** (reads state). The endpoint only speaks HTTP; the handler runs the use case; the domain decides the rules. No mediator library.
 
+## Context (read this instead of exploring)
+
+- **Stack:** .NET 10 minimal APIs, every route under `/api/v1` (D17), vertical slices, hand-written CQRS. `dotnet build` treats warnings as errors and fails above complexity 10 (CA1502, D22).
+- **Handler interfaces** (`src/CampusCanteen.Api/Common/Cqrs/`): `ICommandHandler<TCommand, TResponse>` → `Task<Result<TResponse>>`, `ICommandHandler<TCommand>` → `Task<Result>`, `IQueryHandler<TQuery, TResponse>` → `Task<Result<TResponse>>`; one method, `HandleAsync(x, cancellationToken)`.
+- **Domain building blocks** (`src/CampusCanteen.Domain/Common/`): `Result`, `Result<T>` (an `Error` or a value converts implicitly; `.Value` on a failure throws), `Error` + `ErrorType`, `ConcurrencyErrors.Conflict`, `ResultList.CreateAll`, `IUnitOfWork` (`SaveChangesAsync`, `Reset`).
+- **API helpers** (`src/CampusCanteen.Api/Common/`): `CanteenClock` (`Today`, `IsPastCutoff(date)`, `UtcNow`, `CutoffUtc(date)`, `ToUtc(date, time)`), `error.ToProblem()` in `ErrorHttpMapping.cs` (the only `ErrorType` → HTTP mapping), `RequestErrors` (HTTP-layer codes), `CanteenOptions`.
+- **Resources today:** `MenuItems` (5 slices), `DailyMenus` (6; shared DTOs and `DishAvailability` in `Shared/`), `Orders` (4 commands). Each has `<Resource>Handlers.cs` (DI) and `<Resource>Endpoints.cs` (routes), called from `Program.cs`.
+- **Aggregates:** `MenuItem` (+ `Price`), `DailyMenu` (+ `DailyMenuEntry`, `PickupSlot`, `PickupWindow`), `Order` (+ `OrderLine`, `OrderStatus`); each folder has its `I<Aggregate>Repository` and `<Aggregate>Errors`.
+- **Where the rules are:** README §5 (R1–R14: where each is enforced, which code), §6 (use cases, e.g. UC-04 for `PlaceOrder`), §7 (routes, error → HTTP), §8 (layout, how queries read), §15 (decisions).
+- **Don't open:** `coverage/`, `bin/`, `obj/`, `postman/` (unless the slice's requests change).
+
 ## When to use
 
 - Creating a slice, or changing one under `src/CampusCanteen.Api/Features/`.
-- Converting the Sprint 1 slices: Create, Update, Delete, Publish become **commands**; GetById, GetAll, GetByDate become **queries**.
+- A query that needs a projection, not an aggregate (`GetDailyReport`, `GetMyOrders`): declare its read interface in the domain here; `efcore-sqlite-repositories` implements it.
 - Adding a rule that needs more than one aggregate or the clock (README §5).
 - Domain changes a handler needs (ids, complexity, a decision that belongs in an aggregate).
 
-Not for persistence (use `efcore-sqlite-repositories`) or tests (use `unit-testing` / `integration-testing`).
+Not for persistence (use `efcore-sqlite-repositories`), tests (use `unit-testing` / `integration-testing`) or a review (use `code-review`).
 
-## Shared building blocks: create once if missing, then reuse
+## Building blocks: reuse, never recreate
 
-| File | Content |
-| --- | --- |
-| `src/CampusCanteen.Api/Common/Cqrs/ICommandHandler.cs` | `ICommandHandler<in TCommand, TResponse>` returning `Task<Result<TResponse>>` and `ICommandHandler<in TCommand>` returning `Task<Result>` (for commands with no body, e.g. delete). One method each: `HandleAsync(TCommand command, CancellationToken cancellationToken)` |
-| `src/CampusCanteen.Api/Common/Cqrs/IQueryHandler.cs` | `IQueryHandler<in TQuery, TResponse>` returning `Task<Result<TResponse>>` |
-| `src/CampusCanteen.Domain/Common/IUnitOfWork.cs` | `Task<Result> SaveChangesAsync(CancellationToken cancellationToken)`; failures are `Result` errors, never exceptions |
-| `src/CampusCanteen.Infrastructure/InMemory/InMemoryUnitOfWork.cs` | Returns `Result.Success()` (the in-memory store saves at once); registered in `AddInfrastructure` |
+Everything in *Context* exists. A new resource adds only its own `<Resource>Handlers.cs` and `<Resource>Endpoints.cs`, and one line for each in `Program.cs`.
 
 ## Slice layout and naming
 
 ```text
 src/CampusCanteen.Api/Features/<Resource>/<Slice>/
   <Slice>Endpoint.cs    HTTP only: bind, build the command/query, call the handler, map the Result
-  <Slice>Request.cs     HTTP contract: body, route or query values (kept from Sprint 1)
+  <Slice>Request.cs     HTTP contract: body, route or query values, plus ToCommand() / ToQuery()
   <Slice>Command.cs     sealed record, the use case input; for reads: <Slice>Query.cs
   <Slice>Handler.cs     sealed class implementing ICommandHandler<...> or IQueryHandler<...>
-  <Slice>Response.cs    output contract with a static From(...) factory (kept from Sprint 1)
+  <Slice>Response.cs    output contract with a static From(...) factory
 src/CampusCanteen.Api/Features/<Resource>/<Resource>Handlers.cs
                         Add<Resource>Handlers(this IServiceCollection): one AddScoped per handler, by interface
 ```
@@ -47,7 +53,7 @@ src/CampusCanteen.Api/Features/<Resource>/<Resource>Handlers.cs
 **Handlers**
 1. A command handler, in this order:
    1. loads aggregates through repository interfaces;
-   2. checks cross-aggregate and clock rules (`ExistsWithNameAsync`, `IsPastCutoff`, ...) **before** calling any domain method that changes an aggregate. The in-memory repositories hand out the live stored instance, so a change made before a rejected check would stay applied. A domain *factory* (`Create`, `Publish`) changes nothing stored and may run first, so its value errors win;
+   2. checks cross-aggregate and clock rules (`ExistsWithNameAsync`, `IsPastCutoff`, `HasActiveOrderAsync`, ...) **before** calling any domain method that changes an aggregate, so a rejected request leaves every loaded aggregate as it was (the unit-test fakes hand out live instances and would show a half-made change). A domain *factory* (`Create`, `Publish`) changes nothing stored and may run first, so its value errors win;
    3. calls the domain methods;
    4. calls the repository (`AddAsync`, `UpdateAsync`, `DeleteAsync`);
    5. calls `unitOfWork.SaveChangesAsync` **exactly once, last**, and returns its failure if it fails.
@@ -58,6 +64,8 @@ src/CampusCanteen.Api/Features/<Resource>/<Resource>Handlers.cs
 
    A command that must survive a lost race (only `PlaceOrder`, D1) runs its steps 2–5 in a private `Try<Action>Async`; on `Concurrency.Conflict` it calls `unitOfWork.Reset()` and runs it **once** more, then returns whatever the second attempt returns.
 2. A query handler only reads: it never injects `IUnitOfWork` and never calls a domain method that changes state.
+   - It depends on a repository (`GetByIdAsync`, `GetAllAsync`) or, for a projection, on a read interface declared in the domain next to the aggregate it reads (for example `IDailyReportReader`), returning plain records. Never `DbContext` (README §8): the handler stays unit-testable with a fake.
+   - Filters and paging come from the query string through the request's `ToQuery()`; a value the query cannot use (`from` after `to`, `page` < 1) is a `Validation` error (400, README §7). An empty result is `200` with an empty list, never `404`.
 3. Expected failures (validation, not found, conflict, business rule) are returned as `Result` errors from `<Aggregate>Errors`. A handler never throws for them and never catches exceptions.
 4. A handler returns the slice's response type, built with `<Slice>Response.From(...)`.
 5. Time comes from the injected `CanteenClock` (canteen-local `Today`, `IsPastCutoff`, and the UTC instants `UtcNow`, `CutoffUtc`, `ToUtc` for the `Order` methods), never `DateTime.Now` (a hook rejects it). A handler that has `CanteenClock` does not inject `TimeProvider` as well.
@@ -65,17 +73,17 @@ src/CampusCanteen.Api/Features/<Resource>/<Resource>Handlers.cs
 **Endpoints**
 6. An endpoint injects only its handler interface (plus `CancellationToken`). It never references a repository, `IUnitOfWork` or a domain method.
 7. Its body is two statements: `var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);` then `return result.IsSuccess ? TypedResults.<Success>(...) : result.Error.ToProblem();`. Mapping lives on the request (`ToCommand()`, `ToCommand(id)` for route ids, `ToQuery()`), so every endpoint stays at complexity 2. Creates return `TypedResults.CreatedAtRoute(result.Value, <GetById>Endpoint.Name, new { id = result.Value.Id })`; with no `GetById` for the resource (orders, D24), `TypedResults.Created((string?)null, result.Value)`, never a hand-written URL.
-8. Routes, request and response contracts do not change: the Postman collection must stay green.
+8. A route, request or response changes only together with README §7 and that slice's Postman requests; a new slice gets its Postman requests in the same change (≥ 3, and one for every error code it returns).
 
 **Domain conventions the handlers rely on (teacher feedback on Sprint 1)**
-9. **Ids (D21):** every entity creates its own id inside its factory with `Guid.CreateVersion7()`. No factory takes an id parameter and nothing outside `CampusCanteen.Domain` creates an entity id. `MenuItem.Create(name, category, price)` therefore has no id, and `MenuItemErrors.IdRequired` is removed.
+9. **Ids (D21):** every entity creates its own id inside its factory with `Guid.CreateVersion7()`. No factory takes an id parameter and nothing outside `CampusCanteen.Domain` creates an entity id. `MenuItem.Create(name, category, price)` therefore has no id parameter.
 10. **Complexity (D22):** no method above a cyclomatic complexity of **10**. `CodeMetricsConfig.txt` (`CA1502: 10`) makes the build fail above it. Keep methods small:
     - one shared helper for "create every child, stop at the first error", e.g. `Result<List<TChild>> CreateAll<TInput, TChild>(IEnumerable<TInput> inputs, Func<TInput, Result<TChild>> create)`, used by `DailyMenu.Publish`, `DailyMenu.Update` and `Order.Place`;
     - `DailyMenu.Update` split into private steps (validate shape, check nothing ordered is removed, plan entries, plan slots, apply), still all-or-nothing and still changing kept children in place;
     - a decision belongs in the aggregate, not the endpoint: `MenuItem.SetActive(bool? isActive)` (`null` keeps the current state).
 11. A new error code goes into the aggregate's `<Aggregate>Errors` class, and into README §7 in the same change.
 
-## Rules that move into handlers in Sprint 2 (README §5)
+## Rules enforced in handlers today (README §5)
 
 | Slice | Rule | Error · HTTP | Needs |
 | --- | --- | --- | --- |
@@ -84,8 +92,17 @@ src/CampusCanteen.Api/Features/<Resource>/<Resource>Handlers.cs
 | PublishDailyMenu, UpdateDailyMenu | R9: every dish exists and is active | `DailyMenu.UnknownMenuItem` · 422, `MenuItem.Inactive` · 422 | `IMenuItemRepository.GetByIdsAsync(ids, ct)` |
 | UpdateDailyMenu, DeleteDailyMenu | R14: locked once the order cutoff of its date has passed | `DailyMenu.Locked` · 422 | `CanteenClock.IsPastCutoff(date)` using `Canteen:OrderCutoffLocal` |
 | DeleteDailyMenu | R14: a menu with orders cannot be deleted | `DailyMenu.InUse` · 409 | `DailyMenu.HasOrders` (any reservation or booking) |
+| PlaceOrder | The request first: student, date, ≥ 1 valid line, each dish once (UC-04 step 1) | `Order.*` validation · 400 | `Order.CanPlace(studentId, menuDate, lines)` |
+| PlaceOrder, CancelOrder | R1, R2: the 10:00 cutoff of the menu date | `Order.OrdersClosed`, `Order.CancelWindowClosed` · 422 | `CanteenClock.IsPastCutoff(date)`, `CutoffUtc(date)` |
+| PlaceOrder | R11: one active order per student and date | `Order.AlreadyExists` · 409 | `IOrderRepository.HasActiveOrderAsync(studentId, date, ct)` |
+| PlaceOrder | Every dish exists and is active | `DailyMenu.UnknownMenuItem` · 422, `MenuItem.Inactive` · 422 | `IMenuItemRepository.GetByIdsAsync(ids, ct)` |
+| PlaceOrder | R5: a lost race is retried once (D1) | `Concurrency.Conflict` · 409 | `IUnitOfWork.Reset()`, then the whole attempt again |
+| CancelOrder | R8: the portions and the slot place go back | from `DailyMenu.ReleasePortions`, `ReleaseSlot` | the order's menu, `GetByDateAsync` |
+| MarkNoShow | R6: only after the pickup window ended | `Order.TooEarlyForNoShow` · 422 | `CanteenClock.ToUtc(menuDate, pickup.End)` |
 
-New repository methods are added to the interface **and** to the in-memory implementation in the same change, with the same error contract (D13).
+Stock (R4) and slot capacity (R3) are not checked in a handler: `DailyMenu.ReservePortions` and `BookSlot` refuse, and the handler returns their error.
+
+A new repository or read-interface method is added to the interface, its EF implementation (`efcore-sqlite-repositories`) **and** its hand-written fake in `tests/CampusCanteen.Api.Tests/Fakes/` in the same change, with the same error contract (D13).
 
 A rule shared by two handlers of one resource (R9's "dish exists and is active", used by Publish and Update) is one static helper in `Features/<Resource>/Shared/`, not a copy in each handler. It leaves `Guid.Empty` ids to the domain, so `DailyMenu.MenuItemRequired` (400) still wins over `DailyMenu.UnknownMenuItem` (422) and the Postman collection keeps its codes.
 
@@ -138,8 +155,7 @@ public static class DeleteMenuItemEndpoint
         ICommandHandler<DeleteMenuItemCommand> handler,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(new DeleteMenuItemCommand(request.Id), cancellationToken);
-
+        var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);
         return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToProblem();
     }
 }
@@ -153,6 +169,8 @@ A query has the same shape: `GetMenuItemByIdQuery(Guid Id)`, a `GetMenuItemByIdH
 - [ ] Every slice has a command or query and a handler; no endpoint references a repository or the domain.
 - [ ] Every handler is registered in its `<Resource>Handlers.cs`; every query handler is free of `IUnitOfWork`.
 - [ ] No `Guid.NewGuid()` left for entity ids; every entity id is created in its own factory with `Guid.CreateVersion7()`.
-- [ ] The Postman collection still passes (`newman run …`, README §17).
-- [ ] README updated in the same change: §5 (where each rule is enforced), §7 (new codes), §8 (layout).
-- [ ] A `PROMPTS.md` entry for the run (Sprint 2).
+- [ ] Unit and integration tests for the slice in the same change (`unit-testing`, `integration-testing`).
+- [ ] The Postman collection passes with Newman on a fresh database (README §17), the slice's new requests included.
+- [ ] README updated in the same change: §5 (where each rule is enforced), §6 (the use case), §7 (routes, new codes), §8 (layout).
+- [ ] If the change made anything in *Context* untrue (a new resource, helper or clock method), *Context* is updated in the same change.
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).

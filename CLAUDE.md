@@ -22,7 +22,9 @@ When a new sprint starts (Sprint 3 on, planned by the team): add it to the §12 
 - **Never hand-edit generated code.** If the output is wrong, fix the `SKILL.md` and generate again.
 - Every run that matters gets a `PROMPTS.md` entry: what was asked, which skill ran, what changed in the skill and why.
 
-**From Sprint 3 (README D20):** code may be written directly or generated with a skill. Follow the conventions the skills describe either way, and when code and a skill stop matching, update the skill in the same change.
+**From Sprint 3 (our choice, README D26):** use a skill for the important, repeated work (slices, persistence, tests, reviews); small or one-off tasks are done directly, and code may be edited by hand. When a skill gives wrong output, fix the skill too and log what changed and why in `PROMPTS.md`, so later runs learn from it. Each skill's *Context* section says what exists; read it instead of exploring, and update it in the same change when the code makes it untrue.
+
+**At every sprint end:** run the `code-review` skill on `main`; it appends the sprint's entry to `REVIEW.md`.
 
 ## Hard project rules
 
