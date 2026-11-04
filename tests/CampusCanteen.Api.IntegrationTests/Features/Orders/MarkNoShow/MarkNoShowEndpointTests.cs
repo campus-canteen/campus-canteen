@@ -17,8 +17,7 @@ public sealed class MarkNoShowEndpointTests : IDisposable
     {
         var dish = await _client.CreateMenuItemAsync("Soup");
         await _client.PublishMenuAsync(Today, dish.Id);
-        var placed = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), Today, dish.Id));
-        var orderId = (await placed.Content.ReadFromJsonAsync<CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderResponse>())!.Id;
+        var orderId = (await _client.PlaceOrderAsync(Guid.CreateVersion7(), Today, dish.Id)).Id;
         _factory.Clock.Advance(TimeSpan.FromHours(2).Add(TimeSpan.FromMinutes(46)));
 
         var response = await _client.MarkNoShowAsync(orderId);
@@ -35,8 +34,7 @@ public sealed class MarkNoShowEndpointTests : IDisposable
     {
         var dish = await _client.CreateMenuItemAsync("Soup");
         await _client.PublishMenuAsync(Today, dish.Id);
-        var placed = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), Today, dish.Id));
-        var orderId = (await placed.Content.ReadFromJsonAsync<CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderResponse>())!.Id;
+        var orderId = (await _client.PlaceOrderAsync(Guid.CreateVersion7(), Today, dish.Id)).Id;
 
         var response = await _client.MarkNoShowAsync(orderId);
 

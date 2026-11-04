@@ -49,14 +49,15 @@ Run after `efcore-sqlite-repositories` (the API must run on EF Core + SQLite).
    - the **status code**;
    - the **body**: the slice's response type via `ReadFromJsonAsync<…>()`, or for an error, the `ProblemDetails` and its `code`;
    - the **database state**: open a scope (`factory.Services.CreateScope()`), get the `CampusCanteenDbContext`, and query with `AsNoTracking()`. A rejected request must leave the database unchanged.
-4. **Coverage per slice:** at least one happy path and one failure for **every** slice (11 slices). Failures prefer domain codes (`DailyMenu.AlreadyPublished`, `MenuItem.InUse`) over framework ones.
+4. **Coverage per slice:** at least one happy path and one failure for **every** slice (15 slices: 5 MenuItems, 6 DailyMenus, 4 Orders). Failures prefer domain codes (`DailyMenu.AlreadyPublished`, `MenuItem.InUse`) over framework ones.
 5. Tests are independent and pass in any order, alone or together.
 
 ## Helpers (keep them small)
 
 - `tests/.../Infrastructure/ApiClientExtensions.cs`, request shortcuts that return the parsed response:
   - `CreateMenuItemAsync(client, name)`;
-  - `PublishMenuAsync(client, date, dishId)`.
+  - `PublishMenuAsync(client, date, dishId)`;
+  - `PlaceOrderAsync(client, studentId, date, dishId)`: one portion in the 12:00 slot, also the way to arrange reserved stock or a booked slot.
 - `tests/.../Infrastructure/ProblemDetailsExtensions.cs`: `ReadProblemCodeAsync(response)` reads `code`.
 
 ## Example
@@ -98,7 +99,7 @@ public sealed class PublishDailyMenuEndpointTests : IDisposable
 ## Done when
 
 - [ ] `dotnet test` passes, and the integration tests also pass when run alone, twice in a row.
-- [ ] Every one of the 11 slices has at least one happy-path and one failure test.
+- [ ] Every one of the 15 slices has at least one happy-path and one failure test.
 - [ ] Every test asserts status, body and database state.
 - [ ] No fixture shares a database between tests.
 - [ ] A `PROMPTS.md` entry for the run (Sprint 2).

@@ -302,6 +302,10 @@ var assemblies = [
       { "name": "CampusCanteen.Api.Features.MenuItems.GetMenuItemById.GetMenuItemByIdHandler", "rp": "CampusCanteen.Api_GetMenuItemByIdHandler.html", "cl": 6, "ucl": 0, "cal": 6, "tl": 17, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.MenuItems.GetMenuItems.GetMenuItemsHandler", "rp": "CampusCanteen.Api_GetMenuItemsHandler.html", "cl": 10, "ucl": 0, "cal": 10, "tl": 24, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.MenuItems.UpdateMenuItem.UpdateMenuItemHandler", "rp": "CampusCanteen.Api_UpdateMenuItemHandler.html", "cl": 30, "ucl": 0, "cal": 30, "tl": 54, "cb": 14, "tb": 14, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Api.Features.Orders.CancelOrder.CancelOrderHandler", "rp": "CampusCanteen.Api_CancelOrderHandler.html", "cl": 36, "ucl": 0, "cal": 36, "tl": 61, "cb": 14, "tb": 14, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Api.Features.Orders.MarkNoShow.MarkNoShowHandler", "rp": "CampusCanteen.Api_MarkNoShowHandler.html", "cl": 22, "ucl": 0, "cal": 22, "tl": 39, "cb": 6, "tb": 6, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Api.Features.Orders.MarkPickedUp.MarkPickedUpHandler", "rp": "CampusCanteen.Api_MarkPickedUpHandler.html", "cl": 20, "ucl": 0, "cal": 20, "tl": 37, "cb": 6, "tb": 6, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderHandler", "rp": "CampusCanteen.Api_PlaceOrderHandler.html", "cl": 71, "ucl": 0, "cal": 71, "tl": 125, "cb": 30, "tb": 30, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
     ]},
   {
     "name": "CampusCanteen.Domain",
@@ -322,8 +326,8 @@ var assemblies = [
       { "name": "CampusCanteen.Domain.MenuItems.MenuItemErrors", "rp": "CampusCanteen.Domain_MenuItemErrors.html", "cl": 7, "ucl": 0, "cal": 7, "tl": 18, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Domain.MenuItems.Price", "rp": "CampusCanteen.Domain_Price.html", "cl": 7, "ucl": 0, "cal": 7, "tl": 21, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Domain.Orders.NewOrderLine", "rp": "CampusCanteen.Domain_NewOrderLine.html", "cl": 1, "ucl": 0, "cal": 1, "tl": 4, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
-      { "name": "CampusCanteen.Domain.Orders.Order", "rp": "CampusCanteen.Domain_Order.html", "cl": 77, "ucl": 0, "cal": 77, "tl": 161, "cb": 28, "tb": 28, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
-      { "name": "CampusCanteen.Domain.Orders.OrderErrors", "rp": "CampusCanteen.Domain_OrderErrors.html", "cl": 11, "ucl": 0, "cal": 11, "tl": 27, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Domain.Orders.Order", "rp": "CampusCanteen.Domain_Order.html", "cl": 82, "ucl": 0, "cal": 82, "tl": 183, "cb": 30, "tb": 30, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Domain.Orders.OrderErrors", "rp": "CampusCanteen.Domain_OrderErrors.html", "cl": 15, "ucl": 0, "cal": 15, "tl": 35, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Domain.Orders.OrderLine", "rp": "CampusCanteen.Domain_OrderLine.html", "cl": 12, "ucl": 0, "cal": 12, "tl": 33, "cb": 4, "tb": 4, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
     ]},
 ];

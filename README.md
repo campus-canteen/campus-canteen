@@ -332,7 +332,7 @@ flowchart LR
 | --- | --- |
 | **Preconditions** | A menu is published for the date; the student knows its dishes and slots (UC-03). |
 | **Trigger** | `POST /api/v1/orders` with `studentId`, `menuDate`, `pickupStart`, `lines[]`. |
-| **Main success scenario** | 1. Validate the command (≥ 1 line, quantity ≥ 1, no duplicate dish). 2. Read `now` from `TimeProvider`; check R1. 3. Load the `DailyMenu` for the date; check that the student has no active order for that date (R11). 4. Reserve portions for every line (R4) and book the pickup slot (R3). 5. Create the `Order` in status `Placed`. 6. Unit of Work commits once; EF Core gives every touched entry and slot a new `Version` ([§9.2](#92-design-notes-for-sqlite)). 7. Return **201 Created** with the order id and `Location` header. |
+| **Main success scenario** | 1. Validate the command (≥ 1 line, quantity ≥ 1, no duplicate dish). 2. Read `now` from `TimeProvider`; check R1. 3. Load the `DailyMenu` for the date; check that the student has no active order for that date (R11). 4. Reserve portions for every line (R4) and book the pickup slot (R3). 5. Create the `Order` in status `Placed`. 6. Unit of Work commits once; EF Core gives every touched entry and slot a new `Version` ([§9.2](#92-design-notes-for-sqlite)). 7. Return **201 Created** with the order in the body; no `Location` header, since no endpoint reads one order back (D24). If the commit loses a race (`Concurrency.Conflict`), reset the tracked state and run steps 2–6 once more (D1). |
 | **A1 Menu not published** | 404 `DailyMenu.NotFound`. |
 | **A2 After 10:00** | 422 `Order.OrdersClosed`. Nothing is written. |
 | **A3 Not enough portions** | 409 `DailyMenu.SoldOut` with the dish id. Nothing is written. |
@@ -375,7 +375,7 @@ Proposed routes. The forecast route is the one from the brief. Each resource has
 | 17 | GetDailyReport | `GET /api/v1/reports/daily?date=` | Query (projection) | 200 | brief | M4 |
 | 18 | GetDemandForecast | `GET /api/v1/menu/forecast?days=5` | Query (AI) | 200 | brief | M5 |
 
-Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 422).
+Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 422). `PlaceOrder`'s 201 has no `Location`: there is no endpoint for a single order (D24).
 **Versioning (D17):** every route lives under `/api/v1`, mapped once in `Program.cs` as a route group. A breaking change to a route or a contract gets a new group (`/api/v2`) while `/api/v1` keeps working. One exception keeps the brief literally satisfied: when `GetDemandForecast` is built, it also answers on the brief's own route `GET /api/menu/forecast?days=5`, with the same handler as `/api/v1/menu/forecast`.
 
 ### Error → HTTP mapping (one place, in the API layer)
@@ -480,7 +480,7 @@ campus-canteen/
 ├── models/                             # demand-model.zip (see decision D9)
 ├── coverage/                           # generated coverage report (Sprint 2 deliverable)
 ├── docs/                               # feature guides and architecture decision records
-│   ├── PLACE-ORDER.md                  # ghidul echipei pentru fluxul PlaceOrder (Sprint 3)
+│   ├── PLACE-ORDER.md                  # team guide to the PlaceOrder flow (Sprint 3)
 │   └── adr/                            # architecture decision records
 ├── PROMPTS.md                          # log of skill runs and skill changes (Sprint 2)
 ├── REVIEW.md                           # output of the code-review skill (Sprint 2)
@@ -566,7 +566,7 @@ sequenceDiagram
 - `MenuItem` has **no** `Version`: two edits of the same dish at the same time are last-write-wins. Only a dish deleted, or its name taken, by another request since it was read is a `Concurrency.Conflict` (unit of work, SQLite error 19 or 0 rows affected). The repository interfaces' docs say exactly this.
 - R3 (window capacity) is enforced with the same mechanism: a `Booked` counter with a concurrency token, not a `COUNT(*)` query. A count query has a race window and can overshoot by one under load.
 - Since Sprint 2 the repositories are EF Core + SQLite, one `DbContext` per request. They never save; `EfUnitOfWork` saves once per command and turns a lost race into `Concurrency.Conflict` (409): a stale `Version` (`DbUpdateConcurrencyException`), or a unique index or foreign key refusing the write (SQLite error 19).
-- The database enforces the rules a race could slip past: a unique index on `DailyMenus.Date` (R9), a unique `NOCASE` index on `MenuItems.Name` (R12), and `DailyMenuEntries.MenuItemId` → `MenuItems` with `Restrict` (R13). A menu's entries and slots use a **required** foreign key with cascade delete, so a child removed from the menu is deleted, never left behind with an empty key.
+- The database enforces the rules a race could slip past: a unique index on `DailyMenus.Date` (R9), a unique `NOCASE` index on `MenuItems.Name` (R12), `DailyMenuEntries.MenuItemId` → `MenuItems` with `Restrict` (R13), and a unique index on `Orders (StudentId, MenuDate)` filtered to orders that are not `Cancelled` (R11; `OrderStatus` is stored as a number, so its values are fixed in the enum). A menu's entries and slots use a **required** foreign key with cascade delete, so a child removed from the menu is deleted, never left behind with an empty key.
 - Every key is `ValueGeneratedNever()` (D21): ids come from the domain, and a new child added to a loaded menu is inserted, not sent as an `UPDATE`. `DateTime` values are read back as UTC.
 - `DailyMenu.Update` changes every dish and slot that stays **in place** (same instance, same id, same reservations), adds new ones and drops the ones left out. EF Core therefore keeps tracking the instances it loaded: it sees modified rows, inserts and orphans to delete, never a second instance with the same key. The update validates everything first (`CanChangeTotal`, `CanChange`) and only then applies it, so it stays all-or-nothing.
 - SQLite serialises writers. The running API uses a file database (`canteen.db` in the API project folder, gitignored) with default settings; WAL mode and a busy timeout are planned with the load test (§9.3). Integration tests use in-memory SQLite (Sprint 2).
@@ -719,8 +719,8 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 2 baseline): 100 %**: 665/665 lines, 232/232 branches, 146/146 methods. The focused Sprint 3 suite now has 247 tests (123 domain, 85 handler, 39 integration); the committed coverage report remains the Sprint 2 baseline.
-- Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain`, and in `CampusCanteen.Api.Features` the 11 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
+- **Current (Sprint 3): 100 %**: 823/823 lines, 290/290 branches, 163/163 methods, from 238 tests (133 domain, 105 handler); with the 48 integration tests the suite has 286.
+- Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain`, and in `CampusCanteen.Api.Features` the 15 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
 
@@ -731,7 +731,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 | `CampusCanteen.Infrastructure` (EF repositories, `EfUnitOfWork`, `DbContext`) | needs a real SQLite database; exercised by the integration tests |
 | `Features/**` endpoints, requests, responses, commands, queries, `<Resource>Handlers.cs` | HTTP binding, mapping and DI wiring; exercised by the integration tests |
 | `Api/Common/` (`ErrorHttpMapping`, `RequestErrors`, `CanteenOptions`, `CanteenClock`) | HTTP-layer plumbing; `CanteenClock` is used for real inside the handler tests, the rest is exercised by the integration tests |
-| `DailyMenu(Guid, DateOnly)`, `PickupSlot(Guid, int)` | constructors only EF Core calls (by reflection); marked `[ExcludeFromCodeCoverage]` with that reason, exercised by the integration tests |
+| `DailyMenu(Guid, DateOnly)`, `PickupSlot(Guid, int)`, `Order(Guid, Guid, DateOnly, DateTime, OrderStatus)` | constructors only EF Core calls (by reflection); marked `[ExcludeFromCodeCoverage]` with that reason, exercised by the integration tests |
 
 Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`, `PickupSlot.Change` throwing on a value their own check refuses) are **not** excluded: they are tested directly through `InternalsVisibleTo` for `CampusCanteen.Domain.Tests` only.
 
@@ -741,9 +741,9 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
-- **Current (Sprint 3): 39 tests in `tests/CampusCanteen.Api.IntegrationTests`**, including focused happy and failure paths for `PlaceOrder`, `CancelOrder`, `MarkPickedUp` and `MarkNoShow`; every new integration test asserts status, body or error code, and database state.
+- **Current (Sprint 3): 48 tests in `tests/CampusCanteen.Api.IntegrationTests`**, at least one happy path and one failure for each of the 15 slices. `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
 - `CanteenApiFactory` (`WebApplicationFactory<Program>`) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
-- Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`). The only state seeded through the `DbContext` is a menu with orders, which no endpoint can produce yet.
+- Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`, `PlaceOrderAsync`). The `DbContext` is used to arrange only what the API refuses: a second active order for one student, to prove the R11 index on its own.
 
 ### Rule → test traceability
 
@@ -932,7 +932,7 @@ flowchart LR
     C --> PR["Pull request<br/>template + rule IDs"]
     PR --> CI{"CI green?"}
     CI -- no --> C
-    CI -- yes --> RV{"1 approval<br/>from reviewer"}
+    CI -- yes --> RV{"1 approval from reviewer<br/>(M1 may merge own PRs, D25)"}
     RV -- changes --> C
     RV -- approved --> M["Squash merge<br/>to main"]
     M --> D["Issue Done"]
@@ -941,7 +941,7 @@ flowchart LR
 - **Board:** [CampusCanteen project](https://github.com/users/IntCommandNew/projects/1) with columns *Backlog → Ready → In progress → In review → Done* (move your own cards; closed issues and merged PRs go to *Done* automatically); one milestone per sprint; labels `slice`, `crud`, `domain`, `ai`, `infra`, `test`, `skill`, `bug`, `docs`, `buffer`, `later`, `rule:R1`…`rule:R14`.
 - **Branches:** short-lived, from `main`: `feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`. Rebase on `main` before asking for review.
 - **Commits:** Conventional Commits (`feat(place-order): reserve portions with concurrency check`).
-- **`main` is protected** (applies to admins too): PR only, 1 approval, stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. *CI green* becomes a required check once the CI workflow exists.
+- **`main` is protected:** PR only, 1 approval, stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. *CI green* becomes a required check once the CI workflow exists. The rules do not apply to repository admins, so M1 (the only admin) may merge their own PR without an approval (D25); every other PR still needs one.
 - **PR size:** aim for < 400 changed lines; a slice can be split into domain → handler → endpoint PRs.
 
 ### Repository configuration
@@ -1053,6 +1053,8 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D21 | Who creates an entity's id, and how? | **Decided (Sprint 2, teacher feedback):** the entity's own factory, with `Guid.CreateVersion7()` (time-ordered, index-friendly). No id is accepted from outside the domain. EF Core maps every key with `ValueGeneratedNever()` |
 | D22 | How complex may a method be? | **Decided (Sprint 2, teacher feedback):** cyclomatic complexity of at most 10 per method, enforced by CA1502 through `CodeMetricsConfig.txt` as a build error |
 | D23 | How is the SQLite database created in Sprint 2? | **Decided:** `EnsureCreated` at startup; the integration tests create a fresh in-memory database the same way. Migrations (owned by M1) start when the schema has to evolve with real data, from Sprint 3. Until then a schema change needs the local `canteen.db` deleted once (`EnsureCreated` never alters an existing database) |
+| D24 | Where does `PlaceOrder`'s 201 point? | **Decided (Sprint 3):** nowhere: the 201 carries the order in its body and has no `Location` header. The brief has no endpoint that reads one order back, and a link to a route that does not exist would be a dead link; a student's orders are read with `GetMyOrders` (backlog) |
+| D25 | Who may merge a PR without an approval? | **Decided (Sprint 3, until M1 changes it):** M1, the only repository admin, may merge their own PRs without waiting for a review (`main`'s protection no longer applies to admins). Every other PR still needs 1 approval. M1 still opens a PR with the template for every change |
 
 ---
 

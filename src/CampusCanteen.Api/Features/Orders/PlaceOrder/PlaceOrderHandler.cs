@@ -7,35 +7,39 @@ using CampusCanteen.Domain.Orders;
 
 namespace CampusCanteen.Api.Features.Orders.PlaceOrder;
 
+/// <summary>
+/// UC-04: validates the request, then checks the cutoff (R1), one active order per student (R11) and the dishes, lets
+/// the menu reserve stock (R4) and book the slot (R3), and saves once. A lost race (R5) is retried once (D1).
+/// </summary>
 public sealed class PlaceOrderHandler(
     IOrderRepository orders,
     IDailyMenuRepository dailyMenus,
     IMenuItemRepository menuItems,
     IUnitOfWork unitOfWork,
-    CanteenClock clock,
-    TimeProvider timeProvider) : ICommandHandler<PlaceOrderCommand, PlaceOrderResponse>
+    CanteenClock clock) : ICommandHandler<PlaceOrderCommand, PlaceOrderResponse>
 {
     public async Task<Result<PlaceOrderResponse>> HandleAsync(PlaceOrderCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        for (var attempt = 0; attempt < 2; attempt++)
+        var valid = Order.CanPlace(command.StudentId, command.MenuDate, command.Lines);
+        if (valid.IsFailure)
         {
-            var result = await TryPlaceOrderAsync(command, cancellationToken);
-            if (result.IsSuccess || result.Error.Code != ConcurrencyErrors.Conflict.Code)
-            {
-                return result;
-            }
-
-            unitOfWork.Reset();
+            return valid.Error;
         }
 
-        return ConcurrencyErrors.Conflict;
+        var result = await TryPlaceOrderAsync(command, cancellationToken);
+        if (result.IsSuccess || result.Error.Code != ConcurrencyErrors.Conflict.Code)
+        {
+            return result;
+        }
+
+        // The tracked menu is stale after a lost race: forget it and run the whole flow once more from the clock check.
+        unitOfWork.Reset();
+        return await TryPlaceOrderAsync(command, cancellationToken);
     }
 
-    private async Task<Result<PlaceOrderResponse>> TryPlaceOrderAsync(
-        PlaceOrderCommand command,
-        CancellationToken cancellationToken)
+    private async Task<Result<PlaceOrderResponse>> TryPlaceOrderAsync(PlaceOrderCommand command, CancellationToken cancellationToken)
     {
         if (clock.IsPastCutoff(command.MenuDate))
         {
@@ -53,21 +57,18 @@ public sealed class PlaceOrderHandler(
             return OrderErrors.AlreadyExists;
         }
 
-        var items = await menuItems.GetByIdsAsync(command.Lines.Select(line => line.MenuItemId).ToArray(), cancellationToken);
-        var availability = ValidateAvailability(menu.Value, command.PickupStart, command.Lines, items);
-        if (availability.IsFailure)
+        var items = await menuItems.GetByIdsAsync([.. command.Lines.Select(line => line.MenuItemId)], cancellationToken);
+        var dishes = CheckDishes(command.Lines, items);
+        if (dishes.IsFailure)
         {
-            return availability.Error;
+            return dishes.Error;
         }
 
-        return await CreateAndCommitAsync(menu.Value, command, cancellationToken);
+        return await ReserveAndCommitAsync(menu.Value, command, cancellationToken);
     }
 
-    private static Result ValidateAvailability(
-        DailyMenu menu,
-        TimeOnly pickupStart,
-        IReadOnlyList<NewOrderLine> lines,
-        IReadOnlyList<MenuItem> items)
+    /// <summary>Every ordered dish exists and is active; whether it is on the day's menu is the menu's own check.</summary>
+    private static Result CheckDishes(IReadOnlyList<NewOrderLine> lines, IReadOnlyList<MenuItem> items)
     {
         foreach (var line in lines)
         {
@@ -81,45 +82,18 @@ public sealed class PlaceOrderHandler(
             {
                 return MenuItemErrors.Inactive(item.Id);
             }
-
-            var entry = menu.Entries.FirstOrDefault(candidate => candidate.MenuItemId == line.MenuItemId);
-            if (entry is null)
-            {
-                return DailyMenuErrors.ItemNotOnMenu(line.MenuItemId);
-            }
-
-            if (entry.PortionsLeft < line.Quantity)
-            {
-                return DailyMenuErrors.SoldOut(line.MenuItemId);
-            }
         }
 
-        var slot = menu.Slots.FirstOrDefault(candidate => candidate.Window.Start == pickupStart);
-        if (slot is null)
-        {
-            return DailyMenuErrors.SlotNotFound;
-        }
-
-        return slot.Booked >= slot.Capacity ? DailyMenuErrors.SlotFull : Result.Success();
+        return Result.Success();
     }
 
-    private async Task<Result<PlaceOrderResponse>> CreateAndCommitAsync(
+    private async Task<Result<PlaceOrderResponse>> ReserveAndCommitAsync(
         DailyMenu menu,
         PlaceOrderCommand command,
         CancellationToken cancellationToken)
     {
-        var slot = menu.Slots.First(candidate => candidate.Window.Start == command.PickupStart);
-        var order = Order.Place(
-            command.StudentId,
-            command.MenuDate,
-            slot.Window,
-            timeProvider.GetUtcNow().UtcDateTime,
-            command.Lines);
-        if (order.IsFailure)
-        {
-            return order.Error;
-        }
-
+        // The menu refuses a dish that is not on it or sold out (R4) and a missing or full slot (R3). A refusal part-way
+        // leaves earlier reservations on the tracked menu, but nothing is saved: the request's unit of work ends with it.
         foreach (var line in command.Lines)
         {
             var reserved = menu.ReservePortions(line.MenuItemId, line.Quantity);
@@ -134,13 +108,18 @@ public sealed class PlaceOrderHandler(
         {
             return booked.Error;
         }
-        var added = await orders.AddAsync(order.Value, cancellationToken);
+
+        // CanPlace accepted the request and the clock always gives a UTC instant, so Place cannot fail here.
+        var window = menu.Slots.First(slot => slot.Window.Start == command.PickupStart).Window;
+        var order = Order.Place(command.StudentId, command.MenuDate, window, clock.UtcNow, command.Lines).Value;
+
+        var added = await orders.AddAsync(order, cancellationToken);
         if (added.IsFailure)
         {
             return added.Error;
         }
 
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
-        return saved.IsSuccess ? PlaceOrderResponse.From(added.Value) : saved.Error;
+        return saved.IsSuccess ? PlaceOrderResponse.From(order) : saved.Error;
     }
 }

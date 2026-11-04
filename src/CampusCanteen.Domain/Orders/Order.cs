@@ -1,5 +1,6 @@
-using CampusCanteen.Domain.DailyMenus;
 using System.Diagnostics.CodeAnalysis;
+
+using CampusCanteen.Domain.DailyMenus;
 
 namespace CampusCanteen.Domain.Orders;
 
@@ -22,7 +23,8 @@ public sealed class Order
         _lines = lines;
     }
 
-    [ExcludeFromCodeCoverage(Justification = "Called only by EF Core; exercised by integration tests.")]
+    // For EF Core materialisation only: EF fills Pickup (a complex property) and _lines afterwards.
+    [ExcludeFromCodeCoverage(Justification = "Called only by EF Core; exercised by the integration tests (README §11).")]
     private Order(Guid id, Guid studentId, DateOnly menuDate, DateTime placedAtUtc, OrderStatus status)
         : this(id, studentId, menuDate, null!, placedAtUtc, [])
     {
@@ -53,20 +55,32 @@ public sealed class Order
         ArgumentNullException.ThrowIfNull(pickup);
         ArgumentNullException.ThrowIfNull(lines);
 
-        var lineInputs = lines.ToList();
-        var valid = ValidatePlace(studentId, menuDate, placedAtUtc, lineInputs);
-        if (valid.IsFailure)
+        if (placedAtUtc == default)
         {
-            return valid.Error;
+            return OrderErrors.PlacedAtRequired;
         }
 
-        var newLines = ResultList.CreateAll(lineInputs, OrderLine.Create);
+        EnsureUtc(placedAtUtc, nameof(placedAtUtc));
+
+        var newLines = CreateLines(studentId, menuDate, lines);
         if (newLines.IsFailure)
         {
             return newLines.Error;
         }
 
         return new Order(Guid.CreateVersion7(), studentId, menuDate, pickup, placedAtUtc, [.. newLines.Value]);
+    }
+
+    /// <summary>
+    /// The checks of <see cref="Place"/> that need only the request: a student, a menu date and at least one valid line
+    /// per dish (UC-04 step 1). A handler runs it before reading any menu, so a malformed request is always a 400.
+    /// </summary>
+    public static Result CanPlace(Guid studentId, DateOnly menuDate, IEnumerable<NewOrderLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+
+        var newLines = CreateLines(studentId, menuDate, lines);
+        return newLines.IsFailure ? newLines.Error : Result.Success();
     }
 
     /// <summary>R2: only a <c>Placed</c> order, and only before the order cutoff of its menu date.</summary>
@@ -126,7 +140,14 @@ public sealed class Order
         return Result.Success();
     }
 
-    private static Result ValidatePlace(Guid studentId, DateOnly menuDate, DateTime placedAtUtc, List<NewOrderLine> lines)
+    private static Result<IReadOnlyList<OrderLine>> CreateLines(Guid studentId, DateOnly menuDate, IEnumerable<NewOrderLine> lines)
+    {
+        var lineInputs = lines.ToList();
+        var valid = ValidatePlace(studentId, menuDate, lineInputs);
+        return valid.IsFailure ? valid.Error : ResultList.CreateAll(lineInputs, OrderLine.Create);
+    }
+
+    private static Result ValidatePlace(Guid studentId, DateOnly menuDate, List<NewOrderLine> lines)
     {
         if (studentId == Guid.Empty)
         {
@@ -137,13 +158,6 @@ public sealed class Order
         {
             return OrderErrors.MenuDateRequired;
         }
-
-        if (placedAtUtc == default)
-        {
-            return OrderErrors.PlacedAtRequired;
-        }
-
-        EnsureUtc(placedAtUtc, nameof(placedAtUtc));
 
         if (lines.Count == 0)
         {

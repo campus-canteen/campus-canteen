@@ -53,14 +53,18 @@ src/CampusCanteen.Api/Features/<Resource>/<Resource>Handlers.cs
    5. calls `unitOfWork.SaveChangesAsync` **exactly once, last**, and returns its failure if it fails.
 
    When a handler grows past complexity 10, move the save step into a private `SaveAsync(aggregate, ct)`.
+
+   Request-only validation that the domain can check without any stored data runs **first**, through a static `Can<Action>` on the root (`Order.CanPlace`), so a malformed request is a 400 whatever is stored (UC-04). The factory called later can then only fail on input the handler controls; read its `.Value` with a comment saying why.
+
+   A command that must survive a lost race (only `PlaceOrder`, D1) runs its steps 2–5 in a private `Try<Action>Async`; on `Concurrency.Conflict` it calls `unitOfWork.Reset()` and runs it **once** more, then returns whatever the second attempt returns.
 2. A query handler only reads: it never injects `IUnitOfWork` and never calls a domain method that changes state.
 3. Expected failures (validation, not found, conflict, business rule) are returned as `Result` errors from `<Aggregate>Errors`. A handler never throws for them and never catches exceptions.
 4. A handler returns the slice's response type, built with `<Slice>Response.From(...)`.
-5. Time comes from the injected `CanteenClock` (canteen-local today, cutoff) or `TimeProvider`, never `DateTime.Now` (a hook rejects it).
+5. Time comes from the injected `CanteenClock` (canteen-local `Today`, `IsPastCutoff`, and the UTC instants `UtcNow`, `CutoffUtc`, `ToUtc` for the `Order` methods), never `DateTime.Now` (a hook rejects it). A handler that has `CanteenClock` does not inject `TimeProvider` as well.
 
 **Endpoints**
 6. An endpoint injects only its handler interface (plus `CancellationToken`). It never references a repository, `IUnitOfWork` or a domain method.
-7. Its body is two statements: `var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);` then `return result.IsSuccess ? TypedResults.<Success>(...) : result.Error.ToProblem();`. Mapping lives on the request (`ToCommand()`, `ToCommand(id)` for route ids, `ToQuery()`), so every endpoint stays at complexity 2. Creates return `TypedResults.CreatedAtRoute(result.Value, <GetById>Endpoint.Name, new { id = result.Value.Id })`.
+7. Its body is two statements: `var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);` then `return result.IsSuccess ? TypedResults.<Success>(...) : result.Error.ToProblem();`. Mapping lives on the request (`ToCommand()`, `ToCommand(id)` for route ids, `ToQuery()`), so every endpoint stays at complexity 2. Creates return `TypedResults.CreatedAtRoute(result.Value, <GetById>Endpoint.Name, new { id = result.Value.Id })`; with no `GetById` for the resource (orders, D24), `TypedResults.Created((string?)null, result.Value)`, never a hand-written URL.
 8. Routes, request and response contracts do not change: the Postman collection must stay green.
 
 **Domain conventions the handlers rely on (teacher feedback on Sprint 1)**

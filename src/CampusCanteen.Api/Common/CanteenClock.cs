@@ -25,6 +25,7 @@ public sealed class CanteenClock
 
     public DateOnly Today => DateOnly.FromDateTime(LocalNow);
 
+    /// <summary>Now, as a UTC instant for the <c>Order</c> methods (they reject any other kind).</summary>
     public DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
     /// <summary>
@@ -33,9 +34,11 @@ public sealed class CanteenClock
     /// </summary>
     public bool IsPastCutoff(DateOnly date) => LocalNow >= date.ToDateTime(_orderCutoffLocal);
 
+    /// <summary>The order cutoff of <paramref name="date"/> (R1, R2) as a UTC instant.</summary>
     public DateTime CutoffUtc(DateOnly date) =>
         TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(_orderCutoffLocal), _timeZone);
 
+    /// <summary>A canteen-local <paramref name="time"/> on <paramref name="date"/> as a UTC instant (R6: end of a pickup window).</summary>
     public DateTime ToUtc(DateOnly date, TimeOnly time) =>
         TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(time), _timeZone);
 

@@ -133,6 +133,47 @@ public class OrderTests
     }
 
     [Fact]
+    public void Given_ValidRequest_When_CheckingCanPlace_Then_Succeeds()
+    {
+        NewOrderLine[] lines = [new(Soup, 1), new(Pasta, 2)];
+
+        var result = Order.CanPlace(Student, MenuDate, lines);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidRequests))]
+    public void Given_InvalidRequest_When_CheckingCanPlace_Then_ReturnsItsValidationError(
+        Guid student,
+        DateOnly menuDate,
+        NewOrderLine[] lines,
+        string expectedCode)
+    {
+        var result = Order.CanPlace(student, menuDate, lines);
+
+        result.Error.Code.Should().Be(expectedCode);
+    }
+
+    [Fact]
+    public void Given_NullLines_When_CheckingCanPlace_Then_Throws()
+    {
+        var check = () => Order.CanPlace(Student, MenuDate, null!);
+
+        check.Should().Throw<ArgumentNullException>();
+    }
+
+    public static TheoryData<Guid, DateOnly, NewOrderLine[], string> InvalidRequests() => new()
+    {
+        { Guid.Empty, MenuDate, [new(Soup, 1)], "Order.StudentRequired" },
+        { Student, default, [new(Soup, 1)], "Order.MenuDateRequired" },
+        { Student, MenuDate, [], "Order.EmptyLines" },
+        { Student, MenuDate, [new(Soup, 1), new(Soup, 2)], "Order.DuplicateLine" },
+        { Student, MenuDate, [new(Guid.Empty, 1)], "Order.MenuItemRequired" },
+        { Student, MenuDate, [new(Soup, 0)], "Order.InvalidQuantity" },
+    };
+
+    [Fact]
     [Trait("Rule", "R2")]
     public void Given_PlacedOrderBeforeTheCutoff_When_Cancelling_Then_IsCancelled()
     {

@@ -10,8 +10,7 @@ public sealed class CancelOrderHandler(
     IOrderRepository orders,
     IDailyMenuRepository dailyMenus,
     IUnitOfWork unitOfWork,
-    CanteenClock clock,
-    TimeProvider timeProvider) : ICommandHandler<CancelOrderCommand>
+    CanteenClock clock) : ICommandHandler<CancelOrderCommand>
 {
     public async Task<Result> HandleAsync(CancelOrderCommand command, CancellationToken cancellationToken)
     {
@@ -29,14 +28,13 @@ public sealed class CancelOrderHandler(
             return menu.Error;
         }
 
-        var cancelled = order.Value.Cancel(
-            timeProvider.GetUtcNow().UtcDateTime,
-            clock.CutoffUtc(order.Value.MenuDate));
+        var cancelled = order.Value.Cancel(clock.UtcNow, clock.CutoffUtc(order.Value.MenuDate));
         if (cancelled.IsFailure)
         {
             return cancelled.Error;
         }
 
+        // R8: the portions and the slot place go back to the menu.
         foreach (var line in order.Value.Lines)
         {
             var released = menu.Value.ReleasePortions(line.MenuItemId, line.Quantity);

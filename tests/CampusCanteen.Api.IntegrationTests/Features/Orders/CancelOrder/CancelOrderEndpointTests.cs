@@ -17,8 +17,7 @@ public sealed class CancelOrderEndpointTests : IDisposable
     {
         var dish = await _client.CreateMenuItemAsync("Soup");
         await _client.PublishMenuAsync(Today, dish.Id);
-        var placed = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), Today, dish.Id));
-        var orderId = (await placed.Content.ReadFromJsonAsync<CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderResponse>())!.Id;
+        var orderId = (await _client.PlaceOrderAsync(Guid.CreateVersion7(), Today, dish.Id)).Id;
 
         var response = await _client.CancelOrderAsync(orderId);
 
@@ -34,8 +33,7 @@ public sealed class CancelOrderEndpointTests : IDisposable
     {
         var dish = await _client.CreateMenuItemAsync("Soup");
         await _client.PublishMenuAsync(Today, dish.Id);
-        var placed = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), Today, dish.Id));
-        var orderId = (await placed.Content.ReadFromJsonAsync<CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderResponse>())!.Id;
+        var orderId = (await _client.PlaceOrderAsync(Guid.CreateVersion7(), Today, dish.Id)).Id;
         _factory.Clock.Advance(TimeSpan.FromMinutes(30));
 
         var response = await _client.CancelOrderAsync(orderId);
@@ -43,6 +41,16 @@ public sealed class CancelOrderEndpointTests : IDisposable
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.ReadProblemCodeAsync()).Should().Be("Order.CancelWindowClosed");
         (await _factory.InDatabaseAsync(db => db.Orders.SingleAsync(order => order.Id == orderId))).Status.Should().Be(OrderStatus.Placed);
+    }
+
+    [Fact]
+    public async Task Given_UnknownOrder_When_Cancelling_Then_Returns404AndStoresNothing()
+    {
+        var response = await _client.CancelOrderAsync(Guid.CreateVersion7());
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await response.ReadProblemCodeAsync()).Should().Be("Order.NotFound");
+        (await _factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(0);
     }
 
     public void Dispose()
