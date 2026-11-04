@@ -15,6 +15,9 @@ public static class ApiClientExtensions
     /// <summary><c>GetMyOrders</c>: a student's orders.</summary>
     public static string StudentOrders(Guid studentId) => $"/api/v1/students/{studentId}/orders";
 
+    /// <summary><c>GetDailyReport</c> for <paramref name="date"/>.</summary>
+    public static string DailyReport(DateOnly date) => $"/api/v1/reports/daily?date={date:yyyy-MM-dd}";
+
     public static async Task<CreateMenuItemResponse> CreateMenuItemAsync(this HttpClient client, string name, decimal price = 10m)
     {
         var response = await client.PostAsJsonAsync(MenuItems, new CreateMenuItemRequest(name, "Soup", price));

@@ -189,6 +189,13 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **What held up:** the read-interface rules added in entry 8 were enough on the first try: no `DbContext` in the handler, a fake reader for the handler tests, a projection straight into records, an empty page instead of a 404.
 - **Lesson for later runs:** a paging test needs more rows than one page, and with a page of 20 that means 21 orders. `CanteenApiFactory` now takes app settings (`new CanteenApiFactory(("Canteen:OrdersPageSize", "2"))`), and the `integration-testing` *Context* says so. Use it whenever a test needs a smaller limit than production.
 
+### 11 · 2026-11-05 · `GetDailyReport`: the kitchen's day, counted like the forecast
+
+- **Asked:** "Start GetDailyReport." (UC-09, README §7 row 17.)
+- **Skills:** `cqrs` → `efcore-sqlite-repositories` → `unit-testing` → `integration-testing` → `postman-newman`.
+- **Result:** `IDailyReportReader` in the domain; `EfDailyReportReader` with two read-only projections (the menu's stock and slots, the demand summed per dish and status in SQLite); the D6 rule as one query, `Persistence/Queries/DemandQueries.CountedLines`, for the forecast to reuse; a new `Reports` resource with `GET /api/v1/reports/daily?date=`. 3 handler tests, 5 integration tests (every order status on one day, a menu without orders, 404, two 400s), a self-contained `Reports` Postman folder. 307 tests, coverage 100%, Newman 308/308 twice. Recorded as D28.
+- **Note for later runs:** a projection that is queried further (here `Where` and `GroupBy` on the counted lines) is built as a member-init type, a class with `init` properties, because EF Core composes queries over member-init and anonymous types but not over values made by a constructor. This was chosen up front, not learned from a failure; the `efcore-sqlite-repositories` skill now states it.
+
 <!--
 Template for the next entries:
 

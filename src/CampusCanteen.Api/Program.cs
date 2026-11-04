@@ -2,6 +2,7 @@ using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Features.DailyMenus;
 using CampusCanteen.Api.Features.MenuItems;
 using CampusCanteen.Api.Features.Orders;
+using CampusCanteen.Api.Features.Reports;
 using CampusCanteen.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,6 +29,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMenuItemsHandlers();
 builder.Services.AddDailyMenusHandlers();
 builder.Services.AddOrdersHandlers();
+builder.Services.AddReportsHandlers();
 
 var app = builder.Build();
 
@@ -49,5 +51,6 @@ var v1 = app.MapGroup("/api/v1");
 v1.MapMenuItemsEndpoints();
 v1.MapDailyMenusEndpoints();
 v1.MapOrdersEndpoints();
+v1.MapReportsEndpoints();
 
 app.Run();

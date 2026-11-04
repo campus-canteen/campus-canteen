@@ -12,7 +12,7 @@ The repository and read interfaces in `CampusCanteen.Domain`, and `IUnitOfWork`,
 - **Packages:** `Microsoft.EntityFrameworkCore.Sqlite` 10.0.12, referenced by `CampusCanteen.Infrastructure` only; versions in `Directory.Packages.props`.
 - **DbContext:** `src/CampusCanteen.Infrastructure/Persistence/CampusCanteenDbContext.cs`: `MenuItems`, `DailyMenus`, `Orders`; `ApplyConfigurationsFromAssembly`; the UTC `DateTime` convention; `Version` stamped in `SaveChangesAsync` (D14).
 - **Mapped today** (`Persistence/Configurations/`): `MenuItem`, `DailyMenu`, `DailyMenuEntry`, `PickupSlot`, `Order`, `OrderLine`. Tables `MenuItems`, `DailyMenus`, `DailyMenuEntries`, `PickupSlots`, `Orders`, `OrderLines`.
-- **Repositories and readers** (`Persistence/Repositories/`): `EfMenuItemRepository`, `EfDailyMenuRepository`, `EfOrderRepository`, `EfStudentOrdersReader` (`IStudentOrdersReader`, the model for a reader); `Persistence/EfUnitOfWork.cs` (`SaveChangesAsync`, `Reset`). All registered Scoped in `src/CampusCanteen.Infrastructure/DependencyInjection.cs`.
+- **Repositories and readers** (`Persistence/Repositories/`): `EfMenuItemRepository`, `EfDailyMenuRepository`, `EfOrderRepository`, `EfStudentOrdersReader` (`IStudentOrdersReader`, the model for a paged reader), `EfDailyReportReader` (`IDailyReportReader`); `Persistence/Queries/DemandQueries.CountedLines` is the D6 demand rule (not cancelled), the start of every portion count; `Persistence/EfUnitOfWork.cs` (`SaveChangesAsync`, `Reset`). All registered Scoped in `src/CampusCanteen.Infrastructure/DependencyInjection.cs`.
 - **Database:** `Data Source=canteen.db` (`ConnectionStrings:Canteen`), created by `EnsureCreated` at startup (D23); integration tests use in-memory SQLite the same way.
 - **Contract source:** each interface's XML docs in `src/CampusCanteen.Domain/<Aggregate>/I<Aggregate>Repository.cs`; error codes in `<Aggregate>Errors`; README §9.2 (SQLite design), §15 (D13, D14, D21, D23).
 - **Don't open:** `src/CampusCanteen.Api/Features/` (nothing there changes), `coverage/`, `bin/`, `obj/`.
@@ -85,7 +85,7 @@ src/CampusCanteen.Infrastructure/
 - A query never gets `DbContext` (README §8): it gets a read interface declared in the domain, and this skill implements it as `Ef<Name>Reader`, registered Scoped next to the repositories.
 - Every read is `AsNoTracking()` and `Select`s straight into the interface's records: no aggregate is materialised for a report (`GetDailyReport`, UC-09).
 - Filtering, ordering and paging run in SQL (`Where`, `OrderBy`, `Skip`/`Take`), with a stable order (date, then id) so pages never overlap.
-- One daily-series query (portions per dish per day) feeds both `GetDailyReport` and the forecast (README §8.4, §10), so they always count the same way.
+- Portions are always counted from `DemandQueries.CountedLines` (D6), which feeds both `GetDailyReport` and the forecast's daily series (README §8.4, §10), so they always count the same way. Its rows are a class with `init` properties, not a positional record: EF Core translates queries on member-init types only.
 - A read never fails for "no rows": it returns an empty list.
 
 ## DI and startup

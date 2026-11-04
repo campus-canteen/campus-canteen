@@ -1,23 +1,23 @@
 Summary
-  Generated on: 11/5/2026 - 12:00:35 AM
-  Coverage date: 11/5/2026 - 12:00:23 AM - 11/5/2026 - 12:00:32 AM
+  Generated on: 11/5/2026 - 12:15:41 AM
+  Coverage date: 11/5/2026 - 12:15:29 AM - 11/5/2026 - 12:15:38 AM
   Parser: MultiReport (3x Cobertura)
   Assemblies: 2
-  Classes: 39
-  Files: 36
+  Classes: 43
+  Files: 38
   Line coverage: 100%
-  Covered lines: 857
+  Covered lines: 876
   Uncovered lines: 0
-  Coverable lines: 857
-  Total lines: 1847
-  Branch coverage: 100% (298 of 298)
-  Covered branches: 298
-  Total branches: 298
-  Method coverage: 100% (170 of 170)
-  Full method coverage: 100% (170 of 170)
-  Covered methods: 170
-  Fully covered methods: 170
-  Total methods: 170
+  Coverable lines: 876
+  Total lines: 1905
+  Branch coverage: 100% (304 of 304)
+  Covered branches: 304
+  Total branches: 304
+  Method coverage: 100% (175 of 175)
+  Full method coverage: 100% (175 of 175)
+  Covered methods: 175
+  Fully covered methods: 175
+  Total methods: 175
 
 CampusCanteen.Api                                                                   100%
   CampusCanteen.Api.Features.DailyMenus.DeleteDailyMenu.DeleteDailyMenuHandler      100%
@@ -37,6 +37,7 @@ CampusCanteen.Api                                                               
   CampusCanteen.Api.Features.Orders.MarkNoShow.MarkNoShowHandler                    100%
   CampusCanteen.Api.Features.Orders.MarkPickedUp.MarkPickedUpHandler                100%
   CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderHandler                    100%
+  CampusCanteen.Api.Features.Reports.GetDailyReport.GetDailyReportHandler           100%
 
 CampusCanteen.Domain                                                                100%
   CampusCanteen.Domain.Common.ConcurrencyErrors                                     100%
@@ -47,6 +48,9 @@ CampusCanteen.Domain                                                            
   CampusCanteen.Domain.DailyMenus.DailyMenu                                         100%
   CampusCanteen.Domain.DailyMenus.DailyMenuEntry                                    100%
   CampusCanteen.Domain.DailyMenus.DailyMenuErrors                                   100%
+  CampusCanteen.Domain.DailyMenus.DailyReport                                       100%
+  CampusCanteen.Domain.DailyMenus.DailyReportDish                                   100%
+  CampusCanteen.Domain.DailyMenus.DailyReportSlot                                   100%
   CampusCanteen.Domain.DailyMenus.NewMenuEntry                                      100%
   CampusCanteen.Domain.DailyMenus.NewPickupSlot                                     100%
   CampusCanteen.Domain.DailyMenus.PickupSlot                                        100%
