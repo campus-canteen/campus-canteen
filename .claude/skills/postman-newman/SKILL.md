@@ -1,0 +1,121 @@
+---
+name: postman-newman
+description: Writes and changes the CampusCanteen Postman collection (postman/CampusCanteen.postman_collection.json) so it runs green in Newman against a live API, any number of times on the same database. Covers the resource/slice/request layout, request names, a status and error-code check on every request, at least 3 requests per slice plus one for every error code, self-contained folders, per-run names and dates picked from the API, and how to verify with Newman on a fresh database. Use when a slice is added or its route, request, response or error codes change, when Postman requests are added or fixed, or when Newman fails.
+---
+
+# postman-newman: a collection that proves every slice, re-runnable
+
+The collection is the API's black-box test: real HTTP against a running API on a real SQLite file, with the **real clock**. It complements the integration tests (test clock, in-memory database); it does not replace them.
+
+## Context (read this instead of exploring)
+
+- **Files:** `postman/CampusCanteen.postman_collection.json` (one collection, schema v2.1) and `postman/local.postman_environment.json` (`baseUrl` = `http://localhost:5080`, nothing else).
+- **Layout today:** three top-level folders, run in this order: `MenuItems` (5 slice folders, 25 requests), `DailyMenus` (6, 39), `Orders` (`Setup` + 4 slice folders, 32). A Newman run of all 96 shows **103 requests** (it also counts pre-request `pm.sendRequest` calls) and **271 assertions**, green twice in a row on one database.
+- **Collection-level test** (on `event` of the collection, runs after every request): when the status is ≥ 400, the response is `application/problem+json`, its `status` equals the HTTP status, and it has a non-empty `code`. Never repeat that check in a request.
+- **Collection variables** (each set by the folder that uses it): `runId`; MenuItems: `menuItemId`, `secondItemId`; DailyMenus: `dailyMenuId`, `secondMenuId`, `entryId`, `menuDate`, `menuDate2`, `rangeFrom`, `rangeTo`, `pastDate`, `dailyInactiveDishId`; Orders: `orderDate`, `orderNoMenuDate`, `orderPastDate`, `orderStudentId`, `orderDishId`, `offMenuDishId`, `inactiveDishId`, `orderId`, `orderId2`.
+- **Patterns to copy, not reinvent:** the `runId` pre-request of `MenuItems/CreateMenuItem/Create - happy path`; the date picker in the pre-request of `DailyMenus/PublishDailyMenu/Publish - happy path` and `Orders/Setup/Setup - publish the order menu` (first free day 30+ days ahead, from `GET /api/v1/daily-menus?from=`); arranging state in a pre-request with `pm.sendRequest` (`MenuItems/DeleteMenuItem/Delete - dish on a menu -> 409` publishes a menu, `DailyMenus/UpdateDailyMenu/Update - total below what is ordered -> 422` places an order, `Publish - inactive dish -> 422` creates and deactivates a dish), throwing when the setup call does not return its expected status.
+- **What each slice must return:** routes and error codes in README §7, rules in §5; the use case's checks in §6 (UC-04 for `PlaceOrder`).
+- **Run it:** README §17 (`newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json`).
+- **Don't open:** `src/` beyond the slice's request and response records, `tests/`, `coverage/`.
+
+## When to use
+
+- A slice is added, or its route, request, response or error codes change: its Postman requests change in the same PR.
+- A Postman request is wrong or Newman fails.
+
+Not for API tests that need a fixed clock, a past date or parallel requests: those are integration tests (`integration-testing`).
+
+## Layout and naming
+
+```text
+<Resource>/                       one top-level folder per resource, in the order of README §7
+  Setup/                          only when the folder needs data another resource owns (dishes, a menu)
+    Setup - <what it creates>
+  <Slice>/                        named exactly like the slice (PlaceOrder, GetDailyMenuById)
+    <Verb> - happy path
+    <Verb> - <case> -> <status>   one per failure or edge case
+```
+
+- `<Verb>` is the slice's short verb, the same for all its requests: `Create`, `Get by id`, `List`, `Update`, `Delete`, `Publish`, `Get by date`, `Place`, `Cancel`, `Pickup`, `No-show`.
+- A request that checks a result rather than calls the slice names what it checks: `Update - failed update left the menu unchanged`, `Delete - deleted item is gone -> 404`.
+- A new resource's folder goes **after** the existing ones, so earlier folders never depend on it.
+- A request or folder that needs explaining has a one-line `description` (why it exists, what it depends on). The collection's own description stays true.
+
+## Rules for every request
+
+1. **A test script on every request**, starting with the status: `pm.test('status is 201', function () { pm.response.to.have.status(201); });`. A request without one cannot fail; that is how the `Orders` folder of #35/#36 passed while every `PlaceOrder` got a 400.
+2. **Every expected error asserts its code** too: `pm.test('error code is Order.AlreadyExists', function () { pm.expect(pm.response.json().code).to.eql('Order.AlreadyExists'); });`.
+3. **A happy path asserts the body** fields that show the slice worked (ids, totals, states, list lengths) and, for a create with a `GetById`, the `Location` header. It saves the ids later requests use with `pm.collectionVariables.set(...)`, in the script of the request that created them, never elsewhere.
+4. **Coverage per slice:** at least 3 requests (a happy path, a 404 or 400, one more edge case) **and** one request for every error code the slice can return (README §7). The only codes left out are those a re-runnable suite cannot reach:
+   - `Concurrency.Conflict` (needs parallel requests);
+   - anything that needs the clock at a given time (an order picked up today, a no-show after its window, a cutoff passed today).
+   Name them in the folder's `description`, with where they are tested instead (integration tests).
+5. **Self-contained folders:** every top-level folder runs on its own on an empty database. It creates what it needs in its own `Setup` (or, as `DailyMenus` does, in a pre-request fallback when the variable is empty) and never reads a variable another top-level folder sets.
+6. **Variables:** collection variables only (never globals, never the environment, which holds only `baseUrl`). A folder's variables have names that say which folder owns them (`order*`, `report*`), declared in the collection's `variable` list with an empty value.
+7. **Re-runnable on the same database, any number of times:**
+   - names that must be unique carry the run id: `"name": "Tomato soup {{runId}}"`;
+   - a menu date is the first free day 30+ days ahead, asked from the API (copy the date picker), and the days after it for related requests;
+   - a new student is `{{$guid}}`; a fixed student only when the test needs the same one twice (set once in Setup);
+   - an empty date that must have no menu is `2000-01-01` (or the day after the folder's own menu); a past date is computed from today.
+8. **Fixed ids:** an unknown id is `00000000-0000-0000-0000-000000000099`; a malformed one is `not-a-guid`; an unknown dish id in a body is a valid v7-shaped GUID (`01a10000-0000-7000-8000-00000000dead`), so the request reaches the handler.
+9. Bodies are raw JSON with `Content-Type: application/json` and `options.raw.language` `json`; scripts use `pm.*` only (no external libraries, no `setTimeout`).
+
+## Editing the file
+
+- The JSON is large and nested: change it with a short Python script (load, change the folder, `json.dump(c, f, indent=2, ensure_ascii=False)` plus a final newline, LF endings). Script `exec` arrays keep one line of JavaScript per element.
+- Small edits (one test line, one name) can use Edit directly.
+- After any change, check `git diff` touches only what you meant: a reformat of the whole file means the dump settings were wrong.
+
+## Verify: Newman on a fresh database, twice
+
+```bash
+# a temporary database; SQLite on Windows needs a Windows path, not /c/...
+export ConnectionStrings__Canteen='Data Source=C:\Users\<you>\AppData\Local\Temp\newman.db'
+dotnet run --project src/CampusCanteen.Api &        # PowerShell: $env:ConnectionStrings__Canteen = '...'; Start-Process dotnet ...
+newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json
+newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json   # same database again
+```
+
+Both runs must end with **0 failed** requests and assertions. Also run each changed top-level folder alone (`--folder <Resource>`) on a fresh database. Stop the API afterwards and delete the temporary database.
+
+## Example: one slice folder
+
+```json
+{
+  "name": "CancelOrder",
+  "item": [
+    {
+      "name": "Cancel - happy path",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+      ] } }],
+      "request": { "method": "POST", "header": [], "url": "{{baseUrl}}/api/v1/orders/{{orderId}}/cancel" }
+    },
+    {
+      "name": "Cancel - already cancelled -> 409",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+        "pm.test('error code is Order.InvalidTransition', function () { pm.expect(pm.response.json().code).to.eql('Order.InvalidTransition'); });"
+      ] } }],
+      "request": { "method": "POST", "header": [], "url": "{{baseUrl}}/api/v1/orders/{{orderId}}/cancel" }
+    },
+    {
+      "name": "Cancel - unknown order -> 404",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+        "pm.test('error code is Order.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Order.NotFound'); });"
+      ] } }],
+      "request": { "method": "POST", "header": [], "url": "{{baseUrl}}/api/v1/orders/00000000-0000-0000-0000-000000000099/cancel" }
+    }
+  ]
+}
+```
+
+## Done when
+
+- [ ] Every request of the changed folders has a test script with its status, and every error request asserts its code.
+- [ ] Every changed slice has ≥ 3 requests and one per error code it can return; the codes left out are named in the folder's description.
+- [ ] Newman passes twice in a row on one fresh database, and every changed top-level folder passes alone.
+- [ ] README §17 is updated if the way to run the collection changed.
+- [ ] If the change made anything in *Context* untrue (a folder, a variable, the request or assertion count), *Context* is updated in the same change.
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).

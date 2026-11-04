@@ -10,6 +10,7 @@ Each entry says what we asked, which skill ran, what it produced, and what we ch
 | [`efcore-sqlite-repositories`](.claude/skills/efcore-sqlite-repositories/SKILL.md) | Persistence: mappings, repositories, read interfaces, the unit of work |
 | [`unit-testing`](.claude/skills/unit-testing/SKILL.md) | Domain and handler tests, 100% coverage, the coverage report |
 | [`integration-testing`](.claude/skills/integration-testing/SKILL.md) | Real HTTP on in-memory SQLite, status, body and database state |
+| [`postman-newman`](.claude/skills/postman-newman/SKILL.md) | The Postman collection: layout, checks on every request, every error code, re-runnable in Newman |
 | [`code-review`](.claude/skills/code-review/SKILL.md) | A read-only findings table for the repository, a branch or a teammate's PR |
 
 **How to log:** one entry per skill change or lesson, numbered on from the last one (numbers never change), newest last, in the template at the end of the log. When a skill produced wrong output, add a before/after section too.
@@ -165,6 +166,20 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - **This file** is now the general log of skill changes and lessons (D26), not a Sprint 2 one.
 - **Skill change:** yes, all five, for two reasons: the teacher's advice to give each skill its context, and the skills still describing the Sprint 2 migration, which is done.
 - **How we use the skills from now on (D26):** for the important, repeated work only (slices, persistence, tests, reviews); small or one-off tasks are done directly, and code may be edited by hand. When a skill gives wrong output, the skill is fixed too and logged here.
+
+### 9 · 2026-11-04 · `postman-newman`: new skill, and the collection brought up to it
+
+- **Asked:** "What new skills should we create first?" → `postman-newman`; "yes, write it".
+- **Skill:** `postman-newman` (new).
+- **Why a skill:** every new slice needs Postman requests, and the rules lived only in the collection. They broke in #35/#36: the `Orders` folder ran before any menu existed, so every `PlaceOrder` got a 400 and still passed, because those requests had **no test script**; `orderId` was set by the MenuItems create script to a dish id, so the cancel request hit a 404. Nothing in a skill said "every request checks its status" or "a folder never reads another folder's variables".
+- **Result:**
+  - **The skill:** layout `<Resource>/<Slice>/<Verb> - <case> -> <status>`; a status check on every request and a code check on every error; ≥ 3 requests per slice plus one per error code, the unreachable ones named in the folder description; self-contained folders; run id, dates from the API and `{{$guid}}` students so a run never collides; how to edit the JSON safely; Newman twice on a fresh database.
+  - **The collection, checked against it:**
+    - `Orders` regrouped into `Setup` and one folder per slice, like the other resources; unknown ids unified to `…0099`;
+    - **14 requests added** for codes no request checked, most from Sprint 2, when the rules moved into handlers: `MenuItem.DuplicateName` (create, update), `MenuItem.InUse`, `DailyMenu.UnknownMenuItem` and `MenuItem.Inactive` (publish, update), `DailyMenu.BelowReserved`, `DailyMenu.InUse`, `Order.StudentRequired`, `Order.MenuDateRequired`, `Order.MenuItemRequired`; state they need (a menu, an order, an inactive dish) is arranged in pre-requests;
+    - codes a re-runnable suite cannot reach (`Concurrency.Conflict`, `DailyMenu.Locked`, `Order.CancelWindowClosed`, the pickup and no-show happy paths) are named in their folder descriptions.
+  - **Newman:** 103 requests, **271/271 assertions**, twice in a row on one fresh database; each top-level folder also passes alone.
+- **Lesson for later runs:** a request without a test script cannot fail. Check that every request has one before trusting a green Newman run.
 
 <!--
 Template for the next entries:
