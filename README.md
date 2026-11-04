@@ -474,7 +474,7 @@ campus-canteen/
 │   ├── CampusCanteen.Api.IntegrationTests/     # WebApplicationFactory<Program> + in-memory SQLite
 │   ├── CampusCanteen.Forecasting.Tests/        # fake forecaster, baseline, calendar
 │   └── Shared/TestClock.cs                     # the one TestClock, linked into every test project
-├── .claude/skills/                     # cqrs, efcore-sqlite-repositories, unit-testing, integration-testing, code-review
+├── .claude/skills/                     # cqrs, efcore-sqlite-repositories, unit-testing, integration-testing, postman-newman, code-review
 ├── postman/                            # collection + environment
 ├── data/synthetic/                     # generated CSVs, every file marked SYNTHETIC
 ├── models/                             # demand-model.zip (see decision D9)
@@ -959,7 +959,7 @@ flowchart LR
 | `.claude/settings.json` | Shared Claude Code permissions (build/test/git read-only allowed; force-push and every `dotnet ef` / `dotnet-ef` command denied) and the clock-guard hook |
 | `.claude/hooks/forbid-system-clock.sh` | Rejects `DateTime.Now`/`UtcNow`/`Today` and `DateTimeOffset.Now`/`UtcNow` in `src/**/*.cs` the moment Claude writes them. Needs `bash` on `PATH` (Git for Windows provides it); without it the hook does not run and only CI catches a violation |
 | `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | PRs carry the Definition of Done; issues follow the Definition of Ready (slice, task, bug) |
-| `.claude/skills/<name>/SKILL.md` | Our five skills: `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `code-review` (read-only). Each has a YAML header, a *Context* section (the paths, types and README sections Claude needs, so it does not explore), rules, layout and an output example |
+| `.claude/skills/<name>/SKILL.md` | Our six skills: `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`, `code-review` (writes only `REVIEW.md`). Each has a YAML header, a *Context* section (the paths, types and README sections Claude needs, so it does not explore), rules, layout and an output example |
 | `PROMPTS.md` | Log of every skill change and of runs that taught us something: what was asked, which skill ran, the result, and each skill change with its before/after, so later runs avoid earlier mistakes (D26). Sprint 2 logged every run |
 | `REVIEW.md` | The `code-review` skill's review of `main` at every sprint end: the findings table and how each finding was resolved (D26) |
 | `tests/.editorconfig` | Test-only analyzer exceptions, each with its reason (CA1707 off: the `Given_When_Then` names need underscores) |
@@ -989,7 +989,7 @@ Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (bo
 - [ ] every clock-dependent decision uses `TimeProvider`;
 - [ ] domain and handler unit tests (`Given_When_Then`, `[Trait("Rule", …)]`) cover every rule the slice touches, and coverage stays at 100 % for domain and handlers;
 - [ ] an integration test covers at least one happy path and one failure, asserting status, body and database state;
-- [ ] Postman has at least 3 requests for the slice (happy path, 404/400, one edge case) plus one for every error code of the slice;
+- [ ] Postman has at least 3 requests for the slice (happy path, 404/400, one edge case) plus one for every error code of the slice, each checking its status and code, and Newman passes twice on one database (`postman-newman` skill);
 - [ ] if a skill gave wrong output, the skill is fixed too and `PROMPTS.md` says what changed (D26); a finding from `REVIEW.md` that this PR fixes has its *Resolution* row filled;
 - [ ] CI is green (build, tests, coverage, forbidden-API check, Newman);
 - [ ] reviewed and approved by the assigned reviewer;
