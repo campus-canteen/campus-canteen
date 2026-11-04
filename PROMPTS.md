@@ -181,6 +181,14 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - **Newman:** 103 requests, **271/271 assertions**, twice in a row on one fresh database; each top-level folder also passes alone.
 - **Lesson for later runs:** a request without a test script cannot fail. Check that every request has one before trusting a green Newman run.
 
+### 10 · 2026-11-05 · `GetMyOrders`: the first query over a read interface
+
+- **Asked:** "We can start now on the suggested things, like slices and rules." (`GetMyOrders`, README §7 row 16, UC-08.)
+- **Skills:** `cqrs` → `efcore-sqlite-repositories` → `unit-testing` → `integration-testing` → `postman-newman`, in that order.
+- **Result:** `IStudentOrdersReader` in the domain, `EfStudentOrdersReader` (one `AsNoTracking` projection, filter, order and page in SQLite), the slice under `Features/Orders/GetMyOrders/` on `/api/v1/students/{studentId}/orders`, 7 handler tests, 6 integration tests, 6 Postman requests. 299 tests, coverage 100%, Newman 289/289 twice. Paging and sorting recorded as D27.
+- **What held up:** the read-interface rules added in entry 8 were enough on the first try: no `DbContext` in the handler, a fake reader for the handler tests, a projection straight into records, an empty page instead of a 404.
+- **Lesson for later runs:** a paging test needs more rows than one page, and with a page of 20 that means 21 orders. `CanteenApiFactory` now takes app settings (`new CanteenApiFactory(("Canteen:OrdersPageSize", "2"))`), and the `integration-testing` *Context* says so. Use it whenever a test needs a smaller limit than production.
+
 <!--
 Template for the next entries:
 

@@ -1,23 +1,23 @@
 Summary
-  Generated on: 11/4/2026 - 10:26:29 PM
-  Coverage date: 11/4/2026 - 10:26:17 PM - 11/4/2026 - 10:26:26 PM
+  Generated on: 11/5/2026 - 12:00:35 AM
+  Coverage date: 11/5/2026 - 12:00:23 AM - 11/5/2026 - 12:00:32 AM
   Parser: MultiReport (3x Cobertura)
   Assemblies: 2
-  Classes: 35
-  Files: 34
+  Classes: 39
+  Files: 36
   Line coverage: 100%
-  Covered lines: 823
+  Covered lines: 857
   Uncovered lines: 0
-  Coverable lines: 823
-  Total lines: 1764
-  Branch coverage: 100% (290 of 290)
-  Covered branches: 290
-  Total branches: 290
-  Method coverage: 100% (163 of 163)
-  Full method coverage: 100% (163 of 163)
-  Covered methods: 163
-  Fully covered methods: 163
-  Total methods: 163
+  Coverable lines: 857
+  Total lines: 1847
+  Branch coverage: 100% (298 of 298)
+  Covered branches: 298
+  Total branches: 298
+  Method coverage: 100% (170 of 170)
+  Full method coverage: 100% (170 of 170)
+  Covered methods: 170
+  Fully covered methods: 170
+  Total methods: 170
 
 CampusCanteen.Api                                                                   100%
   CampusCanteen.Api.Features.DailyMenus.DeleteDailyMenu.DeleteDailyMenuHandler      100%
@@ -33,6 +33,7 @@ CampusCanteen.Api                                                               
   CampusCanteen.Api.Features.MenuItems.GetMenuItems.GetMenuItemsHandler             100%
   CampusCanteen.Api.Features.MenuItems.UpdateMenuItem.UpdateMenuItemHandler         100%
   CampusCanteen.Api.Features.Orders.CancelOrder.CancelOrderHandler                  100%
+  CampusCanteen.Api.Features.Orders.GetMyOrders.GetMyOrdersHandler                  100%
   CampusCanteen.Api.Features.Orders.MarkNoShow.MarkNoShowHandler                    100%
   CampusCanteen.Api.Features.Orders.MarkPickedUp.MarkPickedUpHandler                100%
   CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderHandler                    100%
@@ -57,3 +58,6 @@ CampusCanteen.Domain                                                            
   CampusCanteen.Domain.Orders.Order                                                 100%
   CampusCanteen.Domain.Orders.OrderErrors                                           100%
   CampusCanteen.Domain.Orders.OrderLine                                             100%
+  CampusCanteen.Domain.Orders.StudentOrderLineRow                                   100%
+  CampusCanteen.Domain.Orders.StudentOrderRow                                       100%
+  CampusCanteen.Domain.Orders.StudentOrdersPage                                     100%

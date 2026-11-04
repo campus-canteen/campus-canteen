@@ -382,7 +382,7 @@ Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 4
 
 | `ErrorType` | HTTP | Examples |
 | --- | --- | --- |
-| `Validation` | 400 | empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `days` outside 1..10, releasing a slot with no bookings (`PickupSlot.NotBooked`) |
+| `Validation` | 400 | empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, `days` outside 1..10, releasing a slot with no bookings (`PickupSlot.NotBooked`) |
 | `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` |
 | `Conflict` | 409 | `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `Order.DuplicateId`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse`, `MenuItem.DuplicateId`, `DailyMenu.DuplicateId` |
 | `BusinessRule` | 422 | `Order.OrdersClosed`, `Order.CancelWindowClosed`, `Order.TooEarlyForNoShow`, `Order.NotOnMenuDate`, `DailyMenu.ItemNotOnMenu`, `DailyMenu.UnknownMenuItem`, `PickupSlot.NotFound`, `MenuItem.Inactive`, `DailyMenu.Locked`, `DailyMenu.BelowReserved` |
@@ -462,7 +462,7 @@ campus-canteen/
 │   │   └── Orders/                     # Order, OrderLine, OrderStatus, IOrderRepository (Sprint 3)
 │   ├── CampusCanteen.Infrastructure/
 │   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), EnsureDatabaseCreated()
-│   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Repositories/Ef*Repository, EfUnitOfWork (since Sprint 2)
+│   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Repositories/Ef*Repository and Ef*Reader, EfUnitOfWork (since Sprint 2)
 │   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, ML.NET forecaster, baseline, ML schema
 ├── tools/
 │   ├── CampusCanteen.Seed/             # generates SYNTHETIC weeks of orders
@@ -719,8 +719,8 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 3): 100 %**: 823/823 lines, 290/290 branches, 163/163 methods, from 238 tests (133 domain, 105 handler); with the 48 integration tests the suite has 286.
-- Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain`, and in `CampusCanteen.Api.Features` the 15 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
+- **Current (Sprint 3): 100 %**: 857/857 lines, 298/298 branches, 170/170 methods, from 245 tests (133 domain, 112 handler); with the 54 integration tests the suite has 299.
+- Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain`, and in `CampusCanteen.Api.Features` the 16 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
 
@@ -741,7 +741,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
-- **Current (Sprint 3): 48 tests in `tests/CampusCanteen.Api.IntegrationTests`**, at least one happy path and one failure for each of the 15 slices. `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
+- **Current (Sprint 3): 54 tests in `tests/CampusCanteen.Api.IntegrationTests`**, at least one happy path and one failure for each of the 16 slices. `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
 - `CanteenApiFactory` (`WebApplicationFactory<Program>`) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`, `PlaceOrderAsync`). The `DbContext` is used to arrange only what the API refuses: a second active order for one student, to prove the R11 index on its own.
 
@@ -917,7 +917,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 ### Brief backlog not yet assigned to a sprint
 
-`GetMyOrders`, `GetDailyReport`, `GetDemandForecast`; the hard-rule load proof (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. From Sprint 4 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+`GetDailyReport`, `GetDemandForecast`; the hard-rule load proof (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. From Sprint 4 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 
@@ -1057,6 +1057,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D24 | Where does `PlaceOrder`'s 201 point? | **Decided (Sprint 3):** nowhere: the 201 carries the order in its body and has no `Location` header. The brief has no endpoint that reads one order back, and a link to a route that does not exist would be a dead link; a student's orders are read with `GetMyOrders` (backlog) |
 | D25 | Who may merge a PR without an approval? | **Decided (Sprint 3, until M1 changes it):** M1, the only repository admin, may merge their own PRs without waiting for a review (`main`'s protection no longer applies to admins). Every other PR still needs 1 approval. M1 still opens a PR with the template for every change |
 | D26 | How do we use the skills from Sprint 3 on? | **Decided (Sprint 3, our choice):** skills for the important, repeated work (slices, persistence, tests, reviews); small or one-off tasks need no skill, and code may be edited by hand. When a skill gives wrong output, the skill is fixed too. `PROMPTS.md` is the general log of skill changes and of lessons from runs, so later runs learn from earlier mistakes. `REVIEW.md` gets one `code-review` entry at every sprint end. Every skill starts with a *Context* section (the teacher's advice), kept true in the same PR as the code. Replaces D20 |
+| D27 | How does `GetMyOrders` page and sort? | **Decided (Sprint 3):** pages of `Canteen:OrdersPageSize` orders (20), `page` from 1; newest menu date first, then the most recently placed, then the id, so pages never overlap. `from`/`to` filter the menu date, inclusive. A student with no orders, or a page after the last, gets `200` with an empty list; an empty student id, `from` after `to` or `page` below 1 is a `400` (`Order.StudentRequired`, `Order.InvalidDateRange`, `Order.InvalidPage`). Every status is listed, cancelled orders included; dishes carry their current name, `null` if the dish is gone |
 
 ---
 
@@ -1146,6 +1147,7 @@ dotnet run --project src/CampusCanteen.Api
     "PickupWindowMinutes": 15,
     "MaxOrdersPerWindow": 20,
     "OneOrderPerStudentPerDay": true,
+    "OrdersPageSize": 20,
     "Holidays": [ "2026-11-30", "2026-12-01", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02", "2027-01-06", "2027-01-07" ]
   },
   "Ai": {

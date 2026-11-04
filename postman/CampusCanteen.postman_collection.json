@@ -3211,6 +3211,137 @@
             }
           ],
           "description": "Not here: the happy path needs a pickup window that has ended; the integration tests cover it with a test clock."
+        },
+        {
+          "name": "GetMyOrders",
+          "description": "Reads the orders the folder's student made above: `orderId` (cancelled) and `orderId2` (placed), both on `orderDate`.",
+          "item": [
+            {
+              "name": "List - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('2 orders, newest placed first', function () { pm.expect(json.items.map(o => o.id)).to.eql([pm.collectionVariables.get('orderId2'), pm.collectionVariables.get('orderId')]); });",
+                      "pm.test('statuses are Placed, Cancelled', function () { pm.expect(json.items.map(o => o.status)).to.eql(['Placed', 'Cancelled']); });",
+                      "pm.test('the line names its dish', function () { pm.expect(json.items[0].lines[0].name).to.eql('Order soup ' + pm.collectionVariables.get('runId')); });",
+                      "pm.test('page 1 of 20, totalCount 2', function () { pm.expect([json.page, json.pageSize, json.totalCount]).to.eql([1, 20, 2]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/students/{{orderStudentId}}/orders"
+              }
+            },
+            {
+              "name": "List - a day without orders -> empty list",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('no items, totalCount 0', function () { pm.expect([pm.response.json().items.length, pm.response.json().totalCount]).to.eql([0, 0]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/students/{{orderStudentId}}/orders?from={{orderNoMenuDate}}&to={{orderNoMenuDate}}"
+              }
+            },
+            {
+              "name": "List - page after the last -> empty list",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('no items on page 2, totalCount still 2', function () { pm.expect([json.items.length, json.page, json.totalCount]).to.eql([0, 2, 2]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/students/{{orderStudentId}}/orders?page=2"
+              }
+            },
+            {
+              "name": "List - from after to -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Order.InvalidDateRange', function () { pm.expect(pm.response.json().code).to.eql('Order.InvalidDateRange'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/students/{{orderStudentId}}/orders?from={{orderNoMenuDate}}&to={{orderDate}}"
+              }
+            },
+            {
+              "name": "List - page 0 -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Order.InvalidPage', function () { pm.expect(pm.response.json().code).to.eql('Order.InvalidPage'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/students/{{orderStudentId}}/orders?page=0"
+              }
+            },
+            {
+              "name": "List - empty student id -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Order.StudentRequired', function () { pm.expect(pm.response.json().code).to.eql('Order.StudentRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/students/00000000-0000-0000-0000-000000000000/orders"
+              }
+            }
+          ]
         }
       ]
     }

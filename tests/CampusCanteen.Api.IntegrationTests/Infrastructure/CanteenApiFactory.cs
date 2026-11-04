@@ -14,9 +14,12 @@ namespace CampusCanteen.Api.IntegrationTests.Infrastructure;
 public sealed class CanteenApiFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly (string Key, string Value)[] _settings;
 
-    public CanteenApiFactory()
+    /// <param name="settings">App settings that replace <c>appsettings.json</c> values, e.g. <c>("Canteen:OrdersPageSize", "2")</c>.</param>
+    public CanteenApiFactory(params (string Key, string Value)[] settings)
     {
+        _settings = settings;
         _connection.Open();
     }
 
@@ -37,6 +40,11 @@ public sealed class CanteenApiFactory : WebApplicationFactory<Program>
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.UseEnvironment("Testing");
+        foreach (var (key, value) in _settings)
+        {
+            builder.UseSetting(key, value);
+        }
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<CampusCanteenDbContext>>();
