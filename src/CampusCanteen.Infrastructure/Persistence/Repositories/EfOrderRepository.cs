@@ -7,6 +7,12 @@ namespace CampusCanteen.Infrastructure.Persistence.Repositories;
 
 public sealed class EfOrderRepository(CampusCanteenDbContext context) : IOrderRepository
 {
+    public async Task<Result<Order>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var order = await context.Orders.Include(order => order.Lines).FirstOrDefaultAsync(order => order.Id == id, cancellationToken);
+        return order is null ? OrderErrors.NotFound(id) : order;
+    }
+
     public Task<bool> HasActiveOrderAsync(Guid studentId, DateOnly menuDate, CancellationToken cancellationToken = default) =>
         context.Orders.AnyAsync(
             order => order.StudentId == studentId &&
@@ -24,6 +30,19 @@ public sealed class EfOrderRepository(CampusCanteenDbContext context) : IOrderRe
         }
 
         context.Orders.Add(order);
+        return order;
+    }
+
+    public async Task<Result<Order>> UpdateAsync(Order order, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+
+        if (context.Entry(order).State == EntityState.Detached &&
+            !await context.Orders.AnyAsync(existing => existing.Id == order.Id, cancellationToken))
+        {
+            return OrderErrors.NotFound(order.Id);
+        }
+
         return order;
     }
 }

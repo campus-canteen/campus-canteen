@@ -230,13 +230,13 @@ Every rule has an ID. Issues and PRs refer to these IDs, and tests carry them as
 | ID | Rule | Enforced in | Error → HTTP |
 | --- | --- | --- | --- |
 | **R1** | Orders for date *D* close at **10:00 local time** (Europe/Bucharest) on *D*. Ordering for a future date with a published menu is allowed (D11). | `PlaceOrder` handler (cutoff built from config + `TimeProvider`) | `Order.OrdersClosed` → 422 |
-| **R2** | Cancelling is allowed only while the order is `Placed` and before the cutoff of R1. | `Order.Cancel` | `Order.CancelWindowClosed` → 422 |
+| **R2** | Cancelling is allowed only while the order is `Placed` and before the cutoff of R1. | `Order.Cancel` + `CancelOrder` handler | `Order.CancelWindowClosed` → 422 |
 | **R3** | Each **15-minute pickup window** accepts at most **N** orders (default N = 20). The chosen window must be one of the menu's slots. | `PickupSlot` (counter + concurrency token) | `PickupSlot.Full` → 409, `PickupSlot.NotFound` → 422 |
 | **R4** | ⚠️ **HARD RULE:** portion stock can **never** go negative. Every ordered dish must be on that day's menu. | `DailyMenuEntry` + concurrency token | `DailyMenu.SoldOut` → 409, `DailyMenu.ItemNotOnMenu` → 422 |
-| **R5** | Two concurrent writes on the same menu entry or slot: exactly one wins, the other gets **409**. | EF Core concurrency token (`Version`, set automatically, [§9](#9-the-hard-rule-stock-never-goes-negative)) | `Concurrency.Conflict` → 409 |
-| **R6** | An order not collected is marked `NoShow`, and only **after its pickup window has ended**. | `Order.MarkNoShow` | `Order.TooEarlyForNoShow` → 422 |
-| **R7** | `MarkPickedUp` is allowed only on the menu date and only for `Placed` orders. | `Order.MarkPickedUp` | not `Placed`: `Order.InvalidTransition` → 409; wrong day: `Order.NotOnMenuDate` → 422 |
-| **R8** | Cancelling returns portions and the slot place; `NoShow` does **not** return portions (the food was cooked). | `CancelOrder` handler | – |
+| **R5** | Two concurrent writes on the same menu entry or slot: exactly one wins, the other gets **409**; `PlaceOrder` retries once after resetting tracked state. | EF Core concurrency token (`Version`, set automatically, [§9](#9-the-hard-rule-stock-never-goes-negative)) | `Concurrency.Conflict` → 409 |
+| **R6** | An order not collected is marked `NoShow`, and only **after its pickup window has ended**. | `Order.MarkNoShow` + `MarkNoShow` handler | `Order.TooEarlyForNoShow` → 422 |
+| **R7** | `MarkPickedUp` is allowed only on the menu date and only for `Placed` orders. | `Order.MarkPickedUp` + `MarkPickedUp` handler | not `Placed`: `Order.InvalidTransition` → 409; wrong day: `Order.NotOnMenuDate` → 422 |
+| **R8** | Cancelling returns portions and the slot place; `NoShow` does **not** return portions (the food was cooked). | `CancelOrder` handler and `DailyMenu.ReleasePortions`/`ReleaseSlot` | – |
 | **R9** | A menu can be published once per date, only for today or a future date, with stock > 0 for each dish and only active menu items. | `DailyMenu.Publish`; dishes exist and are active: `PublishDailyMenu` / `UpdateDailyMenu` handlers; one menu per date: the repository (unique date, like a unique index) | `DailyMenu.AlreadyPublished` → 409, `DailyMenu.UnknownMenuItem` → 422, `MenuItem.Inactive` → 422, validation → 400 |
 | **R10** | The forecast is a **suggestion**: it never changes stock or menus. | `GetDemandForecast` is a query | – |
 | **R11** | A student has at most **one active** (not `Cancelled`) order per menu date (D4, config flag). | `PlaceOrder` handler + unique partial index `(StudentId, MenuDate) WHERE Status <> 'Cancelled'` | `Order.AlreadyExists` → 409 |
@@ -425,7 +425,7 @@ flowchart LR
 - **Swapping the store changes no slice** (Sprint 2 rule). Therefore:
   - repository interfaces are `async` with a `CancellationToken` from Sprint 1;
   - a missing item is always reported the same way, as `Result<T>` with `NotFound` (never `null`, never an exception), and adding a duplicate `Id` returns a `Conflict`;
-  - `IUnitOfWork` is introduced together with the handlers; its in-memory implementation is a no-op.
+  - `IUnitOfWork` also exposes `Reset()` so a command can discard tracked state before its single permitted retry after a concurrency conflict.
 
 ### 8.2 Solution layout
 
@@ -719,7 +719,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 2): 100 %**: 665/665 lines, 232/232 branches, 146/146 methods, from 196 tests (123 domain, 73 handler).
+- **Current (Sprint 2 baseline): 100 %**: 665/665 lines, 232/232 branches, 146/146 methods. The focused Sprint 3 suite now has 247 tests (123 domain, 85 handler, 39 integration); the committed coverage report remains the Sprint 2 baseline.
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain`, and in `CampusCanteen.Api.Features` the 11 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
@@ -741,7 +741,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
-- **Current (Sprint 2): 29 tests in `tests/CampusCanteen.Api.IntegrationTests`**, at least one happy path and one failure for each of the 11 slices, every one asserting status, body (the slice's response or the `ProblemDetails` `code`) and database state.
+- **Current (Sprint 3): 39 tests in `tests/CampusCanteen.Api.IntegrationTests`**, including focused happy and failure paths for `PlaceOrder`, `CancelOrder`, `MarkPickedUp` and `MarkNoShow`; every new integration test asserts status, body or error code, and database state.
 - `CanteenApiFactory` (`WebApplicationFactory<Program>`) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`). The only state seeded through the `DbContext` is a menu with orders, which no endpoint can produce yet.
 
@@ -781,7 +781,7 @@ Sprints are **one week** long and run back to back from **Thursday to Thursday**
 | 0 | Team, project choice, full plan in this README, private repository | Thu 8 Oct 2026 | Thu 15 Oct 2026 | Done |
 | 1 | Domain, in-memory repositories, CRUD vertical slices | Thu 15 Oct 2026 | Thu 22 Oct 2026 | Done |
 | 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Done |
-| 3 | PlaceOrder MVP: student order, stock and pickup-slot reservation | Thu 29 Oct 2026 | Thu 5 Nov 2026 | In progress |
+| 3 | Student order lifecycle: PlaceOrder, CancelOrder, MarkPickedUp and MarkNoShow | Thu 29 Oct 2026 | Thu 5 Nov 2026 | In progress |
 | – | **Final presentation** | ~February 2027 | | |
 
 ### Sprint 0: Team and plan
@@ -898,26 +898,26 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 **Deliverables**
 
 - [x] `.claude/skills/` with the 5 skills
-- [x] Generated CQRS code, EF Core repositories, unit and integration tests, all green (225 tests)
+- [x] Generated CQRS code, EF Core repositories, unit and integration tests, all green (Sprint 2 baseline: 225 tests)
 - [x] Coverage report: 100 % domain and handlers, exclusions listed in §11
 - [x] `PROMPTS.md` with at least one before/after skill improvement (5)
 - [x] `REVIEW.md`: the `code-review` table and how each finding was resolved
 - [x] 5 README lines: run the tests, get the coverage report
 - [x] Sprint 1 feedback fixed: ids created by every entity's own factory with `Guid.CreateVersion7()`, no method above complexity 10 (highest is now 7, was 18)
 
-### Sprint 3: PlaceOrder MVP
+### Sprint 3: Student order lifecycle
 
-**Goal:** deliver the first complete student ordering flow in one three-day work window.
+**Goal:** deliver a usable first order lifecycle without expanding into reporting or AI.
 
-**Scope:** `PlaceOrder` on `POST /api/v1/orders`, including cutoff validation (R1), active-menu-item validation (R9), stock validation (R4), pickup-slot capacity (R3), one active order per student and date (R11), EF Core persistence for `Order` and `OrderLine`, basic handler/integration tests, and three Postman requests. The concurrency proof, retry policy and the remaining fulfilment/reporting/AI slices stay in the backlog.
+**Scope:** finish `PlaceOrder` on `POST /api/v1/orders`, including its domain-result propagation and one retry after a concurrency conflict; add `CancelOrder` on `POST /api/v1/orders/{id}/cancel`, including cutoff validation and releasing portions and slot capacity; add `MarkPickedUp` on `POST /api/v1/orders/{id}/pickup`, including menu-date and state validation; add `MarkNoShow` on `POST /api/v1/orders/{id}/no-show`, including pickup-window timing and preserving reservations because the food was prepared. Testing is focused on one happy path and representative failures per new slice rather than the full hard-rule load proof.
 
-**Owner:** M3, with M1 reviewing persistence and M1 creating any required migration later.
+**Owner:** M3 for order commands, with M4 reviewing fulfilment behavior and M1 reviewing persistence. M1 creates any required migration later.
 
-**Deliverables:** command, handler, endpoint, repository, EF configurations, dependency injection, tests, Postman requests and README updates. No existing slice is refactored.
+**Deliverables:** four commands, handlers and endpoints; order repository read/update support; explicit DI and routing; focused unit and integration tests; Postman requests; documentation updates. `GetMyOrders`, reporting, forecasting and the full concurrency load proof remain future work.
 
 ### Brief backlog not yet assigned to a sprint
 
-`CancelOrder`, `MarkPickedUp`, `MarkNoShow`, `GetMyOrders`, `GetDailyReport`, `GetDemandForecast`; the hard-rule proofs (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. From Sprint 3 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+`GetMyOrders`, `GetDailyReport`, `GetDemandForecast`; the hard-rule load proof (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. From Sprint 4 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 

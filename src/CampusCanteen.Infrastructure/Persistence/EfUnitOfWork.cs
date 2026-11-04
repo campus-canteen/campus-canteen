@@ -13,6 +13,14 @@ public sealed class EfUnitOfWork(CampusCanteenDbContext context) : IUnitOfWork
 {
     private const int SqliteConstraintViolation = 19;
 
+    public void Reset()
+    {
+        foreach (var entry in context.ChangeTracker.Entries().ToArray())
+        {
+            entry.State = EntityState.Detached;
+        }
+    }
+
     public async Task<Result> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         try

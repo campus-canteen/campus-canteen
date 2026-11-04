@@ -8,6 +8,10 @@ public sealed class FakeUnitOfWork : IUnitOfWork
     /// <summary>When set, the next save returns this error (and is not counted), then the fake works normally again.</summary>
     public Error? NextSaveError { get; set; }
 
+    public void Reset()
+    {
+    }
+
     public Task<Result> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         if (NextSaveError is { } error)

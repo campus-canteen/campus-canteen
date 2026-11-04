@@ -2,6 +2,8 @@ namespace CampusCanteen.Domain.Orders;
 
 public static class OrderErrors
 {
+    public static Error NotFound(Guid id) => Error.NotFound("Order.NotFound", $"Order '{id}' was not found.");
+
     public static Error DuplicateId(Guid id) => Error.Conflict("Order.DuplicateId", $"Order '{id}' already exists.");
 
     public static Error OrdersClosed => Error.BusinessRule("Order.OrdersClosed", "Orders for this menu date are closed.");
