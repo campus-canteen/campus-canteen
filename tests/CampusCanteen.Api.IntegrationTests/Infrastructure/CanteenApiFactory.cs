@@ -1,3 +1,5 @@
+using CampusCanteen.Infrastructure;
+
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -48,7 +50,7 @@ public sealed class CanteenApiFactory : WebApplicationFactory<Program>
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<CampusCanteenDbContext>>();
-            services.AddDbContext<CampusCanteenDbContext>(options => options.UseSqlite(_connection));
+            services.AddDbContext<CampusCanteenDbContext>(options => options.UseCanteenSqlite(_connection));
 
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);

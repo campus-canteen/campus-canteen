@@ -13,7 +13,7 @@ The repository and read interfaces in `CampusCanteen.Domain`, and `IUnitOfWork`,
 - **DbContext:** `src/CampusCanteen.Infrastructure/Persistence/CampusCanteenDbContext.cs`: `MenuItems`, `DailyMenus`, `Orders`; `ApplyConfigurationsFromAssembly`; the UTC `DateTime` convention; `Version` stamped in `SaveChangesAsync` (D14).
 - **Mapped today** (`Persistence/Configurations/`): `MenuItem`, `DailyMenu`, `DailyMenuEntry`, `PickupSlot`, `Order`, `OrderLine`. Tables `MenuItems`, `DailyMenus`, `DailyMenuEntries`, `PickupSlots`, `Orders`, `OrderLines`.
 - **Repositories and readers** (`Persistence/Repositories/`): `EfMenuItemRepository`, `EfDailyMenuRepository`, `EfOrderRepository`, `EfStudentOrdersReader` (`IStudentOrdersReader`, the model for a paged reader), `EfDailyReportReader` (`IDailyReportReader`); `Persistence/Queries/DemandQueries.CountedLines` is the D6 demand rule (not cancelled), the start of every portion count; `Persistence/EfUnitOfWork.cs` (`SaveChangesAsync`, `Reset`). All registered Scoped in `src/CampusCanteen.Infrastructure/DependencyInjection.cs`.
-- **Database:** `Data Source=canteen.db` (`ConnectionStrings:Canteen`), created by `EnsureCreated` at startup (D23); integration tests use in-memory SQLite the same way.
+- **Database:** `Data Source=canteen.db` (`ConnectionStrings:Canteen`), created by `EnsureCreated` at startup (D23), opened through `DependencyInjection.UseCanteenSqlite` (no connection pooling, D29); integration tests use in-memory SQLite the same way.
 - **Contract source:** each interface's XML docs in `src/CampusCanteen.Domain/<Aggregate>/I<Aggregate>Repository.cs`; error codes in `<Aggregate>Errors`; README §9.2 (SQLite design), §15 (D13, D14, D21, D23).
 - **Don't open:** `src/CampusCanteen.Api/Features/` (nothing there changes), `coverage/`, `bin/`, `obj/`.
 
@@ -91,7 +91,7 @@ src/CampusCanteen.Infrastructure/
 ## DI and startup
 
 - `AddInfrastructure(this IServiceCollection services, IConfiguration configuration)`:
-  - `AddDbContext<CampusCanteenDbContext>(o => o.UseSqlite(configuration.GetConnectionString("Canteen")))`;
+  - `AddDbContext<CampusCanteenDbContext>(o => o.UseCanteenSqlite(configuration.GetConnectionString("Canteen")))`. **Always `UseCanteenSqlite`, never `UseSqlite` directly** (tests too): it turns connection pooling off, because under parallel requests the reset of a pooled SQLite connection failed now and then with `SQLite Error 5`, a 500 (D29);
   - repositories and `EfUnitOfWork` as **Scoped**.
 - `appsettings.json`: `"ConnectionStrings": { "Canteen": "Data Source=canteen.db" }` (`*.db` is gitignored).
 - `Program.cs` passes `builder.Configuration` and calls `app.Services.EnsureDatabaseCreated()` once after `Build()`.

@@ -569,13 +569,15 @@ sequenceDiagram
 - The database enforces the rules a race could slip past: a unique index on `DailyMenus.Date` (R9), a unique `NOCASE` index on `MenuItems.Name` (R12), `DailyMenuEntries.MenuItemId` → `MenuItems` with `Restrict` (R13), and a unique index on `Orders (StudentId, MenuDate)` filtered to orders that are not `Cancelled` (R11; `OrderStatus` is stored as a number, so its values are fixed in the enum). A menu's entries and slots use a **required** foreign key with cascade delete, so a child removed from the menu is deleted, never left behind with an empty key.
 - Every key is `ValueGeneratedNever()` (D21): ids come from the domain, and a new child added to a loaded menu is inserted, not sent as an `UPDATE`. `DateTime` values are read back as UTC.
 - `DailyMenu.Update` changes every dish and slot that stays **in place** (same instance, same id, same reservations), adds new ones and drops the ones left out. EF Core therefore keeps tracking the instances it loaded: it sees modified rows, inserts and orphans to delete, never a second instance with the same key. The update validates everything first (`CanChangeTotal`, `CanChange`) and only then applies it, so it stays all-or-nothing.
-- SQLite serialises writers. The running API uses a file database (`canteen.db` in the API project folder, gitignored) with default settings; WAL mode and a busy timeout are planned with the load test (§9.3). Integration tests use in-memory SQLite (Sprint 2).
+- SQLite serialises writers. The running API uses a file database (`canteen.db` in the API project folder, gitignored) in SQLite's default journal mode, with **connection pooling off** (D29): every `DbContext` gets its own connection, opened and closed for real. A write that finds the database locked is retried by Microsoft.Data.Sqlite for up to 30 s (the command timeout), so parallel requests wait instead of failing. WAL mode was tried and dropped (D29). Integration tests use in-memory SQLite; the load test uses one connection per request (§9.3).
 
 ### 9.3 How we prove it
 
-1. **Deterministic test:** two `DbContext` instances on the same in-memory SQLite database load the same entry, the first saves, the second must fail with a conflict and `PortionsLeft` must be 0. It does not depend on timing.
-2. **Load test:** stock = *k*, fire *n > k* parallel `POST /api/v1/orders` through `WebApplicationFactory<Program>` → exactly *k* × 201, *n − k* × 409, final `PortionsLeft = 0`, never negative. Repeated 20 times in CI. A single SQLite connection cannot serve parallel requests, so this test uses a named shared-cache in-memory database (`Mode=Memory;Cache=Shared`) with one keeper connection open for the test's lifetime and one connection per `DbContext`. If shared-cache locking makes it flaky, it falls back to a temporary file with WAL (Spike B decides).
-3. **Postman demo:** a Postman runner script with two parallel requests, used in the final presentation.
+1. **Deterministic tests** (`tests/CampusCanteen.Api.IntegrationTests/Persistence/EfUnitOfWorkConcurrencyTests.cs`, done): two `DbContext`s load the same menu before either saves. When both reserve the last portion, or book the last slot place, the first save wins and the second returns `Concurrency.Conflict`; `PortionsLeft` stays 0 and `Booked` stays at capacity. After the conflict, `Reset()` and a fresh read see the portion gone, so the retry (D1) gets `DailyMenu.SoldOut`. None of it depends on timing.
+2. **Load test** (`Features/Orders/PlaceOrder/PlaceOrderLoadTests.cs`, done): 5 portions, 20 students order at once through `WebApplicationFactory<Program>`, each request on its own connection (`ParallelCanteenApiFactory`). Every response is a 201 or a 409 (`DailyMenu.SoldOut` or `Concurrency.Conflict`), and the database holds exactly one order, one reserved portion and one slot booking per 201. It runs 20 times on a file database in SQLite's default journal mode, as `canteen.db` runs, and 20 times on a shared-cache in-memory database.
+   - **What it asserts, and why not "exactly *k* × 201":** with one retry (D1), a burst can leave a student with `409 Concurrency.Conflict` after losing twice, so "every portion is sold" is not guaranteed by design. The test asserts what *is* guaranteed: never more than *k* sold, `PortionsLeft = k − sold`, never negative. In practice every one of over 300 runs sold exactly 5; up to 5 students per run lost twice.
+   - **What it found:** under parallel load the API now and then answered with a **500** (3 of 13 full test runs failed this way, a handful of requests among thousands): `SQLite Error 5` (`unable to delete/modify collation sequence due to active statements`, or `database is locked`) while Microsoft.Data.Sqlite reset a **pooled** connection on its way back to the pool. The data was never wrong (the 500 came before any save), but a 500 is not an acceptable answer. Fix: connection pooling is off for every SQLite connection (`UseCanteenSqlite`, D29). After it, 15 full test runs (600 load runs) had no 500.
+3. **Postman demo:** a Postman runner script with two parallel requests, used in the final presentation (to do).
 
 ---
 
@@ -719,7 +721,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 3): 100 %**: 876/876 lines, 304/304 branches, 175/175 methods, from 248 tests (133 domain, 115 handler); with the 59 integration tests the suite has 307.
+- **Current (Sprint 3): 100 %**: 876/876 lines, 304/304 branches, 175/175 methods, from 248 tests (133 domain, 115 handler); with the 102 integration tests the suite has 350.
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain`, and in `CampusCanteen.Api.Features` the 17 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
@@ -741,7 +743,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
-- **Current (Sprint 3): 59 tests in `tests/CampusCanteen.Api.IntegrationTests`**, at least one happy path and one failure for each of the 17 slices. `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
+- **Current (Sprint 3): 102 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 59 for the 17 slices (at least one happy path and one failure each), 3 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
 - `CanteenApiFactory` (`WebApplicationFactory<Program>`) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`, `PlaceOrderAsync`). The `DbContext` is used to arrange only what the API refuses: a second active order for one student, to prove the R11 index on its own.
 
@@ -751,7 +753,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 | --- | --- | --- | --- | --- |
 | R1 cutoff 10:00 | 09:59:59 ok, 10:00:00 rejected, summer vs winter offset | ✅ | – | ✅ |
 | R2 cancel window | ✅ | ✅ | – | ✅ |
-| R3 slot capacity | ✅ | ✅ | parallel bookings on last place | ✅ |
+| R3 slot capacity | ✅ | ✅ | two `DbContext`s book the last place | ✅ |
 | **R4 stock ≥ 0** | ✅ | ✅ | **deterministic + load test** | ✅ |
 | **R5 409 on conflict** | – | simulated conflict + retry | **two `DbContext` test** | ✅ |
 | R6 no-show timing | ✅ | ✅ | – | ✅ |
@@ -917,7 +919,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 ### Brief backlog not yet assigned to a sprint
 
-`GetDemandForecast`; the hard-rule load proof (§9.3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. From Sprint 4 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+`GetDemandForecast`; the hard-rule Postman demo (§9.3, step 3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. From Sprint 4 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 
@@ -1059,6 +1061,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D26 | How do we use the skills from Sprint 3 on? | **Decided (Sprint 3, our choice):** skills for the important, repeated work (slices, persistence, tests, reviews); small or one-off tasks need no skill, and code may be edited by hand. When a skill gives wrong output, the skill is fixed too. `PROMPTS.md` is the general log of skill changes and of lessons from runs, so later runs learn from earlier mistakes. `REVIEW.md` gets one `code-review` entry at every sprint end. Every skill starts with a *Context* section (the teacher's advice), kept true in the same PR as the code. Replaces D20 |
 | D27 | How does `GetMyOrders` page and sort? | **Decided (Sprint 3):** pages of `Canteen:OrdersPageSize` orders (20), `page` from 1; newest menu date first, then the most recently placed, then the id, so pages never overlap. `from`/`to` filter the menu date, inclusive. A student with no orders, or a page after the last, gets `200` with an empty list; an empty student id, `from` after `to` or `page` below 1 is a `400` (`Order.StudentRequired`, `Order.InvalidDateRange`, `Order.InvalidPage`). Every status is listed, cancelled orders included; dishes carry their current name, `null` if the dish is gone |
 | D28 | What does `GetDailyReport` show? | **Decided (Sprint 3):** for one menu date (`GET /api/v1/reports/daily?date=`), every dish on the menu by name with its stock (`portionsTotal`, `portionsLeft`) and the portions ordered, split into still to collect, picked up and no-show; the day's totals; every pickup slot with capacity and bookings. Portions are counted as D6 counts demand: cancelled orders never count, no-shows do. The counting rule is one Infrastructure query (`DemandQueries.CountedLines`) that the forecast's daily series reuses. No menu that day is `404 DailyMenu.NotFound`; no date is `400 DailyMenu.DateRequired` |
+| D29 | How does SQLite take parallel requests? | **Decided (Sprint 3, Spike B):** every connection unpooled (`UseCanteenSqlite` sets `Pooling=False`), in SQLite's default journal mode, each `DbContext` on its own connection. With pooling, the reset of a connection returned to the pool failed now and then under load (`SQLite Error 5`), a 500; WAL failed more often. Microsoft.Data.Sqlite retries a locked write for up to 30 s. The load test (§9.3) runs on a file database like `canteen.db` and on shared-cache in-memory SQLite |
 
 ---
 
@@ -1070,8 +1073,8 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 | --- | --- |
 | ML.NET packages on net10.0 | `Microsoft.ML` and `Microsoft.ML.TimeSeries` **5.0.0** were released in Nov 2025 and target .NET Standard 2.0, so they should run on net10.0. Spike A confirms. |
 | `ForecastBySsa` parameters | Signature confirmed in the API docs (`windowSize`, `seriesLength`, `trainSize`, `horizon`, `confidenceLevel` with bound columns). The exact minimum history relative to `windowSize` is **not yet confirmed** (Spike A). |
-| SQLite optimistic concurrency | **Confirmed (Sprint 2):** the SQLite provider does not support database-generated concurrency tokens, so the token is app-managed and set automatically in `SaveChangesAsync` (D14). Checked with two `DbContext`s on one database: the second save of the same dish entry returns `Concurrency.Conflict`. The parallel load test (§9.3) is still open (Spike B). |
-| In-memory SQLite under parallel requests | Check (Spike B): shared-cache locking vs a temp file with WAL. |
+| SQLite optimistic concurrency | **Confirmed (Sprint 2):** the SQLite provider does not support database-generated concurrency tokens, so the token is app-managed and set automatically in `SaveChangesAsync` (D14). Proven by committed tests (§9.3, step 1): with two `DbContext`s, the second save of the same dish entry or slot returns `Concurrency.Conflict`. |
+| SQLite under parallel requests | **Decided (Spike B, D29):** stable on a file in the default journal mode and on shared-cache in-memory SQLite, once connection pooling is off; with pooling, 3 of 13 full test runs had a 500. WAL failed even on its own (1 run in 20) and is not used. |
 | `Europe/Bucharest` time-zone id on Windows, Linux and the CI runner | Check (Spike B). |
 | EF Core SQLite query limitations | Check the provider limitations page (Spike B). |
 | FluentAssertions licence | 7.x is Apache 2.0; later majors are not. Pin `7.*` (Sprint 2 requirement). |
@@ -1083,7 +1086,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 | Spike | Question | Owner |
 | --- | --- | --- |
 | **A** | Do `Microsoft.ML` + `Microsoft.ML.TimeSeries` restore and run on net10.0, and what is the minimum `trainSize` for `windowSize` 5 and 10? | M5 |
-| **B** | Does the `Guid` shadow-property token give a 409 on SQLite with two `DbContext`s; does the parallel load test stay stable on shared-cache in-memory SQLite; does `Europe/Bucharest` resolve on Windows, Linux and CI? | M3 (with M1) |
+| **B** | Does the `Guid` shadow-property token give a 409 on SQLite with two `DbContext`s (**yes**); does the parallel load test stay stable (**yes, without connection pooling**, D29); does `Europe/Bucharest` resolve on Windows (**yes**, every test run), Linux and CI (open until CI exists)? | M3 (with M1) |
 
 ---
 
