@@ -1002,7 +1002,7 @@ Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (bo
 
 Runs on every pull request to `main` and on every push to `main` (and by hand, *Run workflow*), on `ubuntu-latest`; a newer push to the same branch cancels the run still going. One job, **Build, test, Newman**, in this order; the first failing step fails the run:
 
-1. `actions/setup-dotnet` with the SDK from `global.json`; `dotnet restore` and `dotnet tool restore` (ReportGenerator)
+1. `actions/checkout@v7`, `actions/setup-dotnet@v6` with the SDK from `global.json` (all actions on Node 24); `dotnet restore` and `dotnet tool restore` (ReportGenerator)
 2. `dotnet build` (warnings are errors, so code style and complexity above 10 fail it too)
 3. `dotnet format --verify-no-changes`
 4. **Forbidden-API check:** fails if `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` appears under `src/` (the pattern of `.claude/hooks/forbid-system-clock.sh`)
@@ -1081,7 +1081,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 | `ForecastBySsa` parameters | Signature confirmed in the API docs (`windowSize`, `seriesLength`, `trainSize`, `horizon`, `confidenceLevel` with bound columns). The exact minimum history relative to `windowSize` is **not yet confirmed** (Spike A). |
 | SQLite optimistic concurrency | **Confirmed (Sprint 2):** the SQLite provider does not support database-generated concurrency tokens, so the token is app-managed and set automatically in `SaveChangesAsync` (D14). Proven by committed tests (§9.3, step 1): with two `DbContext`s, the second save of the same dish entry or slot returns `Concurrency.Conflict`. |
 | SQLite under parallel requests | **Decided (Spike B, D29):** stable on a file in the default journal mode and on shared-cache in-memory SQLite, once connection pooling is off; with pooling, 3 of 13 full test runs had a 500. WAL failed even on its own (1 run in 20) and is not used. |
-| `Europe/Bucharest` time-zone id on Windows, Linux and the CI runner | Check (Spike B). |
+| `Europe/Bucharest` time-zone id on Windows, Linux and the CI runner | **Confirmed (Sprint 3):** resolves on Windows (every local run) and on the CI runner (`ubuntu-latest`, Ubuntu 26.04): the app validates it at startup, and every cutoff test passes there. |
 | EF Core SQLite query limitations | Check the provider limitations page (Spike B). |
 | FluentAssertions licence | 7.x is Apache 2.0; later majors are not. Pin `7.*` (Sprint 2 requirement). |
 | Thresholds (10:00, 15 min, N = 20) | Proposals; live in configuration. |
@@ -1092,7 +1092,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 | Spike | Question | Owner |
 | --- | --- | --- |
 | **A** | Do `Microsoft.ML` + `Microsoft.ML.TimeSeries` restore and run on net10.0, and what is the minimum `trainSize` for `windowSize` 5 and 10? | M5 |
-| **B** | Does the `Guid` shadow-property token give a 409 on SQLite with two `DbContext`s (**yes**); does the parallel load test stay stable (**yes, without connection pooling**, D29); does `Europe/Bucharest` resolve on Windows (**yes**, every test run), Linux and CI (open until CI exists)? | M3 (with M1) |
+| **B** | Does the `Guid` shadow-property token give a 409 on SQLite with two `DbContext`s (**yes**); does the parallel load test stay stable (**yes, without connection pooling**, D29); does `Europe/Bucharest` resolve on Windows, Linux and CI (**yes**, all three, first CI run of #43)? **Done.** | M3 (with M1) |
 
 ---
 
