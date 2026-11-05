@@ -196,6 +196,21 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Result:** `IDailyReportReader` in the domain; `EfDailyReportReader` with two read-only projections (the menu's stock and slots, the demand summed per dish and status in SQLite); the D6 rule as one query, `Persistence/Queries/DemandQueries.CountedLines`, for the forecast to reuse; a new `Reports` resource with `GET /api/v1/reports/daily?date=`. 3 handler tests, 5 integration tests (every order status on one day, a menu without orders, 404, two 400s), a self-contained `Reports` Postman folder. 307 tests, coverage 100%, Newman 308/308 twice. Recorded as D28.
 - **Note for later runs:** a projection that is queried further (here `Where` and `GroupBy` on the counted lines) is built as a member-init type, a class with `init` properties, because EF Core composes queries over member-init and anonymous types but not over values made by a constructor. This was chosen up front, not learned from a failure; the `efcore-sqlite-repositories` skill now states it.
 
+### 12 · 2026-11-05 · The hard rule, proven: and a 500 the proof found
+
+- **Asked:** "Start the hard rule proof." (README §9.3, Spike B.)
+- **Skill:** `integration-testing`.
+- **Result:**
+  - `Persistence/EfUnitOfWorkConcurrencyTests`: 3 deterministic tests with two `DbContext`s (last portion, last slot place, the retry seeing `SoldOut`).
+  - `PlaceOrderLoadTests`: 20 students, 5 portions, `Task.WhenAll`, 20 runs on each of two databases, through the new `ParallelCanteenApiFactory` (one connection per `DbContext`).
+  - **A production fix:** `UseCanteenSqlite` turns SQLite connection pooling off (D29).
+  - 350 tests; 15 full runs with no failure.
+- **What went wrong, and the lessons for later runs:**
+  - **The README's target was not true by design.** §9.3 asked for "exactly *k* × 201". With one retry (D1) a student can lose twice and get a 409 while portions remain. The test asserts what is guaranteed (never oversold, rows match the 201s, refusals are 409s), and §9.3 now says why. Assert invariants under concurrency, not one interleaving.
+  - **A green run is not proof.** The load test passed 40/40 on its own. Run with the whole suite, it failed about 1 time in 10 with a **500**. Only repeated full-suite runs showed it. Run concurrency tests many times, and also alongside the rest of the suite.
+  - **The first fix was wrong.** I guessed "a lock taken outside a command" and added a `busy_timeout` interceptor. It fixed the WAL case (80/80 runs passed) but the default journal still failed 2 runs in 12. Only after cutting the load host's logs to warnings, so they no longer slowed the run, did the real exception show: `SQLite Error 5: unable to delete/modify collation sequence due to active statements` in `SqliteConnection.Deactivate`, the reset of a **pooled** connection. Turning pooling off fixed it, and the interceptor was removed. Read the exception before writing a fix.
+  - **WAL was dropped:** with pooling it failed more often (1 run in 20). The `efcore-sqlite-repositories` and `integration-testing` skills now say `UseCanteenSqlite` always, and how to test parallel requests.
+
 <!--
 Template for the next entries:
 
