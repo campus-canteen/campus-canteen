@@ -1,0 +1,116 @@
+# CampusCanteen CI (README §13): every pull request to main, and main itself after a merge.
+# The same checks we run locally: build (warnings and complexity above 10 are errors), code style, no system clock
+# in src/, every test with the 100 % coverage gate on domain and handlers, and the Postman collection in Newman
+# against a running API, twice on one database.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  ci:
+    name: Build, test, Newman
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up .NET (global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: |
+          dotnet restore
+          dotnet tool restore
+
+      - name: Build (warnings are errors, complexity above 10 fails)
+        run: dotnet build --no-restore
+
+      - name: Code style
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: No system clock in src/
+        run: |
+          if grep -rnE '\bDateTime(Offset)?\.(Now|UtcNow|Today)\b' --include='*.cs' src; then
+            echo "::error::Use the injected TimeProvider, never the system clock (README §5)."
+            exit 1
+          fi
+
+      - name: Test with coverage
+        run: >
+          dotnet test --no-build
+          --collect:"XPlat Code Coverage"
+          --settings tests/coverage.runsettings
+          --results-directory coverage/raw
+
+      - name: Coverage report
+        run: |
+          dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/ci -reporttypes:"Html;TextSummary"
+          cat coverage/ci/Summary.txt
+
+      - name: Coverage gate (100 % of domain and handlers)
+        run: |
+          if ! grep -qE '^\s*Line coverage: 100%' coverage/ci/Summary.txt || ! grep -qE '^\s*Branch coverage: 100%' coverage/ci/Summary.txt; then
+            echo "::error::Domain and handler coverage must be 100 % of lines and branches (README §11)."
+            exit 1
+          fi
+
+      - name: Upload the coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: coverage/ci
+          if-no-files-found: ignore
+
+      - name: Set up Node.js (Newman)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install Newman
+        run: npm install --global newman@6.2.3
+
+      - name: Start the API on a temporary database
+        env:
+          ConnectionStrings__Canteen: Data Source=${{ runner.temp }}/canteen-ci.db
+        run: |
+          nohup dotnet run --project src/CampusCanteen.Api --no-build > "$RUNNER_TEMP/api.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail --output /dev/null http://localhost:5080/api/v1/menu-items; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::The API did not answer on http://localhost:5080 within 60 s."
+          cat "$RUNNER_TEMP/api.log"
+          exit 1
+
+      - name: Newman, twice on the same database
+        run: |
+          newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json
+          newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json
+
+      - name: API log
+        if: failure()
+        run: cat "$RUNNER_TEMP/api.log" || true

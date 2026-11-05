@@ -492,6 +492,8 @@ $RECYCLE.BIN/
 
 # Raw coverage output; the HTML report in coverage/report/ is a deliverable and IS committed
 coverage/raw/
+# The report CI builds and uploads as an artifact
+coverage/ci/
 
 # Personal Claude Code files (shared config lives in CLAUDE.md and .claude/settings.json)
 CLAUDE.local.md

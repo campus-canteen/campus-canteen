@@ -484,7 +484,7 @@ campus-canteen/
 │   └── adr/                            # architecture decision records
 ├── PROMPTS.md                          # log of skill changes and lessons from skill runs (D26)
 ├── REVIEW.md                           # code-review skill output, one entry per sprint end (D26)
-└── .github/workflows/ci.yml
+└── .github/workflows/ci.yml           # build, style, clock check, tests + 100 % coverage gate, Newman (§13)
 ```
 
 **File naming:** every file in a slice folder starts with the slice name (`CreateMenuItemEndpoint.cs`, `CreateMenuItemRequest.cs`, …), so class names are unique across the solution and tests can mirror them (`CreateMenuItemHandlerTests`). Each slice exposes `public static void Map(RouteGroupBuilder group)`; `<Resource>Endpoints.cs` already calls every slice, so a slice owner only edits their own folder.
@@ -919,7 +919,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 ### Brief backlog not yet assigned to a sprint
 
-`GetDemandForecast`; the hard-rule Postman demo (§9.3, step 3); Seed / Train / Evaluate and the evaluation table (§10.6); Newman in CI; ADRs for §15. From Sprint 4 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+`GetDemandForecast`; the hard-rule Postman demo (§9.3, step 3); Seed / Train / Evaluate and the evaluation table (§10.6); ADRs for §15. From Sprint 4 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 
@@ -961,6 +961,7 @@ flowchart LR
 | `.claude/settings.json` | Shared Claude Code permissions (build/test/git read-only allowed; force-push and every `dotnet ef` / `dotnet-ef` command denied) and the clock-guard hook |
 | `.claude/hooks/forbid-system-clock.sh` | Rejects `DateTime.Now`/`UtcNow`/`Today` and `DateTimeOffset.Now`/`UtcNow` in `src/**/*.cs` the moment Claude writes them. Needs `bash` on `PATH` (Git for Windows provides it); without it the hook does not run and only CI catches a violation |
 | `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | PRs carry the Definition of Done; issues follow the Definition of Ready (slice, task, bug) |
+| `.github/workflows/ci.yml` | The CI pipeline below: build, code style, no system clock, every test with the 100 % coverage gate, Newman twice; runs on every PR to `main` and on `main` |
 | `.claude/skills/<name>/SKILL.md` | Our six skills: `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`, `code-review` (writes only `REVIEW.md`). Each has a YAML header, a *Context* section (the paths, types and README sections Claude needs, so it does not explore), rules, layout and an output example |
 | `PROMPTS.md` | Log of every skill change and of runs that taught us something: what was asked, which skill ran, the result, and each skill change with its before/after, so later runs avoid earlier mistakes (D26). Sprint 2 logged every run |
 | `REVIEW.md` | The `code-review` skill's review of `main` at every sprint end: the findings table and how each finding was resolved (D26) |
@@ -999,11 +1000,16 @@ Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (bo
 
 ### CI pipeline (`.github/workflows/ci.yml`)
 
-1. `actions/setup-dotnet` with `10.0.x`
-2. `dotnet restore` → `dotnet build -c Release` (warnings as errors, so also code style and complexity above 10)
-3. `dotnet test` (unit + handler + integration) with coverlet; ReportGenerator publishes the HTML report as a build artifact; the build fails if domain or handler coverage drops below 100 %
-4. **Forbidden-API check:** fail if `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` appears under `src/` (same pattern as `.claude/hooks/forbid-system-clock.sh`)
-5. Start the API on a temporary SQLite file and run the Postman collection with Newman (once the API runs on EF Core, Sprint 2 onward)
+Runs on every pull request to `main` and on every push to `main` (and by hand, *Run workflow*), on `ubuntu-latest`; a newer push to the same branch cancels the run still going. One job, **Build, test, Newman**, in this order; the first failing step fails the run:
+
+1. `actions/checkout@v7`, `actions/setup-dotnet@v6` with the SDK from `global.json` (all actions on Node 24); `dotnet restore` and `dotnet tool restore` (ReportGenerator)
+2. `dotnet build` (warnings are errors, so code style and complexity above 10 fail it too)
+3. `dotnet format --verify-no-changes`
+4. **Forbidden-API check:** fails if `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` appears under `src/` (the pattern of `.claude/hooks/forbid-system-clock.sh`)
+5. `dotnet test` (domain, handler and integration tests, the load test included) with coverlet; ReportGenerator builds the report, uploaded as the `coverage-report` artifact; the run fails unless domain and handler coverage is **100 %** of lines and branches
+6. Starts the API on a temporary SQLite file and runs the Postman collection with Newman 6.2.3, **twice on the same database** (the collection must be re-runnable, `postman-newman` skill); the API log is printed when a step fails
+
+Tests run in the default Debug configuration, as on our laptops, so the coverage CI measures is the coverage we measure. Building the same checks locally: README §17.
 
 Decisions are recorded as ADRs in `docs/adr/` (`NNN-title.md`: context, decision, consequences). If it isn't in an ADR or this README, it wasn't decided.
 
@@ -1075,7 +1081,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 | `ForecastBySsa` parameters | Signature confirmed in the API docs (`windowSize`, `seriesLength`, `trainSize`, `horizon`, `confidenceLevel` with bound columns). The exact minimum history relative to `windowSize` is **not yet confirmed** (Spike A). |
 | SQLite optimistic concurrency | **Confirmed (Sprint 2):** the SQLite provider does not support database-generated concurrency tokens, so the token is app-managed and set automatically in `SaveChangesAsync` (D14). Proven by committed tests (§9.3, step 1): with two `DbContext`s, the second save of the same dish entry or slot returns `Concurrency.Conflict`. |
 | SQLite under parallel requests | **Decided (Spike B, D29):** stable on a file in the default journal mode and on shared-cache in-memory SQLite, once connection pooling is off; with pooling, 3 of 13 full test runs had a 500. WAL failed even on its own (1 run in 20) and is not used. |
-| `Europe/Bucharest` time-zone id on Windows, Linux and the CI runner | Check (Spike B). |
+| `Europe/Bucharest` time-zone id on Windows, Linux and the CI runner | **Confirmed (Sprint 3):** resolves on Windows (every local run) and on the CI runner (`ubuntu-latest`, Ubuntu 26.04): the app validates it at startup, and every cutoff test passes there. |
 | EF Core SQLite query limitations | Check the provider limitations page (Spike B). |
 | FluentAssertions licence | 7.x is Apache 2.0; later majors are not. Pin `7.*` (Sprint 2 requirement). |
 | Thresholds (10:00, 15 min, N = 20) | Proposals; live in configuration. |
@@ -1086,7 +1092,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 | Spike | Question | Owner |
 | --- | --- | --- |
 | **A** | Do `Microsoft.ML` + `Microsoft.ML.TimeSeries` restore and run on net10.0, and what is the minimum `trainSize` for `windowSize` 5 and 10? | M5 |
-| **B** | Does the `Guid` shadow-property token give a 409 on SQLite with two `DbContext`s (**yes**); does the parallel load test stay stable (**yes, without connection pooling**, D29); does `Europe/Bucharest` resolve on Windows (**yes**, every test run), Linux and CI (open until CI exists)? | M3 (with M1) |
+| **B** | Does the `Guid` shadow-property token give a 409 on SQLite with two `DbContext`s (**yes**); does the parallel load test stay stable (**yes, without connection pooling**, D29); does `Europe/Bucharest` resolve on Windows, Linux and CI (**yes**, all three, first CI run of #43)? **Done.** | M3 (with M1) |
 
 ---
 
