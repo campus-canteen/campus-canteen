@@ -27,3 +27,25 @@ Reviewed: `src/` and `tests/`, judged against `README.md` and `CLAUDE.md`. The f
 - **225/225 tests** pass (123 + 73 + 29).
 - Coverage is unchanged at **100%** (665/665 lines, 232/232 branches, 146/146 methods).
 - A second read of both locations confirms that only one `TestClock.cs` is left in the repository, and that no interface doc still promises a conflict that the mapping cannot detect.
+
+## Sprint 3 · 2026-11-05 · `main` at `6328875`
+
+Reviewed: `src/`, `tests/` and `postman/`, judged against README.md, CLAUDE.md and the skills. Checks run by the caller (CI run 41969270186 on `main`): build 0 warnings, format clean, tests 350/350, coverage 100% lines (876/876) and 100% branches (304/304), Newman 308/308 twice.
+
+### Findings
+
+**Summary:** 1 Critical · 0 Major · 1 Minor (2 findings) in `src/`, `tests/` of CampusCanteen.
+
+| # | File:Line | Severity | Category | Problem | Proposed fix |
+| --- | --- | --- | --- | --- | --- |
+| 1 | src/CampusCanteen.Infrastructure/Persistence/Configurations/OrderConfiguration.cs:17 | Critical | domain invariants | `Order.Status` has no concurrency token, so two transitions of one order that read it as `Placed` both save. On the menu date before 10:00, `CancelOrder` (releases the portions, R8) and `MarkPickedUp` (only saves the order, `MarkPickedUpHandler.cs:35`) can both succeed: the order ends `PickedUp` or `Cancelled`, whichever saved last, while its portions are back in stock, so a later order can take food that was handed out. `MarkPickedUp` and `MarkNoShow` after the window race the same way | Add a `Guid` shadow `Version` concurrency token to `Order` and stamp it in `CampusCanteenDbContext.StampVersions()` with the entries and slots (D14), so the second transition returns `Concurrency.Conflict` (409); add a two-`DbContext` test in `Persistence/EfUnitOfWorkConcurrencyTests` for cancel against pickup |
+| 2 | tests/CampusCanteen.Api.IntegrationTests/Infrastructure/ParallelCanteenApiFactory.cs:51 | Minor | test quality | `InDatabaseAsync`, `Clock` (line 34) and the `TimeProvider` swap (line 72) repeat `CanteenApiFactory.cs:29`, `:32` and `:55` line for line, so a change to one host can silently miss the other | Move them into an abstract `CanteenApiFactoryBase : WebApplicationFactory<Program>` with an abstract `ConfigureDatabase(IServiceCollection)`, and derive both factories from it |
+
+Skill gap: `efcore-sqlite-repositories` (mapping rule 7) puts the `Version` token only on `DailyMenuEntry` and `PickupSlot` and states no rule for aggregates whose **status transitions** must not race; finding 1 follows from that.
+
+### Resolution
+
+| # | Decision | Where |
+| --- | --- | --- |
+| 1 | *open* | |
+| 2 | *open* | |

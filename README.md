@@ -783,7 +783,8 @@ Sprints are **one week** long and run back to back from **Thursday to Thursday**
 | 0 | Team, project choice, full plan in this README, private repository | Thu 8 Oct 2026 | Thu 15 Oct 2026 | Done |
 | 1 | Domain, in-memory repositories, CRUD vertical slices | Thu 15 Oct 2026 | Thu 22 Oct 2026 | Done |
 | 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Done |
-| 3 | Student order lifecycle: PlaceOrder, CancelOrder, MarkPickedUp and MarkNoShow | Thu 29 Oct 2026 | Thu 5 Nov 2026 | In progress |
+| 3 | Orders, the two read slices, the hard rule proven, CI | Thu 29 Oct 2026 | Thu 5 Nov 2026 | Done |
+| 4 | The AI module on the baseline: Spike A, forecasting port, daily series, `GetDemandForecast`, Seed | Thu 5 Nov 2026 | Thu 12 Nov 2026 | In progress |
 | – | **Final presentation** | ~February 2027 | | |
 
 ### Sprint 0: Team and plan
@@ -907,19 +908,63 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] 5 README lines: run the tests, get the coverage report
 - [x] Sprint 1 feedback fixed: ids created by every entity's own factory with `Guid.CreateVersion7()`, no method above complexity 10 (highest is now 7, was 18)
 
-### Sprint 3: Student order lifecycle
+### Sprint 3: Orders, reads and proofs
 
-**Goal:** deliver a usable first order lifecycle without expanding into reporting or AI.
+*Planned as we went (the team took the next items from the backlog and wrote this section at the sprint's end).*
 
-**Scope:** finish `PlaceOrder` on `POST /api/v1/orders`, including its domain-result propagation and one retry after a concurrency conflict; add `CancelOrder` on `POST /api/v1/orders/{id}/cancel`, including cutoff validation and releasing portions and slot capacity; add `MarkPickedUp` on `POST /api/v1/orders/{id}/pickup`, including menu-date and state validation; add `MarkNoShow` on `POST /api/v1/orders/{id}/no-show`, including pickup-window timing and preserving reservations because the food was prepared. Testing is focused on one happy path and representative failures per new slice rather than the full hard-rule load proof.
+**Goal:** the whole student order lifecycle and the two remaining read slices, with the hard rule proven under load and every PR checked by CI.
 
-**Owner:** M3 for order commands, with M4 reviewing fulfilment behavior and M1 reviewing persistence. M1 creates any required migration later.
+**Scope delivered:**
 
-**Deliverables:** four commands, handlers and endpoints; order repository read/update support; explicit DI and routing; focused unit and integration tests; Postman requests; documentation updates; the sprint-end `code-review` entry in `REVIEW.md` (D26). `GetMyOrders`, reporting, forecasting and the full concurrency load proof remain future work.
+| Area | What | PRs · decisions |
+| --- | --- | --- |
+| Orders | `PlaceOrder`, then `CancelOrder`, `MarkPickedUp`, `MarkNoShow` and the one retry after a lost race; review fixes: the request is validated first (`Order.CanPlace`), no dead `Location` header, coverage back to 100 %, the Postman order folder rebuilt | #35, #36, #37 · D24 |
+| Reads | `GetMyOrders` over `IStudentOrdersReader` (paged, newest first); `GetDailyReport` over `IDailyReportReader`, with the D6 demand rule as one query the forecast will reuse | #40, #41 · D27, D28 |
+| Hard rule | Deterministic two-`DbContext` tests and a load test (20 students, 5 portions, 40 runs); the load test found a 500 under parallel load, fixed by turning SQLite connection pooling off; Spike B done | #42 · D29 |
+| CI | `.github/workflows/ci.yml` (build, style, clock check, tests with the 100 % gate, Newman twice), a required check on `main` | #43, #44 |
+| Skills | A *Context* section in every skill, the Sprint 1 → 2 parts removed, a new `postman-newman` skill and the collection brought up to it (14 missing error codes) | #38, #39 · D26 |
+| Process | M1 may merge their own PRs; skills for the important work only, `PROMPTS.md` as the log of skill lessons, a `REVIEW.md` entry at every sprint end | #37, #38 · D25, D26 |
+
+**Who:** as in §2: the order commands M3 (place, cancel) and M4 (pickup, no-show), `GetMyOrders` M1, `GetDailyReport` M4, the Postman collection M4, the hard-rule proof and Spike B M3 with M1, CI and the skills M1.
+
+**Deliverables**
+
+- [x] `PlaceOrder`, `CancelOrder`, `MarkPickedUp`, `MarkNoShow`, `GetMyOrders`, `GetDailyReport`, each with unit, integration and Postman tests
+- [x] Hard rule proven: deterministic tests and a load test, repeated on two database setups (§9.3, steps 1 and 2)
+- [x] CI on every PR, required on `main`
+- [x] 350 tests, coverage 100 % (876/876 lines, 304/304 branches), Newman 308/308 twice on one database
+- [x] Sprint-end `code-review` entry in `REVIEW.md`: 1 Critical, 1 Minor, both taken into Sprint 4
+
+### Sprint 4: The AI module on the baseline
+
+**Goal:** `GetDemandForecast` answers the brief's question ("how many portions for each of the next 5 working days?") end to end, first with the baseline, on a **SYNTHETIC** history; and the Sprint 3 review's findings are fixed.
+
+**Scope:**
+
+1. **Review findings first** (`REVIEW.md`, Sprint 3): a `Version` concurrency token on `Order`, so a cancel and a pickup of one order cannot both succeed (Critical), with its two-`DbContext` test; one base class for the two test factories (Minor).
+2. **Spike A** (§16): `Microsoft.ML` and `Microsoft.ML.TimeSeries` 5.0.0 restore and run on net10.0; the smallest history `ForecastBySsa` accepts for `windowSize` 5 and 10. Results in §16.
+3. **The `ml-forecasting` skill**, written before the code it guides (D26): the port, the fake, the calendar, the series, the baseline, `Ai:Provider`, the response of §10.5, and the SSA rules Spike A confirms.
+4. **`CampusCanteen.Forecasting`** (§8.3, §8.4): `IDemandForecaster`, `IDemandSeriesSource`, `WorkingDayCalendar` (weekends and the configured holidays out, steps 1..5 mapped to dates), `SeasonalNaiveForecaster` ("the same weekday last week"), `FakeDemandForecaster` for the tests.
+5. **The daily series** in Infrastructure: `IDemandSeriesSource` over `DemandQueries.CountedLines`, so the series counts portions exactly as `GetDailyReport` does (D6).
+6. **`GetDemandForecast`** on `GET /api/v1/menu/forecast?days=5` and the brief's alias `GET /api/menu/forecast` (D17), the response of §10.5 with `"mode": "baseline"`, `days` 1..10, read-only (R10); `Ai:Provider` picks the implementation, with the fallback to the baseline of §8.3.
+7. **The Seed tool** (`tools/CampusCanteen.Seed`): about 26 weeks of orders with weekday seasonality, a trend, noise, holiday gaps and an exam dip, from a fixed random seed, every file and number marked **SYNTHETIC** (§10.3).
+
+**Who:** as in §2: the forecasting port, Spike A, the Seed tool and `GetDemandForecast` M5; `WorkingDayCalendar` M2; the series source, the review fixes and the `ml-forecasting` skill M1; the forecast's Postman requests M4.
+
+**Deliverables**
+
+- [ ] Both Sprint 3 review findings fixed, their *Resolution* rows in `REVIEW.md` filled
+- [ ] Spike A answered in §16
+- [ ] `ml-forecasting` skill, with its `PROMPTS.md` entry
+- [ ] `GetDemandForecast` on both routes, in baseline mode, with unit, integration and Postman tests; coverage still 100 %
+- [ ] Seed tool generating a reproducible SYNTHETIC history
+- [ ] Sprint-end `code-review` entry in `REVIEW.md`
+
+**Left for Sprint 5:** the Train tool and the SSA forecaster (`"mode": "ml"`), the Evaluate tool and the evaluation table of §10.6, the hard-rule Postman demo (§9.3, step 3), the ADRs.
 
 ### Brief backlog not yet assigned to a sprint
 
-`GetDemandForecast`; the hard-rule Postman demo (§9.3, step 3); Seed / Train / Evaluate and the evaluation table (§10.6); ADRs for §15. From Sprint 4 we schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+The Train and Evaluate tools, the SSA forecaster and the evaluation table (§10.6); the hard-rule Postman demo (§9.3, step 3); ADRs for §15. We schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 
@@ -943,7 +988,7 @@ flowchart LR
 - **Board:** [CampusCanteen project](https://github.com/users/IntCommandNew/projects/1) with columns *Backlog → Ready → In progress → In review → Done* (move your own cards; closed issues and merged PRs go to *Done* automatically); one milestone per sprint; labels `slice`, `crud`, `domain`, `ai`, `infra`, `test`, `skill`, `bug`, `docs`, `buffer`, `later`, `rule:R1`…`rule:R14`.
 - **Branches:** short-lived, from `main`: `feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`. Rebase on `main` before asking for review.
 - **Commits:** Conventional Commits (`feat(place-order): reserve portions with concurrency check`).
-- **`main` is protected:** PR only, 1 approval, stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. *CI green* becomes a required check once the CI workflow exists. The rules do not apply to repository admins, so M1 (the only admin) may merge their own PR without an approval (D25); every other PR still needs one.
+- **`main` is protected:** PR only, 1 approval, stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. **CI is a required check:** a PR can be merged only when `Build, test, Newman` (§13, CI pipeline) has passed on it; the branch does not have to be up to date with `main` first. The rules do not apply to repository admins, so M1 (the only admin) may merge their own PR without an approval (D25); every other PR still needs one.
 - **PR size:** aim for < 400 changed lines; a slice can be split into domain → handler → endpoint PRs.
 
 ### Repository configuration
