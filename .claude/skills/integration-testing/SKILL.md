@@ -10,11 +10,11 @@ Integration tests prove that a slice works **end to end**: routing, binding, han
 ## Context (read this instead of exploring)
 
 - **Project:** `tests/CampusCanteen.Api.IntegrationTests`, one `<Slice>EndpointTests` per slice under `Features/` mirroring `src/`.
-- **Host:** `Infrastructure/CanteenApiFactory.cs` exists: fresh in-memory SQLite per factory, optional app settings (`new CanteenApiFactory(("Canteen:OrdersPageSize", "2"))`), `Clock` (the shared `TestClock`, Mon 2 Nov 2026 09:30 Bucharest; move it with `_factory.Clock.Advance`), `InDatabaseAsync(db => ...)` for a fresh `DbContext` scope.
+- **Host:** `Infrastructure/CanteenApiFactoryBase.cs` holds what every host shares (`Testing` environment, the `DbContext` and `TimeProvider` swaps, `Clock`, `InDatabaseAsync`); a derived factory overrides only `ConfigureDatabase(DbContextOptionsBuilder)` and, when it needs to, `ConfigureWebHost` (calling `base` first). Never repeat the base's code in a new factory. `Infrastructure/CanteenApiFactory.cs` exists: fresh in-memory SQLite per factory, optional app settings (`new CanteenApiFactory(("Canteen:OrdersPageSize", "2"))`), `Clock` (the shared `TestClock`, Mon 2 Nov 2026 09:30 Bucharest; move it with `_factory.Clock.Advance`), `InDatabaseAsync(db => ...)` for a fresh `DbContext` scope.
 - **Helpers that exist** (`Infrastructure/`): `ApiClientExtensions` (`MenuItems`, `DailyMenus`, `Orders` routes; `CreateMenuItemAsync`, `PublishMenuAsync`, `PublishRequest`, `Noon(capacity)`, `OrderRequest`, `PlaceOrderAsync`, `CancelOrderAsync`, `MarkPickedUpAsync`, `MarkNoShowAsync`, `StudentOrders(studentId)`, `DailyReport(date)`) and `ProblemDetailsExtensions.ReadProblemCodeAsync`.
 - **Global usings** (csproj): `System.Net`, `System.Net.Http.Json`, `Xunit`, `FluentAssertions`, `Microsoft.EntityFrameworkCore`, `CampusCanteen.Testing`, the `Infrastructure` and `Persistence` namespaces.
 - **Parallel requests:** `Infrastructure/ParallelCanteenApiFactory.cs` (`OnTemporaryFile()`, `OnSharedCacheMemory()`): one connection per `DbContext` to one database, warnings-only logging. `CanteenApiFactory`'s single connection cannot serve two requests at once.
-- **Routes and codes:** README §7; rules README §5. Today 102 tests: 59 cover all 17 slices, 3 deterministic concurrency tests (`Persistence/`), 40 load-test runs (§9.3).
+- **Routes and codes:** README §7; rules README §5. Today 103 tests: 59 cover all 17 slices, 4 deterministic concurrency tests (`Persistence/`: last portion, last slot place, the retry seeing `SoldOut`, cancel against pickup of one order), 40 load-test runs (§9.3).
 - **Don't open:** `coverage/`, `bin/`, `obj/`, `tests/CampusCanteen.Api.Tests/` (other skill).
 
 ## When to use
@@ -32,13 +32,12 @@ Run after `efcore-sqlite-repositories` (the API must run on EF Core + SQLite).
 
 ## The test host: `CanteenApiFactory`
 
-`tests/CampusCanteen.Api.IntegrationTests/Infrastructure/CanteenApiFactory.cs`: `WebApplicationFactory<Program>`, `IDisposable`.
+`tests/CampusCanteen.Api.IntegrationTests/Infrastructure/CanteenApiFactory.cs`: derives from `CanteenApiFactoryBase` (`WebApplicationFactory<Program>`), `IDisposable`.
 
 1. Creates `new SqliteConnection("DataSource=:memory:")` and **opens it in its constructor**. The connection stays open for the factory's lifetime: an in-memory SQLite database lives only while one connection to it is open.
-2. In `ConfigureWebHost`:
+2. `ConfigureDatabase(options) => options.UseCanteenSqlite(_connection)` (the app's SQLite setup, D29). The base's `ConfigureWebHost` does the rest, and `CanteenApiFactory` adds only its app settings after calling it:
    - `UseEnvironment("Testing")`;
-   - remove the app's `DbContextOptions<CampusCanteenDbContext>` registration;
-   - `AddDbContext<CampusCanteenDbContext>(o => o.UseCanteenSqlite(_connection))` (the app's SQLite setup, D29);
+   - remove the app's `DbContextOptions<CampusCanteenDbContext>` registration and add it back through `ConfigureDatabase`;
    - replace `TimeProvider` with the **shared** `TestClock` (`tests/Shared/TestClock.cs`, linked into the project as the `unit-testing` skill describes; never a second copy in `Infrastructure/`) fixed at **Monday 2 Nov 2026, 09:30 Europe/Bucharest**, so "today", the cutoff and past/future dates are deterministic.
 3. The database is created by the app's own `EnsureDatabaseCreated()` at startup.
 4. `Dispose` disposes the factory, then the connection.

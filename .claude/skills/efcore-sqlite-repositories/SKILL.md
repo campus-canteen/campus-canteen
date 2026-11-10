@@ -10,7 +10,7 @@ The repository and read interfaces in `CampusCanteen.Domain`, and `IUnitOfWork`,
 ## Context (read this instead of exploring)
 
 - **Packages:** `Microsoft.EntityFrameworkCore.Sqlite` 10.0.12, referenced by `CampusCanteen.Infrastructure` only; versions in `Directory.Packages.props`.
-- **DbContext:** `src/CampusCanteen.Infrastructure/Persistence/CampusCanteenDbContext.cs`: `MenuItems`, `DailyMenus`, `Orders`; `ApplyConfigurationsFromAssembly`; the UTC `DateTime` convention; `Version` stamped in `SaveChangesAsync` (D14).
+- **DbContext:** `src/CampusCanteen.Infrastructure/Persistence/CampusCanteenDbContext.cs`: `MenuItems`, `DailyMenus`, `Orders`; `ApplyConfigurationsFromAssembly`; the UTC `DateTime` convention; `Version` stamped in `SaveChangesAsync` on `DailyMenuEntry`, `PickupSlot` and `Order` (D14).
 - **Mapped today** (`Persistence/Configurations/`): `MenuItem`, `DailyMenu`, `DailyMenuEntry`, `PickupSlot`, `Order`, `OrderLine`. Tables `MenuItems`, `DailyMenus`, `DailyMenuEntries`, `PickupSlots`, `Orders`, `OrderLines`.
 - **Repositories and readers** (`Persistence/Repositories/`): `EfMenuItemRepository`, `EfDailyMenuRepository`, `EfOrderRepository`, `EfStudentOrdersReader` (`IStudentOrdersReader`, the model for a paged reader), `EfDailyReportReader` (`IDailyReportReader`); `Persistence/Queries/DemandQueries.CountedLines` is the D6 demand rule (not cancelled), the start of every portion count; `Persistence/EfUnitOfWork.cs` (`SaveChangesAsync`, `Reset`). All registered Scoped in `src/CampusCanteen.Infrastructure/DependencyInjection.cs`.
 - **Database:** `Data Source=canteen.db` (`ConnectionStrings:Canteen`), created by `EnsureCreated` at startup (D23), opened through `DependencyInjection.UseCanteenSqlite` (no connection pooling, D29); integration tests use in-memory SQLite the same way.
@@ -61,7 +61,11 @@ src/CampusCanteen.Infrastructure/
    - `DailyMenus.Date` (R9);
    - `MenuItems.Name` with `UseCollation("NOCASE")` (R12, case-insensitive);
    - `Orders (StudentId, MenuDate)` filtered to active orders (R11): `.HasFilter($"\"Status\" <> {(int)OrderStatus.Cancelled}")`. Build a filter from the enum, never a bare number; an enum stored as a number has explicit values in the domain (`Cancelled = 1`) and is never renumbered.
-7. **Concurrency token (D14):** a `Guid` shadow property `Version` on `DailyMenuEntry` and `PickupSlot`, `.IsConcurrencyToken()`. `SaveChangesAsync` is overridden to set `Version = Guid.NewGuid()` on every `Added` or `Modified` entry of those two types. The domain never sees it.
+7. **Concurrency token (D14):** a `Guid` shadow property `Version`, `.IsConcurrencyToken()`, on every entity whose concurrent writes could break a rule:
+   - **counters** a race could overshoot: `DailyMenuEntry` (portions, R4) and `PickupSlot` (bookings, R3);
+   - **aggregates with a status state machine**: `Order`. Two requests that both read it as `Placed` would otherwise both pass the domain's transition check and both save (a cancel that releases stock and a pickup that hands the food out), last write wins. With the token, the second save is a `Concurrency.Conflict` (409).
+
+   `SaveChangesAsync` is overridden to set `Version = Guid.NewGuid()` on every `Added` or `Modified` entry of those types (`StampVersions()`); a new type with a token is added there in the same change. The domain never sees it. Before mapping an aggregate, ask: can two requests read the same state and both make a change that is valid alone but wrong together? If yes, it gets a token and a two-`DbContext` test (`integration-testing`).
 8. **UTC (README §9):** in `ConfigureConventions`, every `DateTime` uses `UtcDateTimeConverter` (`v => v`, `v => DateTime.SpecifyKind(v, DateTimeKind.Utc)`): SQLite returns `Unspecified`, and the domain rejects non-UTC instants.
 
 ## Repository and unit-of-work contract (D13)
@@ -70,7 +74,8 @@ src/CampusCanteen.Infrastructure/
 - Error codes are **exactly** those in the interface's XML docs and its hand-written fake: `NotFound`, `DuplicateId`, `AlreadyPublished`, and so on. Never `null`, never an exception for an expected failure.
 - **The interface docs promise only what the mapping can detect.** `UpdateAsync` on a tracked entity returns it unchanged, so a conflict can only come from `EfUnitOfWork.SaveChangesAsync`, and only where a concurrency token or a constraint sees it:
   - `MenuItem` has **no** token (D14): a delete by another request, or its name taken meanwhile, is a `Concurrency.Conflict`; two edits at the same time are last-write-wins;
-  - `DailyMenu`: a stale `Version` on one of its dishes or slots, or one of them removed meanwhile, is a `Concurrency.Conflict` (R5).
+  - `DailyMenu`: a stale `Version` on one of its dishes or slots, or one of them removed meanwhile, is a `Concurrency.Conflict` (R5);
+  - `Order`: a status changed by another request since it was read (its `Version`) is a `Concurrency.Conflict`.
 
   Never write "when another request changed it" for an aggregate without a token. When the mapping and an interface doc disagree, correct the doc in `CampusCanteen.Domain` in the same change (XML docs only; no domain code).
 - A repository **never calls `SaveChangesAsync`**. `AddAsync` checks what the interface promises (e.g. `AnyAsync(m => m.Date == menu.Date)` → `DailyMenu.AlreadyPublished`), then `context.Add`. `UpdateAsync` confirms the entity is tracked or exists. `DeleteAsync` finds and removes.

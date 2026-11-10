@@ -577,12 +577,13 @@ sequenceDiagram
 ### 9.2 Design notes for SQLite
 
 - **SQLite cannot generate concurrency tokens.** SQL Server has `rowversion`, which the database updates by itself; the EF Core SQLite provider lists database-generated concurrency tokens as [not supported](https://learn.microsoft.com/ef/core/providers/sqlite/limitations). The brief requires a `Version` on the menu entry, so we keep one, but **nobody writes it by hand** (decision D14):
-  - `Version` is an EF Core **shadow property** (`Guid`) on `DailyMenuEntry` and `PickupSlot`, configured with `.IsConcurrencyToken()`. It does not exist in the domain classes. **In place since Sprint 2**, checked with two `DbContext`s on one database: the second save of the same entry returns `Concurrency.Conflict` and `PortionsLeft` stays at 0.
-  - The `DbContext` overrides `SaveChangesAsync`: every `Added` or `Modified` entry of those two types gets `Version = Guid.NewGuid()` before saving.
+  - `Version` is an EF Core **shadow property** (`Guid`) on `DailyMenuEntry` and `PickupSlot` (since Sprint 2) and on `Order` (since Sprint 4), configured with `.IsConcurrencyToken()`. It does not exist in the domain classes. Checked with two `DbContext`s on one database: the second save of the same entry returns `Concurrency.Conflict` and `PortionsLeft` stays at 0.
+  - The `DbContext` overrides `SaveChangesAsync`: every `Added` or `Modified` entry of those three types gets `Version = Guid.NewGuid()` before saving.
   - EF Core then adds `AND Version = @original` to each `UPDATE`; 0 rows affected → `DbUpdateConcurrencyException`.
 - The Unit of Work catches `DbUpdateConcurrencyException` and turns it into `Result.Failure(Errors.Concurrency.Conflict)`. **Exceptions do not escape the handler for expected errors.**
 - **Retry (D1):** after a conflict, the entities EF Core is tracking are stale. The handler calls `IUnitOfWork.Reset()` (clears the change tracker), reloads through the repository and runs once more from the clock check.
 - The `Version` lives on each `DailyMenuEntry` (per dish) and each `PickupSlot`, not on the whole menu, so orders for different dishes do not block each other unnecessarily.
+- `Order` has its own `Version` (Sprint 3 review, finding 1): two transitions of one order that both read it as `Placed` (a cancel and a pickup on the menu date before 10:00, or a pickup and a no-show after the window) cannot both save. The second gets `Concurrency.Conflict` (409), so an order is never `PickedUp` while its portions went back to stock (R8).
 - `MenuItem` has **no** `Version`: two edits of the same dish at the same time are last-write-wins. Only a dish deleted, or its name taken, by another request since it was read is a `Concurrency.Conflict` (unit of work, SQLite error 19 or 0 rows affected). The repository interfaces' docs say exactly this.
 - R3 (window capacity) is enforced with the same mechanism: a `Booked` counter with a concurrency token, not a `COUNT(*)` query. A count query has a race window and can overshoot by one under load.
 - Since Sprint 2 the repositories are EF Core + SQLite, one `DbContext` per request. They never save; `EfUnitOfWork` saves once per command and turns a lost race into `Concurrency.Conflict` (409): a stale `Version` (`DbUpdateConcurrencyException`), or a unique index or foreign key refusing the write (SQLite error 19).
@@ -593,7 +594,7 @@ sequenceDiagram
 
 ### 9.3 How we prove it
 
-1. **Deterministic tests** (`tests/CampusCanteen.Api.IntegrationTests/Persistence/EfUnitOfWorkConcurrencyTests.cs`, done): two `DbContext`s load the same menu before either saves. When both reserve the last portion, or book the last slot place, the first save wins and the second returns `Concurrency.Conflict`; `PortionsLeft` stays 0 and `Booked` stays at capacity. After the conflict, `Reset()` and a fresh read see the portion gone, so the retry (D1) gets `DailyMenu.SoldOut`. None of it depends on timing.
+1. **Deterministic tests** (`tests/CampusCanteen.Api.IntegrationTests/Persistence/EfUnitOfWorkConcurrencyTests.cs`, done): two `DbContext`s load the same menu before either saves. When both reserve the last portion, or book the last slot place, the first save wins and the second returns `Concurrency.Conflict`; `PortionsLeft` stays 0 and `Booked` stays at capacity. After the conflict, `Reset()` and a fresh read see the portion gone, so the retry (D1) gets `DailyMenu.SoldOut`. A cancel and a pickup of one order, read by both before either saves, end the same way: the second save returns `Concurrency.Conflict` and the order keeps the first status. None of it depends on timing.
 2. **Load test** (`Features/Orders/PlaceOrder/PlaceOrderLoadTests.cs`, done): 5 portions, 20 students order at once through `WebApplicationFactory<Program>`, each request on its own connection (`ParallelCanteenApiFactory`). Every response is a 201 or a 409 (`DailyMenu.SoldOut` or `Concurrency.Conflict`), and the database holds exactly one order, one reserved portion and one slot booking per 201. It runs 20 times on a file database in SQLite's default journal mode, as `canteen.db` runs, and 20 times on a shared-cache in-memory database.
    - **What it asserts, and why not "exactly *k* × 201":** with one retry (D1), a burst can leave a student with `409 Concurrency.Conflict` after losing twice, so "every portion is sold" is not guaranteed by design. The test asserts what *is* guaranteed: never more than *k* sold, `PortionsLeft = k − sold`, never negative. In practice every one of over 300 runs sold exactly 5; up to 5 students per run lost twice.
    - **What it found:** under parallel load the API now and then answered with a **500** (3 of 13 full test runs failed this way, a handful of requests among thousands): `SQLite Error 5` (`unable to delete/modify collation sequence due to active statements`, or `database is locked`) while Microsoft.Data.Sqlite reset a **pooled** connection on its way back to the pool. The data was never wrong (the 500 came before any save), but a 500 is not an acceptable answer. Fix: connection pooling is off for every SQLite connection (`UseCanteenSqlite`, D29). After it, 15 full test runs (600 load runs) had no 500.
@@ -741,7 +742,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 3): 100 %**: 876/876 lines, 304/304 branches, 175/175 methods, from 248 tests (133 domain, 115 handler); with the 102 integration tests the suite has 350.
+- **Current (Sprint 4): 100 %**: 876/876 lines, 304/304 branches, 175/175 methods, from 248 tests (133 domain, 115 handler); with the 103 integration tests the suite has 351.
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain`, and in `CampusCanteen.Api.Features` the 17 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
@@ -763,8 +764,8 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
-- **Current (Sprint 3): 102 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 59 for the 17 slices (at least one happy path and one failure each), 3 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
-- `CanteenApiFactory` (`WebApplicationFactory<Program>`) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
+- **Current (Sprint 4): 103 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 59 for the 17 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
+- `CanteenApiFactory` (derived, like `ParallelCanteenApiFactory`, from `CanteenApiFactoryBase : WebApplicationFactory<Program>`, which holds the clock swap, `Clock` and `InDatabaseAsync`; a derived factory only picks its database) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`, `PlaceOrderAsync`). The `DbContext` is used to arrange only what the API refuses: a second active order for one student, to prove the R11 index on its own.
 
 ### Rule → test traceability
@@ -775,7 +776,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 | R2 cancel window | ✅ | ✅ | – | ✅ |
 | R3 slot capacity | ✅ | ✅ | two `DbContext`s book the last place | ✅ |
 | **R4 stock ≥ 0** | ✅ | ✅ | **deterministic + load test** | ✅ |
-| **R5 409 on conflict** | – | simulated conflict + retry | **two `DbContext` test** | ✅ |
+| **R5 409 on conflict** | – | simulated conflict + retry | **two `DbContext` tests** (stock, slot, order status) | ✅ |
 | R6 no-show timing | ✅ | ✅ | – | ✅ |
 | R7 pickup | ✅ | ✅ | – | ✅ |
 | R8 restock on cancel only | ✅ | ✅ | ✅ | ✅ |
@@ -973,7 +974,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 **Deliverables**
 
-- [ ] Both Sprint 3 review findings fixed, their *Resolution* rows in `REVIEW.md` filled
+- [x] Both Sprint 3 review findings fixed, their *Resolution* rows in `REVIEW.md` filled
 - [ ] Spike A answered in §16
 - [ ] `ml-forecasting` skill, with its `PROMPTS.md` entry
 - [ ] `GetDemandForecast` on both routes, in baseline mode, with unit, integration and Postman tests; coverage still 100 %
@@ -1117,7 +1118,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D11 | Can a student order for a future date? | Yes, for any published menu, until the cutoff of that date (R1) |
 | D12 | Route of `GetDailyMenu` (by date) next to `GetDailyMenuById` | `GET /api/v1/daily-menus/by-date/{date}`, so it never clashes with `/{id}` |
 | D13 | How do repositories report a missing item or a duplicate `Id`? | **Decided:** `Result<T>` (`NotFound` / `Conflict`) everywhere, never `null` or an exception |
-| D14 | Who maintains the `Version` concurrency token? | **Decided:** EF Core, as a `Guid` shadow property renewed in `SaveChangesAsync`; not part of the domain. Only on `DailyMenuEntry` and `PickupSlot` (the stock the brief's hard rule protects); dish edits (`MenuItem`) are last-write-wins |
+| D14 | Who maintains the `Version` concurrency token? | **Decided:** EF Core, as a `Guid` shadow property renewed in `SaveChangesAsync`; not part of the domain. On `DailyMenuEntry` and `PickupSlot` (the stock the brief's hard rule protects) and, since Sprint 4, on `Order` (so two status transitions of one order cannot both succeed, Sprint 3 review); dish edits (`MenuItem`) are last-write-wins |
 | D15 | Deleting a menu item that is on a menu | **Decided:** 409 `MenuItem.InUse` (R13); deactivate through `UpdateMenuItem` instead |
 | D16 | One web project with folders, or separate projects? | **Decided:** separate `Api` / `Domain` / `Infrastructure` / `Forecasting` projects; the domain has one folder per aggregate |
 | D17 | Is the API versioned? | **Decided:** yes, URL-segment versioning: every route under `/api/v1`, a breaking change gets `/api/v2`. The brief's forecast route `GET /api/menu/forecast` is also kept as an alias of `/api/v1/menu/forecast` |

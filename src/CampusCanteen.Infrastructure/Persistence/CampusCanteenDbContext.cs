@@ -7,13 +7,16 @@ using Microsoft.EntityFrameworkCore;
 namespace CampusCanteen.Infrastructure.Persistence;
 
 /// <summary>
-/// The SQLite database behind the repositories. Only aggregates with a repository are mapped (no Order yet).
-/// Every stock or slot change gets a new <c>Version</c> on save, so two concurrent writes on the same dish entry or
-/// pickup slot cannot both succeed (R5, D14).
+/// The SQLite database behind the repositories. Only aggregates with a repository are mapped.
+/// Every stock, slot or order change gets a new <c>Version</c> on save, so two concurrent writes on the same dish entry,
+/// pickup slot or order cannot both succeed (R5, D14).
 /// </summary>
 public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbContext> options) : DbContext(options)
 {
-    /// <summary>Name of the concurrency-token shadow property on <see cref="DailyMenuEntry"/> and <see cref="PickupSlot"/>.</summary>
+    /// <summary>
+    /// Name of the concurrency-token shadow property on <see cref="DailyMenuEntry"/>, <see cref="PickupSlot"/> and
+    /// <see cref="Order"/>.
+    /// </summary>
     public const string VersionProperty = "Version";
 
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
@@ -50,13 +53,13 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
     }
 
     /// <summary>
-    /// A new Version for every added or changed dish entry and pickup slot. EF Core then updates
+    /// A new Version for every added or changed dish entry, pickup slot and order. EF Core then updates
     /// <c>WHERE Version = @original</c>; 0 rows affected becomes a concurrency conflict (README §9.2).
     /// </summary>
     private void StampVersions()
     {
         var stamped = ChangeTracker.Entries()
-            .Where(entry => entry.Entity is DailyMenuEntry or PickupSlot)
+            .Where(entry => entry.Entity is DailyMenuEntry or PickupSlot or Order)
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified);
 
         foreach (var entry in stamped)

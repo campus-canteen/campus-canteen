@@ -1,10 +1,7 @@
 using CampusCanteen.Infrastructure;
 
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace CampusCanteen.Api.IntegrationTests.Infrastructure;
@@ -14,7 +11,7 @@ namespace CampusCanteen.Api.IntegrationTests.Infrastructure;
 /// connection, which cannot serve two requests at once; here every <c>DbContext</c> opens its own connection to one
 /// database, as the running API does with <c>canteen.db</c>.
 /// </summary>
-public sealed class ParallelCanteenApiFactory : WebApplicationFactory<Program>
+public sealed class ParallelCanteenApiFactory : CanteenApiFactoryBase
 {
     private readonly string _connectionString;
     private readonly string? _file;
@@ -30,9 +27,6 @@ public sealed class ParallelCanteenApiFactory : WebApplicationFactory<Program>
         _keeper.Open();
     }
 
-    /// <summary>The API's clock: Monday 2 Nov 2026, 09:30 Bucharest.</summary>
-    public TestClock Clock { get; } = TestClock.MondayMorning();
-
     /// <summary>A named shared-cache in-memory database, kept alive by one open keeper connection.</summary>
     public static ParallelCanteenApiFactory OnSharedCacheMemory() =>
         new($"Data Source=load-{Guid.NewGuid():N};Mode=Memory;Cache=Shared", null);
@@ -47,31 +41,16 @@ public sealed class ParallelCanteenApiFactory : WebApplicationFactory<Program>
         return new($"Data Source={file}", file);
     }
 
-    /// <summary>Runs <paramref name="query"/> on a fresh <see cref="CampusCanteenDbContext"/> to check what the API stored.</summary>
-    public async Task<T> InDatabaseAsync<T>(Func<CampusCanteenDbContext, Task<T>> query)
-    {
-        ArgumentNullException.ThrowIfNull(query);
-
-        using var scope = Services.CreateScope();
-        return await query(scope.ServiceProvider.GetRequiredService<CampusCanteenDbContext>());
-    }
+    protected override void ConfigureDatabase(DbContextOptionsBuilder options) => options.UseCanteenSqlite(_connectionString);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        builder.UseEnvironment("Testing");
+        base.ConfigureWebHost(builder);
 
         // Hundreds of requests per test: log only what went wrong, not every SQL command.
         builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
-        builder.ConfigureServices(services =>
-        {
-            services.RemoveAll<DbContextOptions<CampusCanteenDbContext>>();
-            services.AddDbContext<CampusCanteenDbContext>(options => options.UseCanteenSqlite(_connectionString));
-
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(Clock);
-        });
     }
 
     protected override void Dispose(bool disposing)
