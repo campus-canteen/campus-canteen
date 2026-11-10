@@ -434,18 +434,18 @@ flowchart LR
 
 ```text
 campus-canteen/
-├── frontend/                           # Angular 22 + Tailwind desktop UI (D30, D32, §8.5)
+├── frontend/                           # Angular 22 + Tailwind desktop UI, zoneless (D30, D32, D33, §8.5)
 │   ├── src/app/core/api/               # one HTTP service per API resource; api-error.ts maps error codes to messages
 │   ├── src/app/core/models/            # TypeScript shapes of the API's requests and responses (§7)
 │   ├── src/app/core/state/             # CartStore (one menu day), StudentIdentity (a student id per browser, D10)
 │   ├── src/app/core/time/              # canteen-time.ts: the canteen's day from the API (D31), date helpers
 │   ├── src/app/features/               # header, student menu, cart, confirmation, my orders, publisher pages
-│   ├── src/app/**/*.spec.ts            # Jasmine specs next to the code (frontend-testing skill)
+│   ├── src/app/**/*.spec.ts            # Vitest specs next to the code (frontend-testing skill)
 │   ├── src/testing/api-fakes.ts        # builders for API records, shared by the specs
 │   ├── e2e/                            # Playwright end-to-end flows (student-ordering, publisher) + support/api.ts
 │   ├── src/styles.css                  # Tailwind entry point and desktop canvas styles
 │   ├── proxy.conf.json                 # dev server: /api → http://localhost:5080
-│   ├── karma.conf.cjs, playwright.config.ts   # spec runner (headless Chrome) and end-to-end runner
+│   ├── playwright.config.ts            # end-to-end runner (the spec runner is angular.json's test target)
 │   └── package.json                    # scripts (start, build, test, e2e) and dependencies; package-lock.json pins them
 ├── src/
 │   ├── CampusCanteen.Api/              # minimal API host, DI, appsettings, error mapping
@@ -788,7 +788,7 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 
 | Kind | Where | What it proves | Today |
 | --- | --- | --- | --- |
-| **Specs** (Jasmine, run by Karma in headless Chrome) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 67 specs; statements 96 %, branches 87 % (reported, no gate) |
+| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 67 specs in about 5 s; statements 96 %, branches 87 % (reported, no gate) |
 | **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle and the publisher's flow through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API) | 3 tests, green twice in a row on one database |
 
 `npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server.
@@ -1008,6 +1008,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] Frontend in scope (D30), the README in line with it, every screen walked through against the API and its problems fixed
 - [x] `GetCanteenSettings` (D31) with unit, integration and Postman tests; slots in time order; coverage still 100 %
 - [x] `angular-frontend` and `frontend-testing` skills, with their `PROMPTS.md` entries; 67 specs and 3 end-to-end tests green
+- [x] Specs moved from Karma to Vitest, and the app to Angular's current defaults: zoneless, OnPush, `fetch` (D33)
 - [x] Frontend upgraded from Angular 19 (out of support) to 22 (D32): `npm audit` from 45 vulnerabilities to 0, strict template checking on, every test green; an `http-late-cutoff` launch profile for testing after 10:00
 - [ ] Frontend built and tested in CI
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
@@ -1069,7 +1070,7 @@ flowchart LR
 | `frontend/package.json`, `frontend/package-lock.json` | The frontend's scripts (`npm start`: dev server with the `/api` proxy; `npm run build`: production build; `npm test`, `npm run e2e`) and its dependencies (Angular 22, D32), pinned by the lock file (`npm ci`) |
 | `frontend/tsconfig*.json` | TypeScript strict, and Angular's `strictTemplates`: every template binding is type-checked at build time |
 | `src/CampusCanteen.Api/Properties/launchSettings.json` | Run profiles: `http` (the default: what `dotnet run` and CI use, the real 10:00 cutoff) and `http-late-cutoff` (cutoff 23:59, to order for today while testing, §17) |
-| `frontend/karma.conf.cjs`, `frontend/tsconfig.spec.json` | The spec runner: Jasmine in headless Chrome (`--no-sandbox` for CI), coverage into `frontend/coverage/` (gitignored); `CHROME_BIN` picks another Chromium browser |
+| `frontend/angular.json` (`test` target), `frontend/tsconfig.spec.json` | The spec runner: Angular's `unit-test` builder with Vitest on jsdom (no browser), coverage into `frontend/coverage/` (gitignored) |
 | `frontend/playwright.config.ts` | The end-to-end runner: one worker, the API on a fresh temporary database with a `00:00` cutoff and the dev server started when not running; `E2E_CHANNEL=chrome`/`msedge` uses an installed browser instead of Playwright's Chromium |
 | `frontend/proxy.conf.json` | Development proxy: `/api` → `http://localhost:5080`, so the browser talks to one origin and the API needs no CORS |
 
@@ -1171,7 +1172,8 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D27 | How does `GetMyOrders` page and sort? | **Decided (Sprint 3):** pages of `Canteen:OrdersPageSize` orders (20), `page` from 1; newest menu date first, then the most recently placed, then the id, so pages never overlap. `from`/`to` filter the menu date, inclusive. A student with no orders, or a page after the last, gets `200` with an empty list; an empty student id, `from` after `to` or `page` below 1 is a `400` (`Order.StudentRequired`, `Order.InvalidDateRange`, `Order.InvalidPage`). Every status is listed, cancelled orders included; dishes carry their current name, `null` if the dish is gone |
 | D28 | What does `GetDailyReport` show? | **Decided (Sprint 3):** for one menu date (`GET /api/v1/reports/daily?date=`), every dish on the menu by name with its stock (`portionsTotal`, `portionsLeft`) and the portions ordered, split into still to collect, picked up and no-show; the day's totals; every pickup slot with capacity and bookings. Portions are counted as D6 counts demand: cancelled orders never count, no-shows do. The counting rule is one Infrastructure query (`DemandQueries.CountedLines`) that the forecast's daily series reuses. No menu that day is `404 DailyMenu.NotFound`; no date is `400 DailyMenu.DateRequired` |
 | D29 | How does SQLite take parallel requests? | **Decided (Sprint 3, Spike B):** every connection unpooled (`UseCanteenSqlite` sets `Pooling=False`), in SQLite's default journal mode, each `DbContext` on its own connection. With pooling, the reset of a connection returned to the pool failed now and then under load (`SQLite Error 5`), a 500; WAL failed more often. Microsoft.Data.Sqlite retries a locked write for up to 30 s. The load test (§9.3) runs on a file database like `canteen.db` and on shared-cache in-memory SQLite |
-| D32 | Which Angular version does the frontend use? | **Decided (Sprint 4):** Angular **22** (latest), upgraded from 19 one major version at a time with `ng update` (19 → 20 → 21 → 22), every test green after each step. 19 was out of support, and `npm audit` reported 45 vulnerabilities (2 critical, 16 high); after the upgrade and Playwright 1.64.1, 0. The upgrade keeps the app's behaviour: zone-based change detection (`provideZoneChangeDetection()`), `ChangeDetectionStrategy.Eager` on every component, the XHR HTTP backend (`withXhr()`). It turns **strict template checking on** (the migration's own config did not build). Karma stays the spec runner for now; Angular 22 marks it legacy and offers a Vitest migration, a separate decision |
+| D33 | Which test runner and change-detection model does the frontend use? | **Decided (Sprint 4):** Angular's current defaults. Specs run on **Vitest** (Angular's `unit-test` builder, jsdom, no browser) instead of Karma, which Angular 22 calls legacy: 67 specs in about 5 s, no Chrome on laptops or CI, and `npm ci` prints no deprecation warning. The app is **zoneless** (no `zone.js`), components are **OnPush** (Angular 22's default) and HttpClient uses `fetch`. Under OnPush and zoneless, everything a template reads is a signal: the publisher page's form values and selected dishes became signals |
+| D32 | Which Angular version does the frontend use? | **Decided (Sprint 4):** Angular **22** (latest), upgraded from 19 one major version at a time with `ng update` (19 → 20 → 21 → 22), every test green after each step. 19 was out of support, and `npm audit` reported 45 vulnerabilities (2 critical, 16 high); after the upgrade and Playwright 1.64.1, 0. The upgrade keeps the app's behaviour: zone-based change detection (`provideZoneChangeDetection()`), `ChangeDetectionStrategy.Eager` on every component, the XHR HTTP backend (`withXhr()`). It turns **strict template checking on** (the migration's own config did not build). Karma stayed the spec runner at first; **superseded in part by D33** (Vitest, and the new defaults instead of the pinned ones) |
 | D31 | How does the UI know the cutoff and "today"? | **Decided (Sprint 4):** from the API, `GET /api/v1/canteen/settings` (`GetCanteenSettings`, a query over `CanteenClock`): time zone, `orderCutoffLocal`, the canteen's `today` and `todayOrdersClosed`. The UI never uses the browser's clock or a hardcoded 10:00, so a changed `Canteen:OrderCutoffLocal` changes the UI too, and a browser in another time zone sees the canteen's day |
 | D30 | Is a UI part of the project? | **Decided (Sprint 4):** yes. The desktop Angular frontend from #45 is in scope (it was out of scope in §3 until then). It is a client of the `/api/v1` routes only and adds no business rule; desktop browsers only, no authentication (a student id per browser, D10). It is built in CI like the API |
 
@@ -1227,11 +1229,11 @@ newman run postman/CampusCanteen.postman_collection.json -e postman/local.postma
 3. `npm start`, then open `http://localhost:4200`. Switch to the *Publisher* workspace in the profile menu to create dishes and publish a menu; switch back to *Student* to order. `npm run build` makes the production build in `frontend/dist/`.
 
 - **After 10:00:** today is closed (R1), but a student can order for any later day with a published menu. To order for *today* while testing, run the API with the late-cutoff profile instead of editing `appsettings.json` (so a test value is never committed): `dotnet run --project src/CampusCanteen.Api --launch-profile http-late-cutoff` (cutoff 23:59; in Visual Studio or Rider, pick `http-late-cutoff` from the run menu). Any other cutoff: set `Canteen__OrderCutoffLocal` in the environment. The UI reads the cutoff from the API (D31).
-- `npm ci` prints 4 deprecation warnings (`inflight`, `rimraf`, `glob`), all from Karma's own dependencies; they are known and harmless, and go away if the specs move to Vitest (D32). `npm audit` reports 0 vulnerabilities.
+- `npm ci` prints no deprecation warning and `npm audit` reports 0 vulnerabilities (D32, D33).
 
 ### Run the frontend tests
 
-1. Specs: `cd frontend`, then `npm test` (headless Chrome, once, with a coverage summary; `npm run test:watch` keeps it open). Without Chrome, point `CHROME_BIN` at another Chromium browser (for example Edge's `msedge.exe`).
+1. Specs: `cd frontend`, then `npm test` (Vitest, once, with a coverage summary; no browser needed). `npm run test:watch` re-runs on save.
 2. End to end: `npx playwright install chromium` once (or set `E2E_CHANNEL=chrome` or `msedge` to use an installed browser), then `npm run e2e`. It starts the API on a fresh temporary database and the dev server, unless they are already running.
 
 ### Run the tests and get the coverage report

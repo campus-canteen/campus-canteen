@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { catchError, of } from 'rxjs';
@@ -17,9 +17,7 @@ const PICKUP_WINDOWS = Array.from({ length: 12 }, (_, i) => {
 
 @Component({
   selector: 'cc-publisher-page',
-  standalone: true,
   imports: [FormsModule, DecimalPipe],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <main class="mx-auto max-w-[1500px] px-12 py-10">
       <div class="flex items-end justify-between">
@@ -39,11 +37,11 @@ const PICKUP_WINDOWS = Array.from({ length: 12 }, (_, i) => {
           </div>
         </section>
         <section class="rounded-2xl bg-white p-7 shadow-card">
-          <div class="flex items-start justify-between"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-brand">Menu builder</p><h2 class="mt-2 text-2xl font-extrabold text-ink">Select dishes to publish</h2></div><span class="rounded-full bg-[#fff0ea] px-3 py-2 text-xs font-bold text-brand">{{ selected.size }} selected</span></div>
+          <div class="flex items-start justify-between"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-brand">Menu builder</p><h2 class="mt-2 text-2xl font-extrabold text-ink">Select dishes to publish</h2></div><span class="rounded-full bg-[#fff0ea] px-3 py-2 text-xs font-bold text-brand">{{ selected().size }} selected</span></div>
           <div class="mt-7 grid grid-cols-3 gap-4">
             @for (product of filteredProducts(); track product.id) {
-              <button (click)="toggle(product.id)" [class]="selected.has(product.id) ? 'border-brand bg-orange-50' : 'border-slate-100 bg-canvas'" class="rounded-2xl border p-4 text-left transition hover:border-brand">
-                <div class="flex items-start justify-between"><span class="text-2xl">🍛</span><span [class]="selected.has(product.id) ? 'bg-brand text-white' : 'bg-white text-transparent'" class="grid h-6 w-6 place-items-center rounded-full text-xs">✓</span></div><p class="mt-4 truncate text-sm font-bold text-ink">{{ product.name }}</p><p class="mt-1 text-xs text-muted">{{ product.category }} · {{ product.price | number:'1.2-2' }} RON</p>
+              <button (click)="toggle(product.id)" [class]="selected().has(product.id) ? 'border-brand bg-orange-50' : 'border-slate-100 bg-canvas'" class="rounded-2xl border p-4 text-left transition hover:border-brand">
+                <div class="flex items-start justify-between"><span class="text-2xl">🍛</span><span [class]="selected().has(product.id) ? 'bg-brand text-white' : 'bg-white text-transparent'" class="grid h-6 w-6 place-items-center rounded-full text-xs">✓</span></div><p class="mt-4 truncate text-sm font-bold text-ink">{{ product.name }}</p><p class="mt-1 text-xs text-muted">{{ product.category }} · {{ product.price | number:'1.2-2' }} RON</p>
               </button>
             } @empty { <div class="col-span-3 rounded-2xl bg-canvas p-12 text-center text-sm text-muted">No active dishes yet. Create the first one on the left.</div> }
           </div>
@@ -51,7 +49,7 @@ const PICKUP_WINDOWS = Array.from({ length: 12 }, (_, i) => {
             <label><span class="text-xs font-bold text-muted">Portions per dish</span><input [(ngModel)]="portions" type="number" min="1" class="mt-2 h-12 w-full rounded-xl bg-canvas px-4 text-sm outline-none"></label>
             <label><span class="text-xs font-bold text-muted">Pickup capacity / slot</span><input [(ngModel)]="capacity" type="number" min="1" class="mt-2 h-12 w-full rounded-xl bg-canvas px-4 text-sm outline-none"></label>
           </div>
-          <button (click)="publish()" [disabled]="saving() || selected.size === 0" class="mt-6 h-14 w-full rounded-2xl bg-brand text-sm font-extrabold text-white shadow-lg shadow-brand/20 transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50">Publish daily menu <span class="ml-1">→</span></button>
+          <button (click)="publish()" [disabled]="saving() || selected().size === 0" class="mt-6 h-14 w-full rounded-2xl bg-brand text-sm font-extrabold text-white shadow-lg shadow-brand/20 transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50">Publish daily menu <span class="ml-1">→</span></button>
         </section>
       </div>
       <section class="mt-8 rounded-2xl bg-white p-7 shadow-card">
@@ -85,15 +83,17 @@ export class PublisherPageComponent {
   private readonly reportsApi = inject(ReportsApiService);
   readonly products = signal<Product[]>([]);
   readonly searchText = input('');
-  readonly selected = new Set<string>();
+  /** The dishes picked for the next menu; replaced, never mutated, so the view sees every change. */
+  readonly selected = signal<ReadonlySet<string>>(new Set());
   /** The canteen's today from the API (D31): the default and the earliest menu date. */
   readonly today = signal('');
-  menuDate = '';
-  newName = '';
-  newCategory = '';
-  newPrice = 0;
-  portions = 20;
-  capacity = 20;
+  // Form values: writable signals, bound with [(ngModel)].
+  readonly menuDate = signal('');
+  readonly newName = signal('');
+  readonly newCategory = signal('');
+  readonly newPrice = signal(0);
+  readonly portions = signal(20);
+  readonly capacity = signal(20);
   readonly saving = signal(false);
   readonly message = signal('');
   readonly error = signal('');
@@ -111,7 +111,7 @@ export class PublisherPageComponent {
 
   constructor() {
     inject(CanteenApiService).getSettings().subscribe({
-      next: settings => { this.today.set(settings.today); this.menuDate ||= settings.today; },
+      next: settings => { this.today.set(settings.today); if (!this.menuDate()) this.menuDate.set(settings.today); },
       error: (error: unknown) => this.notify('', problemMessage(error, 'The canteen settings could not be loaded.'))
     });
     this.loadProducts();
@@ -123,23 +123,40 @@ export class PublisherPageComponent {
   }
 
   createDish(): void {
-    if (!this.newName.trim() || !this.newCategory.trim() || this.newPrice <= 0) {
+    const name = this.newName().trim();
+    const category = this.newCategory().trim();
+    const price = Number(this.newPrice());
+    if (!name || !category || price <= 0) {
       this.notify('', 'Enter a name, category and a price greater than zero.');
       return;
     }
     this.saving.set(true);
-    this.menuItemsApi.create({ name: this.newName.trim(), category: this.newCategory.trim(), price: Number(this.newPrice) }).subscribe({
-      next: product => { this.products.update(items => [...items, product]); this.selected.add(product.id); this.newName = ''; this.newCategory = ''; this.newPrice = 0; this.notify(`${product.name} created and selected for the next menu.`); this.saving.set(false); },
+    this.menuItemsApi.create({ name, category, price }).subscribe({
+      next: product => {
+        this.products.update(items => [...items, product]);
+        this.selected.update(ids => new Set(ids).add(product.id));
+        this.newName.set('');
+        this.newCategory.set('');
+        this.newPrice.set(0);
+        this.notify(`${product.name} created and selected for the next menu.`);
+        this.saving.set(false);
+      },
       error: (error: unknown) => { this.notify('', problemMessage(error, 'The dish could not be created.')); this.saving.set(false); }
     });
   }
 
-  toggle(id: string): void { this.selected.has(id) ? this.selected.delete(id) : this.selected.add(id); }
+  toggle(id: string): void {
+    this.selected.update(ids => {
+      const next = new Set(ids);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
 
   loadReport(): void {
     this.reportLoading.set(true);
     this.reportError.set('');
-    this.reportsApi.getDaily(this.menuDate).subscribe({
+    this.reportsApi.getDaily(this.menuDate()).subscribe({
       next: report => { this.report.set(report); this.reportVisible.set(true); this.reportLoading.set(false); },
       error: (error: unknown) => { this.report.set(null); this.reportError.set(problemMessage(error, 'The daily report could not be loaded.')); this.reportLoading.set(false); }
     });
@@ -147,10 +164,11 @@ export class PublisherPageComponent {
 
   publish(): void {
     this.saving.set(true);
-    const entries = this.products().filter(product => this.selected.has(product.id)).map(product => ({ menuItemId: product.id, portionsTotal: Number(this.portions) }));
-    const slots = PICKUP_WINDOWS.map(window => ({ ...window, capacity: Number(this.capacity) }));
-    this.menusApi.publish({ date: this.menuDate, entries, slots }).subscribe({
-      next: () => { this.notify(`Daily menu for ${this.menuDate} published with ${entries.length} dish(es).`); this.saving.set(false); },
+    const date = this.menuDate();
+    const entries = this.products().filter(product => this.selected().has(product.id)).map(product => ({ menuItemId: product.id, portionsTotal: Number(this.portions()) }));
+    const slots = PICKUP_WINDOWS.map(window => ({ ...window, capacity: Number(this.capacity()) }));
+    this.menusApi.publish({ date, entries, slots }).subscribe({
+      next: () => { this.notify(`Daily menu for ${date} published with ${entries.length} dish(es).`); this.saving.set(false); },
       error: (error: unknown) => { this.notify('', problemMessage(error, 'The menu could not be published.')); this.saving.set(false); }
     });
   }

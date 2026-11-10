@@ -285,6 +285,26 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - `angular-frontend`: *Context* on Angular 22 (builder, zone, XHR, strict templates, Node). Rule 7 adds `ChangeDetectionStrategy.Eager`. Rule 13: audit at 0, Karma's warnings are known, and prefer a release that has been out a while. New rule 14: how to upgrade Angular, one major at a time, reading every migration's diff.
   - `frontend-testing`: *Context* on `@angular/build:karma` (legacy, Vitest offered, not migrated), `istanbul-lib-instrument`, Playwright 1.64.1 and why.
 
+### 18 · 2026-11-10 · Karma → Vitest, and Angular's current defaults
+
+- **Asked:** "Start the Vitest migration. We can also switch to Angular newer defaults." (D33.)
+- **Skills:** `frontend-testing` (the runner), `angular-frontend` (the defaults).
+- **Result:**
+  - Angular's `migrate-karma-to-vitest` moved the `test` target to `@angular/build:unit-test`.
+  - Specs run on Vitest 5.0.5 with jsdom 30.1.3: 67 specs in about 5 s, no browser. Coverage comes from `@vitest/coverage-v8`.
+  - Karma, Jasmine and `@angular/platform-browser-dynamic` are removed. `npm ci` prints no deprecation warning, and `npm audit` reports 0.
+  - The app is zoneless (`zone.js` removed) and OnPush (the `Eager` pins removed). HttpClient uses `fetch`, and the redundant `standalone: true` is gone.
+  - The publisher page's form values and selected dishes became signals.
+  - The 3 end-to-end tests pass on the zoneless build.
+- **What went wrong, and the lessons for later runs:**
+  - **The Jasmine → Vitest schematic reformatted whole files.** It re-indented 6 specs from 2 to 4 spaces to change 10 matchers. I reverted it and replaced `toBeTrue()`/`toBeFalse()` by hand. Read a schematic's diff, and keep only the real change.
+  - **Vitest needs a DOM** for non-browser tests (`jsdom` or `happy-dom`), and the migration did not add one. The coverage flag is `--coverage` now, not `--code-coverage`, so `npm test` failed until the script was fixed.
+  - **Versions:** the migration pulled Vitest 5.1.0 (8 days old) and jsdom 31.0.0 was 5 days old. Pinned 5.0.5 and 30.1.3, which have been out a few weeks.
+  - **Specs cannot prove zoneless works.** They call `detectChanges()` by hand. Only the end-to-end tests show that the real app re-renders on its own. Under OnPush and zoneless, a plain field changed in a subscribe callback is never shown, so every value a template reads is now a signal.
+- **Skill change:**
+  - `frontend-testing`: *Context* on Vitest, jsdom, coverage and versions. New rules: Vitest matchers, not Jasmine's; zoneless specs call `detectChanges()` after every action.
+  - `angular-frontend`: *Context* on zoneless, OnPush and `fetch`. Rule 7: no `standalone` or `changeDetection`. New rule 9: everything a template reads is a signal, and form values are writable signals bound with `[(ngModel)]`. The upgrade rule now also warns that schematics may reformat files.
+
 <!--
 Template for the next entries:
 

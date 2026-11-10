@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { StudentMenuPageComponent } from './student-menu-page.component';
 import { StudentIdentity } from '../../core/state/student-identity';
@@ -28,7 +28,7 @@ describe('StudentMenuPageComponent', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(StudentMenuPageComponent);
     fixture.detectChanges();
@@ -66,7 +66,7 @@ describe('StudentMenuPageComponent', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Ordering for Today, Mon 2 Nov closed at 10:00');
-    expect(buttonWith('Ordering closed').disabled).toBeTrue();
+    expect(buttonWith('Ordering closed').disabled).toBe(true);
   });
 
   it('given no menu published, when loaded, then it says so', () => {

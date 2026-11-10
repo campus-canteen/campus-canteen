@@ -29,7 +29,7 @@ describe('CartPanelComponent', () => {
 
     fixture.detectChanges();
 
-    expect(buttonWith('12:00').disabled).toBeTrue();
+    expect(buttonWith('12:00').disabled).toBe(true);
     expect(buttonWith('12:00').textContent).toContain('full');
     expect(buttonWith('12:15').textContent).toContain('1 left');
   });
@@ -50,7 +50,7 @@ describe('CartPanelComponent', () => {
 
     fixture.detectChanges();
 
-    expect(buttonWith('Place pre-order').disabled).toBeTrue();
+    expect(buttonWith('Place pre-order').disabled).toBe(true);
   });
 
   it('given a window picked, when clicking Place pre-order, then it emits checkout', () => {

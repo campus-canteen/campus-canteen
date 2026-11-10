@@ -16,7 +16,7 @@ describe('CartStore', () => {
     cart.add(soup);
 
     expect(cart.quantityOf(soup.id)).toBe(2);
-    expect(cart.canAdd(soup)).toBeFalse();
+    expect(cart.canAdd(soup)).toBe(false);
   });
 
   it('given two dishes, when adding them, then count and total add up', () => {

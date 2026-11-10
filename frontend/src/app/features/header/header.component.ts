@@ -1,9 +1,8 @@
-import { Component, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { IconComponent } from '../../shared/icon.component';
 
 @Component({
   selector: 'cc-header',
-  standalone: true,
   imports: [IconComponent],
   template: `
     <header class="flex h-24 items-center gap-10 border-b border-slate-200/80 bg-white px-12">
@@ -37,7 +36,6 @@ import { IconComponent } from '../../shared/icon.component';
       </div>
     </header>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `:host { display:block; }`
 })
 export class HeaderComponent {
