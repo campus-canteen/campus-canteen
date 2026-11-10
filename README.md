@@ -480,7 +480,7 @@ campus-canteen/
 │   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6), EfUnitOfWork
 │   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, calendar, plan, SSA / baseline / fake forecasters, forecast log port
 ├── tools/
-│   ├── CampusCanteen.Seed/             # generates SYNTHETIC weeks of orders
+│   ├── CampusCanteen.Seed/             # SYNTHETIC order history through the domain (Program, SeedOptions, SeedCalendar, SyntheticDemand, Seeder)
 │   └── CampusCanteen.Evaluate/         # rolling backtest: model MAE vs baseline MAE
 ├── tests/                              # each test project mirrors the folders of the project it tests
 │   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects
@@ -637,7 +637,7 @@ flowchart LR
 - **Series definition (decision D6):** one value per **working day** = total portions in orders for that date with status `Placed`, `PickedUp` or `NoShow` (cancelled orders are excluded; no-shows count because the food was cooked).
 - **Target (decision D5):** we forecast the **total** first. Per-dish forecasting is a stretch goal: menus change every day, so a dish's series has gaps on the days it is not served, and SSA needs a continuous series.
 - **Working days only:** weekends and public holidays are not part of the series, so the weekly pattern has period **5**, not 7. A `WorkingDayCalendar` (configurable holiday list, owned by M2) maps forecast steps 1..5 to real dates.
-- **Synthetic data first:** the Seed tool generates ~26 weeks with weekday seasonality (for example Monday high, Friday low), a slow trend, noise, holiday gaps and an exam-period dip, using a fixed random seed. Every generated file and every README number based on it is marked **SYNTHETIC**.
+- **Synthetic data first:** the Seed tool (`tools/CampusCanteen.Seed`, Sprint 4) writes 26 weeks of orders ending the working day before today. Demand per working day: 380 portions × a weekday shape (Monday 1.15, Tuesday 1.05, Wednesday 1.00, Thursday 0.95, Friday 0.80) × a slow trend (+0.1 % a working day) × an exam-period dip (0.65 in weeks 5 and 6 of the range) × noise (±6 %), from `Random(seed)`. Weekends and `Canteen:Holidays` are skipped, the same calendar the forecast uses (Mon 1 June 2026, Whit Monday and Children's Day, is in the list for this). It writes **through the domain**: four dishes named `"... (SYNTHETIC)"`, one menu a day published with that day as "today", one order per student, portions and a pickup window reserved, then about 92 % picked up, 5 % no-show and 3 % cancelled before the cutoff, with that day's instants; so every rule holds in the seeded data. Same seed on the same day, same history. **SYNTHETIC** run (seed 42, on 10 Nov 2026): 129 working days (12 May to 9 Nov 2026), 43,789 orders (1,301 cancelled), 183 to 492 counted portions a day. Every generated file and every README number based on it is marked **SYNTHETIC**.
 
 ### 10.4 Model
 
@@ -1006,7 +1006,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] Spike A answered in §16: ML.NET 5.0.1 runs on .NET 10; SSA needs more than 2 × `windowSize` real days; window 10 (§10.4, D35)
 - [x] `ml-forecasting` skill, with its `PROMPTS.md` entry; the Train tool dropped (D36)
 - [ ] `GetDemandForecast` on both routes, in baseline mode, with unit, integration and Postman tests; coverage still 100 %
-- [ ] Seed tool generating a reproducible SYNTHETIC history
+- [x] Seed tool generating a reproducible SYNTHETIC history (§10.3): 26 weeks through the domain, about 2 minutes
 - [x] Frontend in scope (D30), the README in line with it, every screen walked through against the API and its problems fixed
 - [x] `GetCanteenSettings` (D31) with unit, integration and Postman tests; slots in time order; coverage still 100 %
 - [x] `angular-frontend` and `frontend-testing` skills, with their `PROMPTS.md` entries; 67 specs and 3 end-to-end tests green
@@ -1280,7 +1280,9 @@ cd campus-canteen
 dotnet build
 dotnet test
 
-# 1. generate SYNTHETIC history (26 working weeks, fixed seed)
+# 1. generate SYNTHETIC history (26 weeks, fixed seed) into src/CampusCanteen.Api/canteen.db; about 2 minutes.
+#    Options: --weeks 1..52, --seed n, --db <path>, --settings <appsettings.json>. It refuses a range that already
+#    has menus: stop the API and delete canteen.db first.
 dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 42
 
 # 2. compare SSA with the baseline on that history (Sprint 5)
@@ -1304,7 +1306,7 @@ dotnet run --project src/CampusCanteen.Api
     "MaxOrdersPerWindow": 20,
     "OneOrderPerStudentPerDay": true,
     "OrdersPageSize": 20,
-    "Holidays": [ "2026-11-30", "2026-12-01", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02", "2027-01-06", "2027-01-07" ]
+    "Holidays": [ "2026-06-01", "2026-11-30", "2026-12-01", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02", "2027-01-06", "2027-01-07" ]
   },
   "Ai": {
     "Provider": "MlNet",
