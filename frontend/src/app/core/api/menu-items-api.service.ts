@@ -16,4 +16,8 @@ export class MenuItemsApiService {
   getById(id: string): Observable<Product> {
     return this.http.get<Product>(`/api/v1/menu-items/${id}`);
   }
+
+  create(request: { name: string; category: string; price: number }): Observable<Product> {
+    return this.http.post<Product>('/api/v1/menu-items', request);
+  }
 }

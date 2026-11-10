@@ -13,8 +13,10 @@ export class OrdersApiService {
     return this.http.post<PlaceOrderResponse>('/api/v1/orders', request);
   }
 
-  getStudentOrders(studentId: string): Observable<StudentOrdersResponse> {
-    return this.http.get<StudentOrdersResponse>(`/api/v1/students/${studentId}/orders`);
+  getStudentOrders(studentId: string, page = 1): Observable<StudentOrdersResponse> {
+    return this.http.get<StudentOrdersResponse>(`/api/v1/students/${studentId}/orders`, {
+      params: { page }
+    });
   }
 
   cancelOrder(orderId: string): Observable<void> {

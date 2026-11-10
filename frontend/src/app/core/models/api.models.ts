@@ -31,6 +31,11 @@ export interface DailyMenu {
   entries: MenuEntry[];
   slots: PickupSlot[];
 }
+export interface PublishDailyMenuRequest {
+  date: IsoDate;
+  entries: { menuItemId: Guid; portionsTotal: number }[];
+  slots: { start: IsoTime; end: IsoTime; capacity: number }[];
+}
 export interface CartItem { product: Product; quantity: number; }
 export interface PlaceOrderRequest {
   studentId: Guid;
@@ -59,4 +64,34 @@ export interface StudentOrdersResponse {
   page: number;
   pageSize: number;
   totalCount: number;
+}
+
+export interface DailyReport {
+  menuId: Guid;
+  date: IsoDate;
+  portionsTotal: number;
+  portionsOrdered: number;
+  toCollect: number;
+  pickedUp: number;
+  noShow: number;
+  dishes: DailyReportDish[];
+  slots: DailyReportSlot[];
+}
+
+export interface DailyReportDish {
+  menuItemId: Guid;
+  name: string | null;
+  portionsTotal: number;
+  portionsLeft: number;
+  portionsOrdered: number;
+  toCollect: number;
+  pickedUp: number;
+  noShow: number;
+}
+
+export interface DailyReportSlot {
+  start: IsoTime;
+  end: IsoTime;
+  capacity: number;
+  booked: number;
 }
