@@ -13,9 +13,9 @@ Running checks is not part of it either: the caller runs `dotnet build`, `dotnet
 ## Context (read this instead of exploring)
 
 - **The project's rules:** `CLAUDE.md` (hard rules), README §5 (R1–R14, where each is enforced), §6 (use cases), §7 (routes, error → HTTP), §8 (layout, how queries read), §11 (test conventions, coverage target 100%), §15 (decisions D1–D26).
-- **The conventions each area must follow** are the other skills: `cqrs` (slices, handlers, endpoints), `efcore-sqlite-repositories` (persistence), `unit-testing` and `integration-testing` (tests), `postman-newman` (the Postman collection). Judge code against them.
-- **Layout:** `src/CampusCanteen.Domain` (aggregates `MenuItems`, `DailyMenus`, `Orders`; `Common/`), `src/CampusCanteen.Api` (`Features/<Resource>/<Slice>/`, `Common/`), `src/CampusCanteen.Infrastructure/Persistence`, `tests/` (Domain, Api handler, integration tests; `Shared/TestClock.cs`), `postman/`.
-- **Don't open:** `coverage/`, `bin/`, `obj/`.
+- **The conventions each area must follow** are the other skills: `cqrs` (slices, handlers, endpoints), `efcore-sqlite-repositories` (persistence), `unit-testing` and `integration-testing` (tests), `postman-newman` (the Postman collection), `angular-frontend` (the UI in `frontend/src`) and `frontend-testing` (specs and end-to-end tests). Judge code against them.
+- **Layout:** `src/CampusCanteen.Domain` (aggregates `MenuItems`, `DailyMenus`, `Orders`; `Common/`), `src/CampusCanteen.Api` (`Features/<Resource>/<Slice>/`, `Common/`), `src/CampusCanteen.Infrastructure/Persistence`, `tests/` (Domain, Api handler, integration tests; `Shared/TestClock.cs`), `postman/`, `frontend/` (`src/app/` with its `*.spec.ts`, `src/testing/`, `e2e/`; README §8.5).
+- **Don't open:** `coverage/`, `bin/`, `obj/`, `frontend/node_modules/`, `frontend/dist/`, `frontend/.angular/`.
 
 ## When to use
 
@@ -25,7 +25,7 @@ Running checks is not part of it either: the caller runs `dotnet build`, `dotnet
 
 ## Scope
 
-- Default: every `.cs` file under `src/` and `tests/`, plus `README.md` and `CLAUDE.md` as the source of the project's rules.
+- Default: every `.cs` file under `src/` and `tests/`, every `.ts` file under `frontend/src/` and `frontend/e2e/`, plus `README.md` and `CLAUDE.md` as the source of the project's rules.
 - When given a path, a branch diff, a PR or a list of changed files: only those files (Postman and docs included when listed), but read enough surrounding code to judge them.
 
 ## Severities (defined)
@@ -46,6 +46,8 @@ Running checks is not part of it either: the caller runs `dotnet build`, `dotnet
 | **test quality** | Arrange-Act-Assert; one behaviour per test; no logic in tests; `[Theory]` for variants; hand-written fakes; fake clock; tests mirror the production folders; assertions check behaviour; integration tests assert status, body and database state; every Postman request checks its status and code and the folder can run on its own |
 | **naming** | `<ClassUnderTest>Tests`, `Given_<state>_When_<action>_Then_<expected>`; slice-prefixed file names; names that say what the thing is |
 | **error handling** | Expected failures as a result type, never thrown; one place maps errors to HTTP; consistent status codes; no swallowed exceptions; no `null` for "not found" |
+
+For `frontend/` files the same six categories apply, as `angular-frontend` and `frontend-testing` define them: **slice boundaries** = components call typed services in `core/api/`, never `HttpClient`, and a page loads its own data; **CQRS violations** = a read (GET) that changes state, a write sent from a read path; **domain invariants** = a business rule decided in the UI instead of the API, or the browser clock / a hardcoded cutoff used for a canteen date; **test quality** = the spec rules (no real server or clock, every request and refusal asserted) and the end-to-end rules (re-runnable, no fixed dates or names, no `waitForTimeout`); **naming** = `cc-` selectors, `<name>.component.ts`, `given … when … then …` specs; **error handling** = a refusal not shown through `problemMessage`, a swallowed error.
 
 ## Method
 

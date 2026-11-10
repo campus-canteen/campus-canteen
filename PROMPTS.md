@@ -11,6 +11,8 @@ Each entry says what we asked, which skill ran, what it produced, and what we ch
 | [`unit-testing`](.claude/skills/unit-testing/SKILL.md) | Domain and handler tests, 100% coverage, the coverage report |
 | [`integration-testing`](.claude/skills/integration-testing/SKILL.md) | Real HTTP on in-memory SQLite, status, body and database state |
 | [`postman-newman`](.claude/skills/postman-newman/SKILL.md) | The Postman collection: layout, checks on every request, every error code, re-runnable in Newman |
+| [`angular-frontend`](.claude/skills/angular-frontend/SKILL.md) | The desktop UI in `frontend/`: pages, components, typed services, models, the API's clock (D31) |
+| [`frontend-testing`](.claude/skills/frontend-testing/SKILL.md) | Frontend specs (Jasmine/Karma) and end-to-end flows (Playwright), re-runnable on one database |
 | [`code-review`](.claude/skills/code-review/SKILL.md) | A read-only findings table for the repository, a branch or a teammate's PR |
 
 **How to log:** one entry per skill change or lesson, numbered on from the last one (numbers never change), newest last, in the template at the end of the log. When a skill produced wrong output, add a before/after section too.
@@ -220,6 +222,49 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - `efcore-sqlite-repositories`, mapping rule 7: the token was listed as "on `DailyMenuEntry` and `PickupSlot`", so the `Order` mapping got none and nothing asked whether it needed one. The rule now gives the reason a token exists (counters a race can overshoot, **and** aggregates with a status state machine), names `Order`, and asks the question for every new aggregate. Before/after 6.
   - `integration-testing`: the *Context* and host sections describe `CanteenApiFactoryBase`, and a new factory derives from it instead of repeating it; the test count and the list of concurrency tests are updated.
 
+### 14 · 2026-11-10 · `GetCanteenSettings` and pickup slots in time order
+
+- **Asked:** "Update the BE" (slots came back unordered), and a teammate's note that testing after 10:00 means changing `Canteen:OrderCutoffLocal`, which the UI ignored: it hardcoded 10:00.
+- **Skills:** `cqrs` → `unit-testing` → `integration-testing` → `postman-newman`.
+- **Result:**
+  - `GET /api/v1/canteen/settings` (D31): a query over `CanteenClock` only. `CanteenClock` exposes `TimeZoneId` and `OrderCutoffLocal`. The response has the time zone, the cutoff, the canteen's today and `todayOrdersClosed`.
+  - `PickupSlotResponse.ListFrom` sorts a menu's slots by start in the five daily-menu responses.
+  - Tests: 3 handler tests (the configured cutoff included), 3 integration tests (`200`, a cutoff from app settings, `405`), 1 integration test for slot order.
+  - A `Canteen` Postman folder with 3 requests.
+  - 358 tests, coverage 100% (882/882, 304/304); Newman 122 requests / 319 assertions twice, and the folder alone.
+- **Skill change:** *Context* only (`cqrs`: the `Canteen` resource, the two clock properties, `ListFrom`; `integration-testing`: 18 slices, 107 tests; `unit-testing`: 18 handlers; `postman-newman`: five folders, the new counts).
+- **Lesson:** `CA1861` rejects a constant array argument in a test (`new[] { 13, 12, 14 }`). Use a `static readonly` field. The analyzers apply to tests too.
+
+### 15 · 2026-11-10 · `angular-frontend`: new skill, and the UI moved onto the API's clock
+
+- **Asked:** "We need a new skill for FE."
+- **Skill:** `angular-frontend`, new. Written from the code of #45 and #47 and the walkthrough's findings, before the change it guides (D26).
+- **Result:**
+  - `CanteenApiService`, and `canteen-time.ts` reduced to pure helpers over a `CanteenDay`.
+  - The student menu, My orders, the confirmation and the publisher take today and the cutoff from `GET /api/v1/canteen/settings`. No `new Date()` or hardcoded `10:00` is left in `src/app`.
+  - `npm run build` is clean.
+- **Rules it fixes for later runs:**
+  - The API decides, and the UI only hints from API data.
+  - The clock comes from the API.
+  - One typed service per resource, and models that mirror the API's records.
+  - A page loads its own data when shown.
+  - One banner at a time, and buttons disabled while their request runs.
+  - Every refusal goes through `problemMessage`.
+  - README §8.5 stays true.
+
+### 16 · 2026-11-10 · `frontend-testing`: new skill, 67 specs and 3 end-to-end tests
+
+- **Asked:** "We need FE tests … update the test skills to include the FE tests or, if it is better, create a separate FE testing skill."
+- **Skill:** `frontend-testing`, new and separate. Its tools (Jasmine/Karma, Playwright, npm) and its rules (no server, a faked API clock, re-runnable flows on the real API) share nothing with the xUnit skills, so folding it into `unit-testing` or `integration-testing` would have blurred both.
+- **Result:**
+  - Karma + Jasmine in headless Chrome (`npm test`) and Playwright (`npm run e2e`, which starts the API on a fresh database with a `00:00` cutoff, and the dev server).
+  - 67 specs in 14 files and 3 end-to-end tests: the student's order lifecycle, the closed day, and the publisher's flow. The end-to-end tests were green twice in a row on one database.
+- **What went wrong, and the lessons for later runs:**
+  - **The first run failed:** `Module not found: '@angular/platform-browser-dynamic/testing'`. The Angular test bootstrap needs that package at `@angular/core`'s version, and #45 never installed it. The skill now names it (before/after 7).
+  - **A spec found a real bug.** After a refused cancel, My orders reloaded and the reload cleared the error, so the user never saw why the cancel failed. The fix: `loadOrders(false)` keeps the message after a cancel. Assert the message *after* the reload, not before it.
+  - **Background servers outlived their shells.** Stopping the shell that ran `ng serve` left `node` running on `:4200`, twice. The skill's *Done when* and `CLAUDE.md` now say to check the ports and kill what still answers.
+  - The thin HTTP services share one spec. The skill's layout now says so, rather than demanding one file per service.
+
 <!--
 Template for the next entries:
 
@@ -408,4 +453,28 @@ OrderConfiguration: builder.Property<Guid>(CampusCanteenDbContext.VersionPropert
 StampVersions(): entry.Entity is DailyMenuEntry or PickupSlot or Order
 EfUnitOfWorkConcurrencyTests: ...OneCancelsAndTheOtherPicksItUp... passes (fails with the token removed)
 dotnet build 0 warnings · 351/351 tests · coverage 100% (876/876, 304/304) · Newman 308/308 twice
+```
+
+### 7 · `frontend-testing`: the test bootstrap's package
+
+**Before:**
+
+> "**Specs:** `@angular-devkit/build-angular:karma` (Angular 19), `jasmine-core` ~5.6, `karma` ~6.4 with `karma-chrome-launcher`, `karma-jasmine`, `karma-jasmine-html-reporter`, `karma-coverage`; `tsconfig.spec.json`; …"
+
+**Bad output it produces.** The setup followed the list exactly, and the first `npm test` stopped before running a single spec:
+
+```text
+Error: Module not found: Error: Can't resolve '@angular/platform-browser-dynamic/testing'
+ERROR [karma-server]: Error: Found 1 load error
+```
+
+**After:**
+
+> "**Specs:** `@angular-devkit/build-angular:karma` (Angular 19), `@angular/platform-browser-dynamic` at the **same version as `@angular/core`** (the test bootstrap imports its `/testing` entry; without it Karma stops with *Module not found*), `jasmine-core` ~5.6, …"
+
+**Re-run:**
+
+```text
+npm install --save-dev @angular/platform-browser-dynamic@19.2.25   (= @angular/core)
+npm test   ->  TOTAL: 67 SUCCESS (after the My orders fix of entry 16)
 ```

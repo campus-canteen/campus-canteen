@@ -14,7 +14,7 @@ Integration tests prove that a slice works **end to end**: routing, binding, han
 - **Helpers that exist** (`Infrastructure/`): `ApiClientExtensions` (`MenuItems`, `DailyMenus`, `Orders` routes; `CreateMenuItemAsync`, `PublishMenuAsync`, `PublishRequest`, `Noon(capacity)`, `OrderRequest`, `PlaceOrderAsync`, `CancelOrderAsync`, `MarkPickedUpAsync`, `MarkNoShowAsync`, `StudentOrders(studentId)`, `DailyReport(date)`) and `ProblemDetailsExtensions.ReadProblemCodeAsync`.
 - **Global usings** (csproj): `System.Net`, `System.Net.Http.Json`, `Xunit`, `FluentAssertions`, `Microsoft.EntityFrameworkCore`, `CampusCanteen.Testing`, the `Infrastructure` and `Persistence` namespaces.
 - **Parallel requests:** `Infrastructure/ParallelCanteenApiFactory.cs` (`OnTemporaryFile()`, `OnSharedCacheMemory()`): one connection per `DbContext` to one database, warnings-only logging. `CanteenApiFactory`'s single connection cannot serve two requests at once.
-- **Routes and codes:** README §7; rules README §5. Today 103 tests: 59 cover all 17 slices, 4 deterministic concurrency tests (`Persistence/`: last portion, last slot place, the retry seeing `SoldOut`, cancel against pickup of one order), 40 load-test runs (§9.3).
+- **Routes and codes:** README §7; rules README §5. Today 107 tests: 63 cover all 18 slices, 4 deterministic concurrency tests (`Persistence/`: last portion, last slot place, the retry seeing `SoldOut`, cancel against pickup of one order), 40 load-test runs (§9.3).
 - **Don't open:** `coverage/`, `bin/`, `obj/`, `tests/CampusCanteen.Api.Tests/` (other skill).
 
 ## When to use
@@ -58,7 +58,7 @@ Run after `efcore-sqlite-repositories` (the API must run on EF Core + SQLite).
    - the **status code**;
    - the **body**: the slice's response type via `ReadFromJsonAsync<…>()`, or for an error, the `ProblemDetails` and its `code`;
    - the **database state**: `_factory.InDatabaseAsync(db => ...)` with `AsNoTracking()`. A rejected request must leave the database unchanged. For a **query**, the check is that the body matches what the database holds (counts, totals), and that the query changed nothing.
-4. **Coverage per slice:** at least one happy path and one failure for **every** slice (17 slices: 5 MenuItems, 6 DailyMenus, 5 Orders, 1 Reports). Failures prefer domain codes (`DailyMenu.AlreadyPublished`, `MenuItem.InUse`) over framework ones.
+4. **Coverage per slice:** at least one happy path and one failure for **every** slice (18 slices: 5 MenuItems, 6 DailyMenus, 5 Orders, 1 Reports, 1 Canteen). Failures prefer domain codes (`DailyMenu.AlreadyPublished`, `MenuItem.InUse`) over framework ones.
 5. Tests are independent and pass in any order, alone or together.
 7. **Parallel requests** (the hard rule, §9.3) use `ParallelCanteenApiFactory`, fire the requests with `Task.WhenAll`, and assert what is guaranteed whatever the interleaving (nothing oversold, every 201 matched by its rows, every refusal a 409), never one exact interleaving. Repeat them with `[MemberData]` runs, on a file database and on shared-cache memory.
 6. **Queries:** an empty range returns `200` with an empty list; paging is tested with more rows than one page (the second page continues the first, no overlap); a bad filter (`from` after `to`) is a `400` with its code.
@@ -110,7 +110,7 @@ public sealed class PublishDailyMenuEndpointTests : IDisposable
 ## Done when
 
 - [ ] `dotnet test` passes, and the integration tests also pass when run alone, twice in a row.
-- [ ] Every one of the 17 slices has at least one happy-path and one failure test.
+- [ ] Every one of the 18 slices has at least one happy-path and one failure test.
 - [ ] Every test asserts status, body and database state.
 - [ ] No fixture shares a database between tests.
 - [ ] If the change made anything in *Context* untrue (a new helper, route or slice count), *Context* is updated in the same change.

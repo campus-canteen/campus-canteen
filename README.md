@@ -376,8 +376,9 @@ Proposed routes. The forecast route is the one from the brief. Each resource has
 | 16 | GetMyOrders | `GET /api/v1/students/{studentId}/orders?from=&to=&page=` | Query | 200 | brief | M1 |
 | 17 | GetDailyReport | `GET /api/v1/reports/daily?date=` | Query (projection) | 200 | brief | M4 |
 | 18 | GetDemandForecast | `GET /api/v1/menu/forecast?days=5` | Query (AI) | 200 | brief | M5 |
+| 19 | GetCanteenSettings | `GET /api/v1/canteen/settings` (time zone, `orderCutoffLocal`, the canteen's `today`, `todayOrdersClosed`) | Query | 200 | frontend (D31) | M1 |
 
-Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 422). `PlaceOrder`'s 201 has no `Location`: there is no endpoint for a single order (D24).
+Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 422). `PlaceOrder`'s 201 has no `Location`: there is no endpoint for a single order (D24). A daily menu's pickup slots are always returned in time order (`PickupSlotResponse.ListFrom`); the database keeps no order for them.
 **Versioning (D17):** every route lives under `/api/v1`, mapped once in `Program.cs` as a route group. A breaking change to a route or a contract gets a new group (`/api/v2`) while `/api/v1` keeps working. One exception keeps the brief literally satisfied: when `GetDemandForecast` is built, it also answers on the brief's own route `GET /api/menu/forecast?days=5`, with the same handler as `/api/v1/menu/forecast`.
 
 ### Error → HTTP mapping (one place, in the API layer)
@@ -437,11 +438,15 @@ campus-canteen/
 │   ├── src/app/core/api/               # one HTTP service per API resource; api-error.ts maps error codes to messages
 │   ├── src/app/core/models/            # TypeScript shapes of the API's requests and responses (§7)
 │   ├── src/app/core/state/             # CartStore (one menu day), StudentIdentity (a student id per browser, D10)
-│   ├── src/app/core/time/              # canteen-time.ts: today and the 10:00 cutoff in Europe/Bucharest
+│   ├── src/app/core/time/              # canteen-time.ts: the canteen's day from the API (D31), date helpers
 │   ├── src/app/features/               # header, student menu, cart, confirmation, my orders, publisher pages
+│   ├── src/app/**/*.spec.ts            # Jasmine specs next to the code (frontend-testing skill)
+│   ├── src/testing/api-fakes.ts        # builders for API records, shared by the specs
+│   ├── e2e/                            # Playwright end-to-end flows (student-ordering, publisher) + support/api.ts
 │   ├── src/styles.css                  # Tailwind entry point and desktop canvas styles
 │   ├── proxy.conf.json                 # dev server: /api → http://localhost:5080
-│   └── package.json                    # scripts (start, build) and dependencies; package-lock.json pins them
+│   ├── karma.conf.cjs, playwright.config.ts   # spec runner (headless Chrome) and end-to-end runner
+│   └── package.json                    # scripts (start, build, test, e2e) and dependencies; package-lock.json pins them
 ├── src/
 │   ├── CampusCanteen.Api/              # minimal API host, DI, appsettings, error mapping
 │   │   ├── Common/                     # ErrorHttpMapping, RequestErrors, CanteenOptions, CanteenClock; Cqrs/ handler interfaces
@@ -465,6 +470,7 @@ campus-canteen/
 │   │       │   └── DeleteDailyMenu/
 │   │       ├── Orders/                 # PlaceOrder, CancelOrder, MarkPickedUp, MarkNoShow, GetMyOrders
 │   │       ├── Reports/GetDailyReport/
+│   │       ├── Canteen/GetCanteenSettings/   # the canteen's cutoff and today, for the frontend (D31)
 │   │       └── Forecast/GetDemandForecast/
 │   ├── CampusCanteen.Domain/           # no ASP.NET, no EF Core
 │   │   ├── Common/                     # Result<T>, Error, ErrorType, ConcurrencyErrors, ResultList, IUnitOfWork
@@ -542,18 +548,20 @@ flowchart TB
 
 ### 8.5 Frontend (Sprint 4, D30)
 
-A desktop-only Angular application (wide screens, 1080p and above) in `frontend/`, served in development by `ng serve` with a proxy that sends `/api` to the API on `http://localhost:5080`. It calls only the `/api/v1` routes of §7 and adds **no rule of its own**: the 10:00 cutoff and the portions left are shown as hints, but the API decides, and every refusal is shown from its error `code` (`core/api/api-error.ts`, falling back to the `detail` of the `ProblemDetails`).
+A desktop-only Angular application (wide screens, 1080p and above) in `frontend/`, served in development by `ng serve` with a proxy that sends `/api` to the API on `http://localhost:5080`. It calls only the `/api/v1` routes of §7 and adds **no rule of its own**: the cutoff and the portions left are shown as hints, but the API decides, and every refusal is shown from its error `code` (`core/api/api-error.ts`, falling back to the `detail` of the `ProblemDetails`).
 
 The header's profile menu switches between two workspaces, without authentication (§3):
 
 | Workspace | What it does | Slices it calls |
 | --- | --- | --- |
-| **Student** | Lists the published menus from today to 14 days ahead (D11), today marked *closed* after 10:00; the chosen day's dishes with the portions left, by category and search; a cart that never holds more than the portions left; the pickup window chosen from the menu's slots, full ones disabled (R3); the order confirmation; **My orders** with a *Cancel* button until the cutoff (R2) | `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
-| **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and 12 pickup windows of 15 minutes from 12:00 to 15:00 (D3) with one capacity; shows the daily report of the date | `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDailyReport` |
+| **Student** | Lists the published menus from the canteen's today to 14 days ahead (D11), today marked *closed* after the cutoff; the chosen day's dishes with the portions left, by category and search; a cart that never holds more than the portions left; the pickup window chosen from the menu's slots, full ones disabled (R3); the order confirmation; **My orders** with a *Cancel* button until the cutoff (R2) | `GetCanteenSettings`, `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
+| **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and 12 pickup windows of 15 minutes from 12:00 to 15:00 (D3) with one capacity; shows the daily report of the date | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDailyReport` |
 
+- **The canteen's clock comes from the API (D31):** "today", the cutoff and whether today is closed come from `GET /api/v1/canteen/settings`, never from the browser's clock or a hardcoded 10:00. Changing `Canteen:OrderCutoffLocal` (for example to test after 10:00, §17) changes what the UI shows too.
 - **Student identity (D10):** each browser keeps a random `studentId` in `localStorage`, so two people testing on two machines are two students (R11 allows one order per day each).
 - **Fresh data:** every page loads what it shows when it opens, so a menu just published, or an order just placed or cancelled, is visible without reloading the browser.
 - **Not in the UI yet:** the counter staff's `MarkPickedUp` / `MarkNoShow`, editing or deleting menus and dishes, and the forecast (`GetDemandForecast`, once it exists). They are used through Postman.
+- **Tests:** specs and end-to-end flows, [§11](#frontend-tests-sprint-4); conventions in the `angular-frontend` and `frontend-testing` skills.
 
 ## 9. The hard rule: stock never goes negative
 
@@ -748,8 +756,8 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 4): 100 %**: 876/876 lines, 304/304 branches, 175/175 methods, from 248 tests (133 domain, 115 handler); with the 103 integration tests the suite has 351.
-- Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain`, and in `CampusCanteen.Api.Features` the 17 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
+- **Current (Sprint 4): 100 %**: 882/882 lines, 304/304 branches, 177/177 methods, from 251 tests (133 domain, 118 handler); with the 107 integration tests the suite has 358.
+- Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain`, and in `CampusCanteen.Api.Features` the 18 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
 
@@ -770,9 +778,20 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
-- **Current (Sprint 4): 103 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 59 for the 17 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
+- **Current (Sprint 4): 107 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 63 for the 18 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
 - `CanteenApiFactory` (derived, like `ParallelCanteenApiFactory`, from `CanteenApiFactoryBase : WebApplicationFactory<Program>`, which holds the clock swap, `Clock` and `InDatabaseAsync`; a derived factory only picks its database) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`, `PlaceOrderAsync`). The `DbContext` is used to arrange only what the API refuses: a second active order for one student, to prove the R11 index on its own.
+
+### Frontend tests (Sprint 4)
+
+The frontend (D30) has its own two kinds of tests, written with the `frontend-testing` skill; they never replace the API's tests above.
+
+| Kind | Where | What it proves | Today |
+| --- | --- | --- | --- |
+| **Specs** (Jasmine, run by Karma in headless Chrome) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 67 specs; statements 96 %, branches 87 % (reported, no gate) |
+| **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle and the publisher's flow through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API) | 3 tests, green twice in a row on one database |
+
+`npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server.
 
 ### Rule → test traceability
 
@@ -975,7 +994,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 5. **The daily series** in Infrastructure: `IDemandSeriesSource` over `DemandQueries.CountedLines`, so the series counts portions exactly as `GetDailyReport` does (D6).
 6. **`GetDemandForecast`** on `GET /api/v1/menu/forecast?days=5` and the brief's alias `GET /api/menu/forecast` (D17), the response of §10.5 with `"mode": "baseline"`, `days` 1..10, read-only (R10); `Ai:Provider` picks the implementation, with the fallback to the baseline of §8.3.
 7. **The Seed tool** (`tools/CampusCanteen.Seed`): about 26 weeks of orders with weekday seasonality, a trend, noise, holiday gaps and an exam dip, from a fixed random seed, every file and number marked **SYNTHETIC** (§10.3).
-8. **The frontend** (`frontend/`, added in #45, in scope from this sprint, D30): the README brought in line with it (§3, §8.2, §8.5, §13, §17); a walkthrough of every screen against the API, and the problems it found fixed: the student menu not refreshing after a publish, the pickup window fixed at 12:00, only today orderable (so nothing after 10:00), no cancel, no portions-left or sold-out state, dates taken in UTC, one student id shared by every browser, error codes ignored, stale banners, pickup windows out of order; then the build in CI (§13).
+8. **The frontend** (`frontend/`, added in #45, in scope from this sprint, D30): the README brought in line with it (§3, §8.2, §8.5, §13, §17); a walkthrough of every screen against the API, and the problems it found fixed: the student menu not refreshing after a publish, the pickup window fixed at 12:00, only today orderable (so nothing after 10:00), no cancel, no portions-left or sold-out state, dates taken in UTC, one student id shared by every browser, error codes ignored, stale banners, pickup windows out of order; then a read-only `GetCanteenSettings` slice (D31) so the UI takes the cutoff and "today" from the API instead of hardcoding 10:00, pickup slots returned in time order by the API, two skills (`angular-frontend`, `frontend-testing`), the frontend's specs and end-to-end tests, and the build in CI (§13).
 
 **Who:** as in §2: the forecasting port, Spike A, the Seed tool and `GetDemandForecast` M5; `WorkingDayCalendar` M2; the series source, the review fixes and the `ml-forecasting` skill M1; the forecast's Postman requests M4; the frontend M3 (#45), its walkthrough fixes and CI M1.
 
@@ -987,7 +1006,9 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [ ] `GetDemandForecast` on both routes, in baseline mode, with unit, integration and Postman tests; coverage still 100 %
 - [ ] Seed tool generating a reproducible SYNTHETIC history
 - [x] Frontend in scope (D30), the README in line with it, every screen walked through against the API and its problems fixed
-- [ ] Frontend built in CI
+- [x] `GetCanteenSettings` (D31) with unit, integration and Postman tests; slots in time order; coverage still 100 %
+- [x] `angular-frontend` and `frontend-testing` skills, with their `PROMPTS.md` entries; 67 specs and 3 end-to-end tests green
+- [ ] Frontend built and tested in CI
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
 **Left for Sprint 5:** the Train tool and the SSA forecaster (`"mode": "ml"`), the Evaluate tool and the evaluation table of §10.6, the hard-rule Postman demo (§9.3, step 3), the ADRs.
@@ -1037,7 +1058,7 @@ flowchart LR
 | `.claude/hooks/forbid-system-clock.sh` | Rejects `DateTime.Now`/`UtcNow`/`Today` and `DateTimeOffset.Now`/`UtcNow` in `src/**/*.cs` the moment Claude writes them. Needs `bash` on `PATH` (Git for Windows provides it); without it the hook does not run and only CI catches a violation |
 | `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | PRs carry the Definition of Done; issues follow the Definition of Ready (slice, task, bug) |
 | `.github/workflows/ci.yml` | The CI pipeline below: build, code style, no system clock, every test with the 100 % coverage gate, Newman twice; runs on every PR to `main` and on `main` |
-| `.claude/skills/<name>/SKILL.md` | Our six skills: `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`, `code-review` (writes only `REVIEW.md`). Each has a YAML header, a *Context* section (the paths, types and README sections Claude needs, so it does not explore), rules, layout and an output example |
+| `.claude/skills/<name>/SKILL.md` | Our eight skills: `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`, `angular-frontend`, `frontend-testing`, `code-review` (writes only `REVIEW.md`). Each has a YAML header, a *Context* section (the paths, types and README sections Claude needs, so it does not explore), rules, layout and an output example |
 | `PROMPTS.md` | Log of every skill change and of runs that taught us something: what was asked, which skill ran, the result, and each skill change with its before/after, so later runs avoid earlier mistakes (D26). Sprint 2 logged every run |
 | `REVIEW.md` | The `code-review` skill's review of `main` at every sprint end: the findings table and how each finding was resolved (D26) |
 | `tests/.editorconfig` | Test-only analyzer exceptions, each with its reason (CA1707 off: the `Given_When_Then` names need underscores) |
@@ -1045,6 +1066,8 @@ flowchart LR
 | `tests/Shared/TestClock.cs` | The one `TestClock`, linked into the test projects with `<Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />` |
 | `.config/dotnet-tools.json` | Local tools: ReportGenerator 5.5.12 (`dotnet tool restore`) |
 | `frontend/package.json`, `frontend/package-lock.json` | The frontend's scripts (`npm start`: dev server with the `/api` proxy; `npm run build`: production build) and its dependencies, pinned by the lock file (`npm ci`) |
+| `frontend/karma.conf.cjs`, `frontend/tsconfig.spec.json` | The spec runner: Jasmine in headless Chrome (`--no-sandbox` for CI), coverage into `frontend/coverage/` (gitignored); `CHROME_BIN` picks another Chromium browser |
+| `frontend/playwright.config.ts` | The end-to-end runner: one worker, the API on a fresh temporary database with a `00:00` cutoff and the dev server started when not running; `E2E_CHANNEL=chrome`/`msedge` uses an installed browser instead of Playwright's Chromium |
 | `frontend/proxy.conf.json` | Development proxy: `/api` → `http://localhost:5080`, so the browser talks to one origin and the API needs no CORS |
 
 Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (both gitignored). Claude's memory is per machine: anything the whole team must know goes in `CLAUDE.md` or this README.
@@ -1145,6 +1168,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D27 | How does `GetMyOrders` page and sort? | **Decided (Sprint 3):** pages of `Canteen:OrdersPageSize` orders (20), `page` from 1; newest menu date first, then the most recently placed, then the id, so pages never overlap. `from`/`to` filter the menu date, inclusive. A student with no orders, or a page after the last, gets `200` with an empty list; an empty student id, `from` after `to` or `page` below 1 is a `400` (`Order.StudentRequired`, `Order.InvalidDateRange`, `Order.InvalidPage`). Every status is listed, cancelled orders included; dishes carry their current name, `null` if the dish is gone |
 | D28 | What does `GetDailyReport` show? | **Decided (Sprint 3):** for one menu date (`GET /api/v1/reports/daily?date=`), every dish on the menu by name with its stock (`portionsTotal`, `portionsLeft`) and the portions ordered, split into still to collect, picked up and no-show; the day's totals; every pickup slot with capacity and bookings. Portions are counted as D6 counts demand: cancelled orders never count, no-shows do. The counting rule is one Infrastructure query (`DemandQueries.CountedLines`) that the forecast's daily series reuses. No menu that day is `404 DailyMenu.NotFound`; no date is `400 DailyMenu.DateRequired` |
 | D29 | How does SQLite take parallel requests? | **Decided (Sprint 3, Spike B):** every connection unpooled (`UseCanteenSqlite` sets `Pooling=False`), in SQLite's default journal mode, each `DbContext` on its own connection. With pooling, the reset of a connection returned to the pool failed now and then under load (`SQLite Error 5`), a 500; WAL failed more often. Microsoft.Data.Sqlite retries a locked write for up to 30 s. The load test (§9.3) runs on a file database like `canteen.db` and on shared-cache in-memory SQLite |
+| D31 | How does the UI know the cutoff and "today"? | **Decided (Sprint 4):** from the API, `GET /api/v1/canteen/settings` (`GetCanteenSettings`, a query over `CanteenClock`): time zone, `orderCutoffLocal`, the canteen's `today` and `todayOrdersClosed`. The UI never uses the browser's clock or a hardcoded 10:00, so a changed `Canteen:OrderCutoffLocal` changes the UI too, and a browser in another time zone sees the canteen's day |
 | D30 | Is a UI part of the project? | **Decided (Sprint 4):** yes. The desktop Angular frontend from #45 is in scope (it was out of scope in §3 until then). It is a client of the `/api/v1` routes only and adds no business rule; desktop browsers only, no authentication (a student id per browser, D10). It is built in CI like the API |
 
 ---
@@ -1197,6 +1221,14 @@ newman run postman/CampusCanteen.postman_collection.json -e postman/local.postma
 1. Start the API (above); it must listen on `http://localhost:5080`.
 2. `cd frontend`, then `npm ci` (once per clone, and after `package-lock.json` changes).
 3. `npm start`, then open `http://localhost:4200`. Switch to the *Publisher* workspace in the profile menu to create dishes and publish a menu; switch back to *Student* to order. `npm run build` makes the production build in `frontend/dist/`.
+
+- **After 10:00:** today is closed (R1), but a student can order for any later day with a published menu. To order for *today* while testing, start the API with a later cutoff instead of editing `appsettings.json` (so it is never committed by mistake): `$env:Canteen__OrderCutoffLocal = '23:59'; dotnet run --project src/CampusCanteen.Api` (PowerShell) or `Canteen__OrderCutoffLocal=23:59 dotnet run --project src/CampusCanteen.Api` (bash). The UI reads the cutoff from the API (D31).
+- `npm ci` prints deprecation warnings for some of Angular 19's own dependencies; they are known and can be ignored until the planned Angular upgrade.
+
+### Run the frontend tests
+
+1. Specs: `cd frontend`, then `npm test` (headless Chrome, once, with a coverage summary; `npm run test:watch` keeps it open). Without Chrome, point `CHROME_BIN` at another Chromium browser (for example Edge's `msedge.exe`).
+2. End to end: `npx playwright install chromium` once (or set `E2E_CHANNEL=chrome` or `msedge` to use an installed browser), then `npm run e2e`. It starts the API on a fresh temporary database and the dev server, unless they are already running.
 
 ### Run the tests and get the coverage report
 
@@ -1260,12 +1292,12 @@ dotnet run --project src/CampusCanteen.Api
 - [ ] Hard rule proven: deterministic test, load test and a live Postman demo
 - [ ] Domain, handler and integration tests green in CI; 100 % coverage of domain and handlers
 - [ ] Postman collection with ≥ 3 requests per slice and every error code, run by Newman in CI
-- [ ] `.claude/skills/` (5 skills), `PROMPTS.md`, `REVIEW.md`
+- [ ] `.claude/skills/` (8 skills), `PROMPTS.md`, `REVIEW.md`
 - [ ] Seed, Train and Evaluate tools working from a clean clone
 - [ ] Evaluation table in §10.6 filled in, with an honest comparison against the baseline and the data marked SYNTHETIC
 - [ ] ADRs for every decision in §15
 - [ ] `v1.0.0` tag and release notes
-- [ ] Frontend: the student and publisher flows work against the API, built in CI
+- [ ] Frontend: the student and publisher flows work against the API, with specs and end-to-end tests, built and tested in CI
 - [ ] Demo rehearsed; every member presents their own slices
 
 ---

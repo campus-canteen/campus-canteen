@@ -506,3 +506,7 @@ CLAUDE.local.md
 # Binding source documents are kept by the team outside the repo
 Projects.pdf
 Assignment*.docx
+
+# Frontend test output (frontend-testing skill)
+frontend/coverage/
+frontend/playwright-report/

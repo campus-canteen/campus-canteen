@@ -7,7 +7,7 @@ import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { ReportsApiService } from '../../core/api/reports-api.service';
 import { DailyReport, Product } from '../../core/models/api.models';
 import { problemMessage } from '../../core/api/api-error';
-import { canteenToday } from '../../core/time/canteen-time';
+import { CanteenApiService } from '../../core/api/canteen-api.service';
 
 /** Pickup windows of a published menu: 15 minutes each from 12:00 to 15:00 (README D3, appsettings Canteen:Pickup*). */
 const PICKUP_WINDOWS = Array.from({ length: 12 }, (_, i) => {
@@ -23,7 +23,7 @@ const PICKUP_WINDOWS = Array.from({ length: 12 }, (_, i) => {
     <main class="mx-auto max-w-[1500px] px-12 py-10">
       <div class="flex items-end justify-between">
         <div><p class="text-sm font-bold uppercase tracking-[.16em] text-brand">Publisher workspace</p><h1 class="mt-2 text-4xl font-extrabold tracking-[-.03em] text-ink">Build a daily menu</h1><p class="mt-3 text-sm text-muted">Create dishes, choose the menu items and publish them with 15-minute pickup windows from 12:00 to 15:00.</p></div>
-        <div class="rounded-xl bg-white px-5 py-4 text-right shadow-card"><p class="text-xs text-muted">Menu date</p><input [(ngModel)]="menuDate" (ngModelChange)="report.set(null)" type="date" [min]="today" class="mt-1 border-0 text-sm font-bold text-ink outline-none"></div>
+        <div class="rounded-xl bg-white px-5 py-4 text-right shadow-card"><p class="text-xs text-muted">Menu date</p><input [(ngModel)]="menuDate" (ngModelChange)="report.set(null)" type="date" [min]="today()" class="mt-1 border-0 text-sm font-bold text-ink outline-none"></div>
       </div>
       @if (message()) { <div class="mt-8 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-semibold text-emerald-700">{{ message() }}</div> }
       @if (error()) { <div class="mt-8 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700">{{ error() }}</div> }
@@ -85,8 +85,9 @@ export class PublisherPageComponent {
   readonly products = signal<Product[]>([]);
   readonly searchText = input('');
   readonly selected = new Set<string>();
-  readonly today = canteenToday();
-  menuDate = this.today;
+  /** The canteen's today from the API (D31): the default and the earliest menu date. */
+  readonly today = signal('');
+  menuDate = '';
   newName = '';
   newCategory = '';
   newPrice = 0;
@@ -108,6 +109,10 @@ export class PublisherPageComponent {
   readonly reportLoading = signal(false);
 
   constructor() {
+    inject(CanteenApiService).getSettings().subscribe({
+      next: settings => { this.today.set(settings.today); this.menuDate ||= settings.today; },
+      error: (error: unknown) => this.notify('', problemMessage(error, 'The canteen settings could not be loaded.'))
+    });
     this.loadProducts();
   }
 

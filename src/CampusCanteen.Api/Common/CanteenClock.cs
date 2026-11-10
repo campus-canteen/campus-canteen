@@ -23,6 +23,12 @@ public sealed class CanteenClock
         _orderCutoffLocal = options.Value.OrderCutoffLocal;
     }
 
+    /// <summary>The canteen's time-zone id (<c>Canteen:TimeZone</c>).</summary>
+    public string TimeZoneId => _timeZone.Id;
+
+    /// <summary>The order cutoff in canteen-local time (<c>Canteen:OrderCutoffLocal</c>, R1).</summary>
+    public TimeOnly OrderCutoffLocal => _orderCutoffLocal;
+
     public DateOnly Today => DateOnly.FromDateTime(LocalNow);
 
     /// <summary>Now, as a UTC instant for the <c>Order</c> methods (they reject any other kind).</summary>

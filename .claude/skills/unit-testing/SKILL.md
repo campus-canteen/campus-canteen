@@ -73,7 +73,7 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
   - `<Include>[CampusCanteen.Domain]*,[CampusCanteen.Api]CampusCanteen.Api.Features.*</Include>`;
   - `<Exclude>[CampusCanteen.Api]*Endpoint*,[CampusCanteen.Api]*Request*,[CampusCanteen.Api]*Response*,[CampusCanteen.Api]*Command,[CampusCanteen.Api]*Query,[CampusCanteen.Api]*Handlers</Exclude>`;
   - **Never select handlers with a type pattern such as `...Features.*Handler`.** Combined with other filters, it made coverlet drop the whole Api assembly, and the report silently measured no handler at all. An async method's code also lives in a nested state-machine type (`CreateMenuItemHandler/<HandleAsync>d__1`), which an end-anchored pattern misses.
-  - After every run, check that the report lists **both** assemblies and every `*Handler` class (17 today) before trusting the percentages.
+  - After every run, check that the report lists **both** assemblies and every `*Handler` class (18 today) before trusting the percentages.
 - **Report:** ReportGenerator, as a local tool in `.config/dotnet-tools.json` (`dotnet-reportgenerator-globaltool` 5.5.12):
   `dotnet tool restore` then `dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:"Html;TextSummary"`.
   `coverage/report/` is committed (deliverable); `coverage/raw/` is gitignored.

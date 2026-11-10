@@ -1,0 +1,126 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { PublisherPageComponent } from './publisher-page.component';
+import { problem, product, report, settings } from '../../../testing/api-fakes';
+
+describe('PublisherPageComponent', () => {
+  let fixture: ComponentFixture<PublisherPageComponent>;
+  let http: HttpTestingController;
+  const soup = product({ name: 'Tomato soup' });
+  const text = () => fixture.nativeElement.textContent as string;
+  const buttonWith = (label: string) =>
+    (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.includes(label))!;
+  const page = () => fixture.componentInstance;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(PublisherPageComponent);
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
+    http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup] });
+    fixture.detectChanges();
+  });
+
+  afterEach(() => http.verify());
+
+  it('given the API\'s today, when loaded, then the menu date starts there and the active dishes are listed', () => {
+    expect(page().menuDate).toBe('2026-11-02');
+    expect(text()).toContain('Tomato soup');
+  });
+
+  it('given a name, category and price, when creating a dish, then it posts them and selects the new dish', () => {
+    page().newName = '  Pasta ';
+    page().newCategory = 'Main';
+    page().newPrice = 20;
+    const pasta = product({ name: 'Pasta', category: 'Main', price: 20 });
+
+    buttonWith('Create dish').click();
+    const request = http.expectOne('/api/v1/menu-items');
+    request.flush(pasta);
+    fixture.detectChanges();
+
+    expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 20 });
+    expect(page().selected.has(pasta.id)).toBeTrue();
+    expect(text()).toContain('Pasta created and selected for the next menu.');
+  });
+
+  it('given a duplicate name, when creating, then the API\'s refusal replaces the last success', () => {
+    page().message.set('Daily menu published.');
+    page().newName = 'Tomato soup';
+    page().newCategory = 'Soup';
+    page().newPrice = 10;
+    const refusal = problem('MenuItem.DuplicateName', 409);
+
+    buttonWith('Create dish').click();
+    http.expectOne('/api/v1/menu-items').flush(refusal.body, refusal.init);
+    fixture.detectChanges();
+
+    expect(text()).toContain('A dish with this name already exists.');
+    expect(text()).not.toContain('Daily menu published.');
+  });
+
+  it('given no price, when creating a dish, then nothing is sent and it asks for the fields', () => {
+    page().newName = 'Pasta';
+    page().newCategory = 'Main';
+
+    buttonWith('Create dish').click();
+    fixture.detectChanges();
+
+    expect(text()).toContain('Enter a name, category and a price greater than zero.');
+  });
+
+  it('given a selected dish, when publishing, then it sends the date, the portions and 12 windows from 12:00 to 15:00', () => {
+    page().toggle(soup.id);
+    page().menuDate = '2026-11-03';
+    page().portions = 30;
+    page().capacity = 5;
+    fixture.detectChanges();
+
+    buttonWith('Publish daily menu').click();
+    const request = http.expectOne('/api/v1/daily-menus');
+    request.flush({});
+
+    const body = request.request.body;
+    expect(body.date).toBe('2026-11-03');
+    expect(body.entries).toEqual([{ menuItemId: soup.id, portionsTotal: 30 }]);
+    expect(body.slots.length).toBe(12);
+    expect(body.slots[0]).toEqual({ start: '12:00:00', end: '12:15:00', capacity: 5 });
+    expect(body.slots[11]).toEqual({ start: '14:45:00', end: '15:00:00', capacity: 5 });
+  });
+
+  it('given a menu already published that day, when publishing, then the API\'s message shows', () => {
+    page().toggle(soup.id);
+    fixture.detectChanges();
+    const refusal = problem('DailyMenu.AlreadyPublished', 409);
+
+    buttonWith('Publish daily menu').click();
+    http.expectOne('/api/v1/daily-menus').flush(refusal.body, refusal.init);
+    fixture.detectChanges();
+
+    expect(text()).toContain('A menu is already published for this date.');
+  });
+
+  it('given a report for the date, when generating it, then totals and every count column show', () => {
+    buttonWith('Generate report').click();
+    const request = http.expectOne(r => r.url === '/api/v1/reports/daily');
+    request.flush(report());
+    fixture.detectChanges();
+
+    expect(request.request.params.get('date')).toBe('2026-11-02');
+    expect(text()).toContain('To collect');
+    expect(text()).toContain('Picked up');
+    expect(text()).toContain('No-show');
+    expect(text()).toContain('17');
+  });
+
+  it('given no menu that day, when generating the report, then the API\'s message shows', () => {
+    const refusal = problem('DailyMenu.NotFound', 404);
+
+    buttonWith('Generate report').click();
+    http.expectOne(r => r.url === '/api/v1/reports/daily').flush(refusal.body, refusal.init);
+    fixture.detectChanges();
+
+    expect(text()).toContain('There is no menu published for this day.');
+  });
+});

@@ -1,21 +1,23 @@
-import { IsoDate } from '../models/api.models';
+import { CanteenSettings, IsoDate } from '../models/api.models';
 
-/** The canteen's time zone and order cutoff (README §5, R1); the API's appsettings.json holds the same values. */
-export const CANTEEN_TIME_ZONE = 'Europe/Bucharest';
-export const ORDER_CUTOFF = '10:00';
-
-const dateParts = new Intl.DateTimeFormat('en-CA', {
-  timeZone: CANTEEN_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-});
-
-function canteenNow(): { date: IsoDate; time: string } {
-  const parts = Object.fromEntries(dateParts.formatToParts(new Date()).map(part => [part.type, part.value]));
-  return { date: `${parts['year']}-${parts['month']}-${parts['day']}`, time: `${parts['hour']}:${parts['minute']}` };
+/**
+ * The canteen's day as the API sees it (D31): its today and whether today's orders are closed. The UI never takes
+ * "today" or the cutoff from the browser: the API's time zone and its configurable cutoff decide (README §5, R1).
+ */
+export interface CanteenDay {
+  today: IsoDate;
+  todayClosed: boolean;
+  /** "10:00", for messages. */
+  cutoff: string;
 }
 
-/** Today in the canteen's time zone, not the browser's or UTC (an ISO string from toISOString is UTC). */
-export function canteenToday(): IsoDate {
-  return canteenNow().date;
+export function canteenDay(settings: CanteenSettings): CanteenDay {
+  return { today: settings.today, todayClosed: settings.todayOrdersClosed, cutoff: settings.orderCutoffLocal.slice(0, 5) };
+}
+
+/** Whether orders for the menu date are closed (R1). A hint for the UI only: the API decides. */
+export function isClosed(menuDate: IsoDate, day: CanteenDay): boolean {
+  return menuDate < day.today || (menuDate === day.today && day.todayClosed);
 }
 
 export function addDays(date: IsoDate, days: number): IsoDate {
@@ -23,13 +25,7 @@ export function addDays(date: IsoDate, days: number): IsoDate {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
-/** Whether orders for the menu date are closed (R1). A hint for the UI only: the API decides. */
-export function isPastCutoff(menuDate: IsoDate): boolean {
-  const now = canteenNow();
-  return now.date > menuDate || (now.date === menuDate && now.time >= ORDER_CUTOFF);
-}
-
-/** "Mon 16 Nov" for a menu date. */
+/** "Wed 11 Nov" for a menu date (calendar arithmetic in UTC, so the browser's zone never shifts the day). */
 export function formatMenuDate(date: IsoDate): string {
   const [year, month, day] = date.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });

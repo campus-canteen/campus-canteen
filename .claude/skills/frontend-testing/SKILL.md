@@ -1,0 +1,115 @@
+---
+name: frontend-testing
+description: Writes and runs the CampusCanteen frontend tests in frontend/ - Jasmine unit and component specs run by Karma in headless Chrome (ng test), with HttpTestingController instead of a server, and Playwright end-to-end tests in frontend/e2e that drive the real UI against the real API and stay re-runnable on one database. Covers the tools and versions, file layout and naming, Arrange-Act-Assert, what each kind of test must assert, the canteen clock in tests, re-runnable data, and how to run and verify. Use when a frontend page, component, service or helper is added or changed, when an API change alters what the UI shows, or when frontend tests fail.
+---
+
+# frontend-testing: specs for the logic, Playwright for the flows
+
+Two kinds of tests, each for what it is good at:
+
+| Kind | Proves | Runs against | Command (in `frontend/`) |
+| --- | --- | --- | --- |
+| **Spec** (`*.spec.ts`, Jasmine + Karma) | one helper, store, service or component behaves: what it renders, what it disables, which request it sends, which message it shows | no server: `HttpTestingController` answers | `npm test` |
+| **End to end** (`e2e/*.e2e.ts`, Playwright) | a whole user flow works through the real UI, the real API and SQLite | the API on `:5080` and the dev server on `:4200` | `npm run e2e` |
+
+The backend's tests stay in the `unit-testing` and `integration-testing` skills; nothing here replaces them. The UI holds no business rule (`angular-frontend`), so a spec never re-tests a rule the API owns: it tests that the UI shows what the API returned.
+
+## Context (read this instead of exploring)
+
+- **Specs:** `@angular-devkit/build-angular:karma` (Angular 19), `@angular/platform-browser-dynamic` at the **same version as `@angular/core`** (the test bootstrap imports its `/testing` entry; without it Karma stops with *Module not found*), `jasmine-core` ~5.6, `karma` ~6.4 with `karma-chrome-launcher`, `karma-jasmine`, `karma-jasmine-html-reporter`, `karma-coverage`; `tsconfig.spec.json`; `karma.conf.cjs` (`ChromeHeadless`; set `CHROME_BIN` to use another Chromium browser, e.g. Edge). `npm test` runs once headless with coverage into `frontend/coverage/` (gitignored); `npm run test:watch` keeps the browser open.
+- **End to end:** `@playwright/test` 1.52 in `e2e/`, `playwright.config.ts`. Its `webServer` starts the API on a fresh temporary SQLite file with `Canteen__OrderCutoffLocal=00:00` (so today is always closed and the next days always open, whatever the hour) and `npm start`; it reuses servers already running on `:5080`/`:4200` outside CI. Browser: Playwright's Chromium (`npx playwright install chromium` once), or an installed one with `E2E_CHANNEL=chrome` / `msedge`.
+- **Specs today:** 67, in 14 files: one per component, store and helper, and one `core/api/api-services.spec.ts` for the five thin HTTP services (each method's route and parameters). Coverage is reported, not gated (statements 96 %, branches 87 %).
+- **Helpers:** `src/testing/api-fakes.ts` (builders for API records: `settings()`, `product()`, `dish()`, `menu()`, `entry()`, `slot()`, `placedOrder()`, `studentOrder()`, `report()`, `problem(code, status)`), `e2e/support/api.ts` (calls the API from a test: `freeMenuDates`, `createDish`, `publishMenu`, `settings`).
+- **What the UI does:** README §8.5; codes and routes: README §7; UI conventions: the `angular-frontend` skill.
+- **Don't open:** `node_modules/`, `dist/`, `coverage/`, `test-results/`, `playwright-report/`, the backend.
+
+## When to use
+
+- A page, component, service, store or helper under `frontend/src` is added or changed: its specs change in the same PR.
+- A user flow changes (ordering, cancelling, publishing): the end-to-end test of that flow changes in the same PR.
+- An API change alters what the UI shows: update the fakes and the affected specs.
+
+## Layout and naming
+
+```text
+frontend/
+  src/app/**/<name>.ts                 production code
+  src/app/**/<name>.spec.ts            its spec, next to it (the thin HTTP services share core/api/api-services.spec.ts)
+  src/testing/api-fakes.ts             builders for API records, shared by specs
+  e2e/<flow>.e2e.ts                    one file per flow: student-ordering, publisher
+  e2e/support/api.ts                   API calls a test uses to arrange data
+  playwright.config.ts, karma.conf.cjs, tsconfig.spec.json
+```
+
+- `describe('<ClassOrFunctionName>', ...)`; each `it` reads **given … when … then …** in plain words, the frontend form of the backend's `Given_When_Then`: `it('given a closed day, when the page loads, then Add to cart is disabled', ...)`.
+- Playwright: `test.describe('<flow>')`, `test('<what the user does> → <what they see>')`.
+
+## Rules for every spec
+
+1. **Arrange / Act / Assert**, separated by a blank line. One behaviour per `it`; no `if`, loops or `try` in a test body (a table of cases is a `for` over an array **outside** the `it`, one `it` per case).
+2. **No server, no real clock.** `TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] })`, then `HttpTestingController.expectOne(...)` for every request the code sends and `.flush(body)` or `.flush(problem, { status, statusText })`; `afterEach(() => http.verify())`. "Today" and the cutoff always come from a flushed `/api/v1/canteen/settings` (`settings({ today: '2026-11-02', todayOrdersClosed: true })`), never from `new Date()`.
+3. **Assert what the user sees or what the API receives:** rendered text, a button's `disabled`, the request's method, URL, params and body. Not private fields, not which method ran.
+4. **Every request a component sends is asserted** (its URL and, for a write, its body), and every refusal the component handles has a spec that flushes the error and checks the message (`problemMessage`).
+5. `localStorage.clear()` in `beforeEach` of any spec that touches `StudentIdentity`; specs pass in any order (Karma runs them randomly).
+6. A page's own data loads are answered in the order the page sends them (a helper such as `answerLoad(settings, menus, products)`); a reload after an action is answered again, so `http.verify()` proves no request was left unanswered and none was sent twice.
+7. A parent that only switches pages (`AppComponent`) is tested with its pages replaced by stubs (`TestBed.overrideComponent(..., { set: { imports: [...] } })`); each page has its own spec.
+8. Components are created with `TestBed.createComponent`, inputs set with `fixture.componentRef.setInput(...)`, then `fixture.detectChanges()`; query the DOM through `fixture.nativeElement` with text or `aria-label`, not CSS classes.
+
+## Rules for every end-to-end test
+
+9. **Real everything:** the UI on `:4200`, the API on `:5080`, real HTTP and SQLite. Arrange through the API (`e2e/support/api.ts`) only what the flow under test does not create itself.
+10. **Re-runnable on the same database, any number of times** (as the `postman-newman` skill): dish names carry a run id (`` `Soup ${runId}` ``); a menu date is a free day asked from the API (`freeMenuDates`), never a fixed date; each test gets a **new browser context**, so a new student (`StudentIdentity`).
+11. **Clock-independent:** read `/api/v1/canteen/settings` and assert against it (today closed or not); with the config's `00:00` cutoff, today is closed and tomorrow open.
+12. Locate by role and text (`getByRole('button', { name: 'Place pre-order' })`, `getByText`); wait with Playwright's auto-waiting assertions (`await expect(locator).toBeVisible()`), never `waitForTimeout`.
+13. One flow per test, with its own asserts on what the user sees at each step; a failure leaves a trace and a screenshot (`trace: 'retain-on-failure'`).
+
+## Example: a component spec
+
+```ts
+describe('ProductCardComponent', () => {
+  let fixture: ComponentFixture<ProductCardComponent>;
+
+  beforeEach(() => {
+    fixture = TestBed.createComponent(ProductCardComponent);
+    fixture.componentRef.setInput('product', product({ name: 'Tomato soup' }));
+  });
+
+  it('given no portions left, when shown, then the button says Sold out and is disabled', () => {
+    fixture.componentRef.setInput('portionsLeft', 0);
+
+    fixture.detectChanges();
+
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('button');
+    expect(button.textContent).toContain('Sold out');
+    expect(button.disabled).toBeTrue();
+  });
+});
+```
+
+## Example: an end-to-end test
+
+```ts
+test('student orders on the next open day → confirmation, then the dish shows fewer portions', async ({ page, request }) => {
+  const [date] = await freeMenuDates(request, 1);
+  const soup = await createDish(request, `Tomato soup ${runId}`);
+  await publishMenu(request, date, [soup.id], { portions: 2, capacity: 5 });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: formatMenuDate(date) }).click();
+  await page.locator('cc-product-card', { hasText: soup.name }).getByRole('button', { name: 'Add to cart' }).click();
+  await page.getByRole('button', { name: /Place pre-order/ }).click();
+
+  await expect(page.getByText('Lunch is on its way.')).toBeVisible();
+});
+```
+
+## Done when
+
+- [ ] `npm test` passes (headless, once) and every changed file under `src/app` has its spec changed with it.
+- [ ] `npm run e2e` passes, and passes again right after on the same database (start the API with `Canteen__OrderCutoffLocal=00:00` and `npm start` yourself, run twice, then stop them).
+- [ ] Every server you started is stopped: on Windows, stopping a background shell leaves `node` / `dotnet` children running, so check that nothing answers on `:4200` and `:5080` and kill what does.
+- [ ] Every request a changed component sends, and every refusal it handles, is asserted in a spec.
+- [ ] No spec depends on the real clock, the network or another spec; no end-to-end test on a fixed date or name.
+- [ ] README §11 (frontend tests) and §17 (how to run them) are true.
+- [ ] If the change made anything in *Context* untrue (a helper, a version, a command), *Context* is updated in the same change.
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).

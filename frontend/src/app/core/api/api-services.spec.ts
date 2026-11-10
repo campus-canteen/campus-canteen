@@ -1,0 +1,52 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { CanteenApiService } from './canteen-api.service';
+import { DailyMenusApiService } from './daily-menus-api.service';
+import { MenuItemsApiService } from './menu-items-api.service';
+import { OrdersApiService } from './orders-api.service';
+import { ReportsApiService } from './reports-api.service';
+
+// One spec for the five thin HTTP services: each method sends the route and parameters of README §7.
+describe('API services', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('given CanteenApiService, when getting the settings, then it GETs /api/v1/canteen/settings', () => {
+    TestBed.inject(CanteenApiService).getSettings().subscribe();
+
+    expect(http.expectOne('/api/v1/canteen/settings').request.method).toBe('GET');
+  });
+
+  it('given DailyMenusApiService, when getting a range, then it sends from and to', () => {
+    TestBed.inject(DailyMenusApiService).getRange('2026-11-02', '2026-11-16').subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/daily-menus').request;
+    expect(request.params.get('from')).toBe('2026-11-02');
+    expect(request.params.get('to')).toBe('2026-11-16');
+  });
+
+  it('given MenuItemsApiService, when listing dishes, then it asks for active ones only', () => {
+    TestBed.inject(MenuItemsApiService).getProducts().subscribe();
+
+    expect(http.expectOne(r => r.url === '/api/v1/menu-items').request.params.get('isActive')).toBe('true');
+  });
+
+  it('given OrdersApiService, when cancelling, then it POSTs to the order\'s cancel route', () => {
+    TestBed.inject(OrdersApiService).cancelOrder('0195b000-0000-7000-8000-000000000001').subscribe();
+
+    expect(http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001/cancel').request.method).toBe('POST');
+  });
+
+  it('given ReportsApiService, when getting a day, then it sends the date', () => {
+    TestBed.inject(ReportsApiService).getDaily('2026-11-02').subscribe();
+
+    expect(http.expectOne(r => r.url === '/api/v1/reports/daily').request.params.get('date')).toBe('2026-11-02');
+  });
+});
