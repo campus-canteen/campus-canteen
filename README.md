@@ -73,11 +73,13 @@ Rules of thumb:
 - Three console tools: **Seed** (synthetic history), **Train** (produces `demand-model.zip`), **Evaluate** (model vs baseline).
 - Unit, handler and integration tests with coverage reports; a Postman collection covering happy paths and every rule violation.
 - Five Claude skills, `PROMPTS.md` and `REVIEW.md` (Sprint 2).
+- A desktop web UI (`frontend/`, Angular, from Sprint 4, D30) over the same API: a student workspace (menus, cart, pickup window, my orders, cancel) and a publisher workspace (dishes, publish a menu, daily report). It adds no rule of its own: every rule stays in the API ([§8.5](#85-frontend-sprint-4-d30)).
 
 ### Out of scope (explicitly, to protect the deadline)
 
 - Authentication/authorization. The student is identified by a `studentId` in the request; the manager/staff endpoints are not protected. This is documented as a known limitation.
-- Payments, a front-end UI, notifications, allergens and nutrition data.
+- Payments, notifications, allergens and nutrition data.
+- A mobile layout: the UI is for desktop browsers (1080p and wider), D30.
 - Multiple canteens. There is one canteen with one menu per day.
 
 ---
@@ -431,12 +433,15 @@ flowchart LR
 
 ```text
 campus-canteen/
-├── frontend/                           # Angular + Tailwind desktop ordering UI
-│   ├── src/app/core/                    # API models, HTTP services and cart state
-│   ├── src/app/features/                # Header, menu cards, cart and confirmation views
-│   ├── src/styles.css                   # Tailwind entry point and desktop canvas styles
-│   ├── proxy.conf.json                  # Local /api proxy to the .NET host
-│   └── package.json                     # Frontend scripts and dependencies
+├── frontend/                           # Angular 19 + Tailwind desktop UI (D30, §8.5)
+│   ├── src/app/core/api/               # one HTTP service per API resource; api-error.ts maps error codes to messages
+│   ├── src/app/core/models/            # TypeScript shapes of the API's requests and responses (§7)
+│   ├── src/app/core/state/             # CartStore (one menu day), StudentIdentity (a student id per browser, D10)
+│   ├── src/app/core/time/              # canteen-time.ts: today and the 10:00 cutoff in Europe/Bucharest
+│   ├── src/app/features/               # header, student menu, cart, confirmation, my orders, publisher pages
+│   ├── src/styles.css                  # Tailwind entry point and desktop canvas styles
+│   ├── proxy.conf.json                 # dev server: /api → http://localhost:5080
+│   └── package.json                    # scripts (start, build) and dependencies; package-lock.json pins them
 ├── src/
 │   ├── CampusCanteen.Api/              # minimal API host, DI, appsettings, error mapping
 │   │   ├── Common/                     # ErrorHttpMapping, RequestErrors, CanteenOptions, CanteenClock; Cqrs/ handler interfaces
@@ -493,20 +498,6 @@ campus-canteen/
 └── .github/workflows/ci.yml           # build, style, clock check, tests + 100 % coverage gate, Newman (§13)
 ```
 
-The frontend is a desktop-only Angular application optimized for wide screens
-(1080p and above). It uses a two-column ordering layout: the menu and product
-grid stay on the left while the cart remains sticky on the right. The profile
-menu switches between the student ordering view and a publisher workspace
-without authentication; the publisher can create menu items and publish a
-daily menu, and can open the daily report for the selected date. The student
-view highlights the 10:00 ordering cutoff and explains `Order.OrdersClosed`
-when a late checkout is rejected. Run it with
-`cd frontend; npm install; npm start` while the API is running.
-If no menu exists for the current date, the ordering page shows an
-informational message. Menu publication remains an administrative operation
-through `POST /api/v1/daily-menus`; the student UI cannot publish, create, or
-replace a daily menu.
-
 **File naming:** every file in a slice folder starts with the slice name (`CreateMenuItemEndpoint.cs`, `CreateMenuItemRequest.cs`, …), so class names are unique across the solution and tests can mirror them (`CreateMenuItemHandlerTests`). Each slice exposes `public static void Map(RouteGroupBuilder group)`; `<Resource>Endpoints.cs` already calls every slice, so a slice owner only edits their own folder.
 
 **Status:** Sprint 1 is implemented: the domain of all three aggregates, the in-memory repositories, the 10 CRUD slices plus `GetDailyMenu` (by date), and the Postman collection. Sprint 2 turned every slice into a command or query with a hand-written handler (`cqrs` skill) and moved storage to EF Core + SQLite behind the same interfaces (`efcore-sqlite-repositories` skill; the Sprint 1 in-memory store is gone). The nested entry/slot DTOs shared by the DailyMenus slices live in `Features/DailyMenus/Shared/`; `Api/Common/` holds the error mapping (`ErrorHttpMapping` for domain errors, `RequestErrors` for HTTP-layer errors), `CanteenOptions` and `CanteenClock` (the canteen's "today" in `Canteen:TimeZone`, from `TimeProvider`). `CampusCanteen.Forecasting`, `tools/` and `tests/` are created in the sprint that needs them.
@@ -548,6 +539,21 @@ flowchart TB
 `Domain` and `Forecasting` depend on nothing of ours. `Forecasting` defines the `IDemandSeriesSource` port (the daily series); `Infrastructure` implements it with the same EF Core query that feeds `GetDailyReport` (`Persistence/Queries/DemandQueries.CountedLines`, D6), so the forecast and the report always count portions the same way.
 
 ---
+
+### 8.5 Frontend (Sprint 4, D30)
+
+A desktop-only Angular application (wide screens, 1080p and above) in `frontend/`, served in development by `ng serve` with a proxy that sends `/api` to the API on `http://localhost:5080`. It calls only the `/api/v1` routes of §7 and adds **no rule of its own**: the 10:00 cutoff and the portions left are shown as hints, but the API decides, and every refusal is shown from its error `code` (`core/api/api-error.ts`, falling back to the `detail` of the `ProblemDetails`).
+
+The header's profile menu switches between two workspaces, without authentication (§3):
+
+| Workspace | What it does | Slices it calls |
+| --- | --- | --- |
+| **Student** | Lists the published menus from today to 14 days ahead (D11), today marked *closed* after 10:00; the chosen day's dishes with the portions left, by category and search; a cart that never holds more than the portions left; the pickup window chosen from the menu's slots, full ones disabled (R3); the order confirmation; **My orders** with a *Cancel* button until the cutoff (R2) | `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
+| **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and 12 pickup windows of 15 minutes from 12:00 to 15:00 (D3) with one capacity; shows the daily report of the date | `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDailyReport` |
+
+- **Student identity (D10):** each browser keeps a random `studentId` in `localStorage`, so two people testing on two machines are two students (R11 allows one order per day each).
+- **Fresh data:** every page loads what it shows when it opens, so a menu just published, or an order just placed or cancelled, is visible without reloading the browser.
+- **Not in the UI yet:** the counter staff's `MarkPickedUp` / `MarkNoShow`, editing or deleting menus and dishes, and the forecast (`GetDemandForecast`, once it exists). They are used through Postman.
 
 ## 9. The hard rule: stock never goes negative
 
@@ -805,7 +811,7 @@ Sprints are **one week** long and run back to back from **Thursday to Thursday**
 | 1 | Domain, in-memory repositories, CRUD vertical slices | Thu 15 Oct 2026 | Thu 22 Oct 2026 | Done |
 | 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Done |
 | 3 | Orders, the two read slices, the hard rule proven, CI | Thu 29 Oct 2026 | Thu 5 Nov 2026 | Done |
-| 4 | The AI module on the baseline: Spike A, forecasting port, daily series, `GetDemandForecast`, Seed | Thu 5 Nov 2026 | Thu 12 Nov 2026 | In progress |
+| 4 | The AI module on the baseline: Spike A, forecasting port, daily series, `GetDemandForecast`, Seed; the frontend | Thu 5 Nov 2026 | Thu 12 Nov 2026 | In progress |
 | – | **Final presentation** | ~February 2027 | | |
 
 ### Sprint 0: Team and plan
@@ -958,7 +964,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 ### Sprint 4: The AI module on the baseline
 
-**Goal:** `GetDemandForecast` answers the brief's question ("how many portions for each of the next 5 working days?") end to end, first with the baseline, on a **SYNTHETIC** history; and the Sprint 3 review's findings are fixed.
+**Goal:** `GetDemandForecast` answers the brief's question ("how many portions for each of the next 5 working days?") end to end, first with the baseline, on a **SYNTHETIC** history; the Sprint 3 review's findings are fixed; and the frontend (#45) becomes part of the project (D30), working against the API and built in CI.
 
 **Scope:**
 
@@ -969,8 +975,9 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 5. **The daily series** in Infrastructure: `IDemandSeriesSource` over `DemandQueries.CountedLines`, so the series counts portions exactly as `GetDailyReport` does (D6).
 6. **`GetDemandForecast`** on `GET /api/v1/menu/forecast?days=5` and the brief's alias `GET /api/menu/forecast` (D17), the response of §10.5 with `"mode": "baseline"`, `days` 1..10, read-only (R10); `Ai:Provider` picks the implementation, with the fallback to the baseline of §8.3.
 7. **The Seed tool** (`tools/CampusCanteen.Seed`): about 26 weeks of orders with weekday seasonality, a trend, noise, holiday gaps and an exam dip, from a fixed random seed, every file and number marked **SYNTHETIC** (§10.3).
+8. **The frontend** (`frontend/`, added in #45, in scope from this sprint, D30): the README brought in line with it (§3, §8.2, §8.5, §13, §17); a walkthrough of every screen against the API, and the problems it found fixed: the student menu not refreshing after a publish, the pickup window fixed at 12:00, only today orderable (so nothing after 10:00), no cancel, no portions-left or sold-out state, dates taken in UTC, one student id shared by every browser, error codes ignored, stale banners, pickup windows out of order; then the build in CI (§13).
 
-**Who:** as in §2: the forecasting port, Spike A, the Seed tool and `GetDemandForecast` M5; `WorkingDayCalendar` M2; the series source, the review fixes and the `ml-forecasting` skill M1; the forecast's Postman requests M4.
+**Who:** as in §2: the forecasting port, Spike A, the Seed tool and `GetDemandForecast` M5; `WorkingDayCalendar` M2; the series source, the review fixes and the `ml-forecasting` skill M1; the forecast's Postman requests M4; the frontend M3 (#45), its walkthrough fixes and CI M1.
 
 **Deliverables**
 
@@ -979,6 +986,8 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [ ] `ml-forecasting` skill, with its `PROMPTS.md` entry
 - [ ] `GetDemandForecast` on both routes, in baseline mode, with unit, integration and Postman tests; coverage still 100 %
 - [ ] Seed tool generating a reproducible SYNTHETIC history
+- [x] Frontend in scope (D30), the README in line with it, every screen walked through against the API and its problems fixed
+- [ ] Frontend built in CI
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
 **Left for Sprint 5:** the Train tool and the SSA forecaster (`"mode": "ml"`), the Evaluate tool and the evaluation table of §10.6, the hard-rule Postman demo (§9.3, step 3), the ADRs.
@@ -1035,6 +1044,8 @@ flowchart LR
 | `tests/coverage.runsettings` | Coverage scope: the domain and the handlers (§11) |
 | `tests/Shared/TestClock.cs` | The one `TestClock`, linked into the test projects with `<Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />` |
 | `.config/dotnet-tools.json` | Local tools: ReportGenerator 5.5.12 (`dotnet tool restore`) |
+| `frontend/package.json`, `frontend/package-lock.json` | The frontend's scripts (`npm start`: dev server with the `/api` proxy; `npm run build`: production build) and its dependencies, pinned by the lock file (`npm ci`) |
+| `frontend/proxy.conf.json` | Development proxy: `/api` → `http://localhost:5080`, so the browser talks to one origin and the API needs no CORS |
 
 Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (both gitignored). Claude's memory is per machine: anything the whole team must know goes in `CLAUDE.md` or this README.
 
@@ -1091,7 +1102,7 @@ Decisions are recorded as ADRs in `docs/adr/` (`NNN-title.md`: context, decision
 | 4 | Time-zone / DST bugs around the 10:00 cutoff | Medium | Medium | `TestClock` with a configurable zone; tests on both sides of each DST switch; UTC storage | M2, M3 |
 | 5 | Migration merge conflicts | High | Medium | Single migrations owner (M1); model changes requested through issues | M1 |
 | 6 | A member is unavailable (exams, illness) | Medium | High | Reviewer is the backup owner; small PRs; nothing lives only on a laptop | All |
-| 7 | Scope creep (auth, UI, payments) | Medium | Medium | §3 "Out of scope" is binding; new ideas go to a `later` label | M1 |
+| 7 | Scope creep (auth, payments, a mobile UI) | Medium | Medium | §3 "Out of scope" is binding; new ideas go to a `later` label | M1 |
 | 8 | EF Core SQLite limitations (e.g. `DateTimeOffset` or `decimal` comparisons and aggregates in queries) | Medium | Medium | Store UTC `DateTime`; report on integer portions; check the EF Core SQLite limitations page in Spike B | M1, M4 |
 | 9 | End-of-semester crunch before the February presentation | High | High | Every weekly sprint ends shippable; the brief backlog (§12) is pulled into sprints as early as they allow; the winter break is buffer, not plan | All |
 | 10 | Skills generate wrong or inconsistent code, and we may not hand-fix it | High | High | Specific rules and a small output example in every `SKILL.md`; start each skill early in the sprint; iterate and log in `PROMPTS.md` | Skill owners |
@@ -1114,7 +1125,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D7 | HTTP code for "orders closed" | 422 (rule), keep 409 for conflicts |
 | D8 | Does `NoShow` return portions? | No |
 | D9 | Commit `demand-model.zip` or build it in CI? | Commit the small model trained on synthetic data, with its data hash and parameters in `models/README.md` |
-| D10 | Student identity without authentication | `studentId` in the route/body; documented limitation |
+| D10 | Student identity without authentication | `studentId` in the route/body; documented limitation. The frontend keeps a random id per browser in `localStorage` (D30) |
 | D11 | Can a student order for a future date? | Yes, for any published menu, until the cutoff of that date (R1) |
 | D12 | Route of `GetDailyMenu` (by date) next to `GetDailyMenuById` | `GET /api/v1/daily-menus/by-date/{date}`, so it never clashes with `/{id}` |
 | D13 | How do repositories report a missing item or a duplicate `Id`? | **Decided:** `Result<T>` (`NotFound` / `Conflict`) everywhere, never `null` or an exception |
@@ -1134,6 +1145,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D27 | How does `GetMyOrders` page and sort? | **Decided (Sprint 3):** pages of `Canteen:OrdersPageSize` orders (20), `page` from 1; newest menu date first, then the most recently placed, then the id, so pages never overlap. `from`/`to` filter the menu date, inclusive. A student with no orders, or a page after the last, gets `200` with an empty list; an empty student id, `from` after `to` or `page` below 1 is a `400` (`Order.StudentRequired`, `Order.InvalidDateRange`, `Order.InvalidPage`). Every status is listed, cancelled orders included; dishes carry their current name, `null` if the dish is gone |
 | D28 | What does `GetDailyReport` show? | **Decided (Sprint 3):** for one menu date (`GET /api/v1/reports/daily?date=`), every dish on the menu by name with its stock (`portionsTotal`, `portionsLeft`) and the portions ordered, split into still to collect, picked up and no-show; the day's totals; every pickup slot with capacity and bookings. Portions are counted as D6 counts demand: cancelled orders never count, no-shows do. The counting rule is one Infrastructure query (`DemandQueries.CountedLines`) that the forecast's daily series reuses. No menu that day is `404 DailyMenu.NotFound`; no date is `400 DailyMenu.DateRequired` |
 | D29 | How does SQLite take parallel requests? | **Decided (Sprint 3, Spike B):** every connection unpooled (`UseCanteenSqlite` sets `Pooling=False`), in SQLite's default journal mode, each `DbContext` on its own connection. With pooling, the reset of a connection returned to the pool failed now and then under load (`SQLite Error 5`), a 500; WAL failed more often. Microsoft.Data.Sqlite retries a locked write for up to 30 s. The load test (§9.3) runs on a file database like `canteen.db` and on shared-cache in-memory SQLite |
+| D30 | Is a UI part of the project? | **Decided (Sprint 4):** yes. The desktop Angular frontend from #45 is in scope (it was out of scope in §3 until then). It is a client of the `/api/v1` routes only and adds no business rule; desktop browsers only, no authentication (a student id per browser, D10). It is built in CI like the API |
 
 ---
 
@@ -1166,7 +1178,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 
 > Commands are the planned interface; they become real as the projects land.
 
-**Prerequisites:** .NET 10 SDK, Git, Postman (or `npm i -g newman`).
+**Prerequisites:** .NET 10 SDK, Git, Postman (or `npm i -g newman`), Node.js 22 or newer for the frontend.
 
 ### Run the API and import the Postman collection
 
@@ -1179,6 +1191,12 @@ From the command line, with Newman instead of Postman:
 ```bash
 newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json
 ```
+
+### Run the frontend
+
+1. Start the API (above); it must listen on `http://localhost:5080`.
+2. `cd frontend`, then `npm ci` (once per clone, and after `package-lock.json` changes).
+3. `npm start`, then open `http://localhost:4200`. Switch to the *Publisher* workspace in the profile menu to create dishes and publish a menu; switch back to *Student* to order. `npm run build` makes the production build in `frontend/dist/`.
 
 ### Run the tests and get the coverage report
 
@@ -1247,6 +1265,7 @@ dotnet run --project src/CampusCanteen.Api
 - [ ] Evaluation table in §10.6 filled in, with an honest comparison against the baseline and the data marked SYNTHETIC
 - [ ] ADRs for every decision in §15
 - [ ] `v1.0.0` tag and release notes
+- [ ] Frontend: the student and publisher flows work against the API, built in CI
 - [ ] Demo rehearsed; every member presents their own slices
 
 ---

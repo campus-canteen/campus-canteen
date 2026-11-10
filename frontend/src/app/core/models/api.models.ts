@@ -31,12 +31,15 @@ export interface DailyMenu {
   entries: MenuEntry[];
   slots: PickupSlot[];
 }
+export interface DailyMenusResponse { items: DailyMenu[]; }
 export interface PublishDailyMenuRequest {
   date: IsoDate;
   entries: { menuItemId: Guid; portionsTotal: number }[];
   slots: { start: IsoTime; end: IsoTime; capacity: number }[];
 }
-export interface CartItem { product: Product; quantity: number; }
+/** A dish on the chosen day's menu, with the portions still left (R4). */
+export interface MenuDish extends Product { portionsLeft: number; }
+export interface CartItem { product: MenuDish; quantity: number; }
 export interface PlaceOrderRequest {
   studentId: Guid;
   menuDate: IsoDate;
