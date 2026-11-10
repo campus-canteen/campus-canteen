@@ -1,23 +1,24 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { ProductCardComponent } from './product-card.component';
 import { CartPanelComponent } from '../cart/cart-panel.component';
+import { CanteenApiService } from '../../core/api/canteen-api.service';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { CartStore } from '../../core/state/cart.store';
 import { StudentIdentity } from '../../core/state/student-identity';
-import { addDays, canteenToday, formatMenuDate, isPastCutoff, ORDER_CUTOFF } from '../../core/time/canteen-time';
+import { addDays, CanteenDay, canteenDay, formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { DailyMenu, IsoDate, MenuDish, PlaceOrderResponse, Product } from '../../core/models/api.models';
 
 /** How far ahead a student can see published menus (D11: any published menu, until its own cutoff). */
-const DAYS_AHEAD = 14;
+export const DAYS_AHEAD = 14;
 
 /**
- * The student's ordering page: the published menus from today on, the chosen day's dishes with the portions left, and
- * the cart with the pickup window. It loads everything each time it is shown, so a menu published in the publisher
- * workspace, or an order just placed, is always visible.
+ * The student's ordering page: the published menus from the canteen's today on, the chosen day's dishes with the
+ * portions left, and the cart with the pickup window. It loads everything each time it is shown, so a menu published in
+ * the publisher workspace, or an order just placed, is always visible. Today and the cutoff come from the API (D31).
  */
 @Component({
   selector: 'cc-student-menu-page',
@@ -29,14 +30,16 @@ const DAYS_AHEAD = 14;
         <div class="flex items-end justify-between">
           <div>
             <p class="text-sm font-semibold text-brand">{{ menuDate() ? 'Menu for ' + label(menuDate()) : 'Menu' }}</p>
-            <h1 class="mt-2 text-4xl font-extrabold tracking-[-.03em] text-ink">What are you having{{ menuDate() === today ? ' today' : '' }}?</h1>
+            <h1 class="mt-2 text-4xl font-extrabold tracking-[-.03em] text-ink">What are you having{{ menuDate() && menuDate() === day()?.today ? ' today' : '' }}?</h1>
             <p class="mt-3 text-sm text-muted">Freshly prepared, ready when you are.</p>
           </div>
-          <div class="rounded-2xl border-2 border-brand/20 bg-orange-50 px-7 py-5 text-right shadow-card">
-            <p class="text-xs font-extrabold uppercase tracking-[.16em] text-brand">Ordering closes at</p>
-            <p class="mt-1 text-3xl font-black text-ink">{{ cutoff }}</p>
-            <p class="mt-1 text-xs font-semibold text-muted">on the day of the menu</p>
-          </div>
+          @if (day(); as canteen) {
+            <div class="rounded-2xl border-2 border-brand/20 bg-orange-50 px-7 py-5 text-right shadow-card">
+              <p class="text-xs font-extrabold uppercase tracking-[.16em] text-brand">Ordering closes at</p>
+              <p class="mt-1 text-3xl font-black text-ink">{{ canteen.cutoff }}</p>
+              <p class="mt-1 text-xs font-semibold text-muted">on the day of the menu</p>
+            </div>
+          }
         </div>
 
         @if (loading()) {
@@ -55,7 +58,7 @@ const DAYS_AHEAD = 14;
             }
           </div>
           @if (closed(menuDate())) {
-            <div class="mt-6 rounded-2xl border border-orange-100 bg-orange-50 p-5 text-sm font-semibold text-ink">Ordering for {{ label(menuDate()) }} closed at {{ cutoff }}. You can still look at the menu, or pick a later day.</div>
+            <div class="mt-6 rounded-2xl border border-orange-100 bg-orange-50 p-5 text-sm font-semibold text-ink">Ordering for {{ label(menuDate()) }} closed at {{ day()?.cutoff }}. You can still look at the menu, or pick a later day.</div>
           }
           <div class="mt-8 flex items-center gap-3 overflow-hidden">
             <button (click)="category.set('All')" [class]="categoryClass('All')">All dishes</button>
@@ -78,7 +81,7 @@ const DAYS_AHEAD = 14;
         <div>
           <div class="mb-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
             <p class="text-sm font-extrabold text-ink">One pre-order per day</p>
-            <p class="mt-1 text-xs leading-5 text-muted">You can place one order per menu day, and cancel it in My orders until {{ cutoff }} that day.</p>
+            <p class="mt-1 text-xs leading-5 text-muted">You can place one order per menu day, and cancel it in My orders until {{ day()?.cutoff }} that day.</p>
           </div>
           @if (checkoutError()) { <div class="mb-4 rounded-2xl border border-red-100 bg-red-50 p-5 text-sm font-semibold leading-6 text-red-700">{{ checkoutError() }}</div> }
           <cc-cart-panel [slots]="menu.slots" [selectedSlot]="pickupStart()" [dateLabel]="label(menu.date)" [disabled]="closed(menu.date) || placing()"
@@ -89,6 +92,7 @@ const DAYS_AHEAD = 14;
   `
 })
 export class StudentMenuPageComponent {
+  private readonly canteen = inject(CanteenApiService);
   private readonly productsApi = inject(MenuItemsApiService);
   private readonly menusApi = inject(DailyMenusApiService);
   private readonly ordersApi = inject(OrdersApiService);
@@ -97,8 +101,7 @@ export class StudentMenuPageComponent {
   readonly searchText = input('');
   readonly placed = output<PlaceOrderResponse>();
 
-  readonly today = canteenToday();
-  readonly cutoff = ORDER_CUTOFF;
+  readonly day = signal<CanteenDay | null>(null);
   readonly menus = signal<DailyMenu[]>([]);
   readonly products = signal<Product[]>([]);
   readonly menuDate = signal<IsoDate>('');
@@ -130,11 +133,12 @@ export class StudentMenuPageComponent {
   }
 
   label(date: IsoDate): string {
-    return date === this.today ? `Today, ${formatMenuDate(date)}` : formatMenuDate(date);
+    return date === this.day()?.today ? `Today, ${formatMenuDate(date)}` : formatMenuDate(date);
   }
 
   closed(date: IsoDate): boolean {
-    return !!date && isPastCutoff(date);
+    const day = this.day();
+    return !!date && !!day && isClosed(date, day);
   }
 
   selectDate(date: IsoDate): void {
@@ -177,23 +181,28 @@ export class StudentMenuPageComponent {
     });
   }
 
-  /** Loads the menus from today on and the active dishes; keeps the chosen day when it is still published. */
+  /** Loads the canteen's day, then the menus from its today on and the active dishes; keeps the chosen day when it is still published. */
   private load(keepDate?: IsoDate): void {
-    forkJoin({
-      menus: this.menusApi.getRange(this.today, addDays(this.today, DAYS_AHEAD)),
-      products: this.productsApi.getProducts()
-    }).pipe(
+    this.canteen.getSettings().pipe(
+      switchMap(settings => {
+        const day = canteenDay(settings);
+        return forkJoin({
+          day: of(day),
+          menus: this.menusApi.getRange(day.today, addDays(day.today, DAYS_AHEAD)),
+          products: this.productsApi.getProducts()
+        });
+      }),
       catchError((error: unknown) => {
         this.error.set(problemMessage(error, 'The menus could not be loaded. Please try again.'));
-        return of({ menus: { items: [] }, products: { items: [] } });
+        return of({ day: null, menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] } });
       })
-    ).subscribe(({ menus, products }) => {
+    ).subscribe(({ day, menus, products }) => {
       this.loading.set(false);
-      // The API does not promise an order for a menu's slots: show the pickup windows by time.
-      this.menus.set(menus.items.map(menu => ({ ...menu, slots: [...menu.slots].sort((x, y) => x.start.localeCompare(y.start)) })));
+      this.day.set(day);
+      this.menus.set(menus.items);
       this.products.set(products.items);
       const dates = menus.items.map(menu => menu.date);
-      const date = keepDate && dates.includes(keepDate) ? keepDate : dates.find(d => !isPastCutoff(d)) ?? dates[0] ?? '';
+      const date = keepDate && dates.includes(keepDate) ? keepDate : dates.find(d => !this.closed(d)) ?? dates[0] ?? '';
       if (date !== this.menuDate()) this.cart.clear();
       this.menuDate.set(date);
       if (!this.selectedMenu()?.slots.some(slot => slot.start === this.pickupStart() && slot.booked < slot.capacity)) {

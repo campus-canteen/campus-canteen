@@ -3644,6 +3644,81 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Canteen",
+      "description": "The canteen's clock settings (GET /api/v1/canteen/settings, D31). Read-only, needs no data. The slice has no error codes of its own; whether today is closed depends on the clock, so its value is checked only for type here and exactly in the integration tests (GetCanteenSettingsEndpointTests).",
+      "item": [
+        {
+          "name": "GetCanteenSettings",
+          "item": [
+            {
+              "name": "Get settings - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('time zone is set', function () { pm.expect(body.timeZone).to.be.a('string').and.not.empty; });",
+                      "pm.test('cutoff is a local time', function () { pm.expect(body.orderCutoffLocal).to.match(/^\\d{2}:\\d{2}(:\\d{2})?$/); });",
+                      "pm.test('today is a date', function () { pm.expect(body.today).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); });",
+                      "pm.test('todayOrdersClosed is a boolean', function () { pm.expect(body.todayOrdersClosed).to.be.a('boolean'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/canteen/settings"
+              }
+            },
+            {
+              "name": "Get settings - wrong method -> 405",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 405', function () { pm.response.to.have.status(405); });",
+                      "pm.test('error code is Request.MethodNotAllowed', function () { pm.expect(pm.response.json().code).to.eql('Request.MethodNotAllowed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/canteen/settings"
+              }
+            },
+            {
+              "name": "Get settings - unknown route -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Request.UnknownRoute', function () { pm.expect(pm.response.json().code).to.eql('Request.UnknownRoute'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/canteen/unknown"
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

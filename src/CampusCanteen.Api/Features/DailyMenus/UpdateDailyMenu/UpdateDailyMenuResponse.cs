@@ -16,6 +16,6 @@ public sealed record UpdateDailyMenuResponse(
             menu.Id,
             menu.Date,
             menu.Entries.Select(MenuEntryResponse.From).ToArray(),
-            menu.Slots.Select(PickupSlotResponse.From).ToArray());
+            PickupSlotResponse.ListFrom(menu.Slots));
     }
 }

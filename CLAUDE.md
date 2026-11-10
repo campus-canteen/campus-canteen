@@ -46,4 +46,5 @@ Branch from `main` (`feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>
 - Build: `dotnet build`
 - Test: `dotnet test`
 - Run API: `dotnet run --project src/CampusCanteen.Api`
-- Frontend (Angular, `frontend/`, D30): `npm ci`, then `npm start` (needs the API on `http://localhost:5080`) or `npm run build`
+- Frontend (Angular, `frontend/`, D30): `npm ci`, then `npm start` (needs the API on `http://localhost:5080`) or `npm run build`; tests `npm test` (specs) and `npm run e2e` (Playwright, starts the API and dev server itself)
+- Stop every server you start (API, `ng serve`, Playwright's): stopping a background shell on Windows leaves its child processes running, so check ports 4200 and 5080 are free afterwards

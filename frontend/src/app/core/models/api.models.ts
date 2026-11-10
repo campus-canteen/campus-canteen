@@ -3,6 +3,13 @@ export type IsoDate = string;
 export type IsoTime = string;
 export type OrderStatus = 'Placed' | 'Cancelled' | 'PickedUp' | 'NoShow';
 
+export interface CanteenSettings {
+  timeZone: string;
+  orderCutoffLocal: IsoTime;
+  today: IsoDate;
+  todayOrdersClosed: boolean;
+}
+
 export interface Product {
   id: Guid;
   name: string;

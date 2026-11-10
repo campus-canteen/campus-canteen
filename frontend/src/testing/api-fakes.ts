@@ -1,0 +1,59 @@
+// Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
+import {
+  CanteenSettings, DailyMenu, DailyReport, MenuDish, MenuEntry, PickupSlot, PlaceOrderResponse, Product, StudentOrder
+} from '../app/core/models/api.models';
+
+let next = 0;
+const id = (prefix: string) => `${prefix}-0000-7000-8000-${String(++next).padStart(12, '0')}`;
+
+/** Monday 2 Nov 2026, before the cutoff: the same "today" as the backend's TestClock. */
+export function settings(overrides: Partial<CanteenSettings> = {}): CanteenSettings {
+  return { timeZone: 'Europe/Bucharest', orderCutoffLocal: '10:00:00', today: '2026-11-02', todayOrdersClosed: false, ...overrides };
+}
+
+export function product(overrides: Partial<Product> = {}): Product {
+  return { id: id('0195d000'), name: 'Tomato soup', category: 'Soup', price: 12.5, isActive: true, ...overrides };
+}
+
+export function dish(overrides: Partial<MenuDish> = {}): MenuDish {
+  return { ...product(), portionsLeft: 10, ...overrides };
+}
+
+export function entry(menuItemId: string, overrides: Partial<MenuEntry> = {}): MenuEntry {
+  return { id: id('0195e000'), menuItemId, portionsTotal: 10, portionsLeft: 10, ...overrides };
+}
+
+export function slot(start: string, overrides: Partial<PickupSlot> = {}): PickupSlot {
+  const [hour, minute] = start.split(':').map(Number);
+  const endMinutes = hour * 60 + minute + 15;
+  const end = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}:00`;
+  return { id: id('0195f000'), start: `${start}:00`, end, capacity: 20, booked: 0, ...overrides };
+}
+
+export function menu(date: string, entries: MenuEntry[], slots: PickupSlot[] = [slot('12:00')]): DailyMenu {
+  return { id: id('0195a000'), date, entries, slots };
+}
+
+export function placedOrder(overrides: Partial<PlaceOrderResponse> = {}): PlaceOrderResponse {
+  return { id: id('0195b000'), studentId: id('0195c000'), menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [], ...overrides };
+}
+
+export function studentOrder(overrides: Partial<StudentOrder> = {}): StudentOrder {
+  return {
+    id: id('0195b000'), menuDate: '2026-11-03', pickupStart: '12:15:00', pickupEnd: '12:30:00', status: 'Placed',
+    placedAtUtc: '2026-11-02T07:00:00Z', lines: [{ menuItemId: id('0195d000'), name: 'Tomato soup', quantity: 2 }], ...overrides
+  };
+}
+
+export function report(overrides: Partial<DailyReport> = {}): DailyReport {
+  return {
+    menuId: id('0195a000'), date: '2026-11-02', portionsTotal: 20, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1,
+    dishes: [{ menuItemId: id('0195d000'), name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1 }],
+    slots: [], ...overrides
+  };
+}
+
+/** The body the API sends for an error (RFC 9457 ProblemDetails with our code). */
+export function problem(code: string, status: number, detail = `${code} (detail from the API)`) {
+  return { body: { type: 'about:blank', title: 'Error', status, detail, code }, init: { status, statusText: 'Error' } };
+}

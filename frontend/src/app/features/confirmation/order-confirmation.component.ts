@@ -1,6 +1,7 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { PlaceOrderResponse } from '../../core/models/api.models';
-import { canteenToday, formatMenuDate, ORDER_CUTOFF } from '../../core/time/canteen-time';
+import { CanteenApiService } from '../../core/api/canteen-api.service';
+import { CanteenDay, canteenDay, formatMenuDate } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
 
 @Component({
@@ -13,7 +14,7 @@ import { IconComponent } from '../../shared/icon.component';
         <div class="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-50 text-emerald-500"><cc-icon name="check" class="h-9 w-9"></cc-icon></div>
         <p class="mt-7 text-xs font-bold uppercase tracking-[.18em] text-emerald-600">Order confirmed</p>
         <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-ink">Lunch is on its way.</h1>
-        <p class="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted">Your pre-order has been sent to the canteen kitchen. You can cancel it in My orders until {{ cutoff }} on {{ day() }}.</p>
+        <p class="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted">Your pre-order has been sent to the canteen kitchen. You can cancel it in My orders{{ canteen() ? ' until ' + canteen()!.cutoff : '' }} on {{ day() }}.</p>
         <div class="mt-9 rounded-2xl bg-canvas p-5 text-left">
           <div class="flex justify-between"><span class="text-sm text-muted">Order number</span><strong class="font-mono text-sm text-ink">#{{ order().id.slice(-6).toUpperCase() }}</strong></div>
           <div class="mt-4 flex justify-between"><span class="text-sm text-muted">Pickup window</span><strong class="text-sm text-ink">{{ order().pickupStart.slice(0, 5) }} · {{ day() }}</strong></div>
@@ -30,6 +31,11 @@ export class OrderConfirmationComponent {
   readonly order = input.required<PlaceOrderResponse>();
   readonly back = output<void>();
   readonly orders = output<void>();
-  readonly cutoff = ORDER_CUTOFF;
-  readonly day = computed(() => this.order().menuDate === canteenToday() ? 'today' : formatMenuDate(this.order().menuDate));
+  readonly canteen = signal<CanteenDay | null>(null);
+  readonly day = computed(() => this.order().menuDate === this.canteen()?.today ? 'today' : formatMenuDate(this.order().menuDate));
+
+  constructor() {
+    // Only for the wording ("today", the cutoff): when it fails, the date and no cutoff are shown.
+    inject(CanteenApiService).getSettings().subscribe({ next: settings => this.canteen.set(canteenDay(settings)), error: () => undefined });
+  }
 }
