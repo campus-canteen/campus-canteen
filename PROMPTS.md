@@ -332,6 +332,22 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - The Seed tool goes through the domain, so seeded data obeys every rule.
   - Dish names say SYNTHETIC.
 
+### 21 · 2026-11-10 · Seed tool: SYNTHETIC history through the domain
+
+- **Asked:** "Start the Seed tool."
+- **Skill:** `ml-forecasting` (rule 16).
+- **Result:**
+  - `tools/CampusCanteen.Seed`: 26 weeks, seed 42. It wrote 129 working days, 43,789 orders and 183–492 counted portions a day, in about 2 minutes, all SYNTHETIC.
+  - The same seed gave the same history in a second database.
+  - It refuses a range that already has menus (exit 2) and bad arguments (exit 1).
+  - The API's daily report reads the seeded days correctly: weekday shape, exam dip, holiday and weekends absent.
+  - `Canteen:Holidays` gains Mon 1 June 2026, the real public holiday inside the range.
+- **What went wrong, and the lesson:**
+  - The first run stopped on 12 May with `Order.CancelWindowClosed`: an order placed in the last 5 minutes before 10:00 was "cancelled" 5 minutes later, after the cutoff.
+  - The domain refused it, which is the reason the tool goes through the domain: invalid seeded data cannot be written.
+  - Fix: cancel halfway between placing and the cutoff.
+- **Skill change:** `ml-forecasting` rule 16 now says when to cancel, that a refused step stops the tool, and where the calendar comes from. *Context* lists the tool's files.
+
 <!--
 Template for the next entries:
 
