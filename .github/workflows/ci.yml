@@ -1,7 +1,11 @@
 # CampusCanteen CI (README §13): every pull request to main, and main itself after a merge.
-# The same checks we run locally: build (warnings and complexity above 10 are errors), code style, no system clock
-# in src/, every test with the 100 % coverage gate on domain and handlers, and the Postman collection in Newman
-# against a running API, twice on one database.
+# Two jobs in parallel, the same checks we run locally:
+# - API: build (warnings and complexity above 10 are errors), code style, no system clock in src/, every test with the
+#   100 % coverage gate on domain and handlers, and the Postman collection in Newman against a running API, twice.
+# - Frontend: npm ci, the production build, the Vitest specs and the Playwright end-to-end tests (they start their own
+#   API on a fresh database and the dev server, so they never share data with Newman).
+# Artifacts are kept briefly (README §13, D34): the coverage report 7 days, Playwright's report only when it fails,
+# 5 days; the repository deletes any artifact or log after 14 days.
 
 name: CI
 
@@ -82,6 +86,7 @@ jobs:
           name: coverage-report
           path: coverage/ci
           if-no-files-found: ignore
+          retention-days: 7
 
       - name: Set up Node.js (Newman)
         uses: actions/setup-node@v7
@@ -114,3 +119,57 @@ jobs:
       - name: API log
         if: failure()
         run: cat "$RUNNER_TEMP/api.log" || true
+
+  frontend:
+    name: Frontend build, specs, end to end
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up .NET (global.json), for the API the end-to-end tests start
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Set up Node.js (Angular 22 needs 22.22.3+ or 24.15+)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install (package-lock.json)
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Specs (Vitest on jsdom, with coverage)
+        run: npm test
+
+      - name: Build the API for the end-to-end tests
+        working-directory: .
+        run: dotnet build src/CampusCanteen.Api
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End to end (Playwright starts the API on a fresh database and the dev server)
+        run: npm run e2e
+
+      - name: Upload the Playwright report (failures only)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 5

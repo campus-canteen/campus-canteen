@@ -305,6 +305,16 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - `frontend-testing`: *Context* on Vitest, jsdom, coverage and versions. New rules: Vitest matchers, not Jasmine's; zoneless specs call `detectChanges()` after every action.
   - `angular-frontend`: *Context* on zoneless, OnPush and `fetch`. Rule 7: no `standalone` or `changeDetection`. New rule 9: everything a template reads is a signal, and form values are writable signals bound with `[(ngModel)]`. The upgrade rule now also warns that schematics may reformat files.
 
+### 19 · 2026-11-10 · The frontend in CI, and short artifact lifetimes
+
+- **Asked:** "Start wiring the FE in CI. Can we do something about artifacts? … the capacity will fill … delete the artifacts we have now and set some rules … to make the retention time smaller."
+- **Skill:** `frontend-testing` (what CI runs, and how to read a failed run's report).
+- **Result:**
+  - A second CI job, *Frontend build, specs, end to end*: `npm ci`, build, Vitest specs, then Playwright with its own API on a fresh database.
+  - The 17 old `coverage-report` artifacts are deleted, and the repository's artifact and log retention went from 90 to 14 days.
+  - `coverage-report` is now kept 7 days. `playwright-report` is uploaded only on failure and kept 5 days (D34).
+- **Skill change:** `frontend-testing` *Context* gains a **CI** bullet: what the job runs, and where a failed run's report and traces are.
+
 <!--
 Template for the next entries:
 

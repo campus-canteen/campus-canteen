@@ -1010,7 +1010,8 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] `angular-frontend` and `frontend-testing` skills, with their `PROMPTS.md` entries; 67 specs and 3 end-to-end tests green
 - [x] Specs moved from Karma to Vitest, and the app to Angular's current defaults: zoneless, OnPush, `fetch` (D33)
 - [x] Frontend upgraded from Angular 19 (out of support) to 22 (D32): `npm audit` from 45 vulnerabilities to 0, strict template checking on, every test green; an `http-late-cutoff` launch profile for testing after 10:00
-- [ ] Frontend built and tested in CI
+- [x] Frontend built and tested in CI: a second job (build, specs, end-to-end), required on `main`
+- [x] Artifacts kept briefly (D34): the old ones deleted, coverage 7 days, Playwright's report on failure only for 5 days, everything else 14 days
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
 **Left for Sprint 5:** the Train tool and the SSA forecaster (`"mode": "ml"`), the Evaluate tool and the evaluation table of §10.6, the hard-rule Postman demo (§9.3, step 3), the ADRs.
@@ -1041,7 +1042,7 @@ flowchart LR
 - **Board:** [CampusCanteen project](https://github.com/users/IntCommandNew/projects/1) with columns *Backlog → Ready → In progress → In review → Done* (move your own cards; closed issues and merged PRs go to *Done* automatically); one milestone per sprint; labels `slice`, `crud`, `domain`, `ai`, `infra`, `test`, `skill`, `bug`, `docs`, `buffer`, `later`, `rule:R1`…`rule:R14`.
 - **Branches:** short-lived, from `main`: `feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`. Rebase on `main` before asking for review.
 - **Commits:** Conventional Commits (`feat(place-order): reserve portions with concurrency check`).
-- **`main` is protected:** PR only, 1 approval, stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. **CI is a required check:** a PR can be merged only when `Build, test, Newman` (§13, CI pipeline) has passed on it; the branch does not have to be up to date with `main` first. The rules do not apply to repository admins, so M1 (the only admin) may merge their own PR without an approval (D25); every other PR still needs one.
+- **`main` is protected:** PR only, 1 approval, stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. **CI is a required check:** a PR can be merged only when both CI jobs, `Build, test, Newman` and `Frontend build, specs, end to end` (§13, CI pipeline), have passed on it; the branch does not have to be up to date with `main` first. The rules do not apply to repository admins, so M1 (the only admin) may merge their own PR without an approval (D25); every other PR still needs one.
 - **PR size:** aim for < 400 changed lines; a slice can be split into domain → handler → endpoint PRs.
 
 ### Repository configuration
@@ -1059,7 +1060,7 @@ flowchart LR
 | `.claude/settings.json` | Shared Claude Code permissions (build/test/git read-only allowed; force-push and every `dotnet ef` / `dotnet-ef` command denied) and the clock-guard hook |
 | `.claude/hooks/forbid-system-clock.sh` | Rejects `DateTime.Now`/`UtcNow`/`Today` and `DateTimeOffset.Now`/`UtcNow` in `src/**/*.cs` the moment Claude writes them. Needs `bash` on `PATH` (Git for Windows provides it); without it the hook does not run and only CI catches a violation |
 | `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | PRs carry the Definition of Done; issues follow the Definition of Ready (slice, task, bug) |
-| `.github/workflows/ci.yml` | The CI pipeline below: build, code style, no system clock, every test with the 100 % coverage gate, Newman twice; runs on every PR to `main` and on `main` |
+| `.github/workflows/ci.yml` | The CI pipeline below, two jobs: the API (build, code style, no system clock, every test with the 100 % coverage gate, Newman twice) and the frontend (build, specs, end-to-end tests); short artifact lifetimes (D34); runs on every PR to `main` and on `main` |
 | `.claude/skills/<name>/SKILL.md` | Our eight skills: `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`, `angular-frontend`, `frontend-testing`, `code-review` (writes only `REVIEW.md`). Each has a YAML header, a *Context* section (the paths, types and README sections Claude needs, so it does not explore), rules, layout and an output example |
 | `PROMPTS.md` | Log of every skill change and of runs that taught us something: what was asked, which skill ran, the result, and each skill change with its before/after, so later runs avoid earlier mistakes (D26). Sprint 2 logged every run |
 | `REVIEW.md` | The `code-review` skill's review of `main` at every sprint end: the findings table and how each finding was resolved (D26) |
@@ -1104,7 +1105,9 @@ Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (bo
 
 ### CI pipeline (`.github/workflows/ci.yml`)
 
-Runs on every pull request to `main` and on every push to `main` (and by hand, *Run workflow*), on `ubuntu-latest`; a newer push to the same branch cancels the run still going. One job, **Build, test, Newman**, in this order; the first failing step fails the run:
+Runs on every pull request to `main` and on every push to `main` (and by hand, *Run workflow*), on `ubuntu-latest`; a newer push to the same branch cancels the run still going. Two jobs run in parallel; in each, the first failing step fails the job.
+
+**Build, test, Newman** (the API):
 
 1. `actions/checkout@v7`, `actions/setup-dotnet@v6` with the SDK from `global.json` (all actions on Node 24); `dotnet restore` and `dotnet tool restore` (ReportGenerator)
 2. `dotnet build` (warnings are errors, so code style and complexity above 10 fail it too)
@@ -1112,6 +1115,23 @@ Runs on every pull request to `main` and on every push to `main` (and by hand, *
 4. **Forbidden-API check:** fails if `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` appears under `src/` (the pattern of `.claude/hooks/forbid-system-clock.sh`)
 5. `dotnet test` (domain, handler and integration tests, the load test included) with coverlet; ReportGenerator builds the report, uploaded as the `coverage-report` artifact; the run fails unless domain and handler coverage is **100 %** of lines and branches
 6. Starts the API on a temporary SQLite file and runs the Postman collection with Newman 6.2.3, **twice on the same database** (the collection must be re-runnable, `postman-newman` skill); the API log is printed when a step fails
+
+**Frontend build, specs, end to end** (D30, `frontend-testing` skill), in `frontend/`:
+
+1. `actions/setup-dotnet@v6` (the end-to-end tests start the API) and `actions/setup-node@v7` with Node 24 and the npm cache keyed on `package-lock.json`; `npm ci`
+2. `npm run build` (strict templates, so a template type error fails it)
+3. `npm test`: the Vitest specs with a coverage summary in the log (reported, no gate)
+4. `dotnet build` of the API, `npx playwright install --with-deps chromium`, then `npm run e2e`: Playwright starts the API on its own fresh database (a `00:00` cutoff) and the dev server, so it never shares data with Newman. On a failure, Playwright's HTML report and traces are uploaded as the `playwright-report` artifact
+
+**Artifacts and logs (D34).** Storage for a private repository's artifacts is limited, so nothing is kept long:
+
+| What | Kept |
+| --- | --- |
+| `coverage-report` (every run) | 7 days (`retention-days` in `ci.yml`) |
+| `playwright-report` (only when the frontend job fails) | 5 days |
+| Any other artifact, and every run log | 14 days (repository setting *Settings → Actions → General → Artifact and log retention*) |
+
+GitHub deletes an artifact when it expires, so space frees itself. Delete one sooner by hand from the run's page, or with `gh api -X DELETE repos/IntCommandNew/campus-canteen/actions/artifacts/<id>`. The npm cache is Actions *cache*, not artifact storage: GitHub evicts it on its own after 7 days unused.
 
 Tests run in the default Debug configuration, as on our laptops, so the coverage CI measures is the coverage we measure. Building the same checks locally: README §17.
 
@@ -1172,6 +1192,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D27 | How does `GetMyOrders` page and sort? | **Decided (Sprint 3):** pages of `Canteen:OrdersPageSize` orders (20), `page` from 1; newest menu date first, then the most recently placed, then the id, so pages never overlap. `from`/`to` filter the menu date, inclusive. A student with no orders, or a page after the last, gets `200` with an empty list; an empty student id, `from` after `to` or `page` below 1 is a `400` (`Order.StudentRequired`, `Order.InvalidDateRange`, `Order.InvalidPage`). Every status is listed, cancelled orders included; dishes carry their current name, `null` if the dish is gone |
 | D28 | What does `GetDailyReport` show? | **Decided (Sprint 3):** for one menu date (`GET /api/v1/reports/daily?date=`), every dish on the menu by name with its stock (`portionsTotal`, `portionsLeft`) and the portions ordered, split into still to collect, picked up and no-show; the day's totals; every pickup slot with capacity and bookings. Portions are counted as D6 counts demand: cancelled orders never count, no-shows do. The counting rule is one Infrastructure query (`DemandQueries.CountedLines`) that the forecast's daily series reuses. No menu that day is `404 DailyMenu.NotFound`; no date is `400 DailyMenu.DateRequired` |
 | D29 | How does SQLite take parallel requests? | **Decided (Sprint 3, Spike B):** every connection unpooled (`UseCanteenSqlite` sets `Pooling=False`), in SQLite's default journal mode, each `DbContext` on its own connection. With pooling, the reset of a connection returned to the pool failed now and then under load (`SQLite Error 5`), a 500; WAL failed more often. Microsoft.Data.Sqlite retries a locked write for up to 30 s. The load test (§9.3) runs on a file database like `canteen.db` and on shared-cache in-memory SQLite |
+| D34 | How long are CI artifacts and logs kept? | **Decided (Sprint 4):** briefly, so the private repository's storage never fills: `coverage-report` 7 days, `playwright-report` (uploaded only when the frontend job fails) 5 days, and the repository's retention for every other artifact and all logs lowered from 90 to 14 days. Expired artifacts are deleted by GitHub; the 17 older ones were deleted when this was set |
 | D33 | Which test runner and change-detection model does the frontend use? | **Decided (Sprint 4):** Angular's current defaults. Specs run on **Vitest** (Angular's `unit-test` builder, jsdom, no browser) instead of Karma, which Angular 22 calls legacy: 67 specs in about 5 s, no Chrome on laptops or CI, and `npm ci` prints no deprecation warning. The app is **zoneless** (no `zone.js`), components are **OnPush** (Angular 22's default) and HttpClient uses `fetch`. Under OnPush and zoneless, everything a template reads is a signal: the publisher page's form values and selected dishes became signals |
 | D32 | Which Angular version does the frontend use? | **Decided (Sprint 4):** Angular **22** (latest), upgraded from 19 one major version at a time with `ng update` (19 → 20 → 21 → 22), every test green after each step. 19 was out of support, and `npm audit` reported 45 vulnerabilities (2 critical, 16 high); after the upgrade and Playwright 1.64.1, 0. The upgrade keeps the app's behaviour: zone-based change detection (`provideZoneChangeDetection()`), `ChangeDetectionStrategy.Eager` on every component, the XHR HTTP backend (`withXhr()`). It turns **strict template checking on** (the migration's own config did not build). Karma stayed the spec runner at first; **superseded in part by D33** (Vitest, and the new defaults instead of the pinned ones) |
 | D31 | How does the UI know the cutoff and "today"? | **Decided (Sprint 4):** from the API, `GET /api/v1/canteen/settings` (`GetCanteenSettings`, a query over `CanteenClock`): time zone, `orderCutoffLocal`, the canteen's `today` and `todayOrdersClosed`. The UI never uses the browser's clock or a hardcoded 10:00, so a changed `Canteen:OrderCutoffLocal` changes the UI too, and a browser in another time zone sees the canteen's day |
@@ -1303,7 +1324,7 @@ dotnet run --project src/CampusCanteen.Api
 - [ ] Evaluation table in §10.6 filled in, with an honest comparison against the baseline and the data marked SYNTHETIC
 - [ ] ADRs for every decision in §15
 - [ ] `v1.0.0` tag and release notes
-- [ ] Frontend: the student and publisher flows work against the API, with specs and end-to-end tests, built and tested in CI
+- [x] Frontend: the student and publisher flows work against the API, with specs and end-to-end tests, built and tested in CI
 - [ ] Demo rehearsed; every member presents their own slices
 
 ---
