@@ -1,0 +1,33 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+/** Messages for the API's error codes (README §7); any other code falls back to the API's own detail. */
+const messages: Record<string, string> = {
+  'Order.OrdersClosed': 'Ordering for this day closed at 10:00. Pick a later day.',
+  'Order.AlreadyExists': 'You already have an order for this day. Cancel it in My orders to order again.',
+  'Order.CancelWindowClosed': 'This order can no longer be cancelled: cancelling closes at 10:00 on the menu day.',
+  'Order.InvalidTransition': 'This order is no longer open, so it cannot be changed.',
+  'DailyMenu.SoldOut': 'One of the dishes sold out in the meantime. Check the portions left and try again.',
+  'DailyMenu.ItemNotOnMenu': 'One of the dishes is not on this day’s menu any more.',
+  'DailyMenu.NotFound': 'There is no menu published for this day.',
+  'DailyMenu.AlreadyPublished': 'A menu is already published for this date.',
+  'DailyMenu.DateInPast': 'A menu can only be published for today or a later date.',
+  'DailyMenu.EmptyEntries': 'Select at least one dish.',
+  'DailyMenu.InvalidPortions': 'Portions per dish must be at least 1.',
+  'PickupSlot.Full': 'That pickup window just filled up. Choose another one.',
+  'PickupSlot.NotFound': 'That pickup window is not on this day’s menu.',
+  'PickupSlot.InvalidCapacity': 'Pickup capacity must be at least 1.',
+  'MenuItem.DuplicateName': 'A dish with this name already exists.',
+  'MenuItem.NameRequired': 'Enter a dish name.',
+  'MenuItem.InvalidPrice': 'Enter a price greater than zero.',
+  'MenuItem.Inactive': 'One of the selected dishes is inactive.',
+  'Concurrency.Conflict': 'Someone else changed this at the same moment. Please try again.'
+};
+
+/** A message for a failed API call: the code's message, else the API's detail, else the fallback. */
+export function problemMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof HttpErrorResponse)) return fallback;
+  const problem = error.error as { code?: string; detail?: string } | null;
+  if (problem?.code && messages[problem.code]) return messages[problem.code];
+  if (error.status === 0) return 'The canteen server is not reachable. Is the API running?';
+  return problem?.detail || fallback;
+}

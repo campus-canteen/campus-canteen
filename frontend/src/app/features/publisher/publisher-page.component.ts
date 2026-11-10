@@ -6,6 +6,14 @@ import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { ReportsApiService } from '../../core/api/reports-api.service';
 import { DailyReport, Product } from '../../core/models/api.models';
+import { problemMessage } from '../../core/api/api-error';
+import { canteenToday } from '../../core/time/canteen-time';
+
+/** Pickup windows of a published menu: 15 minutes each from 12:00 to 15:00 (README D3, appsettings Canteen:Pickup*). */
+const PICKUP_WINDOWS = Array.from({ length: 12 }, (_, i) => {
+  const time = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00`;
+  return { start: time(720 + i * 15), end: time(735 + i * 15) };
+});
 
 @Component({
   selector: 'cc-publisher-page',
@@ -14,8 +22,8 @@ import { DailyReport, Product } from '../../core/models/api.models';
   template: `
     <main class="mx-auto max-w-[1500px] px-12 py-10">
       <div class="flex items-end justify-between">
-        <div><p class="text-sm font-bold uppercase tracking-[.16em] text-brand">Publisher workspace</p><h1 class="mt-2 text-4xl font-extrabold tracking-[-.03em] text-ink">Build today’s menu</h1><p class="mt-3 text-sm text-muted">Create dishes, choose the menu items and publish a pickup schedule.</p></div>
-        <div class="rounded-xl bg-white px-5 py-4 text-right shadow-card"><p class="text-xs text-muted">Menu date</p><input [(ngModel)]="menuDate" type="date" class="mt-1 border-0 text-sm font-bold text-ink outline-none"></div>
+        <div><p class="text-sm font-bold uppercase tracking-[.16em] text-brand">Publisher workspace</p><h1 class="mt-2 text-4xl font-extrabold tracking-[-.03em] text-ink">Build a daily menu</h1><p class="mt-3 text-sm text-muted">Create dishes, choose the menu items and publish them with 15-minute pickup windows from 12:00 to 15:00.</p></div>
+        <div class="rounded-xl bg-white px-5 py-4 text-right shadow-card"><p class="text-xs text-muted">Menu date</p><input [(ngModel)]="menuDate" (ngModelChange)="report.set(null)" type="date" [min]="today" class="mt-1 border-0 text-sm font-bold text-ink outline-none"></div>
       </div>
       @if (message()) { <div class="mt-8 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-semibold text-emerald-700">{{ message() }}</div> }
       @if (error()) { <div class="mt-8 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700">{{ error() }}</div> }
@@ -63,7 +71,7 @@ import { DailyReport, Product } from '../../core/models/api.models';
             <div class="rounded-xl bg-canvas p-4"><p class="text-xs text-muted">No-show</p><p class="mt-2 text-2xl font-extrabold text-slate-500">{{ dailyReport.noShow }}</p></div>
           </div>
           <div class="mt-6 overflow-hidden rounded-xl border border-slate-100">
-            <table class="w-full text-left text-sm"><thead class="bg-canvas text-xs uppercase tracking-wider text-muted"><tr><th class="px-4 py-3">Dish</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Left</th><th class="px-4 py-3">Ordered</th><th class="px-4 py-3">Pickup</th></tr></thead><tbody class="divide-y divide-slate-100">@for (dish of dailyReport.dishes; track dish.menuItemId) {<tr><td class="px-4 py-3 font-bold text-ink">{{ dish.name || 'Unnamed dish' }}</td><td class="px-4 py-3 text-muted">{{ dish.portionsTotal }}</td><td class="px-4 py-3 text-muted">{{ dish.portionsLeft }}</td><td class="px-4 py-3 text-muted">{{ dish.portionsOrdered }}</td><td class="px-4 py-3 text-muted">{{ dish.toCollect }}</td></tr>}</tbody></table>
+            <table class="w-full text-left text-sm"><thead class="bg-canvas text-xs uppercase tracking-wider text-muted"><tr><th class="px-4 py-3">Dish</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Left</th><th class="px-4 py-3">Ordered</th><th class="px-4 py-3">To collect</th><th class="px-4 py-3">Picked up</th><th class="px-4 py-3">No-show</th></tr></thead><tbody class="divide-y divide-slate-100">@for (dish of dailyReport.dishes; track dish.menuItemId) {<tr><td class="px-4 py-3 font-bold text-ink">{{ dish.name || 'Unnamed dish' }}</td><td class="px-4 py-3 text-muted">{{ dish.portionsTotal }}</td><td class="px-4 py-3 text-muted">{{ dish.portionsLeft }}</td><td class="px-4 py-3 text-muted">{{ dish.portionsOrdered }}</td><td class="px-4 py-3 text-muted">{{ dish.toCollect }}</td><td class="px-4 py-3 text-muted">{{ dish.pickedUp }}</td><td class="px-4 py-3 text-muted">{{ dish.noShow }}</td></tr>}</tbody></table>
           </div>
         }
       </section>
@@ -77,7 +85,8 @@ export class PublisherPageComponent {
   readonly products = signal<Product[]>([]);
   readonly searchText = input('');
   readonly selected = new Set<string>();
-  menuDate = new Date().toISOString().slice(0, 10);
+  readonly today = canteenToday();
+  menuDate = this.today;
   newName = '';
   newCategory = '';
   newPrice = 0;
@@ -103,19 +112,19 @@ export class PublisherPageComponent {
   }
 
   private loadProducts(): void {
-    this.menuItemsApi.getProducts().pipe(catchError(() => { this.error.set('Could not load active dishes.'); return of({ items: [] }); }))
+    this.menuItemsApi.getProducts().pipe(catchError((error: unknown) => { this.notify('', problemMessage(error, 'Could not load active dishes.')); return of({ items: [] }); }))
       .subscribe(response => this.products.set(response.items));
   }
 
   createDish(): void {
     if (!this.newName.trim() || !this.newCategory.trim() || this.newPrice <= 0) {
-      this.error.set('Enter a name, category and a price greater than zero.');
+      this.notify('', 'Enter a name, category and a price greater than zero.');
       return;
     }
     this.saving.set(true);
     this.menuItemsApi.create({ name: this.newName.trim(), category: this.newCategory.trim(), price: Number(this.newPrice) }).subscribe({
-      next: product => { this.products.update(items => [...items, product]); this.selected.add(product.id); this.newName = ''; this.newCategory = ''; this.newPrice = 0; this.message.set('Dish created and selected for the next menu.'); this.error.set(''); this.saving.set(false); },
-      error: () => { this.error.set('The dish could not be created.'); this.saving.set(false); }
+      next: product => { this.products.update(items => [...items, product]); this.selected.add(product.id); this.newName = ''; this.newCategory = ''; this.newPrice = 0; this.notify(`${product.name} created and selected for the next menu.`); this.saving.set(false); },
+      error: (error: unknown) => { this.notify('', problemMessage(error, 'The dish could not be created.')); this.saving.set(false); }
     });
   }
 
@@ -126,15 +135,23 @@ export class PublisherPageComponent {
     this.reportError.set('');
     this.reportsApi.getDaily(this.menuDate).subscribe({
       next: report => { this.report.set(report); this.reportVisible.set(true); this.reportLoading.set(false); },
-      error: () => { this.report.set(null); this.reportError.set('No daily report is available for this date. Publish a menu first.'); this.reportLoading.set(false); }
+      error: (error: unknown) => { this.report.set(null); this.reportError.set(problemMessage(error, 'The daily report could not be loaded.')); this.reportLoading.set(false); }
     });
   }
 
   publish(): void {
     this.saving.set(true);
-    this.menusApi.publish({ date: this.menuDate, entries: this.products().filter(product => this.selected.has(product.id)).map(product => ({ menuItemId: product.id, portionsTotal: Number(this.portions) })), slots: [{ start: '12:00:00', end: '12:15:00', capacity: Number(this.capacity) }, { start: '12:15:00', end: '12:30:00', capacity: Number(this.capacity) }, { start: '12:30:00', end: '12:45:00', capacity: Number(this.capacity) }] }).subscribe({
-      next: () => { this.message.set('Daily menu published successfully.'); this.error.set(''); this.saving.set(false); },
-      error: () => { this.error.set('The menu could not be published. It may already exist for this date.'); this.saving.set(false); }
+    const entries = this.products().filter(product => this.selected.has(product.id)).map(product => ({ menuItemId: product.id, portionsTotal: Number(this.portions) }));
+    const slots = PICKUP_WINDOWS.map(window => ({ ...window, capacity: Number(this.capacity) }));
+    this.menusApi.publish({ date: this.menuDate, entries, slots }).subscribe({
+      next: () => { this.notify(`Daily menu for ${this.menuDate} published with ${entries.length} dish(es).`); this.saving.set(false); },
+      error: (error: unknown) => { this.notify('', problemMessage(error, 'The menu could not be published.')); this.saving.set(false); }
     });
+  }
+
+  /** One banner at a time: a success clears the last error, and an error clears the last success. */
+  private notify(message: string, error = ''): void {
+    this.message.set(message);
+    this.error.set(error);
   }
 }

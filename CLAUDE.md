@@ -46,3 +46,4 @@ Branch from `main` (`feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>
 - Build: `dotnet build`
 - Test: `dotnet test`
 - Run API: `dotnet run --project src/CampusCanteen.Api`
+- Frontend (Angular, `frontend/`, D30): `npm ci`, then `npm start` (needs the API on `http://localhost:5080`) or `npm run build`
