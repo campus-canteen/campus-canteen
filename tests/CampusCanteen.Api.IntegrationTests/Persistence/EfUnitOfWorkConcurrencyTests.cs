@@ -1,7 +1,9 @@
+using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
 using CampusCanteen.Api.Features.DailyMenus.Shared;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
+using CampusCanteen.Domain.Orders;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,7 +11,8 @@ namespace CampusCanteen.Api.IntegrationTests.Persistence;
 
 /// <summary>
 /// The hard rule without timing (README §9.3, step 1): two requests read the same stock before either saves; the
-/// second save must lose with <c>Concurrency.Conflict</c>, and the database never sells a portion it does not have.
+/// second save must lose with <c>Concurrency.Conflict</c>, and the database never sells a portion it does not have, nor
+/// lets two transitions of one order both succeed.
 /// </summary>
 public sealed class EfUnitOfWorkConcurrencyTests : IDisposable
 {
@@ -86,6 +89,28 @@ public sealed class EfUnitOfWorkConcurrencyTests : IDisposable
         (await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().AsNoTracking().SingleAsync())).PortionsLeft.Should().Be(0);
     }
 
+    [Fact]
+    [Trait("Rule", "R5")]
+    [Trait("Rule", "R8")]
+    public async Task Given_TwoRequestsReadOnePlacedOrder_When_OneCancelsAndTheOtherPicksItUp_Then_TheSecondSaveConflictsAndTheOrderKeepsTheFirstStatus()
+    {
+        var dish = await _client.CreateMenuItemAsync("Tomato soup");
+        await _client.PublishMenuAsync(Monday, dish.Id);
+        var placed = await _client.PlaceOrderAsync(Guid.CreateVersion7(), Monday, dish.Id);
+        var clock = _first.ServiceProvider.GetRequiredService<CanteenClock>();
+        var first = await OrderAsync(_first, placed.Id);
+        var second = await OrderAsync(_second, placed.Id);
+        first.Cancel(clock.UtcNow, clock.CutoffUtc(Monday));
+        second.MarkPickedUp(clock.Today);
+        var firstSave = await UnitOfWork(_first).SaveChangesAsync();
+
+        var secondSave = await UnitOfWork(_second).SaveChangesAsync();
+
+        firstSave.IsSuccess.Should().BeTrue();
+        secondSave.Error.Code.Should().Be("Concurrency.Conflict");
+        (await _factory.InDatabaseAsync(db => db.Orders.AsNoTracking().SingleAsync())).Status.Should().Be(OrderStatus.Cancelled);
+    }
+
     public void Dispose()
     {
         _first.Dispose();
@@ -99,6 +124,10 @@ public sealed class EfUnitOfWorkConcurrencyTests : IDisposable
     /// <summary>The Monday menu as one request would load it: tracked by that scope's own <c>DbContext</c>.</summary>
     private static async Task<DailyMenu> MenuAsync(IServiceScope scope) =>
         (await scope.ServiceProvider.GetRequiredService<IDailyMenuRepository>().GetByDateAsync(Monday)).Value;
+
+    /// <summary>The order as one request would load it: tracked by that scope's own <c>DbContext</c>.</summary>
+    private static async Task<Order> OrderAsync(IServiceScope scope, Guid id) =>
+        (await scope.ServiceProvider.GetRequiredService<IOrderRepository>().GetByIdAsync(id)).Value;
 
     private async Task<Guid> PublishAsync(int portions, int capacity)
     {

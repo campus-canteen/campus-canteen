@@ -17,6 +17,9 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(order => order.Status);
         builder.Property(order => order.PlacedAtUtc);
 
+        // Two transitions of one order (cancel, pickup, no-show) cannot both save: the second is a conflict (D14).
+        builder.Property<Guid>(CampusCanteenDbContext.VersionProperty).IsConcurrencyToken();
+
         builder.ComplexProperty(order => order.Pickup, pickup =>
         {
             pickup.Property(window => window.Start).HasColumnName("PickupStart");

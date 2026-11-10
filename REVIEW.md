@@ -47,5 +47,7 @@ Skill gap: `efcore-sqlite-repositories` (mapping rule 7) puts the `Version` toke
 
 | # | Decision | Where |
 | --- | --- | --- |
-| 1 | *open* | |
-| 2 | *open* | |
+| 1 | **Fixed as proposed.** `Order` has a `Guid` shadow `Version` concurrency token, stamped in `StampVersions()` with the entries and slots (D14 extended). A new two-`DbContext` test (cancel against pickup) gets `Concurrency.Conflict` on the second save and the order stays `Cancelled`; with the token removed, the same test fails. Schema change: `Orders.Version`, so delete the local `canteen.db` once (D23). `efcore-sqlite-repositories` mapping rule 7 now covers aggregates with status transitions (`PROMPTS.md`, entry 13) | `fix/sprint-3-review` |
+| 2 | **Fixed as proposed.** `CanteenApiFactoryBase` holds the environment, the `DbContext` and `TimeProvider` swaps, `Clock` and `InDatabaseAsync`; `CanteenApiFactory` and `ParallelCanteenApiFactory` only override `ConfigureDatabase` (and add settings or quiet logging) | `fix/sprint-3-review` |
+
+**After the fixes:** `dotnet build` 0 warnings, `dotnet format` clean, **351/351 tests** (133 + 115 + 103), coverage still **100%** (876/876 lines, 304/304 branches), Newman 308/308 twice on a fresh database.

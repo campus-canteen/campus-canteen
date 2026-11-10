@@ -12,6 +12,10 @@ public interface IOrderRepository
     /// <summary>Adds an order without saving it.</summary>
     Task<Result<Order>> AddAsync(Order order, CancellationToken cancellationToken = default);
 
-    /// <summary>Returns the tracked order, or <c>Order.NotFound</c> when it no longer exists.</summary>
+    /// <summary>
+    /// Returns the tracked order, or <c>Order.NotFound</c> when it no longer exists. Saving fails with
+    /// <c>Concurrency.Conflict</c> (409) when another request changed the order's status since it was read
+    /// (its <c>Version</c>, D14), so two transitions of one order never both succeed.
+    /// </summary>
     Task<Result<Order>> UpdateAsync(Order order, CancellationToken cancellationToken = default);
 }

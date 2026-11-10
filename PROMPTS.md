@@ -211,6 +211,15 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - **The first fix was wrong.** I guessed "a lock taken outside a command" and added a `busy_timeout` interceptor. It fixed the WAL case (80/80 runs passed) but the default journal still failed 2 runs in 12. Only after cutting the load host's logs to warnings, so they no longer slowed the run, did the real exception show: `SQLite Error 5: unable to delete/modify collation sequence due to active statements` in `SqliteConnection.Deactivate`, the reset of a **pooled** connection. Turning pooling off fixed it, and the interceptor was removed. Read the exception before writing a fix.
   - **WAL was dropped:** with pooling it failed more often (1 run in 20). The `efcore-sqlite-repositories` and `integration-testing` skills now say `UseCanteenSqlite` always, and how to test parallel requests.
 
+### 13 · 2026-11-10 · Sprint 3 review fixed: a token on `Order`, one base for the test hosts
+
+- **Asked:** "Pull the changes locally and fix the BE problems flagged last time." (`REVIEW.md`, Sprint 3, findings 1 and 2.)
+- **Skills:** `efcore-sqlite-repositories` (the token), `integration-testing` (the two-`DbContext` test and the factory base).
+- **Result:** `Order` gets a `Guid` shadow `Version`, stamped in `StampVersions()` with entries and slots; `IOrderRepository.UpdateAsync`'s doc says what it now detects. New test: one order read by two scopes, one cancels, the other picks it up; the second save is `Concurrency.Conflict` and the order stays `Cancelled`. With the token line removed the test fails, so it proves the fix. `CanteenApiFactoryBase` now holds what both hosts repeated. The empty `Features/Canteen/CanteenEndpoints.cs` (added by #45, mapped nowhere) is deleted. 351 tests, coverage 100% (876/876, 304/304), Newman 308/308 twice on a fresh database.
+- **Skill change:**
+  - `efcore-sqlite-repositories`, mapping rule 7: the token was listed as "on `DailyMenuEntry` and `PickupSlot`", so the `Order` mapping got none and nothing asked whether it needed one. The rule now gives the reason a token exists (counters a race can overshoot, **and** aggregates with a status state machine), names `Order`, and asks the question for every new aggregate. Before/after 6.
+  - `integration-testing`: the *Context* and host sections describe `CanteenApiFactoryBase`, and a new factory derives from it instead of repeating it; the test count and the list of concurrency tests are updated.
+
 <!--
 Template for the next entries:
 
@@ -372,4 +381,31 @@ Glob tests/**/TestClock.cs   ->  tests/Shared/TestClock.cs   (1 file, was 2)
 IMenuItemRepository.UpdateAsync  ->  "Concurrency.Conflict (409) when another request deleted it or took its name
                                       since it was read. (...) two edits at the same time are last-write-wins."
 dotnet build 0 warnings · 225/225 tests · coverage 100% (665/665, 232/232)
+```
+
+### 6 · `efcore-sqlite-repositories`: a status state machine needs a concurrency token too
+
+**Before:**
+
+> "7. **Concurrency token (D14):** a `Guid` shadow property `Version` on `DailyMenuEntry` and `PickupSlot`, `.IsConcurrencyToken()`. (…) on every `Added` or `Modified` entry of those two types."
+
+**Bad output it produces.** The `Order` mapping (Sprint 3, entries 10–12) followed the rule exactly and got no token. Every test passed; the `code-review` run at the Sprint 3 end found the race:
+
+```text
+1 | src/CampusCanteen.Infrastructure/Persistence/Configurations/OrderConfiguration.cs:17 | Critical | domain invariants
+    Order.Status has no concurrency token: CancelOrder (releases portions, R8) and MarkPickedUp
+    can both succeed on one order -> it ends PickedUp while its portions are back in stock
+```
+
+**After:**
+
+> "7. **Concurrency token (D14):** (…) on every entity whose concurrent writes could break a rule: **counters** a race could overshoot (`DailyMenuEntry`, `PickupSlot`); **aggregates with a status state machine**: `Order`. (…) Before mapping an aggregate, ask: can two requests read the same state and both make a change that is valid alone but wrong together? If yes, it gets a token and a two-`DbContext` test."
+
+**Re-run:**
+
+```text
+OrderConfiguration: builder.Property<Guid>(CampusCanteenDbContext.VersionProperty).IsConcurrencyToken();
+StampVersions(): entry.Entity is DailyMenuEntry or PickupSlot or Order
+EfUnitOfWorkConcurrencyTests: ...OneCancelsAndTheOtherPicksItUp... passes (fails with the token removed)
+dotnet build 0 warnings · 351/351 tests · coverage 100% (876/876, 304/304) · Newman 308/308 twice
 ```
