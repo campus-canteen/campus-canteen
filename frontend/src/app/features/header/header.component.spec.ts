@@ -36,7 +36,7 @@ describe('HeaderComponent', () => {
     fixture.detectChanges();
 
     expect(role).toBe('Publisher');
-    expect(fixture.componentInstance.profileOpen()).toBeFalse();
+    expect(fixture.componentInstance.profileOpen()).toBe(false);
   });
 
   it('given showSearch false, when shown, then there is no search box', () => {

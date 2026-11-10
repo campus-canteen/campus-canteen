@@ -9,7 +9,7 @@ The UI shows what the API says and sends what the user chooses. Every rule (cuto
 
 ## Context (read this instead of exploring)
 
-- **Stack:** Angular **22.2** (D32; build with `@angular/build`) standalone components (no NgModules, no router: `AppComponent` switches pages with signals), signals for state, zone-based change detection and the XHR backend kept from before the upgrade (`provideZoneChangeDetection()`, `provideHttpClient(withXhr())` in `src/main.ts`), Tailwind **3.4** with the theme in `tailwind.config.js` (`ink`, `muted`, `brand`, `brand-dark`, `canvas`; `shadow-card`, `shadow-panel`), TypeScript strict with `strictTemplates` (every template binding type-checked; nothing suppressed). Node.js 22.22.3+ or 24.15+. Desktop only: `body { min-width: 1080px }` (D30).
+- **Stack:** Angular **22.2** (D32; build with `@angular/build`) standalone components (no NgModules, no router: `AppComponent` switches pages with signals), signals for state, Angular's current defaults (D33): **zoneless** change detection (no `zone.js`), **OnPush** components (Angular 22's default, so no `changeDetection` is set) and the `fetch` HTTP backend (`provideHttpClient()` in `src/main.ts`), Tailwind **3.4** with the theme in `tailwind.config.js` (`ink`, `muted`, `brand`, `brand-dark`, `canvas`; `shadow-card`, `shadow-panel`), TypeScript strict with `strictTemplates` (every template binding type-checked; nothing suppressed). Node.js 22.22.3+ or 24.15+. Desktop only: `body { min-width: 1080px }` (D30).
 - **Dev server:** `npm start` = `ng serve --proxy-config proxy.conf.json` on `http://localhost:4200`; `/api` is proxied to the API on `http://localhost:5080`, so services call relative URLs (`/api/v1/...`) and the API needs no CORS.
 - **Layout (`src/app/`):**
   - `core/api/` one `<resource>-api.service.ts` per API resource: `menu-items`, `daily-menus`, `orders`, `reports`, `canteen` (settings, D31); `api-error.ts` (`problemMessage(error, fallback)`: the message for an error `code`, else the API's `detail`, else the fallback).
@@ -41,17 +41,18 @@ Not for tests (use `frontend-testing`) or backend slices (use `cqrs`).
 6. The API does not promise an order for a menu's children, except pickup slots, which it returns by start time; a list the UI shows in a specific order is sorted in the UI.
 
 **State, pages and components**
-7. Standalone components only, selector `cc-<name>`, file `<name>.component.ts`, inline `template`, `changeDetection: ChangeDetectionStrategy.Eager` (every component has it since the Angular 22 upgrade, D32; moving to the new default is a separate decision); `input()`, `input.required()`, `output()`, `computed()` and `signal()`, no `@Input`/`@Output` decorators, no `ngOnChanges`.
+7. Standalone components (the default: no `standalone` flag), selector `cc-<name>`, file `<name>.component.ts`, inline `template`, no `changeDetection` (OnPush is the default, D33); `input()`, `input.required()`, `output()`, `computed()` and `signal()`, no `@Input`/`@Output` decorators, no `ngOnChanges`.
 8. A **page** (`*-page.component.ts`) loads everything it shows in its constructor, so showing it again always shows fresh data; `AppComponent` only decides which page is shown. A component below a page gets data through inputs and reports through outputs.
-9. Root-level state only in `core/state/`: the cart (`CartStore`) and the student (`StudentIdentity`). `localStorage` only through `StudentIdentity`, wrapped in `try`/`catch`.
-10. One banner at a time per page: a success clears the last error and an error clears the last success (a private `notify(message, error = '')`).
-11. Every button that sends a request is disabled while it runs (a `saving`/`placing`/`loading` signal) and when its input is incomplete.
-12. Styling with Tailwind utilities and the theme tokens only; no new CSS files, no inline `style` except the existing dot pattern.
+9. **Everything a template reads is a signal** (or an input or `computed`), because the app is zoneless and OnPush: a plain field changed in a subscribe callback is never re-rendered. Form values are writable signals bound with `[(ngModel)]="name"`; a collection in a signal is replaced, never mutated (`selected.update(ids => new Set(ids).add(id))`).
+10. Root-level state only in `core/state/`: the cart (`CartStore`) and the student (`StudentIdentity`). `localStorage` only through `StudentIdentity`, wrapped in `try`/`catch`.
+11. One banner at a time per page: a success clears the last error and an error clears the last success (a private `notify(message, error = '')`).
+12. Every button that sends a request is disabled while it runs (a `saving`/`placing`/`loading` signal) and when its input is incomplete.
+13. Styling with Tailwind utilities and the theme tokens only; no new CSS files, no inline `style` except the existing dot pattern.
 
 **Change hygiene**
-13. A new npm dependency only with a reason in the PR; versions are pinned by `package-lock.json` (`npm install <pkg>@<exact>` then commit the lock). Prefer a release that has been out a couple of weeks over one a few days old. `npm audit` stays at 0; the 4 deprecation warnings `npm ci` prints come from Karma's dependencies and are known.
-14. An Angular upgrade goes one major version at a time with `ng update @angular/core@<n> @angular/cli@<n>`, and after each step `npm run build`, `npm test` and `npm run e2e` pass before the next. Read every migration's diff: migrations keep the old behaviour (they may pin settings) and can leave a config that does not build (Angular 22's `strictTemplates: false` with extended diagnostics, NG4003).
-15. README §8.5 (what each workspace does, which slices it calls, what is not in the UI) and §8.2 (layout) stay true in the same PR.
+14. A new npm dependency only with a reason in the PR; versions are pinned by `package-lock.json` (`npm install <pkg>@<exact>` then commit the lock). Prefer a release that has been out a couple of weeks over one a few days old. `npm audit` stays at 0 and `npm ci` prints no deprecation warning.
+15. An Angular upgrade goes one major version at a time with `ng update @angular/core@<n> @angular/cli@<n>`, and after each step `npm run build`, `npm test` and `npm run e2e` pass before the next. Read every migration's diff: migrations keep the old behaviour (they may pin settings), can leave a config that does not build (Angular 22's `strictTemplates: false` with extended diagnostics, NG4003), and schematics may reformat whole files (the Jasmine → Vitest refactor re-indented to 4 spaces): keep only the real change.
+16. README §8.5 (what each workspace does, which slices it calls, what is not in the UI) and §8.2 (layout) stay true in the same PR.
 
 ## Example: a service and a page that use the API's clock
 
@@ -69,7 +70,7 @@ export class CanteenApiService {
 
 ```ts
 // a page: loads its data when shown, hints from API data only, shows the API's refusal
-@Component({ selector: 'cc-example-page', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, template: `
+@Component({ selector: 'cc-example-page', template: `
   @if (error()) { <div class="rounded-2xl border border-red-100 bg-red-50 p-5 text-sm font-semibold text-red-700">{{ error() }}</div> }
   <button (click)="order()" [disabled]="placing() || closed()" class="rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white disabled:opacity-50">Order</button>
 ` })

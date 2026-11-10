@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PublisherPageComponent } from './publisher-page.component';
 import { problem, product, report, settings } from '../../../testing/api-fakes';
@@ -14,7 +14,7 @@ describe('PublisherPageComponent', () => {
   const page = () => fixture.componentInstance;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(PublisherPageComponent);
     http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
@@ -25,14 +25,14 @@ describe('PublisherPageComponent', () => {
   afterEach(() => http.verify());
 
   it('given the API\'s today, when loaded, then the menu date starts there and the active dishes are listed', () => {
-    expect(page().menuDate).toBe('2026-11-02');
+    expect(page().menuDate()).toBe('2026-11-02');
     expect(text()).toContain('Tomato soup');
   });
 
   it('given a name, category and price, when creating a dish, then it posts them and selects the new dish', () => {
-    page().newName = '  Pasta ';
-    page().newCategory = 'Main';
-    page().newPrice = 20;
+    page().newName.set('  Pasta ');
+    page().newCategory.set('Main');
+    page().newPrice.set(20);
     const pasta = product({ name: 'Pasta', category: 'Main', price: 20 });
 
     buttonWith('Create dish').click();
@@ -41,15 +41,15 @@ describe('PublisherPageComponent', () => {
     fixture.detectChanges();
 
     expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 20 });
-    expect(page().selected.has(pasta.id)).toBeTrue();
+    expect(page().selected().has(pasta.id)).toBe(true);
     expect(text()).toContain('Pasta created and selected for the next menu.');
   });
 
   it('given a duplicate name, when creating, then the API\'s refusal replaces the last success', () => {
     page().message.set('Daily menu published.');
-    page().newName = 'Tomato soup';
-    page().newCategory = 'Soup';
-    page().newPrice = 10;
+    page().newName.set('Tomato soup');
+    page().newCategory.set('Soup');
+    page().newPrice.set(10);
     const refusal = problem('MenuItem.DuplicateName', 409);
 
     buttonWith('Create dish').click();
@@ -61,8 +61,8 @@ describe('PublisherPageComponent', () => {
   });
 
   it('given no price, when creating a dish, then nothing is sent and it asks for the fields', () => {
-    page().newName = 'Pasta';
-    page().newCategory = 'Main';
+    page().newName.set('Pasta');
+    page().newCategory.set('Main');
 
     buttonWith('Create dish').click();
     fixture.detectChanges();
@@ -72,9 +72,9 @@ describe('PublisherPageComponent', () => {
 
   it('given a selected dish, when publishing, then it sends the date, the portions and 12 windows from 12:00 to 15:00', () => {
     page().toggle(soup.id);
-    page().menuDate = '2026-11-03';
-    page().portions = 30;
-    page().capacity = 5;
+    page().menuDate.set('2026-11-03');
+    page().portions.set(30);
+    page().capacity.set(5);
     fixture.detectChanges();
 
     buttonWith('Publish daily menu').click();

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { ProductCardComponent } from './product-card.component';
 import { CartPanelComponent } from '../cart/cart-panel.component';
@@ -22,9 +22,7 @@ export const DAYS_AHEAD = 14;
  */
 @Component({
   selector: 'cc-student-menu-page',
-  standalone: true,
   imports: [ProductCardComponent, CartPanelComponent],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <main class="mx-auto grid max-w-[1640px] grid-cols-[minmax(0,1fr)_390px] gap-12 px-12 py-10">
       <section>

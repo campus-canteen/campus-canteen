@@ -20,7 +20,7 @@ describe('ProductCardComponent', () => {
     expect(text).toContain('12.50');
     expect(text).toContain('3 left');
     expect(button().textContent).toContain('Add to cart');
-    expect(button().disabled).toBeFalse();
+    expect(button().disabled).toBe(false);
   });
 
   it('given no portions left, when shown, then the button says Sold out and is disabled', () => {
@@ -29,7 +29,7 @@ describe('ProductCardComponent', () => {
     fixture.detectChanges();
 
     expect(button().textContent).toContain('Sold out');
-    expect(button().disabled).toBeTrue();
+    expect(button().disabled).toBe(true);
   });
 
   it('given every portion already in the cart, when shown, then the button is disabled', () => {
@@ -38,7 +38,7 @@ describe('ProductCardComponent', () => {
     fixture.detectChanges();
 
     expect(button().textContent).toContain('All portions in your cart');
-    expect(button().disabled).toBeTrue();
+    expect(button().disabled).toBe(true);
   });
 
   it('given a closed day, when shown, then the button says Ordering closed and is disabled', () => {
@@ -47,7 +47,7 @@ describe('ProductCardComponent', () => {
     fixture.detectChanges();
 
     expect(button().textContent).toContain('Ordering closed');
-    expect(button().disabled).toBeTrue();
+    expect(button().disabled).toBe(true);
   });
 
   it('given an open dish, when clicking Add to cart, then it emits add', () => {

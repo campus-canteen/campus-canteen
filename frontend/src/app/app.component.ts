@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { HeaderComponent } from './features/header/header.component';
 import { OrderConfirmationComponent } from './features/confirmation/order-confirmation.component';
 import { PublisherPageComponent } from './features/publisher/publisher-page.component';
@@ -15,9 +15,7 @@ type StudentView = 'menu' | 'orders' | 'confirmation';
  */
 @Component({
   selector: 'cc-root',
-  standalone: true,
   imports: [HeaderComponent, StudentMenuPageComponent, OrderConfirmationComponent, PublisherPageComponent, MyOrdersPageComponent],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <cc-header [role]="role()" [searchText]="search()" [showSearch]="role() === 'Publisher' || view() === 'menu'"
       [placeholder]="role() === 'Publisher' ? 'Search all menu items...' : 'Search the menu...'"
