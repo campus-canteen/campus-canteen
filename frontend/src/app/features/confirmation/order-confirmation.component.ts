@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { PlaceOrderResponse } from '../../core/models/api.models';
 import { CanteenApiService } from '../../core/api/canteen-api.service';
 import { CanteenDay, canteenDay, formatMenuDate } from '../../core/time/canteen-time';
@@ -8,6 +8,7 @@ import { IconComponent } from '../../shared/icon.component';
   selector: 'cc-order-confirmation',
   standalone: true,
   imports: [IconComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <main class="grid min-h-[calc(100vh-6rem)] place-items-center px-12 py-16">
       <section class="w-[560px] rounded-3xl bg-white p-12 text-center shadow-panel">

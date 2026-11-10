@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { Product } from '../../core/models/api.models';
 import { IconComponent } from '../../shared/icon.component';
 
@@ -7,6 +7,7 @@ import { IconComponent } from '../../shared/icon.component';
   selector: 'cc-product-card',
   standalone: true,
   imports: [CurrencyPipe, IconComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <article class="group overflow-hidden rounded-2xl bg-white shadow-card transition hover:-translate-y-1 hover:shadow-panel">
       <div class="relative h-44 overflow-hidden bg-gradient-to-br from-orange-100 via-amber-50 to-slate-100">

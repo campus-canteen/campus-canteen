@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
   selector: 'cc-icon',
@@ -13,6 +13,7 @@ import { Component, input } from '@angular/core';
       @default { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/></svg> }
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `:host { display:inline-flex; width:1.15rem; height:1.15rem; } svg { width:100%; height:100%; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }`
 })
 export class IconComponent {

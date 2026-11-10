@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PublisherPageComponent } from './publisher-page.component';
 import { problem, product, report, settings } from '../../../testing/api-fakes';
@@ -14,7 +14,7 @@ describe('PublisherPageComponent', () => {
   const page = () => fixture.componentInstance;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(PublisherPageComponent);
     http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));

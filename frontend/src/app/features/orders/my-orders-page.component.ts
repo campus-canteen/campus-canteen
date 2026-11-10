@@ -1,4 +1,4 @@
-import { Component, inject, output, signal } from '@angular/core';
+import { Component, inject, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { CanteenApiService } from '../../core/api/canteen-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
@@ -11,6 +11,7 @@ import { StudentOrder } from '../../core/models/api.models';
 @Component({
   selector: 'cc-my-orders-page',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <main class="mx-auto max-w-[1200px] px-12 py-10">
       <div class="flex items-end justify-between">

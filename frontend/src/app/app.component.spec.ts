@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
 import { HeaderComponent } from './features/header/header.component';
@@ -6,13 +6,13 @@ import { PlaceOrderResponse } from './core/models/api.models';
 import { placedOrder } from '../testing/api-fakes';
 
 // The pages load their own data and have their own specs; here they are stubs, so only the switching is tested.
-@Component({ selector: 'cc-student-menu-page', standalone: true, template: 'student menu' })
+@Component({ selector: 'cc-student-menu-page', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, template: 'student menu' })
 class StudentMenuStub { readonly searchText = input(''); readonly placed = output<PlaceOrderResponse>(); }
-@Component({ selector: 'cc-my-orders-page', standalone: true, template: 'my orders' })
+@Component({ selector: 'cc-my-orders-page', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, template: 'my orders' })
 class MyOrdersStub { readonly back = output<void>(); }
-@Component({ selector: 'cc-order-confirmation', standalone: true, template: 'confirmation' })
+@Component({ selector: 'cc-order-confirmation', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, template: 'confirmation' })
 class ConfirmationStub { readonly order = input<PlaceOrderResponse>(); readonly back = output<void>(); readonly orders = output<void>(); }
-@Component({ selector: 'cc-publisher-page', standalone: true, template: 'publisher' })
+@Component({ selector: 'cc-publisher-page', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, template: 'publisher' })
 class PublisherStub { readonly searchText = input(''); }
 
 describe('AppComponent', () => {

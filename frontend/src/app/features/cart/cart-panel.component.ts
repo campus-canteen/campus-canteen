@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { CartStore } from '../../core/state/cart.store';
 import { PickupSlot } from '../../core/models/api.models';
@@ -9,6 +9,7 @@ import { IconComponent } from '../../shared/icon.component';
   selector: 'cc-cart-panel',
   standalone: true,
   imports: [CurrencyPipe, IconComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <aside class="sticky top-8 rounded-2xl bg-white p-7 shadow-panel">
       <div class="flex items-center justify-between"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-brand">Your order</p><h2 class="mt-1 text-2xl font-extrabold tracking-tight text-ink">Cart</h2></div><div class="grid h-9 min-w-9 place-items-center rounded-full bg-[#fff0ea] px-2 text-sm font-bold text-brand">{{ cart.count() }}</div></div>
