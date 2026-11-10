@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { catchError, of } from 'rxjs';
@@ -19,6 +19,7 @@ const PICKUP_WINDOWS = Array.from({ length: 12 }, (_, i) => {
   selector: 'cc-publisher-page',
   standalone: true,
   imports: [FormsModule, DecimalPipe],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <main class="mx-auto max-w-[1500px] px-12 py-10">
       <div class="flex items-end justify-between">

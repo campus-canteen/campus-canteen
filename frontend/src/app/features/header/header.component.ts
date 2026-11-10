@@ -1,4 +1,4 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { IconComponent } from '../../shared/icon.component';
 
 @Component({
@@ -37,6 +37,7 @@ import { IconComponent } from '../../shared/icon.component';
       </div>
     </header>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `:host { display:block; }`
 })
 export class HeaderComponent {

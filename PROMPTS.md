@@ -265,6 +265,26 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - **Background servers outlived their shells.** Stopping the shell that ran `ng serve` left `node` running on `:4200`, twice. The skill's *Done when* and `CLAUDE.md` now say to check the ports and kill what still answers.
   - The thin HTTP services share one spec. The skill's layout now says so, rather than demanding one file per service.
 
+### 17 · 2026-11-10 · Angular 19 → 22, and a late-cutoff launch profile
+
+- **Asked:** "Start the Angular upgrade." (19 was out of support; D32.) Also the `http-late-cutoff` launch profile agreed earlier.
+- **Skills:** `angular-frontend`, `frontend-testing` (the specs and end-to-end tests were the safety net at every step).
+- **Result:**
+  - `ng update` one major version at a time, 19 → 20 → 21 → 22. Build, 67 specs and 3 end-to-end tests green after each step.
+  - Builders moved to `@angular/build`. TypeScript 6.0. Strict template checking on.
+  - `npm audit`: 45 vulnerabilities (2 critical, 16 high) → 0, after moving Playwright from 1.52.0 to 1.64.1.
+  - `npm ci` deprecation warnings: 7 → 4, all from Karma.
+  - `launchSettings.json` gets an `http-late-cutoff` profile (cutoff 23:59). `http` stays the default.
+- **What went wrong, and the lessons for later runs:**
+  - **A migration produced a config that does not build.** Angular 22's migration added `strictTemplates: false` together with suppressed extended diagnostics, and the build failed with NG4003. Strict templates **on**, with nothing suppressed, built clean. Read every migration's diff and build before going on. Prefer turning a check on over suppressing it.
+  - **Migrations keep old behaviour by pinning it:** `provideZoneChangeDetection()`, `ChangeDetectionStrategy.Eager` on every component, `withXhr()`. They are kept on purpose (D32), and a new component sets `Eager` too until the team decides otherwise.
+  - **Leftovers to tidy:** an empty line and the old builder's framework in `karma.conf.cjs`, a lost final newline in `package.json`, odd line breaks in spec stubs.
+  - **My own pin was the last vulnerability.** `@playwright/test` 1.52.0 (chosen in entry 16) carried a high-severity advisory. 1.64.1 was chosen over the 5-day-old 1.65.0: a release that has been out a while is safer.
+  - **Testing the launch profiles:** the first API instance survived its kill, the second could not bind `:5080`, and both "profiles" answered 10:00 from the old process. Stop the API by its command line, check the port is free, then start the next one.
+- **Skill change:**
+  - `angular-frontend`: *Context* on Angular 22 (builder, zone, XHR, strict templates, Node). Rule 7 adds `ChangeDetectionStrategy.Eager`. Rule 13: audit at 0, Karma's warnings are known, and prefer a release that has been out a while. New rule 14: how to upgrade Angular, one major at a time, reading every migration's diff.
+  - `frontend-testing`: *Context* on `@angular/build:karma` (legacy, Vitest offered, not migrated), `istanbul-lib-instrument`, Playwright 1.64.1 and why.
+
 <!--
 Template for the next entries:
 
