@@ -485,6 +485,10 @@ $RECYCLE.BIN/
 ## CampusCanteen
 ##
 
+# Angular build output and local compiler cache
+frontend/.angular/
+frontend/dist/
+
 # Local SQLite databases (the API creates canteen.db on first run)
 *.db
 *.db-shm
