@@ -123,6 +123,10 @@
     {
       "key": "reportCancelledOrderId",
       "value": ""
+    },
+    {
+      "key": "forecastStatus",
+      "value": ""
     }
   ],
   "item": [
@@ -3714,6 +3718,134 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/canteen/unknown"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Forecast",
+      "description": "GetDemandForecast (UC-10, README §10, D36): GET /api/v1/menu/forecast and the brief's own route /api/menu/forecast. Read-only, needs no setup. Its answer depends on the database's finished working days with orders and on the real clock: on a fresh database (CI) there is no history, so the first request accepts 200 (and checks the forecast) or 422 Forecast.NotEnoughHistory; the exact numbers are tested in the integration tests (GetDemandForecastEndpointTests). Every request writes one ForecastLogs row (D37).",
+      "item": [
+        {
+          "name": "GetDemandForecast",
+          "item": [
+            {
+              "name": "Forecast - happy path, or no history yet -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200 or 422', function () { pm.expect(pm.response.code).to.be.oneOf([200, 422]); });",
+                      "pm.collectionVariables.set('forecastStatus', pm.response.code);",
+                      "const body = pm.response.json();",
+                      "if (pm.response.code === 200) {",
+                      "  pm.test('mode and model are set', function () { pm.expect(body.mode).to.be.oneOf(['ml', 'baseline', 'fake']); pm.expect(body.model).to.be.a('string').and.not.empty; });",
+                      "  pm.test('5 working days, never on a weekend', function () { pm.expect(body.days).to.have.lengthOf(5); body.days.forEach(function (day) { pm.expect([0, 6]).to.not.include(new Date(day.date + 'T12:00:00Z').getUTCDay()); }); });",
+                      "  pm.test('0 <= lower <= portions <= upper', function () { body.days.forEach(function (day) { pm.expect(day.lower).to.be.at.least(0); pm.expect(day.lower).to.be.at.most(day.portions); pm.expect(day.upper).to.be.at.least(day.portions); }); });",
+                      "  pm.test('the note says it is a suggestion', function () { pm.expect(body.note).to.include('Suggestion only'); });",
+                      "} else {",
+                      "  pm.test('no history yet: error code is Forecast.NotEnoughHistory', function () { pm.expect(body.code).to.eql('Forecast.NotEnoughHistory'); });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast?days=5"
+              }
+            },
+            {
+              "name": "Forecast - the brief's route answers the same",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('same status as /api/v1/menu/forecast', function () { pm.response.to.have.status(Number(pm.collectionVariables.get('forecastStatus'))); });",
+                      "const body = pm.response.json();",
+                      "if (pm.response.code === 200) {",
+                      "  pm.test('mode and model are set', function () { pm.expect(body.mode).to.be.oneOf(['ml', 'baseline', 'fake']); pm.expect(body.model).to.be.a('string').and.not.empty; });",
+                      "  pm.test('5 working days, never on a weekend', function () { pm.expect(body.days).to.have.lengthOf(5); body.days.forEach(function (day) { pm.expect([0, 6]).to.not.include(new Date(day.date + 'T12:00:00Z').getUTCDay()); }); });",
+                      "  pm.test('0 <= lower <= portions <= upper', function () { body.days.forEach(function (day) { pm.expect(day.lower).to.be.at.least(0); pm.expect(day.lower).to.be.at.most(day.portions); pm.expect(day.upper).to.be.at.least(day.portions); }); });",
+                      "  pm.test('the note says it is a suggestion', function () { pm.expect(body.note).to.include('Suggestion only'); });",
+                      "} else {",
+                      "  pm.test('no history yet: error code is Forecast.NotEnoughHistory', function () { pm.expect(body.code).to.eql('Forecast.NotEnoughHistory'); });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/menu/forecast?days=5"
+              }
+            },
+            {
+              "name": "Forecast - days 0 -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Forecast.InvalidDays', function () { pm.expect(pm.response.json().code).to.eql('Forecast.InvalidDays'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast?days=0"
+              }
+            },
+            {
+              "name": "Forecast - days 11 -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Forecast.InvalidDays', function () { pm.expect(pm.response.json().code).to.eql('Forecast.InvalidDays'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast?days=11"
+              }
+            },
+            {
+              "name": "Forecast - days not a number -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(pm.response.json().code).to.eql('Request.Malformed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast?days=five"
               }
             }
           ]

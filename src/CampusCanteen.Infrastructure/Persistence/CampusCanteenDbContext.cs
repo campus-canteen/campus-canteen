@@ -1,6 +1,7 @@
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
+using CampusCanteen.Forecasting;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,9 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
     public DbSet<DailyMenu> DailyMenus => Set<DailyMenu>();
 
     public DbSet<Order> Orders => Set<Order>();
+
+    /// <summary>The forecast log (README §10.8, D37): telemetry, written by <c>EfForecastLog</c> only.</summary>
+    public DbSet<ForecastLogEntry> ForecastLogs => Set<ForecastLogEntry>();
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {

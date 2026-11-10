@@ -9,7 +9,7 @@
       <DataCollector friendlyName="XPlat code coverage">
         <Configuration>
           <Format>cobertura</Format>
-          <Include>[CampusCanteen.Domain]*,[CampusCanteen.Api]CampusCanteen.Api.Features.*</Include>
+          <Include>[CampusCanteen.Domain]*,[CampusCanteen.Forecasting]*,[CampusCanteen.Api]CampusCanteen.Api.Features.*</Include>
           <!-- Everything in Features that is not a handler (or the shared R9 helper): covered by the integration tests. -->
           <Exclude>[CampusCanteen.Api]*Endpoint*,[CampusCanteen.Api]*Request*,[CampusCanteen.Api]*Response*,[CampusCanteen.Api]*Command,[CampusCanteen.Api]*Query,[CampusCanteen.Api]*Handlers</Exclude>
           <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>

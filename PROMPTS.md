@@ -348,6 +348,22 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - Fix: cancel halfway between placing and the cutoff.
 - **Skill change:** `ml-forecasting` rule 16 now says when to cancel, that a refused step stops the tool, and where the calendar comes from. *Context* lists the tool's files.
 
+### 22 · 2026-11-10 · `GetDemandForecast` in baseline mode, and its log
+
+- **Asked:** "Start GetDemandForecast."
+- **Skills:** `ml-forecasting` → `efcore-sqlite-repositories` (series source, log table) → `cqrs` (the slice) → `unit-testing` → `integration-testing` → `postman-newman`.
+- **Result:**
+  - `CampusCanteen.Forecasting`: calendar, plan, series, baseline, fake, errors, log port.
+  - Infrastructure: `EfDemandSeriesSource` and `EfForecastLog`, plus the `ForecastLogs` table.
+  - Both routes; `Ai:Provider` `Baseline` | `Fake`.
+  - Tests: 25 forecasting, 9 handler and 5 integration tests, and a Postman folder.
+  - Totals: 397 tests, coverage 100% (now including Forecasting); Newman 127/334 twice; the Forecast folder green on a fresh and on a seeded database.
+- **What went wrong, and the lessons for later runs:**
+  - **The skill's series rule was wrong** (before/after 8). A smoke test on a 4-week seeded database, run after 10:00, forecast **0 portions** for next Tuesday: today had no menu, entered the history as 0, and the baseline repeated it. Run a forecast against seeded data at the time of day the bug needs; unit tests built from the rule cannot catch a wrong rule.
+  - **The fake answered with no history.** It ignores the history, so with none it answered, and the response had no dates to show. The handler now refuses an empty series before any forecaster runs. Ask "what does each implementation do with no input?"
+  - **`Forecasting` needs `Result`.** It now references `Domain`, which has no ASP.NET or EF Core, rather than defining a second result type (README §8.4).
+- **Skill change:** `ml-forecasting` rules 2, 4 and 10 and its *Context*. *Context* also updated in `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing` and `postman-newman` (the last gains the rule for slices that depend on data and the clock).
+
 <!--
 Template for the next entries:
 
@@ -560,4 +576,30 @@ ERROR [karma-server]: Error: Found 1 load error
 ```text
 npm install --save-dev @angular/platform-browser-dynamic@19.2.25   (= @angular/core)
 npm test   ->  TOTAL: 67 SUCCESS (after the My orders fix of entry 16)
+```
+
+### 8 · `ml-forecasting`: no data is not zero demand
+
+**Before:**
+
+> "2. … Inside the history range, a working day with no orders is **0**; working days before the first day with orders are dropped (they are "no data", not "no demand")."
+
+**Bad output it produces.** On a database seeded until yesterday, after today's 10:00 cutoff (so today counts as finished history), with no menu today:
+
+```text
+GET /api/v1/menu/forecast  ->  history 2026-10-13 .. 2026-11-10 (21 days)
+  2026-11-16 Mon 447
+  2026-11-17 Tue   0      <- today (Tue 10 Nov, no menu) entered the history as 0
+```
+
+**After:**
+
+> "2. … Working days without orders at **either end** of the history range are dropped (no menu yet, or none today: "no data", not "no demand", D38); one inside the range is **0**. Steps are then counted from the series' own last day (`ForecastPlan.Steps(series, calendar)`)."
+
+**Re-run:**
+
+```text
+GET /api/v1/menu/forecast  ->  history 2026-10-13 .. 2026-11-09 (20 days)
+  2026-11-16 Mon 447
+  2026-11-17 Tue 387      = Tue 3 Nov in the daily report (387)
 ```
