@@ -431,6 +431,12 @@ flowchart LR
 
 ```text
 campus-canteen/
+├── frontend/                           # Angular + Tailwind desktop ordering UI
+│   ├── src/app/core/                    # API models, HTTP services and cart state
+│   ├── src/app/features/                # Header, menu cards, cart and confirmation views
+│   ├── src/styles.css                   # Tailwind entry point and desktop canvas styles
+│   ├── proxy.conf.json                  # Local /api proxy to the .NET host
+│   └── package.json                     # Frontend scripts and dependencies
 ├── src/
 │   ├── CampusCanteen.Api/              # minimal API host, DI, appsettings, error mapping
 │   │   ├── Common/                     # ErrorHttpMapping, RequestErrors, CanteenOptions, CanteenClock; Cqrs/ handler interfaces
@@ -486,6 +492,11 @@ campus-canteen/
 ├── REVIEW.md                           # code-review skill output, one entry per sprint end (D26)
 └── .github/workflows/ci.yml           # build, style, clock check, tests + 100 % coverage gate, Newman (§13)
 ```
+
+The frontend is a desktop-only Angular application optimized for wide screens
+(1080p and above). It uses a two-column ordering layout: the menu and product
+grid stay on the left while the cart remains sticky on the right. Run it with
+`cd frontend; npm install; npm start` while the API is running.
 
 **File naming:** every file in a slice folder starts with the slice name (`CreateMenuItemEndpoint.cs`, `CreateMenuItemRequest.cs`, …), so class names are unique across the solution and tests can mirror them (`CreateMenuItemHandlerTests`). Each slice exposes `public static void Map(RouteGroupBuilder group)`; `<Resource>Endpoints.cs` already calls every slice, so a slice owner only edits their own folder.
 
