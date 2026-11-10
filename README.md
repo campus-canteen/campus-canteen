@@ -373,7 +373,7 @@ Proposed routes. The forecast route is the one from the brief. Each resource has
 | 15 | MarkNoShow | `POST /api/v1/orders/{id}/no-show` | Command | 204 | brief | M4 |
 | 16 | GetMyOrders | `GET /api/v1/students/{studentId}/orders?from=&to=&page=` | Query | 200 | brief | M1 |
 | 17 | GetDailyReport | `GET /api/v1/reports/daily?date=` | Query (projection) | 200 | brief | M4 |
-| 18 | GetDemandForecast | `GET /api/v1/menu/forecast?days=5` | Query (AI) | 200 | brief | M5 |
+| 18 | GetDemandForecast | `GET /api/v1/menu/forecast?days=5`, also `GET /api/menu/forecast?days=5` (the brief's route, D17); `days` 1..10, default 5 | Query (AI) | 200 | brief | M5 |
 | 19 | GetCanteenSettings | `GET /api/v1/canteen/settings` (time zone, `orderCutoffLocal`, the canteen's `today`, `todayOrdersClosed`) | Query | 200 | frontend (D31) | M1 |
 
 Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 422). `PlaceOrder`'s 201 has no `Location`: there is no endpoint for a single order (D24). A daily menu's pickup slots are always returned in time order (`PickupSlotResponse.ListFrom`); the database keeps no order for them.
@@ -477,8 +477,8 @@ campus-canteen/
 │   │   └── Orders/                     # Order, OrderLine, OrderStatus, IOrderRepository, IStudentOrdersReader (Sprint 3)
 │   ├── CampusCanteen.Infrastructure/
 │   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), EnsureDatabaseCreated()
-│   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6), EfUnitOfWork
-│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, calendar, plan, SSA / baseline / fake forecasters, forecast log port
+│   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6) and EfDemandSeriesSource, EfUnitOfWork, EfForecastLog (D37)
+│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, WorkingDayCalendar, ForecastPlan, baseline and fake forecasters (SSA: Sprint 5), ForecastErrors, IForecastLog, HostInfo
 ├── tools/
 │   ├── CampusCanteen.Seed/             # SYNTHETIC order history through the domain (Program, SeedOptions, SeedCalendar, SyntheticDemand, Seeder)
 │   └── CampusCanteen.Evaluate/         # rolling backtest: model MAE vs baseline MAE
@@ -486,7 +486,7 @@ campus-canteen/
 │   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects
 │   ├── CampusCanteen.Api.Tests/                # handlers with hand-written fakes (Features/... mirrored)
 │   ├── CampusCanteen.Api.IntegrationTests/     # WebApplicationFactory<Program> + in-memory SQLite
-│   ├── CampusCanteen.Forecasting.Tests/        # fake forecaster, baseline, calendar
+│   ├── CampusCanteen.Forecasting.Tests/        # calendar, plan and series, baseline, fake, errors
 │   └── Shared/TestClock.cs                     # the one TestClock, linked into every test project
 ├── .claude/skills/                     # cqrs, efcore-sqlite-repositories, unit-testing, integration-testing, postman-newman, code-review
 ├── postman/                            # collection + environment
@@ -529,6 +529,7 @@ flowchart TB
     API["CampusCanteen.Api"] --> DOM["CampusCanteen.Domain"]
     API --> INF["CampusCanteen.Infrastructure"]
     API --> FC["CampusCanteen.Forecasting"]
+    FC --> DOM
     INF --> DOM
     INF --> FC
     SEED["tools/Seed"] --> INF
@@ -536,7 +537,7 @@ flowchart TB
     EVAL --> INF
 ```
 
-`Domain` and `Forecasting` depend on nothing of ours. `Forecasting` defines the `IDemandSeriesSource` port (the daily series); `Infrastructure` implements it with the same EF Core query that feeds `GetDailyReport` (`Persistence/Queries/DemandQueries.CountedLines`, D6), so the forecast and the report always count portions the same way.
+`Domain` depends on nothing of ours; `Forecasting` only on `Domain`, for the one `Result` type (no ASP.NET, no EF Core in either). `Forecasting` defines the `IDemandSeriesSource` port (the daily series); `Infrastructure` implements it with the same EF Core query that feeds `GetDailyReport` (`Persistence/Queries/DemandQueries.CountedLines`, D6), so the forecast and the report always count portions the same way.
 
 ---
 
@@ -634,7 +635,7 @@ flowchart LR
 
 ### 10.3 Data
 
-- **Series definition (decision D6):** one value per **working day** = total portions in orders for that date with status `Placed`, `PickedUp` or `NoShow` (cancelled orders are excluded; no-shows count because the food was cooked).
+- **Series definition (decision D6):** one value per **working day** = total portions in orders for that date with status `Placed`, `PickedUp` or `NoShow` (cancelled orders are excluded; no-shows count because the food was cooked). The history may reach the last **finished** working day (today once its cutoff has passed, else the day before) and goes back `Ai:HistoryWorkingDays` (130). Working days without any counted portions at either **end** are dropped: no menu yet, or none today, is no data, not zero demand (D38); one inside the range counts as 0. The forecast then counts its steps from the series' last day, so the target dates stay right.
 - **Target (decision D5):** we forecast the **total** first. Per-dish forecasting is a stretch goal: menus change every day, so a dish's series has gaps on the days it is not served, and SSA needs a continuous series.
 - **Working days only:** weekends and public holidays are not part of the series, so the weekly pattern has period **5**, not 7. A `WorkingDayCalendar` (configurable holiday list, owned by M2) maps forecast steps 1..5 to real dates.
 - **Synthetic data first:** the Seed tool (`tools/CampusCanteen.Seed`, Sprint 4) writes 26 weeks of orders ending the working day before today. Demand per working day: 380 portions × a weekday shape (Monday 1.15, Tuesday 1.05, Wednesday 1.00, Thursday 0.95, Friday 0.80) × a slow trend (+0.1 % a working day) × an exam-period dip (0.65 in weeks 5 and 6 of the range) × noise (±6 %), from `Random(seed)`. Weekends and `Canteen:Holidays` are skipped, the same calendar the forecast uses (Mon 1 June 2026, Whit Monday and Children's Day, is in the list for this). It writes **through the domain**: four dishes named `"... (SYNTHETIC)"`, one menu a day published with that day as "today", one order per student, portions and a pickup window reserved, then about 92 % picked up, 5 % no-show and 3 % cancelled before the cutoff, with that day's instants; so every rule holds in the seeded data. Same seed on the same day, same history. **SYNTHETIC** run (seed 42, on 10 Nov 2026): 129 working days (12 May to 9 Nov 2026), 43,789 orders (1,301 cancelled), 183 to 492 counted portions a day. Every generated file and every README number based on it is marked **SYNTHETIC**.
@@ -758,8 +759,8 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 4): 100 %**: 882/882 lines, 304/304 branches, 177/177 methods, from 251 tests (133 domain, 118 handler); with the 107 integration tests the suite has 358.
-- Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain`, and in `CampusCanteen.Api.Features` the 18 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
+- **Current (Sprint 4): 100 %**: 1055/1055 lines, 358/358 branches, 205/205 methods, from 285 tests (133 domain, 25 forecasting, 127 handler); with the 112 integration tests the suite has 397.
+- Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 19 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
 
@@ -767,6 +768,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 | --- | --- |
 | `Program.cs` | host and DI wiring only; exercised by the integration tests |
 | `Infrastructure/Persistence/Migrations/**` | generated by EF Core (none yet, D23) |
+| `HostInfo.Capture` and its CPU lookup (`CampusCanteen.Forecasting`) | reads the real machine; its Windows and Linux branches cannot both run in one test run; marked `[ExcludeFromCodeCoverage]` with that reason |
 | `CampusCanteen.Infrastructure` (EF repositories, `EfUnitOfWork`, `DbContext`) | needs a real SQLite database; exercised by the integration tests |
 | `Features/**` endpoints, requests, responses, commands, queries, `<Resource>Handlers.cs` | HTTP binding, mapping and DI wiring; exercised by the integration tests |
 | `Api/Common/` (`ErrorHttpMapping`, `RequestErrors`, `CanteenOptions`, `CanteenClock`) | HTTP-layer plumbing; `CanteenClock` is used for real inside the handler tests, the rest is exercised by the integration tests |
@@ -780,7 +782,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
-- **Current (Sprint 4): 107 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 63 for the 18 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
+- **Current (Sprint 4): 112 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 68 for the 19 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
 - `CanteenApiFactory` (derived, like `ParallelCanteenApiFactory`, from `CanteenApiFactoryBase : WebApplicationFactory<Program>`, which holds the clock swap, `Clock` and `InDatabaseAsync`; a derived factory only picks its database) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`, `PlaceOrderAsync`). The `DbContext` is used to arrange only what the API refuses: a second active order for one student, to prove the R11 index on its own.
 
@@ -1005,7 +1007,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] Both Sprint 3 review findings fixed, their *Resolution* rows in `REVIEW.md` filled
 - [x] Spike A answered in §16: ML.NET 5.0.1 runs on .NET 10; SSA needs more than 2 × `windowSize` real days; window 10 (§10.4, D35)
 - [x] `ml-forecasting` skill, with its `PROMPTS.md` entry; the Train tool dropped (D36)
-- [ ] `GetDemandForecast` on both routes, in baseline mode, with unit, integration and Postman tests; coverage still 100 %
+- [x] `GetDemandForecast` on both routes, in baseline mode, with unit, integration and Postman tests; one `ForecastLogs` row per request; coverage still 100 %, now including `CampusCanteen.Forecasting`
 - [x] Seed tool generating a reproducible SYNTHETIC history (§10.3): 26 weeks through the domain, about 2 minutes
 - [x] Frontend in scope (D30), the README in line with it, every screen walked through against the API and its problems fixed
 - [x] `GetCanteenSettings` (D31) with unit, integration and Postman tests; slots in time order; coverage still 100 %
@@ -1203,6 +1205,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D35 | Which SSA parameters, and when does the forecast fall back? | **Decided (Sprint 4, Spike A):** `ForecastBySsa` with `windowSize` 10 (two working weeks), `seriesLength` 60, `trainSize` = the real history length, `horizon` 5, `confidenceLevel` 0.95, from `Microsoft.ML` / `Microsoft.ML.TimeSeries` 5.0.1. The forecaster counts the real working-day series and serves the seasonal-naive baseline when it has 20 days or fewer (ML.NET would otherwise forecast zeros without an error), when the model file is missing, or when ML.NET fails to load (x64-only MKL) |
 | D36 | Train SSA once (a Train tool and a model file) or in every request? | **Decided (Sprint 4):** in every request. An SSA model forecasts the days after its own training data, so a saved model is wrong as soon as a working day passes since it was trained; fitting takes about 1 ms (Spike A). The API reads the current series and fits `ForecastBySsa` inside `GetDemandForecast`. The Train tool, `models/demand-model.zip` and D9 are dropped: they were our plan, copied from the brief's general architecture and CampusMarket's price model; the brief's CampusCanteen section asks for SSA, a seed script, the endpoint and the evaluation against the baseline, which all remain |
 | D37 | What do we log for the teacher's AI request? | **Decided (Sprint 4):** what the forecast already has, nothing invented: one `ForecastLogs` row per forecast request (request, model used and fallback reason, outcome, times, result, machine), written as telemetry outside the unit of work (§10.8). The request was informal and optional; no endpoint or screen, exported when asked |
+| D38 | A working day without orders in the forecast's history: zero demand or no data? | **Decided (Sprint 4):** at the ends of the history, no data: those days are dropped and the forecast counts its steps from the last day with orders. A smoke test showed why: after 10:00 on a day with no menu, today entered the history as 0 and the baseline forecast 0 portions for the same weekday next week. A day without orders inside the range still counts as 0 (rare: a weekday with no menu that is not in `Canteen:Holidays`) |
 
 ---
 
@@ -1292,7 +1295,7 @@ dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6
 dotnet run --project src/CampusCanteen.Api
 ```
 
-**Configuration** (`src/CampusCanteen.Api/appsettings.json`). This is the target shape: `ConnectionStrings` arrives with EF Core (Sprint 2) and `Ai` with the forecast slice. Today `CanteenOptions` binds and validates at startup only `TimeZone`, which must be a time-zone id known to the machine; the other `Canteen` keys are read once the slices that need them exist.
+**Configuration** (`src/CampusCanteen.Api/appsettings.json`). `Ai:Provider` is `Baseline` or `Fake` until SSA arrives in Sprint 5 (`MlNet`); `Ai:HostLabel` names your machine in the forecast log (§10.8), so set it to something like "M1 laptop". Today `CanteenOptions` binds and validates at startup only `TimeZone`, which must be a time-zone id known to the machine; the other `Canteen` keys are read once the slices that need them exist.
 
 ```json
 {
@@ -1309,9 +1312,9 @@ dotnet run --project src/CampusCanteen.Api
     "Holidays": [ "2026-06-01", "2026-11-30", "2026-12-01", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02", "2027-01-06", "2027-01-07" ]
   },
   "Ai": {
-    "Provider": "MlNet",
+    "Provider": "Baseline",
     "HistoryWorkingDays": 130,
-    "HostLabel": "M1 laptop"
+    "HostLabel": "unnamed"
   }
 }
 ```

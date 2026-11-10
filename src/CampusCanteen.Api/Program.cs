@@ -1,6 +1,8 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Features.Canteen;
 using CampusCanteen.Api.Features.DailyMenus;
+using CampusCanteen.Api.Features.Forecast;
+using CampusCanteen.Api.Features.Forecast.GetDemandForecast;
 using CampusCanteen.Api.Features.MenuItems;
 using CampusCanteen.Api.Features.Orders;
 using CampusCanteen.Api.Features.Reports;
@@ -32,6 +34,7 @@ builder.Services.AddDailyMenusHandlers();
 builder.Services.AddOrdersHandlers();
 builder.Services.AddReportsHandlers();
 builder.Services.AddCanteenHandlers();
+builder.Services.AddForecastHandlers();
 
 var app = builder.Build();
 
@@ -55,5 +58,9 @@ v1.MapDailyMenusEndpoints();
 v1.MapOrdersEndpoints();
 v1.MapReportsEndpoints();
 v1.MapCanteenEndpoints();
+v1.MapForecastEndpoints();
+
+// The brief's own forecast route, kept as an alias of /api/v1/menu/forecast (D17).
+app.MapGroup("/api").MapForecastEndpoints(GetDemandForecastEndpoint.BriefRouteName);
 
 app.Run();

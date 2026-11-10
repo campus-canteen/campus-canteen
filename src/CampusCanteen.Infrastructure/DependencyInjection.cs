@@ -4,7 +4,9 @@ using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
+using CampusCanteen.Forecasting;
 using CampusCanteen.Infrastructure.Persistence;
+using CampusCanteen.Infrastructure.Persistence.Queries;
 using CampusCanteen.Infrastructure.Persistence.Repositories;
 
 using Microsoft.Data.Sqlite;
@@ -34,6 +36,10 @@ public static class DependencyInjection
         services.AddScoped<IStudentOrdersReader, EfStudentOrdersReader>();
         services.AddScoped<IDailyReportReader, EfDailyReportReader>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+
+        // The demand forecast (README §8.4, D37): the daily series over the D6 query, and the telemetry log.
+        services.AddScoped<IDemandSeriesSource, EfDemandSeriesSource>();
+        services.AddScoped<IForecastLog, EfForecastLog>();
 
         return services;
     }

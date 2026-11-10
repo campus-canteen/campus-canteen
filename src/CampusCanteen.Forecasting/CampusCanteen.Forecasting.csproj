@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The demand forecast (README §8.3, §10, ml-forecasting skill): calendar, plan, series, forecasters, log port.
+       Only CampusCanteen.Domain, for the shared Result type; no ASP.NET, no EF Core. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\CampusCanteen.Domain\CampusCanteen.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CampusCanteen.Forecasting.Tests" />
+  </ItemGroup>
+
+</Project>

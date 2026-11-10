@@ -34,6 +34,11 @@ public sealed class CanteenClock
     /// <summary>Now, as a UTC instant for the <c>Order</c> methods (they reject any other kind).</summary>
     public DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
+    /// <summary>A timestamp to measure a duration with <see cref="ElapsedSince"/> (the forecast log, D37).</summary>
+    public long GetTimestamp() => _timeProvider.GetTimestamp();
+
+    public TimeSpan ElapsedSince(long timestamp) => _timeProvider.GetElapsedTime(timestamp);
+
     /// <summary>
     /// Whether the order cutoff of <paramref name="date"/> (<c>Canteen:OrderCutoffLocal</c> on that date, canteen time)
     /// has passed. A past date is always past its cutoff (R1, R14).

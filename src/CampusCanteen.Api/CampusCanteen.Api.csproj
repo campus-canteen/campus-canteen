@@ -4,6 +4,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CampusCanteen.Domain\CampusCanteen.Domain.csproj" />
+    <ProjectReference Include="..\CampusCanteen.Forecasting\CampusCanteen.Forecasting.csproj" />
     <ProjectReference Include="..\CampusCanteen.Infrastructure\CampusCanteen.Infrastructure.csproj" />
   </ItemGroup>
 
