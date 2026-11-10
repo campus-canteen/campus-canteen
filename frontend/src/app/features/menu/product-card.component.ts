@@ -1,0 +1,31 @@
+import { CurrencyPipe } from '@angular/common';
+import { Component, input, output } from '@angular/core';
+import { Product } from '../../core/models/api.models';
+import { IconComponent } from '../../shared/icon.component';
+
+@Component({
+  selector: 'cc-product-card',
+  standalone: true,
+  imports: [CurrencyPipe, IconComponent],
+  template: `
+    <article class="group overflow-hidden rounded-2xl bg-white shadow-card transition hover:-translate-y-1 hover:shadow-panel">
+      <div class="relative h-44 overflow-hidden bg-gradient-to-br from-orange-100 via-amber-50 to-slate-100">
+        <div class="absolute inset-0 opacity-50" style="background-image: radial-gradient(#ef6c43 1px, transparent 1px); background-size: 18px 18px"></div>
+        <div class="absolute bottom-4 left-5 rounded-xl bg-white/80 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-brand backdrop-blur">{{ product().category }}</div>
+        <span class="absolute right-5 top-5 text-5xl drop-shadow-sm">{{ emoji() }}</span>
+      </div>
+      <div class="p-5">
+        <div class="flex items-start justify-between gap-3"><h3 class="font-bold text-ink">{{ product().name }}</h3><span class="whitespace-nowrap text-sm font-extrabold text-ink">{{ product().price | currency:'RON ':'symbol':'1.2-2' }}</span></div>
+        <button (click)="add.emit()" class="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand text-sm font-bold text-white transition hover:bg-brand-dark active:scale-[.98]"><cc-icon name="plus"></cc-icon>Add to cart</button>
+      </div>
+    </article>
+  `
+})
+export class ProductCardComponent {
+  readonly product = input.required<Product>();
+  readonly add = output<void>();
+  emoji(): string {
+    const category = this.product().category.toLowerCase();
+    return category.includes('soup') ? '🍲' : category.includes('dessert') ? '🍰' : category.includes('drink') ? '🥤' : '🍛';
+  }
+}
