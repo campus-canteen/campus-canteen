@@ -1,0 +1,121 @@
+---
+name: ml-forecasting
+description: Builds and changes the CampusCanteen AI module, GetDemandForecast (ML.NET SSA time series), as the brief asks - the CampusCanteen.Forecasting project (IDemandForecaster port, SSA fitted on the current daily series at every request, the seasonal-naive baseline and its fallback, the fake for tests), the working-day calendar and forecast plan, the daily demand series over the D6 query, the forecast endpoint and its response, the ForecastLogs telemetry table, and the Seed (SYNTHETIC history) and Evaluate (model vs baseline) tools. Use for any work on demand forecasting, its series, calendar, fallback, log, seeding or evaluation.
+---
+
+# ml-forecasting: the next working days' portions, from fresh data
+
+The brief's question: *"how many portions should the kitchen plan for each of the next 5 working days?"* (README §10.1). The answer is a **suggestion**: it never changes stock or menus (R10). The model is ML.NET's `ForecastBySsa`, **fitted on the current daily series inside every request** (about 1 ms, Spike A): there is no Train tool and no model file, so a forecast is never stale (D36).
+
+## Context (read this instead of exploring)
+
+- **Brief (binding):** SSA on portions sold per day (total first, D5); the next 5 working days with a confidence interval; `GET /api/menu/forecast?days=5`; history from the same counting as `GetDailyReport`; a seed script with SYNTHETIC weeks; evaluation = MAE against "the same weekday last week", and a model that cannot beat it is not served. Swappable port: `Ai:Provider` = `MlNet` | `Baseline` | `Fake`; the fake is deterministic; tests never touch ML.NET.
+- **Spike A (README §10.4, §16, D35):** `Microsoft.ML` + `Microsoft.ML.TimeSeries` **5.0.1** run on .NET 10. `windowSize` **10** (5 forecast flat), `seriesLength` 60, `trainSize` = the real series length, `horizon` = the steps asked, `confidenceLevel` 0.95. ML.NET refuses `trainSize` ≤ 2 × `windowSize` but checks the **parameter, not the data**: a real series of 20 days or fewer with a larger `trainSize` "trains" and forecasts zeros. MKL is x64 only.
+- **What exists:** `Persistence/Queries/DemandQueries.CountedLines` (D6: every line of a non-cancelled order, with its `MenuDate`, the start of every portion count); `CanteenClock` (`Today`, `IsPastCutoff(date)`, `UtcNow`) and `CanteenOptions` in `src/CampusCanteen.Api/Common/`; the `Canteen:Holidays` list in `appsettings.json` (not bound yet); route groups and error mapping as in the `cqrs` skill.
+- **What this skill creates:** `src/CampusCanteen.Forecasting/` (depends on ML.NET only, nothing of ours), `tests/CampusCanteen.Forecasting.Tests/`, `Features/Forecast/GetDemandForecast/`, `EfDemandSeriesSource` and `EfForecastLog` in Infrastructure, `tools/CampusCanteen.Seed/` (Sprint 4), `tools/CampusCanteen.Evaluate/` (Sprint 5).
+- **README:** §8.3 (the port), §8.4 (project dependencies), §10 (data, model, response, evaluation, pitfalls, forecast log), §15 (D5, D6, D35, D36, D37), §17 (seed, evaluate).
+- **Other skills it works with:** `cqrs` (the slice), `efcore-sqlite-repositories` (the series source, the log table), `unit-testing` / `integration-testing` / `postman-newman` (tests), `angular-frontend` (if the forecast reaches the UI).
+- **Don't open:** `frontend/`, `coverage/`, `bin/`, `obj/`.
+
+## When to use
+
+- Anything under `src/CampusCanteen.Forecasting/`, `Features/Forecast/`, `tools/CampusCanteen.Seed/` or `tools/CampusCanteen.Evaluate/`.
+- A change to how demand is counted for the forecast, to the calendar, the fallback, the response or the forecast log.
+
+## Layout
+
+```text
+src/CampusCanteen.Forecasting/
+  DemandDay.cs                 record DemandDay(DateOnly Date, int Portions)
+  IDemandSeriesSource.cs       the daily totals of a date range (port; Infrastructure implements it)
+  WorkingDayCalendar.cs        weekends and the configured holidays out; next / previous working day
+  ForecastPlan.cs              from the canteen's today: the history range, the target days, the steps to forecast
+  IDemandForecaster.cs         Result<StepForecast[]> Forecast(IReadOnlyList<int> history, int steps)
+  SsaDemandForecaster.cs       ForecastBySsa fitted per call (D36)
+  SeasonalNaiveForecaster.cs   the same weekday last week (baseline and fallback)
+  FakeDemandForecaster.cs      100 + 10 × step (tests, Ai:Provider = Fake)
+  ForecastErrors.cs, HostInfo.cs (the machine, for the log), IForecastLog.cs, ForecastLogEntry.cs
+src/CampusCanteen.Api/Features/Forecast/GetDemandForecast/   endpoint, request, query, handler, response (cqrs skill)
+src/CampusCanteen.Infrastructure/Persistence/
+  Queries/EfDemandSeriesSource.cs   over DemandQueries.CountedLines, summed per MenuDate in SQL
+  EfForecastLog.cs, Configurations/ForecastLogConfiguration.cs
+tools/CampusCanteen.Seed/, tools/CampusCanteen.Evaluate/      console apps (net10.0)
+tests/CampusCanteen.Forecasting.Tests/                        calendar, plan, the three forecasters
+```
+
+## Rules
+
+**The series (D5, D6)**
+1. One value per **working day**: the total portions of that day's non-cancelled orders (`Placed`, `PickedUp`, `NoShow`), from `DemandQueries.CountedLines`, summed in SQL (`GroupBy(MenuDate)`), so the forecast counts exactly as `GetDailyReport` does. Never a second counting rule.
+2. Working days only (period 5): `WorkingDayCalendar` skips Saturday, Sunday and `Canteen:Holidays`. Inside the history range, a working day with no orders is **0**; working days before the first day with orders are dropped (they are "no data", not "no demand").
+3. The history ends at the **last finished working day**: today when today's cutoff has passed (its orders are final), otherwise the working day before. It goes back at most `Ai:HistoryWorkingDays` working days (default 130, 26 weeks).
+
+**The plan (pure, no clock)**
+4. `ForecastPlan.For(today, todayClosed, days, calendar)` returns the history range, the **target days** (the next `days` working days **after today**) and `steps` = the working days from after the history's end to the last target. SSA forecasts `steps` and the plan keeps the last `days` of them (today is skipped when it is not finished). All of it is calendar arithmetic on `DateOnly`; the handler passes `CanteenClock.Today` and `IsPastCutoff(Today)`. Never `DateTime.Now` anywhere, tools included.
+
+**The forecasters**
+5. `IDemandForecaster.Forecast(history, steps)` returns `Result<StepForecast[]>` (portions, lower, upper per step); expected failures are `ForecastErrors`, never exceptions. Each forecaster has a `Name` used in the response and the log: `ssa-w10`, `seasonal-naive`, `fake`.
+6. **`SsaDemandForecaster` (D35, D36):** fits `ForecastBySsa` on the history **in the call**, with `trainSize = history.Count`. When `history.Count` ≤ 2 × `windowSize` it returns `ForecastErrors.NotEnoughHistory` **before** calling ML.NET (never trust ML.NET's own check). One `MLContext` per instance (seeded); a new prediction engine per call, never kept, never fed new observations. A failure to load or run ML.NET (an ARM64 machine without MKL) is caught **here, once**, and returned as `ForecastErrors.ModelUnavailable`: the only `catch` in the module.
+7. **`SeasonalNaiveForecaster`:** step *k* = the value of the same weekday in the last finished week (`history[n − 5 + ((k − 1) % 5)]`); its interval is the point itself (lower = upper). It needs ≥ 5 days, else `NotEnoughHistory`.
+8. **`FakeDemandForecaster`:** `100 + 10 × step`, lower −10, upper +10; never fails.
+9. `Ai:Provider` (`MlNet` default | `Baseline` | `Fake`) picks the **primary** `IDemandForecaster` in DI. The handler always also gets `SeasonalNaiveForecaster` as the fallback.
+
+**The handler (cqrs skill; a query)**
+10. Order: validate `days` (1..10, else `Forecast.InvalidDays` 400) → plan → read the series → primary → on failure the baseline (`mode` `"baseline"`, the primary's error code kept as the fallback reason) → on failure `Forecast.NotEnoughHistory` (422) → map to the response → write the log → return. Split into private steps to stay ≤ complexity 10.
+11. **Response (README §10.5):** `mode` (`"ml"` for SSA, `"baseline"`, `"fake"`), `model` (the forecaster's `Name`), `generatedAtUtc` (`CanteenClock.UtcNow`), `historyFrom`, `historyTo`, `historyDays`, `days[]` with `date`, `portions`, `lower`, `upper`, and `note` ("Suggestion only. Stock is never changed automatically."). Portions and bounds **rounded up**, `lower` **clipped at 0**, `upper` ≥ `portions`.
+12. Read-only (R10): no `IUnitOfWork`, no repository write, no menu or stock touched. The two routes, `/api/v1/menu/forecast` and the brief's `/api/menu/forecast` (D17), map the **same** endpoint method.
+
+**The forecast log (D37: the teacher's optional request)**
+13. One row per forecast request in the `ForecastLogs` table: `Id` (v7), `AtUtc`, `Days`, `HistoryFrom`, `HistoryTo`, `HistoryDays`, `Provider` (configured), `Model` and `Mode` (used), `FallbackReason`, `Outcome` (`ok` or the error code), `TotalMs` and `ModelMs` (from `CanteenClock` timestamps over `TimeProvider`, never `Stopwatch`), `Result` (the portions, comma-separated), and the machine: `HostLabel` (`Ai:HostLabel`, a name we choose, never the PC name), `Os`, `Architecture`, `Cpu`, `Cores`, `MemoryMb`, `Runtime` (`HostInfo`, read once at startup).
+14. The log is **telemetry, not business state**: `IForecastLog.WriteAsync` (Infrastructure: its own `DbContext` scope and save, never the unit of work), so the query stays read-only for menus, stock and orders. A log failure is swallowed and written to `ILogger` as a warning: the forecast is still returned. The input is daily counts, no personal data, so logging it is allowed (the brief forbids logging personal text sent to a model).
+15. No endpoint or UI for the log: it is exported from the database when asked.
+
+**The tools (console apps, `TimeProvider.System`, SYNTHETIC labels)**
+16. **Seed (Sprint 4):** `dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 42 [--db <path>]` (default: the API's `canteen.db`). It creates data **through the domain** (`MenuItem.Create`, `DailyMenu.Publish(date, …, today: date)`, `Order.Place`, `MarkPickedUp`, `MarkNoShow`, `Cancel` with that day's instants) and the repositories and unit of work, one save per day, so every rule (stock ≥ 0, slot capacity, one order per student and day) holds in the seeded data too. Working days only, ending the last working day before today. Demand: weekday shape (Monday high, Friday low), slow trend, noise, an exam-period dip, holidays skipped, from `Random(seed)`. Dishes are named `"<name> (SYNTHETIC)"`; about 92 % picked up, 5 % no-show, 3 % cancelled. It refuses to run when the range already has a menu (tell the user to delete `canteen.db`), and prints a summary marked SYNTHETIC.
+17. **Evaluate (Sprint 5):** reads the series through `IDemandSeriesSource`, then a rolling-origin backtest over the last 6 weeks: for each week, forecast Monday–Friday from everything before it with SSA and with the baseline (the same classes the API uses), and print MAE overall and per weekday, marked SYNTHETIC when the data is. Its numbers go into the README §10.6 table by hand. If SSA does not beat the baseline, `Ai:Provider` becomes `Baseline` and the README says why (the brief's lesson).
+
+**Tests**
+18. `CampusCanteen.Forecasting.Tests` (xUnit, `unit-testing` conventions): the calendar (weekends, holidays, month ends), the plan (before and after the cutoff, Friday to Monday, a holiday in between), the baseline and fake exactly, SSA on a SYNTHETIC weekly series (follows Monday high / Friday low, interval contains the point, 20 days → `NotEnoughHistory` without calling ML.NET). Handler tests use fakes for the series source, the forecaster and the log. Integration tests run the real API with `Ai:Provider` `MlNet` on seeded orders, so CI (Linux x64) proves ML.NET loads. `HostInfo`'s platform branches are the only coverage exclusion, with that reason.
+
+## Example: the SSA forecaster's core
+
+```csharp
+public Result<StepForecast[]> Forecast(IReadOnlyList<int> history, int steps)
+{
+    // D35: ML.NET checks the trainSize parameter, not the rows; with too few it "trains" and forecasts zeros.
+    if (history.Count <= 2 * WindowSize)
+    {
+        return ForecastErrors.NotEnoughHistory(history.Count, 2 * WindowSize + 1);
+    }
+
+    try
+    {
+        var data = _ml.Data.LoadFromEnumerable(history.Select(value => new SeriesPoint { Portions = value }));
+        var model = _ml.Forecasting.ForecastBySsa(nameof(SeriesForecast.Portions), nameof(SeriesPoint.Portions),
+                windowSize: WindowSize, seriesLength: SeriesLength, trainSize: history.Count, horizon: steps,
+                confidenceLevel: 0.95f, confidenceLowerBoundColumn: nameof(SeriesForecast.Lower),
+                confidenceUpperBoundColumn: nameof(SeriesForecast.Upper))
+            .Fit(data);
+        var forecast = model.CreateTimeSeriesEngine<SeriesPoint, SeriesForecast>(_ml).Predict();
+        return Enumerable.Range(0, steps)
+            .Select(i => new StepForecast(forecast.Portions[i], forecast.Lower[i], forecast.Upper[i]))
+            .ToArray();
+    }
+    catch (Exception exception) when (exception is DllNotFoundException or TypeInitializationException or InvalidOperationException)
+    {
+        // ML.NET's native MKL is x64 only (risk 12): the handler serves the baseline instead.
+        return ForecastErrors.ModelUnavailable(exception.GetType().Name);
+    }
+}
+```
+
+## Done when
+
+- [ ] `dotnet build` 0 warnings (complexity ≤ 10); no `DateTime.Now`/`UtcNow`/`Today` in `src/` or `tools/`.
+- [ ] Forecasting, handler and integration tests pass; coverage of the domain, the handlers and `CampusCanteen.Forecasting` is 100 % (exclusions listed in README §11 with a reason).
+- [ ] `GET /api/v1/menu/forecast?days=5` and `GET /api/menu/forecast?days=5` answer the same on a seeded database; with no history, `422 Forecast.NotEnoughHistory`; `days=0` or `11`, `400 Forecast.InvalidDays`; stock and menus unchanged (R10); one `ForecastLogs` row per call.
+- [ ] Postman requests for the slice (`postman-newman`), Newman green twice.
+- [ ] The Seed tool fills a fresh `canteen.db` reproducibly (same seed, same data) and labels it SYNTHETIC.
+- [ ] README updated in the same change: §7 (routes, codes), §8.2, §10, §11, §15, §17.
+- [ ] If the change made anything in *Context* untrue, *Context* is updated in the same change.
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
