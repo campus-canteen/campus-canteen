@@ -651,15 +651,17 @@ flowchart LR
 
 `ForecastBySsa` from `Microsoft.ML.TimeSeries`. Its key parameters are `windowSize` (L, the trajectory-matrix window), `seriesLength` (N, the buffer kept for modelling), `trainSize` (how much of the series is used for training) and `horizon` (values to forecast), plus `confidenceLevel` (default 0.95) with lower/upper bound columns for the interval.
 
-Starting point:
+Parameters, as Spike A ([§16](#16-verify-before-building)) settled them:
 
-| Parameter | Start value | Why |
+| Parameter | Value | Why |
 | --- | --- | --- |
-| `windowSize` | 5 or 10 | one or two working weeks, matches the weekly period |
-| `seriesLength` | 20–30 | four to six working weeks in the buffer |
-| `trainSize` | full history | must be comfortably larger than `windowSize` (we believe ML.NET requires more than 2 × `windowSize`; Spike A confirms) |
+| `windowSize` | **10** | two working weeks. With 5 (one week, the period itself) SSA forecast a flat line on the SYNTHETIC history and missed the weekday pattern; with 10 it followed it (Monday high, Friday low) |
+| `seriesLength` | 60 | six windows of buffer; it must be greater than `windowSize` |
+| `trainSize` | the real history length | ML.NET refuses `trainSize` ≤ 2 × `windowSize` ("The input size for training should be greater than twice the window size"), so **at least 21 working days** for a window of 10 |
 | `horizon` | 5 | the brief asks for the next 5 working days |
 | `confidenceLevel` | 0.95 | interval returned to the manager |
+
+**Check the real history, not the parameter.** ML.NET validates only the `trainSize` it is given, not the rows it receives: with `trainSize` 130 and only 5–20 real days it trains without an error and then forecasts **0 portions with a zero-width interval**. The forecaster therefore counts the real series itself and serves the baseline when it has fewer than 2 × `windowSize` + 1 days (D35).
 
 ### 10.5 Response
 
@@ -1001,7 +1003,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 **Deliverables**
 
 - [x] Both Sprint 3 review findings fixed, their *Resolution* rows in `REVIEW.md` filled
-- [ ] Spike A answered in §16
+- [x] Spike A answered in §16: ML.NET 5.0.1 runs on .NET 10; SSA needs more than 2 × `windowSize` real days; window 10 (§10.4, D35)
 - [ ] `ml-forecasting` skill, with its `PROMPTS.md` entry
 - [ ] `GetDemandForecast` on both routes, in baseline mode, with unit, integration and Postman tests; coverage still 100 %
 - [ ] Seed tool generating a reproducible SYNTHETIC history
@@ -1154,6 +1156,7 @@ Decisions are recorded as ADRs in `docs/adr/` (`NNN-title.md`: context, decision
 | 9 | End-of-semester crunch before the February presentation | High | High | Every weekly sprint ends shippable; the brief backlog (§12) is pulled into sprints as early as they allow; the winter break is buffer, not plan | All |
 | 10 | Skills generate wrong or inconsistent code, and we may not hand-fix it | High | High | Specific rules and a small output example in every `SKILL.md`; start each skill early in the sprint; iterate and log in `PROMPTS.md` | Skill owners |
 | 11 | From Sprint 3 nobody sets our sprints, so the brief backlog slips toward February | Medium | High | Plan each sprint at its start from the backlog (§12) with owners and a milestone; check the remaining backlog against the weeks left at every sprint start | M1 |
+| 12 | ML.NET's time series needs Intel MKL, which ships for x64 only: SSA may not load on an ARM64 laptop (Apple Silicon, Windows on ARM) | Low | Low | Our laptops and CI are x64 (Spike A); on ARM64 the forecaster's load fails and the API serves the baseline (§8.3), which still answers the brief's question | M5 |
 
 ---
 
@@ -1192,11 +1195,12 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D27 | How does `GetMyOrders` page and sort? | **Decided (Sprint 3):** pages of `Canteen:OrdersPageSize` orders (20), `page` from 1; newest menu date first, then the most recently placed, then the id, so pages never overlap. `from`/`to` filter the menu date, inclusive. A student with no orders, or a page after the last, gets `200` with an empty list; an empty student id, `from` after `to` or `page` below 1 is a `400` (`Order.StudentRequired`, `Order.InvalidDateRange`, `Order.InvalidPage`). Every status is listed, cancelled orders included; dishes carry their current name, `null` if the dish is gone |
 | D28 | What does `GetDailyReport` show? | **Decided (Sprint 3):** for one menu date (`GET /api/v1/reports/daily?date=`), every dish on the menu by name with its stock (`portionsTotal`, `portionsLeft`) and the portions ordered, split into still to collect, picked up and no-show; the day's totals; every pickup slot with capacity and bookings. Portions are counted as D6 counts demand: cancelled orders never count, no-shows do. The counting rule is one Infrastructure query (`DemandQueries.CountedLines`) that the forecast's daily series reuses. No menu that day is `404 DailyMenu.NotFound`; no date is `400 DailyMenu.DateRequired` |
 | D29 | How does SQLite take parallel requests? | **Decided (Sprint 3, Spike B):** every connection unpooled (`UseCanteenSqlite` sets `Pooling=False`), in SQLite's default journal mode, each `DbContext` on its own connection. With pooling, the reset of a connection returned to the pool failed now and then under load (`SQLite Error 5`), a 500; WAL failed more often. Microsoft.Data.Sqlite retries a locked write for up to 30 s. The load test (§9.3) runs on a file database like `canteen.db` and on shared-cache in-memory SQLite |
-| D34 | How long are CI artifacts and logs kept? | **Decided (Sprint 4):** briefly, so the private repository's storage never fills: `coverage-report` 7 days, `playwright-report` (uploaded only when the frontend job fails) 5 days, and the repository's retention for every other artifact and all logs lowered from 90 to 14 days. Expired artifacts are deleted by GitHub; the 17 older ones were deleted when this was set |
-| D33 | Which test runner and change-detection model does the frontend use? | **Decided (Sprint 4):** Angular's current defaults. Specs run on **Vitest** (Angular's `unit-test` builder, jsdom, no browser) instead of Karma, which Angular 22 calls legacy: 67 specs in about 5 s, no Chrome on laptops or CI, and `npm ci` prints no deprecation warning. The app is **zoneless** (no `zone.js`), components are **OnPush** (Angular 22's default) and HttpClient uses `fetch`. Under OnPush and zoneless, everything a template reads is a signal: the publisher page's form values and selected dishes became signals |
-| D32 | Which Angular version does the frontend use? | **Decided (Sprint 4):** Angular **22** (latest), upgraded from 19 one major version at a time with `ng update` (19 → 20 → 21 → 22), every test green after each step. 19 was out of support, and `npm audit` reported 45 vulnerabilities (2 critical, 16 high); after the upgrade and Playwright 1.64.1, 0. The upgrade keeps the app's behaviour: zone-based change detection (`provideZoneChangeDetection()`), `ChangeDetectionStrategy.Eager` on every component, the XHR HTTP backend (`withXhr()`). It turns **strict template checking on** (the migration's own config did not build). Karma stayed the spec runner at first; **superseded in part by D33** (Vitest, and the new defaults instead of the pinned ones) |
-| D31 | How does the UI know the cutoff and "today"? | **Decided (Sprint 4):** from the API, `GET /api/v1/canteen/settings` (`GetCanteenSettings`, a query over `CanteenClock`): time zone, `orderCutoffLocal`, the canteen's `today` and `todayOrdersClosed`. The UI never uses the browser's clock or a hardcoded 10:00, so a changed `Canteen:OrderCutoffLocal` changes the UI too, and a browser in another time zone sees the canteen's day |
 | D30 | Is a UI part of the project? | **Decided (Sprint 4):** yes. The desktop Angular frontend from #45 is in scope (it was out of scope in §3 until then). It is a client of the `/api/v1` routes only and adds no business rule; desktop browsers only, no authentication (a student id per browser, D10). It is built in CI like the API |
+| D31 | How does the UI know the cutoff and "today"? | **Decided (Sprint 4):** from the API, `GET /api/v1/canteen/settings` (`GetCanteenSettings`, a query over `CanteenClock`): time zone, `orderCutoffLocal`, the canteen's `today` and `todayOrdersClosed`. The UI never uses the browser's clock or a hardcoded 10:00, so a changed `Canteen:OrderCutoffLocal` changes the UI too, and a browser in another time zone sees the canteen's day |
+| D32 | Which Angular version does the frontend use? | **Decided (Sprint 4):** Angular **22** (latest), upgraded from 19 one major version at a time with `ng update` (19 → 20 → 21 → 22), every test green after each step. 19 was out of support, and `npm audit` reported 45 vulnerabilities (2 critical, 16 high); after the upgrade and Playwright 1.64.1, 0. The upgrade keeps the app's behaviour: zone-based change detection (`provideZoneChangeDetection()`), `ChangeDetectionStrategy.Eager` on every component, the XHR HTTP backend (`withXhr()`). It turns **strict template checking on** (the migration's own config did not build). Karma stayed the spec runner at first; **superseded in part by D33** (Vitest, and the new defaults instead of the pinned ones) |
+| D33 | Which test runner and change-detection model does the frontend use? | **Decided (Sprint 4):** Angular's current defaults. Specs run on **Vitest** (Angular's `unit-test` builder, jsdom, no browser) instead of Karma, which Angular 22 calls legacy: 67 specs in about 5 s, no Chrome on laptops or CI, and `npm ci` prints no deprecation warning. The app is **zoneless** (no `zone.js`), components are **OnPush** (Angular 22's default) and HttpClient uses `fetch`. Under OnPush and zoneless, everything a template reads is a signal: the publisher page's form values and selected dishes became signals |
+| D34 | How long are CI artifacts and logs kept? | **Decided (Sprint 4):** briefly, so the private repository's storage never fills: `coverage-report` 7 days, `playwright-report` (uploaded only when the frontend job fails) 5 days, and the repository's retention for every other artifact and all logs lowered from 90 to 14 days. Expired artifacts are deleted by GitHub; the 17 older ones were deleted when this was set |
+| D35 | Which SSA parameters, and when does the forecast fall back? | **Decided (Sprint 4, Spike A):** `ForecastBySsa` with `windowSize` 10 (two working weeks), `seriesLength` 60, `trainSize` = the real history length, `horizon` 5, `confidenceLevel` 0.95, from `Microsoft.ML` / `Microsoft.ML.TimeSeries` 5.0.1. The forecaster counts the real working-day series and serves the seasonal-naive baseline when it has 20 days or fewer (ML.NET would otherwise forecast zeros without an error), when the model file is missing, or when ML.NET fails to load (x64-only MKL) |
 
 ---
 
@@ -1206,8 +1210,8 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 
 | Item | Status |
 | --- | --- |
-| ML.NET packages on net10.0 | `Microsoft.ML` and `Microsoft.ML.TimeSeries` **5.0.0** were released in Nov 2025 and target .NET Standard 2.0, so they should run on net10.0. Spike A confirms. |
-| `ForecastBySsa` parameters | Signature confirmed in the API docs (`windowSize`, `seriesLength`, `trainSize`, `horizon`, `confidenceLevel` with bound columns). The exact minimum history relative to `windowSize` is **not yet confirmed** (Spike A). |
+| ML.NET packages on net10.0 | **Confirmed (Spike A, 10 Nov 2026):** `Microsoft.ML` and `Microsoft.ML.TimeSeries` **5.0.1** (15 Oct 2026; a patch of 5.0.0, .NET Standard 2.0) restore and run on .NET 10.0.12, Windows x64: train, forecast with a 95 % interval, save the model to a `.zip`, load it and forecast again. On 130 SYNTHETIC days with a window of 10: training about 1 ms, load and forecast about 2 ms, the model file about 1 KB. `Microsoft.ML.TimeSeries` depends on `Microsoft.ML.Mkl.Redist` (Intel MKL), which ships **x64 only** (win-x64, linux-x64, osx-x64): fine for our laptops and the CI runner; on an ARM64 machine SSA may not load, and the forecast falls back to the baseline (§8.3, risk 12). Linux x64 is confirmed when the forecaster's tests first run in CI. |
+| `ForecastBySsa` parameters | **Confirmed (Spike A):** `trainSize` must be greater than 2 × `windowSize` (11 days for 5, 21 for 10), `seriesLength` greater than `windowSize`; ML.NET checks the parameter, not the data, so too short a real series silently forecasts zeros. A window of 5 forecast flat; 10 follows the weekly pattern. Values in §10.4. |
 | SQLite optimistic concurrency | **Confirmed (Sprint 2):** the SQLite provider does not support database-generated concurrency tokens, so the token is app-managed and set automatically in `SaveChangesAsync` (D14). Proven by committed tests (§9.3, step 1): with two `DbContext`s, the second save of the same dish entry or slot returns `Concurrency.Conflict`. |
 | SQLite under parallel requests | **Decided (Spike B, D29):** stable on a file in the default journal mode and on shared-cache in-memory SQLite, once connection pooling is off; with pooling, 3 of 13 full test runs had a 500. WAL failed even on its own (1 run in 20) and is not used. |
 | `Europe/Bucharest` time-zone id on Windows, Linux and the CI runner | **Confirmed (Sprint 3):** resolves on Windows (every local run) and on the CI runner (`ubuntu-latest`, Ubuntu 26.04): the app validates it at startup, and every cutoff test passes there. |
@@ -1220,7 +1224,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 
 | Spike | Question | Owner |
 | --- | --- | --- |
-| **A** | Do `Microsoft.ML` + `Microsoft.ML.TimeSeries` restore and run on net10.0, and what is the minimum `trainSize` for `windowSize` 5 and 10? | M5 |
+| **A** | Do `Microsoft.ML` + `Microsoft.ML.TimeSeries` restore and run on net10.0, and what is the minimum `trainSize` for `windowSize` 5 and 10? **Done:** yes (5.0.1); more than 2 × `windowSize` (11 and 21 days); use a window of 10, and check the real series length (§10.4) | M5 |
 | **B** | Does the `Guid` shadow-property token give a 409 on SQLite with two `DbContext`s (**yes**); does the parallel load test stay stable (**yes, without connection pooling**, D29); does `Europe/Bucharest` resolve on Windows, Linux and CI (**yes**, all three, first CI run of #43)? **Done.** | M3 (with M1) |
 
 ---
