@@ -51,7 +51,7 @@ Every day the canteen cooks too much of one dish and runs out of another, and st
 | **M2** · Bîlu Melora-Cristiana (`@melora28`) | Menu owner | `PublishDailyMenu`, `GetDailyMenu` | `UpdateDailyMenu`, `DeleteDailyMenu` | `DailyMenu` aggregate, portion stock, **pickup slots** & capacity, working-day calendar | `cqrs` | M4 |
 | **M3** · Maftei Teodora (`@iLikeTortelini`) | Ordering & concurrency owner | `PlaceOrder`, `CancelOrder` | `GetDailyMenuById`, `GetDailyMenus` | `Order` aggregate, concurrency-token configuration, **hard-rule tests**, conflict → 409 mapping | `unit-testing` | M1 |
 | **M4** · Isari Andrew (`@andrewisari`) | Fulfilment & reporting owner | `MarkPickedUp`, `MarkNoShow`, `GetDailyReport` | – | Order state machine transitions, read-side projections, **Postman collection** & Newman in CI | `integration-testing` | M5 |
-| **M5** · Georgică Dănuț-Liviu (`@DanutGeorgica`) | AI/ML owner | `GetDemandForecast` | `GetMenuItemById`, `GetMenuItems` | `IDemandForecaster` port + fakes, **Seed / Train / Evaluate** tools, evaluation section of this README | `code-review` | M2 |
+| **M5** · Georgică Dănuț-Liviu (`@DanutGeorgica`) | AI/ML owner | `GetDemandForecast` | `GetMenuItemById`, `GetMenuItems` | `IDemandForecaster` port + fakes, **Seed / Evaluate** tools, evaluation section of this README | `code-review` | M2 |
 
 Rules of thumb:
 
@@ -70,7 +70,7 @@ Rules of thumb:
 - Full CRUD on two resources, **MenuItems** and **DailyMenus** (Sprint 1): `CreateMenuItem` and `PublishDailyMenu` play the *Create* role, plus 8 slices for get-by-id, list, update and delete.
 - Time rules driven by `TimeProvider` (order cutoff, pickup windows, no-show).
 - The hard concurrency rule with a `Version` concurrency token and **409 Conflict**.
-- Three console tools: **Seed** (synthetic history), **Train** (produces `demand-model.zip`), **Evaluate** (model vs baseline).
+- Two console tools: **Seed** (SYNTHETIC history) and **Evaluate** (model vs baseline). There is no Train tool: the API fits SSA on the current data at every request (D36).
 - Unit, handler and integration tests with coverage reports; a Postman collection covering happy paths and every rule violation.
 - Five Claude skills, `PROMPTS.md` and `REVIEW.md` (Sprint 2).
 - A desktop web UI (`frontend/`, Angular, from Sprint 4, D30) over the same API: a student workspace (menus, cart, pickup window, my orders, cancel) and a publisher workspace (dishes, publish a menu, daily report). It adds no rule of its own: every rule stays in the API ([§8.5](#85-frontend-sprint-4-d30)).
@@ -279,7 +279,6 @@ flowchart LR
 
     subgraph TOOLS["Console tools"]
         UC11(["UC-11 Seed synthetic history"])
-        UC12(["UC-12 Train forecast model"])
         UC13(["UC-13 Evaluate model vs baseline"])
     end
 
@@ -301,12 +300,11 @@ flowchart LR
     CLK -.- UC7
     CLK -.- UC15
     DEV --- UC11
-    DEV --- UC12
     DEV --- UC13
 
     UC4 -.->|includes| UC3
     UC10 -.->|uses data of| UC9
-    UC12 -.->|uses data of| UC9
+    UC13 -.->|uses data of| UC9
     UC2 -.->|informed by| UC10
 ```
 
@@ -326,7 +324,7 @@ flowchart LR
 | UC-08 | View my orders | Student | `GetMyOrders` | – | M1 |
 | UC-09 | View daily report (portions per dish, no entity loading) | Manager | `GetDailyReport` | – | M4 |
 | UC-10 | Get demand forecast for the next working days | Manager / cook | `GetDemandForecast` | R10 | M5 |
-| UC-11..13 | Seed, Train, Evaluate | ML maintainer | console tools | – | M5 |
+| UC-11, UC-13 | Seed, Evaluate (UC-12 *Train* was dropped, D36) | ML maintainer | console tools | – | M5 |
 
 ### 6.3 Detailed use case: UC-04 Place order (the critical one)
 
@@ -385,10 +383,10 @@ Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 4
 
 | `ErrorType` | HTTP | Examples |
 | --- | --- | --- |
-| `Validation` | 400 | empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, `days` outside 1..10, releasing a slot with no bookings (`PickupSlot.NotBooked`) |
+| `Validation` | 400 | empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, `days` outside 1..10 (`Forecast.InvalidDays`), releasing a slot with no bookings (`PickupSlot.NotBooked`) |
 | `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` |
 | `Conflict` | 409 | `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `Order.DuplicateId`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse`, `MenuItem.DuplicateId`, `DailyMenu.DuplicateId` |
-| `BusinessRule` | 422 | `Order.OrdersClosed`, `Order.CancelWindowClosed`, `Order.TooEarlyForNoShow`, `Order.NotOnMenuDate`, `DailyMenu.ItemNotOnMenu`, `DailyMenu.UnknownMenuItem`, `PickupSlot.NotFound`, `MenuItem.Inactive`, `DailyMenu.Locked`, `DailyMenu.BelowReserved` |
+| `BusinessRule` | 422 | `Order.OrdersClosed`, `Order.CancelWindowClosed`, `Order.TooEarlyForNoShow`, `Order.NotOnMenuDate`, `DailyMenu.ItemNotOnMenu`, `DailyMenu.UnknownMenuItem`, `PickupSlot.NotFound`, `MenuItem.Inactive`, `DailyMenu.Locked`, `DailyMenu.BelowReserved`, `Forecast.NotEnoughHistory` |
 
 All errors are returned as RFC 9457 `ProblemDetails` with the error `code` in an extension field, so Postman tests can assert on the code and not only on the status. Errors raised by the HTTP layer itself, before a slice runs, get a code from `Api/Common/RequestErrors.cs`:
 
@@ -480,10 +478,9 @@ campus-canteen/
 │   ├── CampusCanteen.Infrastructure/
 │   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), EnsureDatabaseCreated()
 │   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6), EfUnitOfWork
-│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, ML.NET forecaster, baseline, ML schema
+│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, calendar, plan, SSA / baseline / fake forecasters, forecast log port
 ├── tools/
 │   ├── CampusCanteen.Seed/             # generates SYNTHETIC weeks of orders
-│   ├── CampusCanteen.Train/            # trains SSA, writes models/demand-model.zip
 │   └── CampusCanteen.Evaluate/         # rolling backtest: model MAE vs baseline MAE
 ├── tests/                              # each test project mirrors the folders of the project it tests
 │   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects
@@ -494,7 +491,6 @@ campus-canteen/
 ├── .claude/skills/                     # cqrs, efcore-sqlite-repositories, unit-testing, integration-testing, postman-newman, code-review
 ├── postman/                            # collection + environment
 ├── data/synthetic/                     # generated CSVs, every file marked SYNTHETIC
-├── models/                             # demand-model.zip (see decision D9)
 ├── coverage/                           # generated coverage report (Sprint 2 deliverable)
 ├── docs/                               # feature guides and architecture decision records
 │   ├── PLACE-ORDER.md                  # team guide to the PlaceOrder flow (Sprint 3)
@@ -510,7 +506,7 @@ campus-canteen/
 
 The domain lives in its own **project** (`CampusCanteen.Domain`, one folder per aggregate), so the compiler enforces "the domain does not depend on ASP.NET" (Sprint 1). Each repository interface sits next to its aggregate, for example `src/CampusCanteen.Domain/MenuItems/IMenuItemRepository.cs`.
 
-`CampusCanteen.Forecasting` is a separate project on purpose: the API, Train and Evaluate all reference it, so **the input/output schema of the model is defined once** and the three can never disagree.
+`CampusCanteen.Forecasting` is a separate project on purpose: the API and the Evaluate tool both reference it, so **the series, the calendar and the forecasters are defined once** and the backtest measures exactly what the API serves.
 
 ### 8.3 AI as a swappable port
 
@@ -518,13 +514,13 @@ The domain lives in its own **project** (`CampusCanteen.Domain`, one folder per 
 flowchart LR
     EP["GET /api/v1/menu/forecast"] --> H["GetDemandForecast handler"]
     H --> P{{"IDemandForecaster"}}
-    P --> ML["MlNetDemandForecaster<br/>loads demand-model.zip"]
+    P --> ML["SsaDemandForecaster<br/>fits SSA on the current series, per request"]
     P --> FK["FakeDemandForecaster<br/>deterministic, for tests"]
     P --> BL["SeasonalNaiveForecaster<br/>same weekday last week"]
-    H -.->|model missing or fails| BL
+    H -.->|too little history, or ML.NET fails| BL
 ```
 
-The implementation is chosen from `appsettings.json` (`Ai:Provider = MlNet | Baseline | Fake`). If the model file is missing or throws, the handler falls back to the baseline and says so in the response (`"mode": "baseline"`).
+The implementation is chosen from `appsettings.json` (`Ai:Provider = MlNet | Baseline | Fake`). SSA is fitted on the current daily series inside each request (about 1 ms, Spike A), so the forecast always starts from today's data and there is no model file to go stale (D36). If SSA cannot answer (20 working days of history or fewer, D35, or ML.NET does not load), the handler falls back to the baseline and says so in the response (`"mode": "baseline"`). The `ml-forecasting` skill holds the details.
 
 ### 8.4 Project dependencies
 
@@ -536,8 +532,6 @@ flowchart TB
     INF --> DOM
     INF --> FC
     SEED["tools/Seed"] --> INF
-    TRAIN["tools/Train"] --> FC
-    TRAIN --> INF
     EVAL["tools/Evaluate"] --> FC
     EVAL --> INF
 ```
@@ -631,13 +625,11 @@ flowchart LR
     S["Seed tool<br/>SYNTHETIC weeks"] --> DB[("SQLite")]
     APP["Real orders<br/>PlaceOrder / CancelOrder"] --> DB
     DB --> Q["Daily series query (Infrastructure)<br/>shared with GetDailyReport"]
-    Q --> TR["Train tool<br/>ForecastBySsa"]
-    TR --> MZ[["models/demand-model.zip"]]
-    Q --> EV["Evaluate tool<br/>rolling backtest"]
-    MZ --> EV
+    Q --> API["GET /api/v1/menu/forecast?days=5<br/>fits SSA on the series, per request"]
+    API --> F["next working days<br/>with a 95 % interval"]
+    API --> LOG[("ForecastLogs<br/>one row per request")]
+    Q --> EV["Evaluate tool<br/>rolling backtest, same forecasters"]
     EV --> RP["MAE: model vs baseline<br/>written to README"]
-    MZ --> API["API startup<br/>loads the model"]
-    API --> F["GET /api/v1/menu/forecast?days=5"]
 ```
 
 ### 10.3 Data
@@ -668,8 +660,11 @@ Parameters, as Spike A ([§16](#16-verify-before-building)) settled them:
 ```json
 {
   "mode": "ml",
-  "modelVersion": "2026-12-05-synthetic",
+  "model": "ssa-w10",
   "generatedAtUtc": "2026-12-07T08:12:00Z",
+  "historyFrom": "2026-06-15",
+  "historyTo": "2026-12-04",
+  "historyDays": 125,
   "days": [
     { "date": "2026-12-08", "portions": 412, "lower": 371, "upper": 455 },
     { "date": "2026-12-09", "portions": 398, "lower": 352, "upper": 447 }
@@ -678,7 +673,7 @@ Parameters, as Spike A ([§16](#16-verify-before-building)) settled them:
 }
 ```
 
-`mode` is `"ml"` or `"baseline"`. Portions are rounded **up**; the lower bound is **clipped at 0** (SSA intervals can go negative).
+`mode` is `"ml"` (SSA), `"baseline"` (the seasonal naive, also when SSA falls back) or `"fake"` (tests); `model` names the forecaster that answered. The history is the working days that fed it, ending at the last finished working day. Portions are rounded **up**; the lower bound is **clipped at 0** (SSA intervals can go negative). `days` outside 1..10 is `400 Forecast.InvalidDays`; fewer than 5 working days of history (not even the baseline can answer) is `422 Forecast.NotEnoughHistory`.
 
 ### 10.6 Evaluation (not a unit test)
 
@@ -700,8 +695,13 @@ Parameters, as Spike A ([§16](#16-verify-before-building)) settled them:
 | Calendar days vs working days | Series contains working days only; calendar maps steps to dates |
 | Holidays and semester breaks break the pattern | Holiday list in config; exam/break weeks marked in the synthetic data |
 | Negative or fractional forecasts | Clip at 0, round up |
-| Stale model | `modelVersion` in the response; Train tool re-run before the demo; retraining is a documented manual step |
-| The time-series engine is stateful | Load the `ITransformer` once at startup; create the prediction engine per request (or guard it) and never call it with new observations in the API |
+| Stale model | None: SSA is fitted on the current series in every request (D36), so a forecast always starts from the latest finished working day; `historyTo` in the response shows which |
+| The time-series engine is stateful | Nothing is kept between requests: each one fits its own model and creates its own prediction engine, never fed new observations |
+| Too short a history forecasts zeros silently (Spike A) | The SSA forecaster counts the real series and returns `NotEnoughHistory` itself at 20 days or fewer, before ML.NET runs (D35) |
+
+### 10.8 Forecast log (D37)
+
+Our teacher asked, informally and optionally (for a paper he may write), for a record of the AI's requests, response times, models and the machines that ran them. We provide what the forecast already has, and nothing more: one row per forecast request in the `ForecastLogs` table. Each row holds the time, the request (`days`, the history range and length), the forecaster configured and the one that answered (with the fallback reason), the outcome, the total and model times (from `TimeProvider`), the forecast portions, and the machine (a label we choose, OS, architecture, CPU, cores, memory, .NET version). It is telemetry: written outside the unit of work, so the query still changes no menu, stock or order (R10), and a failed write never fails the forecast. The input is daily counts, no personal data. There is no endpoint or screen for it: the table is exported from a database when the teacher asks.
 
 ---
 
@@ -991,10 +991,10 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 1. **Review findings first** (`REVIEW.md`, Sprint 3): a `Version` concurrency token on `Order`, so a cancel and a pickup of one order cannot both succeed (Critical), with its two-`DbContext` test; one base class for the two test factories (Minor).
 2. **Spike A** (§16): `Microsoft.ML` and `Microsoft.ML.TimeSeries` 5.0.0 restore and run on net10.0; the smallest history `ForecastBySsa` accepts for `windowSize` 5 and 10. Results in §16.
-3. **The `ml-forecasting` skill**, written before the code it guides (D26): the port, the fake, the calendar, the series, the baseline, `Ai:Provider`, the response of §10.5, and the SSA rules Spike A confirms.
+3. **The `ml-forecasting` skill**, written before the code it guides (D26): the port, the fake, the calendar and plan, the series, SSA fitted per request (D36), the baseline and the fallback, `Ai:Provider`, the response of §10.5, the forecast log (D37), and the Seed and Evaluate tools.
 4. **`CampusCanteen.Forecasting`** (§8.3, §8.4): `IDemandForecaster`, `IDemandSeriesSource`, `WorkingDayCalendar` (weekends and the configured holidays out, steps 1..5 mapped to dates), `SeasonalNaiveForecaster` ("the same weekday last week"), `FakeDemandForecaster` for the tests.
 5. **The daily series** in Infrastructure: `IDemandSeriesSource` over `DemandQueries.CountedLines`, so the series counts portions exactly as `GetDailyReport` does (D6).
-6. **`GetDemandForecast`** on `GET /api/v1/menu/forecast?days=5` and the brief's alias `GET /api/menu/forecast` (D17), the response of §10.5 with `"mode": "baseline"`, `days` 1..10, read-only (R10); `Ai:Provider` picks the implementation, with the fallback to the baseline of §8.3.
+6. **`GetDemandForecast`** on `GET /api/v1/menu/forecast?days=5` and the brief's alias `GET /api/menu/forecast` (D17), the response of §10.5 with `"mode": "baseline"`, `days` 1..10, read-only (R10); `Ai:Provider` picks the implementation, with the fallback to the baseline of §8.3; one `ForecastLogs` row per request (§10.8, D37).
 7. **The Seed tool** (`tools/CampusCanteen.Seed`): about 26 weeks of orders with weekday seasonality, a trend, noise, holiday gaps and an exam dip, from a fixed random seed, every file and number marked **SYNTHETIC** (§10.3).
 8. **The frontend** (`frontend/`, added in #45, in scope from this sprint, D30): the README brought in line with it (§3, §8.2, §8.5, §13, §17); a walkthrough of every screen against the API, and the problems it found fixed: the student menu not refreshing after a publish, the pickup window fixed at 12:00, only today orderable (so nothing after 10:00), no cancel, no portions-left or sold-out state, dates taken in UTC, one student id shared by every browser, error codes ignored, stale banners, pickup windows out of order; then a read-only `GetCanteenSettings` slice (D31) so the UI takes the cutoff and "today" from the API instead of hardcoding 10:00, pickup slots returned in time order by the API, two skills (`angular-frontend`, `frontend-testing`), the frontend's specs and end-to-end tests, and the build in CI (§13).
 
@@ -1004,7 +1004,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 - [x] Both Sprint 3 review findings fixed, their *Resolution* rows in `REVIEW.md` filled
 - [x] Spike A answered in §16: ML.NET 5.0.1 runs on .NET 10; SSA needs more than 2 × `windowSize` real days; window 10 (§10.4, D35)
-- [ ] `ml-forecasting` skill, with its `PROMPTS.md` entry
+- [x] `ml-forecasting` skill, with its `PROMPTS.md` entry; the Train tool dropped (D36)
 - [ ] `GetDemandForecast` on both routes, in baseline mode, with unit, integration and Postman tests; coverage still 100 %
 - [ ] Seed tool generating a reproducible SYNTHETIC history
 - [x] Frontend in scope (D30), the README in line with it, every screen walked through against the API and its problems fixed
@@ -1016,11 +1016,11 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] Artifacts kept briefly (D34): the old ones deleted, coverage 7 days, Playwright's report on failure only for 5 days, everything else 14 days
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
-**Left for Sprint 5:** the Train tool and the SSA forecaster (`"mode": "ml"`), the Evaluate tool and the evaluation table of §10.6, the hard-rule Postman demo (§9.3, step 3), the ADRs.
+**Left for Sprint 5:** the SSA forecaster (`"mode": "ml"`), the Evaluate tool and the evaluation table of §10.6, the hard-rule Postman demo (§9.3, step 3), the ADRs.
 
 ### Brief backlog not yet assigned to a sprint
 
-The Train and Evaluate tools, the SSA forecaster and the evaluation table (§10.6); the hard-rule Postman demo (§9.3, step 3); ADRs for §15. We schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+The Evaluate tool, the SSA forecaster and the evaluation table (§10.6); the hard-rule Postman demo (§9.3, step 3); ADRs for §15. We schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 
@@ -1063,7 +1063,7 @@ flowchart LR
 | `.claude/hooks/forbid-system-clock.sh` | Rejects `DateTime.Now`/`UtcNow`/`Today` and `DateTimeOffset.Now`/`UtcNow` in `src/**/*.cs` the moment Claude writes them. Needs `bash` on `PATH` (Git for Windows provides it); without it the hook does not run and only CI catches a violation |
 | `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | PRs carry the Definition of Done; issues follow the Definition of Ready (slice, task, bug) |
 | `.github/workflows/ci.yml` | The CI pipeline below, two jobs: the API (build, code style, no system clock, every test with the 100 % coverage gate, Newman twice) and the frontend (build, specs, end-to-end tests); short artifact lifetimes (D34); runs on every PR to `main` and on `main` |
-| `.claude/skills/<name>/SKILL.md` | Our eight skills: `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`, `angular-frontend`, `frontend-testing`, `code-review` (writes only `REVIEW.md`). Each has a YAML header, a *Context* section (the paths, types and README sections Claude needs, so it does not explore), rules, layout and an output example |
+| `.claude/skills/<name>/SKILL.md` | Our nine skills: `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`, `angular-frontend`, `frontend-testing`, `ml-forecasting`, `code-review` (writes only `REVIEW.md`). Each has a YAML header, a *Context* section (the paths, types and README sections Claude needs, so it does not explore), rules, layout and an output example |
 | `PROMPTS.md` | Log of every skill change and of runs that taught us something: what was asked, which skill ran, the result, and each skill change with its before/after, so later runs avoid earlier mistakes (D26). Sprint 2 logged every run |
 | `REVIEW.md` | The `code-review` skill's review of `main` at every sprint end: the findings table and how each finding was resolved (D26) |
 | `tests/.editorconfig` | Test-only analyzer exceptions, each with its reason (CA1707 off: the `Given_When_Then` names need underscores) |
@@ -1174,7 +1174,7 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D6 | What counts as demand in the series? | `Placed` + `PickedUp` + `NoShow` |
 | D7 | HTTP code for "orders closed" | 422 (rule), keep 409 for conflicts |
 | D8 | Does `NoShow` return portions? | No |
-| D9 | Commit `demand-model.zip` or build it in CI? | Commit the small model trained on synthetic data, with its data hash and parameters in `models/README.md` |
+| D9 | Commit `demand-model.zip` or build it in CI? | **Superseded by D36:** there is no model file. Was: commit the small model trained on synthetic data, with its data hash and parameters in `models/README.md` |
 | D10 | Student identity without authentication | `studentId` in the route/body; documented limitation. The frontend keeps a random id per browser in `localStorage` (D30) |
 | D11 | Can a student order for a future date? | Yes, for any published menu, until the cutoff of that date (R1) |
 | D12 | Route of `GetDailyMenu` (by date) next to `GetDailyMenuById` | `GET /api/v1/daily-menus/by-date/{date}`, so it never clashes with `/{id}` |
@@ -1201,6 +1201,8 @@ To be closed and recorded as ADRs. The recommendation is the default if nobody o
 | D33 | Which test runner and change-detection model does the frontend use? | **Decided (Sprint 4):** Angular's current defaults. Specs run on **Vitest** (Angular's `unit-test` builder, jsdom, no browser) instead of Karma, which Angular 22 calls legacy: 67 specs in about 5 s, no Chrome on laptops or CI, and `npm ci` prints no deprecation warning. The app is **zoneless** (no `zone.js`), components are **OnPush** (Angular 22's default) and HttpClient uses `fetch`. Under OnPush and zoneless, everything a template reads is a signal: the publisher page's form values and selected dishes became signals |
 | D34 | How long are CI artifacts and logs kept? | **Decided (Sprint 4):** briefly, so the private repository's storage never fills: `coverage-report` 7 days, `playwright-report` (uploaded only when the frontend job fails) 5 days, and the repository's retention for every other artifact and all logs lowered from 90 to 14 days. Expired artifacts are deleted by GitHub; the 17 older ones were deleted when this was set |
 | D35 | Which SSA parameters, and when does the forecast fall back? | **Decided (Sprint 4, Spike A):** `ForecastBySsa` with `windowSize` 10 (two working weeks), `seriesLength` 60, `trainSize` = the real history length, `horizon` 5, `confidenceLevel` 0.95, from `Microsoft.ML` / `Microsoft.ML.TimeSeries` 5.0.1. The forecaster counts the real working-day series and serves the seasonal-naive baseline when it has 20 days or fewer (ML.NET would otherwise forecast zeros without an error), when the model file is missing, or when ML.NET fails to load (x64-only MKL) |
+| D36 | Train SSA once (a Train tool and a model file) or in every request? | **Decided (Sprint 4):** in every request. An SSA model forecasts the days after its own training data, so a saved model is wrong as soon as a working day passes since it was trained; fitting takes about 1 ms (Spike A). The API reads the current series and fits `ForecastBySsa` inside `GetDemandForecast`. The Train tool, `models/demand-model.zip` and D9 are dropped: they were our plan, copied from the brief's general architecture and CampusMarket's price model; the brief's CampusCanteen section asks for SSA, a seed script, the endpoint and the evaluation against the baseline, which all remain |
+| D37 | What do we log for the teacher's AI request? | **Decided (Sprint 4):** what the forecast already has, nothing invented: one `ForecastLogs` row per forecast request (request, model used and fallback reason, outcome, times, result, machine), written as telemetry outside the unit of work (§10.8). The request was informal and optional; no endpoint or screen, exported when asked |
 
 ---
 
@@ -1281,13 +1283,10 @@ dotnet test
 # 1. generate SYNTHETIC history (26 working weeks, fixed seed)
 dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 42
 
-# 2. train the SSA model -> models/demand-model.zip
-dotnet run --project tools/CampusCanteen.Train
-
-# 3. compare the model with the baseline
+# 2. compare SSA with the baseline on that history (Sprint 5)
 dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6
 
-# 4. run the API
+# 3. run the API (it fits SSA on the current data at every forecast request, D36)
 dotnet run --project src/CampusCanteen.Api
 ```
 
@@ -1309,7 +1308,8 @@ dotnet run --project src/CampusCanteen.Api
   },
   "Ai": {
     "Provider": "MlNet",
-    "ModelPath": "models/demand-model.zip"
+    "HistoryWorkingDays": 130,
+    "HostLabel": "M1 laptop"
   }
 }
 ```
@@ -1323,8 +1323,8 @@ dotnet run --project src/CampusCanteen.Api
 - [ ] Hard rule proven: deterministic test, load test and a live Postman demo
 - [ ] Domain, handler and integration tests green in CI; 100 % coverage of domain and handlers
 - [ ] Postman collection with ≥ 3 requests per slice and every error code, run by Newman in CI
-- [ ] `.claude/skills/` (8 skills), `PROMPTS.md`, `REVIEW.md`
-- [ ] Seed, Train and Evaluate tools working from a clean clone
+- [ ] `.claude/skills/` (9 skills), `PROMPTS.md`, `REVIEW.md`
+- [ ] Seed and Evaluate tools working from a clean clone
 - [ ] Evaluation table in §10.6 filled in, with an honest comparison against the baseline and the data marked SYNTHETIC
 - [ ] ADRs for every decision in §15
 - [ ] `v1.0.0` tag and release notes

@@ -13,6 +13,7 @@ Each entry says what we asked, which skill ran, what it produced, and what we ch
 | [`postman-newman`](.claude/skills/postman-newman/SKILL.md) | The Postman collection: layout, checks on every request, every error code, re-runnable in Newman |
 | [`angular-frontend`](.claude/skills/angular-frontend/SKILL.md) | The desktop UI in `frontend/`: pages, components, typed services, models, the API's clock (D31) |
 | [`frontend-testing`](.claude/skills/frontend-testing/SKILL.md) | Frontend specs (Jasmine/Karma) and end-to-end flows (Playwright), re-runnable on one database |
+| [`ml-forecasting`](.claude/skills/ml-forecasting/SKILL.md) | The AI module: SSA fitted per request, the baseline and fallback, the series and calendar, the forecast log, the Seed and Evaluate tools |
 | [`code-review`](.claude/skills/code-review/SKILL.md) | A read-only findings table for the repository, a branch or a teammate's PR |
 
 **How to log:** one entry per skill change or lesson, numbered on from the last one (numbers never change), newest last, in the template at the end of the log. When a skill produced wrong output, add a before/after section too.
@@ -314,6 +315,22 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - The 17 old `coverage-report` artifacts are deleted, and the repository's artifact and log retention went from 90 to 14 days.
   - `coverage-report` is now kept 7 days. `playwright-report` is uploaded only on failure and kept 5 days (D34).
 - **Skill change:** `frontend-testing` *Context* gains a **CI** bullet: what the job runs, and where a failed run's report and traces are.
+
+### 20 · 2026-11-10 · `ml-forecasting`: new skill, written before the code; the Train tool dropped
+
+- **Asked:** "Start the ml-forecasting skill", then, on the stale-model question: "Remove the train idea so we work on fresh data, not on stale one."
+- **Skill:** `ml-forecasting`, new. It was written from the brief's CampusCanteen section, README §8.3/§10, Spike A (D35) and the existing code (`DemandQueries.CountedLines`, `CanteenClock`), before any forecasting code exists (D26).
+- **Result:** the skill. README updated for D36 (fit SSA per request; the Train tool, the model file and D9 dropped) and D37 (the `ForecastLogs` table, §10.8). No code yet.
+- **What we learned before writing a line:**
+  - The README's Train tool + `demand-model.zip` plan was ours, not the brief's. The brief's CampusCanteen section never asks for one; the idea came from its general architecture diagram and from CampusMarket's price model.
+  - For a time-series model it is wrong: SSA forecasts the days after its training data, so a saved model labels old days as the next ones.
+  - Check where a plan item comes from before building it.
+- **Rules the skill fixes for later runs:**
+  - Count the real series yourself, and fall back at 20 days or fewer. ML.NET checks only the parameter.
+  - The only `catch` is around ML.NET (x64-only MKL).
+  - The log is telemetry outside the unit of work, so the query stays read-only.
+  - The Seed tool goes through the domain, so seeded data obeys every rule.
+  - Dish names say SYNTHETIC.
 
 <!--
 Template for the next entries:
