@@ -461,6 +461,14 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Skill change:** none (a vendor copy is never edited). README §8.2 and §13 list it.
 - **Lesson for later runs:** a design critique needs pictures: the screenshots showed problems the code alone does not (ragged cards, the same emoji for every main dish, a US-format date next to "Thu 12 Nov").
 
+### 33 · 2026-11-11 · Sprint 4 review: one Minor finding, fixed through the skill
+
+- **Asked:** "Run the Sprint 4 code review", then "fix all problems flagged and log them like the fixed problems found in Sprint 3".
+- **Skills:** `code-review` (the review, written to `REVIEW.md`), then `ml-forecasting` (the fix).
+- **Result:** the review of `main` at `ce6cbd8` (CI run 43086934117: build 0 warnings, 415/415 tests, coverage 100 %, Newman 127/337 twice, 82 specs, 3/3 end to end) found **0 Critical · 0 Major · 1 Minor**: `SsaDemandForecaster.cs:60` called its catch "the only catch in the module", while `HostInfo.CpuName` in the same project catches too. Checked clean: every `throw` a documented guard, every `catch` deliberate, no system clock in `src/`, no unit of work in a query, no logic in tests, every test name `Given_When_Then`, every one of the 119 Postman requests with its own test script, no `HttpClient` outside the frontend's services, no browser clock, every refusal through `problemMessage`.
+- **Fix:** the comment names both catches; 415/415 tests, coverage unchanged.
+- **Skill change:** `ml-forecasting` rule 6, which the comment had copied (before/after 10). The review named the gap after its table, as the `code-review` skill asks.
+
 <!--
 Template for the next entries:
 
@@ -719,3 +727,28 @@ GET /api/v1/menu/forecast  ->  history 2026-10-13 .. 2026-11-09 (20 days)
 SsaDemandForecaster: new MLContext(seed: 0) inside FitAndPredict; catch only the four native-load types
 SsaDemandForecasterTests: 7 tests (5 on real ML.NET, 2 through the seam); coverage 100 % with no exclusion
 GetDemandForecastEndpointTests (Ai:Provider = MlNet): mode "ml", model "ssa-w10", 22 days, intervals; fallback logged
+```
+
+### 10 · `ml-forecasting`: a comment that counts catches names them all
+
+**Before** (rule 6):
+
+> "A failure to **load** ML.NET's native code … is caught **here, once**, and returned as `ForecastErrors.ModelUnavailable`: the only `catch` in the module."
+
+**Bad output it produced.** `SsaDemandForecaster` copied the claim into its comment, but `CampusCanteen.Forecasting` already had a second catch, in `HostInfo.CpuName` (an unreadable CPU name becomes `"unknown"` for the log). The Sprint 4 review found it:
+
+```text
+1 | src/CampusCanteen.Forecasting/SsaDemandForecaster.cs:60 | Minor | error handling
+    "the only catch in the module", but HostInfo.CpuName catches too (HostInfo.cs:40)
+```
+
+**After:**
+
+> "… the forecaster's only `catch` (the module has one other, `HostInfo.CpuName`, which turns an unreadable CPU name into `"unknown"` for the log) … A comment that says how many catches exist names them all, or it goes stale."
+
+**Re-run:**
+
+```text
+SsaDemandForecaster.cs:60  // The forecaster's only catch (the module's other one, HostInfo.CpuName, only reads the machine for the log)
+dotnet build 0 warnings · 415/415 tests · coverage 100% (1096/1096, 360/360)
+```

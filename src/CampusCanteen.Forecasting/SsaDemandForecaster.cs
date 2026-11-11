@@ -57,8 +57,9 @@ public sealed class SsaDemandForecaster : IDemandForecaster
         catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException
             or TypeInitializationException or BadImageFormatException)
         {
-            // The only catch in the module: ML.NET's native Intel MKL ships for x64 only (risk 12). On a machine where
-            // it cannot load, the handler serves the baseline and logs this code as the fallback reason.
+            // The forecaster's only catch (the module's other one, HostInfo.CpuName, only reads the machine for the log):
+            // ML.NET's native Intel MKL ships for x64 only (risk 12). On a machine where it cannot load, the handler
+            // serves the baseline and logs this code as the fallback reason.
             return ForecastErrors.ModelUnavailable(exception.GetType().Name);
         }
     }

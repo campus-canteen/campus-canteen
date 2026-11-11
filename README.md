@@ -840,7 +840,8 @@ Sprints are **one week** long and run back to back from **Thursday to Thursday**
 | 1 | Domain, in-memory repositories, CRUD vertical slices | Thu 15 Oct 2026 | Thu 22 Oct 2026 | Done |
 | 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Done |
 | 3 | Orders, the two read slices, the hard rule proven, CI | Thu 29 Oct 2026 | Thu 5 Nov 2026 | Done |
-| 4 | The AI module on the baseline: Spike A, forecasting port, daily series, `GetDemandForecast`, Seed; the frontend | Thu 5 Nov 2026 | Thu 12 Nov 2026 | In progress |
+| 4 | The AI module (baseline, SSA, the forecast log, the Evaluate tool) and the frontend in scope, tested and in CI | Thu 5 Nov 2026 | Thu 12 Nov 2026 | Done |
+| 5 | SSA tuned against the baseline, the UI's usability fixes and its own design, the hard-rule Postman demo | Thu 12 Nov 2026 | Thu 19 Nov 2026 | Planned |
 | – | **Final presentation** | ~February 2027 | | |
 
 ### Sprint 0: Team and plan
@@ -991,51 +992,62 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] 350 tests, coverage 100 % (876/876 lines, 304/304 branches), Newman 308/308 twice on one database
 - [x] Sprint-end `code-review` entry in `REVIEW.md`: 1 Critical, 1 Minor, both taken into Sprint 4
 
-### Sprint 4: The AI module on the baseline
+### Sprint 4: The AI module and the frontend
 
-**Goal:** `GetDemandForecast` answers the brief's question ("how many portions for each of the next 5 working days?") end to end, first with the baseline, on a **SYNTHETIC** history; the Sprint 3 review's findings are fixed; and the frontend (#45) becomes part of the project (D30), working against the API and built in CI.
+*Planned at the end of Sprint 3 and written up at its end (the work outgrew the plan: SSA and the evaluation came forward from Sprint 5).*
 
-**Scope:**
+**Goal:** the brief's AI module end to end, `GetDemandForecast` with SSA, its baseline fallback, the forecast log and the evaluation against "the same weekday last week", on a **SYNTHETIC** history; the Sprint 3 review's findings fixed; and the frontend (#45) part of the project (D30): working against the API, tested and built in CI.
 
-1. **Review findings first** (`REVIEW.md`, Sprint 3): a `Version` concurrency token on `Order`, so a cancel and a pickup of one order cannot both succeed (Critical), with its two-`DbContext` test; one base class for the two test factories (Minor).
-2. **Spike A** (§16): `Microsoft.ML` and `Microsoft.ML.TimeSeries` 5.0.0 restore and run on net10.0; the smallest history `ForecastBySsa` accepts for `windowSize` 5 and 10. Results in §16.
-3. **The `ml-forecasting` skill**, written before the code it guides (D26): the port, the fake, the calendar and plan, the series, SSA fitted per request (D36), the baseline and the fallback, `Ai:Provider`, the response of §10.5, the forecast log (D37), and the Seed and Evaluate tools.
-4. **`CampusCanteen.Forecasting`** (§8.3, §8.4): `IDemandForecaster`, `IDemandSeriesSource`, `WorkingDayCalendar` (weekends and the configured holidays out, steps 1..5 mapped to dates), `SeasonalNaiveForecaster` ("the same weekday last week"), `FakeDemandForecaster` for the tests.
-5. **The daily series** in Infrastructure: `IDemandSeriesSource` over `DemandQueries.CountedLines`, so the series counts portions exactly as `GetDailyReport` does (D6).
-6. **`GetDemandForecast`** on `GET /api/v1/menu/forecast?days=5` and the brief's alias `GET /api/menu/forecast` (D17), the response of §10.5 with `"mode": "baseline"`, `days` 1..10, read-only (R10); `Ai:Provider` picks the implementation, with the fallback to the baseline of §8.3; one `ForecastLogs` row per request (§10.8, D37).
-7. **The Seed tool** (`tools/CampusCanteen.Seed`): about 26 weeks of orders with weekday seasonality, a trend, noise, holiday gaps and an exam dip, from a fixed random seed, every file and number marked **SYNTHETIC** (§10.3).
-8. **The frontend** (`frontend/`, added in #45, in scope from this sprint, D30): the README brought in line with it (§3, §8.2, §8.5, §13, §17); a walkthrough of every screen against the API, and the problems it found fixed: the student menu not refreshing after a publish, the pickup window fixed at 12:00, only today orderable (so nothing after 10:00), no cancel, no portions-left or sold-out state, dates taken in UTC, one student id shared by every browser, error codes ignored, stale banners, pickup windows out of order; then a read-only `GetCanteenSettings` slice (D31) so the UI takes the cutoff and "today" from the API instead of hardcoding 10:00, pickup slots returned in time order by the API, two skills (`angular-frontend`, `frontend-testing`), the frontend's specs and end-to-end tests, and the build in CI (§13).
+**Scope delivered:**
 
-**Who:** as in §2: the forecasting port, Spike A, the Seed tool and `GetDemandForecast` M5; `WorkingDayCalendar` M2; the series source, the review fixes and the `ml-forecasting` skill M1; the forecast's Postman requests M4; the frontend M3 (#45), its walkthrough fixes and CI M1.
+| Area | What | PRs · decisions |
+| --- | --- | --- |
+| Review fixes | Sprint 3's findings: a `Version` token on `Order`, one base class for the test hosts | #46 |
+| AI module | Spike A; the `ml-forecasting` skill; `CampusCanteen.Forecasting`; `GetDemandForecast` on both routes with the forecast log; SSA fitted on fresh data in every request, with Intel OpenMP from NuGet so it runs on Linux; the Evaluate tool and run 1 (SSA 39.5 vs baseline 17.4 MAE, so the baseline is served) | #52, #53, #55, #62, #63 · D35, D36, D37, D38, D40 |
+| SYNTHETIC history | The Seed tool through the domain; each pickup window later sized from its planned orders | #54, #60 |
+| Frontend | In scope and walked through, its problems fixed; settings from the API (cutoff, today, pickup windows) and the unread R11 flag removed; Angular 22; Vitest and current defaults; the forecast panel; `angular-frontend` and `frontend-testing` skills | #45, #47, #48, #49, #50, #58, #61 · D3, D4, D30–D33 |
+| CI | A frontend job, run in the Playwright image; short artifact lifetimes; end-to-end runs delete their database | #51, #57, #59 · D34, D39 |
+| Docs and skills | An ADR for every decision, the PlaceOrder guide folded into UC-04, stale docs fixed; Anthropic's `frontend-design` skill and a first UI critique; this sprint's review | #56, #64, this PR |
+
+**Who:** as in §2: the forecasting port, Spike A, the Seed tool, `GetDemandForecast`, SSA and the Evaluate tool M5; `WorkingDayCalendar` M2; the series source, the review fixes, the skills and the ADRs M1; the forecast's Postman requests M4; the frontend M3 (#45), its fixes, the forecast panel and CI M1.
 
 **Deliverables**
 
-- [x] Both Sprint 3 review findings fixed, their *Resolution* rows in `REVIEW.md` filled
-- [x] Spike A answered in §16: ML.NET 5.0.1 runs on .NET 10; SSA needs more than 2 × `windowSize` real days; window 10 (§10.4, D35)
-- [x] `ml-forecasting` skill, with its `PROMPTS.md` entry; the Train tool dropped (D36)
-- [x] `GetDemandForecast` on both routes, in baseline mode, with unit, integration and Postman tests; one `ForecastLogs` row per request; coverage still 100 %, now including `CampusCanteen.Forecasting`
-- [x] Seed tool generating a reproducible SYNTHETIC history (§10.3): 26 weeks through the domain, about 2 minutes
-- [x] Frontend in scope (D30), the README in line with it, every screen walked through against the API and its problems fixed
-- [x] `GetCanteenSettings` (D31) with unit, integration and Postman tests; slots in time order; coverage still 100 %
-- [x] `angular-frontend` and `frontend-testing` skills, with their `PROMPTS.md` entries; 67 specs and 3 end-to-end tests green
-- [x] Specs moved from Karma to Vitest, and the app to Angular's current defaults: zoneless, OnPush, `fetch` (D33)
-- [x] Frontend upgraded from Angular 19 (out of support) to 22 (D32): `npm audit` from 45 vulnerabilities to 0, strict template checking on, every test green; an `http-late-cutoff` launch profile for testing after 10:00
-- [x] Frontend built and tested in CI: a second job (build, specs, end-to-end), required on `main`; it runs in the Playwright image since an outage of Ubuntu's mirrors broke the browser install (D39)
-- [x] The demand forecast in the publisher workspace (`cc-demand-forecast`, `ForecastApiService`): the next 5 working days from `GetDemandForecast`, display only (R10), with specs and an end-to-end check
-- [x] The pickup settings read by the API and served by `GetCanteenSettings`, so the publisher page builds its default slots from them instead of constants (D3); the unread `OneOrderPerStudentPerDay` key removed (D4)
-- [x] Artifacts kept briefly (D34): the old ones deleted, coverage 7 days, Playwright's report on failure only for 5 days, everything else 14 days
-- [x] An ADR for each of the 38 decisions in `docs/adr/`, linked from §15 (they were due from Sprint 1); the PlaceOrder guide (`docs/PLACE-ORDER.md`) folded into UC-04 (§6.3) and deleted
+- [x] Both Sprint 3 review findings fixed, their *Resolution* rows filled
+- [x] Spike A answered in §16 (D35); the `ml-forecasting` skill; the Train tool dropped (D36)
+- [x] `GetDemandForecast` on both routes, one `ForecastLogs` row per request; the SSA forecaster (D36, D35, D40); the Evaluate tool and run 1 in §10.6
+- [x] Seed tool: a reproducible SYNTHETIC history, pickup windows sized from the plan
+- [x] Frontend in scope (D30): settings from the API (D31, D3), Angular 22 (D32), Vitest (D33), the forecast panel, two skills, 82 specs and 3 end-to-end tests, built in CI in the Playwright image (D39), artifacts kept briefly (D34)
+- [x] An ADR for each decision, linked from §15
+- [x] Anthropic's `frontend-design` skill installed and a first UI critique (Sprint 5's frontend scope)
+- [x] Sprint-end `code-review` entry in `REVIEW.md`: 0 Critical, 0 Major, 1 Minor, fixed in the same PR
+- [x] 415 tests, coverage 100 % (1096/1096, 360/360), Newman 127/337 twice
+
+### Sprint 5: The forecast earns its place, the UI its identity
+
+**Goal:** SSA tuned until it beats the baseline, or the README shows with numbers why it cannot (the brief's lesson); the design review's usability problems fixed and the UI given a design of its own; the hard rule shown live in Postman.
+
+**Scope:**
+
+1. **SSA tuned with the Evaluate tool:** rank and window become settings the tool can vary; each variant is a run in §10.6, also on a second seed; `Ai:Provider` becomes `MlNet` only if SSA wins, with an ADR.
+2. **Frontend usability fixes** (`PROMPTS.md` entry 32): the report's own date, the forecast next to the portions (total vs per dish explained), equal card heights, one picture per dish, one date format, an empty price field, no redundant refresh, the range column only when there is a range, keyboard focus and readable disabled buttons.
+3. **A design of its own** with the `frontend-design` skill's two passes (plan, then build), inside the `angular-frontend` rules (desktop only, D30), with screenshots before and after.
+4. **The hard-rule Postman demo** (§9.3, step 3).
+5. **Sprint-end `code-review` entry.**
+
+**Who:** as in §2: SSA tuning M5; the frontend fixes and redesign M3, with M1; the Postman demo M4, with M3; the review M5.
+
+**Deliverables**
+
+- [ ] SSA's rank and window tunable; runs in §10.6 on two seeds; `Ai:Provider` set by the result, with an ADR
+- [ ] The design review's usability findings fixed, with specs and end-to-end tests
+- [ ] The design plan in §8.5 and the redesigned UI, screenshots before and after
+- [ ] The hard-rule Postman demo
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
-
-- [x] The SSA forecaster (`SsaDemandForecaster`, ML.NET 5.0.1): fitted on fresh data in every request (D36), the baseline as fallback at 20 days or fewer or when ML.NET cannot load (D35), `Ai:Provider = MlNet`; unit tests on real ML.NET and integration tests through the API with `MlNet`. The committed provider stays `Baseline` until the evaluation (§10.6). On Linux, MKL's OpenMP runtime comes from Intel's NuGet package (D40), so SSA runs in CI too
-
-- [x] The Evaluate tool (`tools/CampusCanteen.Evaluate`): a rolling backtest of SSA against the baseline with the API's own series and forecasters; run 1 in §10.6 (SYNTHETIC): SSA MAE 39.5 vs baseline 17.4, so the API keeps serving the baseline
-
-**Left for Sprint 5:** tuning SSA (rank, window) with the Evaluate tool until it beats the baseline, or documenting why it cannot; the hard-rule Postman demo (§9.3, step 3).
 
 ### Brief backlog not yet assigned to a sprint
 
-SSA tuned against the baseline, more evaluation runs in §10.6; the hard-rule Postman demo (§9.3, step 3). We schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+Per-dish forecasting (a stretch goal, D5); the `v1.0.0` release and the rehearsed final demo (§18). We schedule them ourselves, a few per sprint, so that everything is done before the February presentation.
 
 ---
 
