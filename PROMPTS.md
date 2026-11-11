@@ -408,6 +408,17 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Skill change:** `frontend-testing` *Context* and layout: the teardown, and that a setting which creates a file needs the same cleanup.
 - **Lesson for later runs:** a test setup that creates something outside the repository (a temp file, a process) needs its teardown in the same change; nothing else will ever remove it.
 
+### 27 · 2026-11-11 · Seed tool: a pickup window overflowed, so windows are sized from the plan
+
+- **Asked:** "Run the seed tool so I can inspect the data."
+- **Skill:** `ml-forecasting` (rule 16).
+- **Result:** the first run stopped on 19 Aug 2026 with `PickupSlot.Full`, after saving every day before it. The same command had passed the day before.
+  - **Cause:** every window got one capacity, `orders / 6 + 5`, while the four lunch-peak windows each drew `orders / 8` on average: about 3 standard deviations of room, so over 4 peak windows × 129 days a run overflowed one now and then. A day later the range moved by a day, the same seed drew other numbers, and one window overflowed.
+  - **Fix:** each order's window is chosen while planning the day (`PlannedOrder`), and each window's capacity is its planned bookings × 1.2 + 5, as the stock is sized. A booking can no longer find its window full.
+  - Re-run on a fresh `canteen.db`: 129 working days, 43,796 orders (1,273 cancelled), 186–500 portions a day; checked in SQLite: no slot over capacity (tightest 9 of 16), 12 slots per menu, no negative stock. A second run into another file gave the same numbers. README §10.3 updated.
+- **Skill change:** `ml-forecasting` rule 16 says how windows are sized and why.
+- **Lesson for later runs:** a generator that passes once can still fail on another day: size every limit from what was actually planned, never from an average, and the tool's "stop on the first refused step" rule (which caught this) stays.
+
 <!--
 Template for the next entries:
 
