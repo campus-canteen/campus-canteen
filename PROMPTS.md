@@ -377,6 +377,16 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - **ADRs for all 38 decisions** in `docs/adr/` (due since Sprint 1), numbered like the D-IDs and linked from §15, which is now their index (renamed "Decisions"). Writing them showed that two decisions were not what the code does: D3's hours and N = 20 are the publisher page's defaults, and D4's config flag is read by nothing (R11 is always on); both rows now say so. `CLAUDE.md` and `code-review` *Context* name the ADRs.
 - **Lesson for later runs:** a *Context* that lists work "to create" goes stale the moment the work merges. When a change creates something a skill calls "to create", move it in the same PR (the *Done when* item exists for this; #55 missed it). And never pin a skill to a counter that grows (a decision range, a test count) when a pointer to the README will do.
 
+### 24 · 2026-11-11 · The frontend CI job moved into the Playwright image
+
+- **Asked:** "The action from the PR ran for about 10 minutes … and failed on installing playwright chromium", then "let's first fix the CI with option 3" (run the job in Microsoft's Playwright image).
+- **Skill:** `frontend-testing` (its CI section).
+- **Result:**
+  - The log, not a guess, gave the cause: `npx playwright install --with-deps chromium` installs about ten packages from Ubuntu's mirrors, and the runners could not resolve them (`Temporary failure resolving 'archive.ubuntu.com'`). apt waited about 20 s per package, so the step failed after 11 minutes, twice; GitHub reported no incident, and the API job, which uses no apt, passed.
+  - The job now runs in `mcr.microsoft.com/playwright:v1.64.1-resolute` and the install step is gone (D39, ADR-039). First run: image pulled in about 26 s, .NET, Node and the Europe/Bucharest zone fine inside it, 67 specs and 3 end-to-end tests green, the job in 2 minutes instead of 11.
+- **Skill change:** `frontend-testing` *Context*: CI runs in the image and never adds `--with-deps` back; bumping `@playwright/test` bumps the image tag in the same PR.
+- **Lesson for later runs:** a CI step that downloads from a third party fails PRs that never touched it. Prefer what the runner or a pinned image already holds, and read the failed step's log before re-running: one re-run 15 minutes later failed the same way.
+
 <!--
 Template for the next entries:
 
