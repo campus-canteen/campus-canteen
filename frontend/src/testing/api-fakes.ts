@@ -8,7 +8,10 @@ const id = (prefix: string) => `${prefix}-0000-7000-8000-${String(++next).padSta
 
 /** Monday 2 Nov 2026, before the cutoff: the same "today" as the backend's TestClock. */
 export function settings(overrides: Partial<CanteenSettings> = {}): CanteenSettings {
-  return { timeZone: 'Europe/Bucharest', orderCutoffLocal: '10:00:00', today: '2026-11-02', todayOrdersClosed: false, ...overrides };
+  return {
+    timeZone: 'Europe/Bucharest', orderCutoffLocal: '10:00:00', today: '2026-11-02', todayOrdersClosed: false,
+    pickupStartLocal: '12:00:00', pickupEndLocal: '15:00:00', pickupWindowMinutes: 15, maxOrdersPerWindow: 20, ...overrides
+  };
 }
 
 export function product(overrides: Partial<Product> = {}): Product {

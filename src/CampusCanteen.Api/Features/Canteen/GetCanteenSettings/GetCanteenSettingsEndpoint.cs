@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusCanteen.Api.Features.Canteen.GetCanteenSettings;
 
-/// <summary><c>GET /api/v1/canteen/settings</c>: the canteen's cutoff and today (README §7, D31).</summary>
+/// <summary><c>GET /api/v1/canteen/settings</c>: the canteen's cutoff, today and default pickup windows (README §7, D3, D31).</summary>
 public static class GetCanteenSettingsEndpoint
 {
     public const string Name = "GetCanteenSettings";

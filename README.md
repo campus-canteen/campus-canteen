@@ -241,7 +241,7 @@ Every rule has an ID. Issues and PRs refer to these IDs, and tests carry them as
 | **R8** | Cancelling returns portions and the slot place; `NoShow` does **not** return portions (the food was cooked). | `CancelOrder` handler and `DailyMenu.ReleasePortions`/`ReleaseSlot` | – |
 | **R9** | A menu can be published once per date, only for today or a future date, with stock > 0 for each dish and only active menu items. | `DailyMenu.Publish`; dishes exist and are active: `PublishDailyMenu` / `UpdateDailyMenu` handlers; one menu per date: the repository (unique date, like a unique index) | `DailyMenu.AlreadyPublished` → 409, `DailyMenu.UnknownMenuItem` → 422, `MenuItem.Inactive` → 422, validation → 400 |
 | **R10** | The forecast is a **suggestion**: it never changes stock or menus. | `GetDemandForecast` is a query | – |
-| **R11** | A student has at most **one active** (not `Cancelled`) order per menu date (D4, config flag). | `PlaceOrder` handler + unique partial index `(StudentId, MenuDate) WHERE Status <> 'Cancelled'` | `Order.AlreadyExists` → 409 |
+| **R11** | A student has at most **one active** (not `Cancelled`) order per menu date (D4, always on). | `PlaceOrder` handler + unique partial index `(StudentId, MenuDate) WHERE Status <> 'Cancelled'` | `Order.AlreadyExists` → 409 |
 | **R12** | A menu item has a non-empty name, unique (case-insensitive), and a price > 0. | `MenuItem` / `Price` + `CreateMenuItem`, `UpdateMenuItem` handlers | `MenuItem.DuplicateName` → 409, validation → 400 |
 | **R13** | A menu item that appears on any daily menu cannot be deleted; it can only be deactivated (`UpdateMenuItem` with `isActive = false`). | `DeleteMenuItem` handler | `MenuItem.InUse` → 409 |
 | **R14** | A daily menu can be updated or deleted only before the cutoff of its date. Once it has orders: `PortionsTotal` cannot drop below the portions already reserved, slot `Capacity` cannot drop below `Booked`, a dish or slot that has orders cannot be removed, and the menu cannot be deleted. | `DailyMenu.Update` (below ordered, removing ordered) + `UpdateDailyMenu`, `DeleteDailyMenu` handlers (cutoff lock via `CanteenClock.IsPastCutoff`, menu with orders via `DailyMenu.HasOrders`) | `DailyMenu.Locked` → 422, `DailyMenu.BelowReserved` → 422, `DailyMenu.InUse` → 409 |
@@ -376,7 +376,7 @@ Proposed routes. The forecast route is the one from the brief. Each resource has
 | 16 | GetMyOrders | `GET /api/v1/students/{studentId}/orders?from=&to=&page=` | Query | 200 | brief | M1 |
 | 17 | GetDailyReport | `GET /api/v1/reports/daily?date=` | Query (projection) | 200 | brief | M4 |
 | 18 | GetDemandForecast | `GET /api/v1/menu/forecast?days=5`, also `GET /api/menu/forecast?days=5` (the brief's route, D17); `days` 1..10, default 5 | Query (AI) | 200 | brief | M5 |
-| 19 | GetCanteenSettings | `GET /api/v1/canteen/settings` (time zone, `orderCutoffLocal`, the canteen's `today`, `todayOrdersClosed`) | Query | 200 | frontend (D31) | M1 |
+| 19 | GetCanteenSettings | `GET /api/v1/canteen/settings` (time zone, `orderCutoffLocal`, the canteen's `today`, `todayOrdersClosed`, and the default pickup windows: `pickupStartLocal`, `pickupEndLocal`, `pickupWindowMinutes`, `maxOrdersPerWindow`) | Query | 200 | frontend (D3, D31) | M1 |
 
 Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 404, 409, 422). `PlaceOrder`'s 201 has no `Location`: there is no endpoint for a single order (D24). A daily menu's pickup slots are always returned in time order (`PickupSlotResponse.ListFrom`); the database keeps no order for them.
 **Versioning (D17):** every route lives under `/api/v1`, mapped once in `Program.cs` as a route group. A breaking change to a route or a contract gets a new group (`/api/v2`) while `/api/v1` keeps working. One exception keeps the brief literally satisfied: when `GetDemandForecast` is built, it also answers on the brief's own route `GET /api/menu/forecast?days=5`, with the same handler as `/api/v1/menu/forecast`.
@@ -550,9 +550,9 @@ The header's profile menu switches between two workspaces, without authenticatio
 | Workspace | What it does | Slices it calls |
 | --- | --- | --- |
 | **Student** | Lists the published menus from the canteen's today to 14 days ahead (D11), today marked *closed* after the cutoff; the chosen day's dishes with the portions left, by category and search; a cart that never holds more than the portions left; the pickup window chosen from the menu's slots, full ones disabled (R3); the order confirmation; **My orders** with a *Cancel* button until the cutoff (R2) | `GetCanteenSettings`, `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
-| **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and 12 pickup windows of 15 minutes from 12:00 to 15:00 (D3) with one capacity; shows the daily report of the date | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDailyReport` |
+| **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and the pickup windows the API's settings describe (D3: by default 12 of 15 minutes from 12:00 to 15:00), with one capacity that starts at the API's `maxOrdersPerWindow` (20); shows the daily report of the date | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDailyReport` |
 
-- **The canteen's clock comes from the API (D31):** "today", the cutoff and whether today is closed come from `GET /api/v1/canteen/settings`, never from the browser's clock or a hardcoded 10:00. Changing `Canteen:OrderCutoffLocal` (for example to test after 10:00, §17) changes what the UI shows too.
+- **The canteen's clock comes from the API (D31):** "today", the cutoff and whether today is closed come from `GET /api/v1/canteen/settings`, never from the browser's clock or a hardcoded 10:00. Changing `Canteen:OrderCutoffLocal` (for example to test after 10:00, §17) changes what the UI shows too. A new menu's pickup windows and their default capacity come from the same response (D3), never from constants in the UI; until it loads, *Publish* stays disabled.
 - **Student identity (D10):** each browser keeps a random `studentId` in `localStorage`, so two people testing on two machines are two students (R11 allows one order per day each).
 - **Fresh data:** every page loads what it shows when it opens, so a menu just published, or an order just placed or cancelled, is visible without reloading the browser.
 - **Not in the UI yet:** the counter staff's `MarkPickedUp` / `MarkNoShow`, editing or deleting menus and dishes, and the forecast (`GetDemandForecast`, once it exists). They are used through Postman.
@@ -759,7 +759,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 4): 100 %**: 1055/1055 lines, 358/358 branches, 205/205 methods, from 285 tests (133 domain, 25 forecasting, 127 handler); with the 112 integration tests the suite has 397.
+- **Current (Sprint 4): 100 %**: 1055/1055 lines, 358/358 branches, 205/205 methods, from 292 tests (133 domain, 25 forecasting, 134 handler and API options); with the 113 integration tests the suite has 405.
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 19 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
@@ -792,7 +792,7 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 
 | Kind | Where | What it proves | Today |
 | --- | --- | --- | --- |
-| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 67 specs in about 5 s; statements 96 %, branches 87 % (reported, no gate) |
+| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 72 specs in about 5 s; statements 96 %, branches 87 % (reported, no gate) |
 | **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle and the publisher's flow through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API) | 3 tests, green twice in a row on one database |
 
 `npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server.
@@ -1015,6 +1015,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] Specs moved from Karma to Vitest, and the app to Angular's current defaults: zoneless, OnPush, `fetch` (D33)
 - [x] Frontend upgraded from Angular 19 (out of support) to 22 (D32): `npm audit` from 45 vulnerabilities to 0, strict template checking on, every test green; an `http-late-cutoff` launch profile for testing after 10:00
 - [x] Frontend built and tested in CI: a second job (build, specs, end-to-end), required on `main`; it runs in the Playwright image since an outage of Ubuntu's mirrors broke the browser install (D39)
+- [x] The pickup settings read by the API and served by `GetCanteenSettings`, so the publisher page builds its default slots from them instead of constants (D3); the unread `OneOrderPerStudentPerDay` key removed (D4)
 - [x] Artifacts kept briefly (D34): the old ones deleted, coverage 7 days, Playwright's report on failure only for 5 days, everything else 14 days
 - [x] An ADR for each of the 38 decisions in `docs/adr/`, linked from §15 (they were due from Sprint 1); the PlaceOrder guide (`docs/PLACE-ORDER.md`) folded into UC-04 (§6.3) and deleted
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
@@ -1171,8 +1172,8 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | --- | --- | --- |
 | [D1](docs/adr/001-retry-once-on-a-concurrency-conflict.md) | Retry automatically on a `Version` conflict? | Yes, **once** (after resetting the Unit of Work), then 409 |
 | [D2](docs/adr/002-slot-capacity-as-a-counter-with-a-token.md) | How to enforce slot capacity (R3)? | `PickupSlot` counter with a concurrency token (not a count query) |
-| [D3](docs/adr/003-pickup-hours-and-window-capacity.md) | Pickup hours and N per window | 12:00–15:00 in 15-minute windows, N = 20: the publisher page's defaults; the API enforces the slots a menu is published with (the `Canteen:Pickup*` and `MaxOrdersPerWindow` keys are not read yet) |
-| [D4](docs/adr/004-one-active-order-per-student-per-day.md) | Limit of one order per student per day? | Yes (simple, prevents hoarding); rule R11, always on: the handler checks it and a filtered unique index enforces it (the planned `Canteen:OneOrderPerStudentPerDay` flag is not read) |
+| [D3](docs/adr/003-pickup-hours-and-window-capacity.md) | Pickup hours and N per window | 12:00–15:00 in 15-minute windows, N = 20, set in `Canteen:PickupStartLocal`, `PickupEndLocal`, `PickupWindowMinutes` and `MaxOrdersPerWindow` (validated at startup: the hours hold a whole number of windows). `GetCanteenSettings` serves them, and the publisher page builds a new menu's default slots from them; the API enforces the slots a menu is published with (R3), so a menu may still use others |
+| [D4](docs/adr/004-one-active-order-per-student-per-day.md) | Limit of one order per student per day? | Yes (simple, prevents hoarding); rule R11, always on: the handler checks it and a filtered unique index enforces it. The planned `Canteen:OneOrderPerStudentPerDay` flag was removed: a setting cannot switch an index off |
 | [D5](docs/adr/005-forecast-the-total-first.md) | Forecast target: total or per dish? | Total first; per dish only as a stretch |
 | [D6](docs/adr/006-what-counts-as-demand.md) | What counts as demand in the series? | `Placed` + `PickedUp` + `NoShow` |
 | [D7](docs/adr/007-business-rules-are-422-conflicts-are-409.md) | HTTP code for "orders closed" | 422 (rule), keep 409 for conflicts |
@@ -1297,7 +1298,7 @@ dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6
 dotnet run --project src/CampusCanteen.Api
 ```
 
-**Configuration** (`src/CampusCanteen.Api/appsettings.json`). `Ai:Provider` is `Baseline` or `Fake` until SSA arrives in Sprint 5 (`MlNet`); `Ai:HostLabel` names your machine in the forecast log (§10.8), so set it to something like "M1 laptop". `CanteenOptions` binds `TimeZone` (validated at startup: it must be a time-zone id known to the machine), `OrderCutoffLocal`, `OrdersPageSize` (1..100) and `Holidays`; the pickup keys, `MaxOrdersPerWindow` and `OneOrderPerStudentPerDay` are not read by the code yet (the publisher sends the slots and their capacity, and R11 is always on).
+**Configuration** (`src/CampusCanteen.Api/appsettings.json`). `Ai:Provider` is `Baseline` or `Fake` until SSA arrives in Sprint 5 (`MlNet`); `Ai:HostLabel` names your machine in the forecast log (§10.8), so set it to something like "M1 laptop". `CanteenOptions` binds every `Canteen` key and validates them at startup, so a bad value stops the API before it serves: `TimeZone` must be a time-zone id known to the machine, `OrdersPageSize` is 1..100, `PickupWindowMinutes` 1..180, `MaxOrdersPerWindow` 1..1000, and `PickupEndLocal` must come after `PickupStartLocal` by a whole number of windows (D3). The pickup keys are the defaults the publisher page builds a new menu's slots from; the Seed tool keeps its own 12 windows from 12:00, part of its SYNTHETIC model.
 
 ```json
 {
@@ -1309,7 +1310,6 @@ dotnet run --project src/CampusCanteen.Api
     "PickupEndLocal": "15:00",
     "PickupWindowMinutes": 15,
     "MaxOrdersPerWindow": 20,
-    "OneOrderPerStudentPerDay": true,
     "OrdersPageSize": 20,
     "Holidays": [ "2026-06-01", "2026-11-30", "2026-12-01", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02", "2027-01-06", "2027-01-07" ]
   },

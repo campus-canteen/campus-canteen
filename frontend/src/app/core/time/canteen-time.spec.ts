@@ -1,4 +1,4 @@
-import { addDays, canteenDay, formatMenuDate, isClosed } from './canteen-time';
+import { addDays, canteenDay, formatMenuDate, isClosed, pickupWindows } from './canteen-time';
 import { settings } from '../../../testing/api-fakes';
 
 describe('canteen-time', () => {
@@ -24,6 +24,26 @@ describe('canteen-time', () => {
       expect(closed).toBe(expected);
     });
   }
+
+  it('given the default pickup settings, when making the windows, then there are 12 of 15 minutes from 12:00 to 15:00', () => {
+    const windows = pickupWindows(settings());
+
+    expect(windows.length).toBe(12);
+    expect(windows[0]).toEqual({ start: '12:00:00', end: '12:15:00' });
+    expect(windows[11]).toEqual({ start: '14:45:00', end: '15:00:00' });
+  });
+
+  it('given half-hour windows from 11:30 to 14:00, when making the windows, then there are 5, back to back', () => {
+    const windows = pickupWindows(settings({ pickupStartLocal: '11:30:00', pickupEndLocal: '14:00:00', pickupWindowMinutes: 30 }));
+
+    expect(windows).toEqual([
+      { start: '11:30:00', end: '12:00:00' },
+      { start: '12:00:00', end: '12:30:00' },
+      { start: '12:30:00', end: '13:00:00' },
+      { start: '13:00:00', end: '13:30:00' },
+      { start: '13:30:00', end: '14:00:00' }
+    ]);
+  });
 
   it('given the last day of a month, when adding a day, then it moves to the next month', () => {
     const date = addDays('2026-11-30', 1);

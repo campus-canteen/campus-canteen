@@ -3651,7 +3651,7 @@
     },
     {
       "name": "Canteen",
-      "description": "The canteen's clock settings (GET /api/v1/canteen/settings, D31). Read-only, needs no data. The slice has no error codes of its own; whether today is closed depends on the clock, so its value is checked only for type here and exactly in the integration tests (GetCanteenSettingsEndpointTests).",
+      "description": "The canteen's clock and pickup settings (GET /api/v1/canteen/settings, D3, D31). Read-only, needs no data. The slice has no error codes of its own; whether today is closed depends on the clock, so its value is checked only for type here and exactly in the integration tests (GetCanteenSettingsEndpointTests).",
       "item": [
         {
           "name": "GetCanteenSettings",
@@ -3669,7 +3669,11 @@
                       "pm.test('time zone is set', function () { pm.expect(body.timeZone).to.be.a('string').and.not.empty; });",
                       "pm.test('cutoff is a local time', function () { pm.expect(body.orderCutoffLocal).to.match(/^\\d{2}:\\d{2}(:\\d{2})?$/); });",
                       "pm.test('today is a date', function () { pm.expect(body.today).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); });",
-                      "pm.test('todayOrdersClosed is a boolean', function () { pm.expect(body.todayOrdersClosed).to.be.a('boolean'); });"
+                      "pm.test('todayOrdersClosed is a boolean', function () { pm.expect(body.todayOrdersClosed).to.be.a('boolean'); });",
+                      "const minutes = function (t) { const p = t.split(':'); return Number(p[0]) * 60 + Number(p[1]); };",
+                      "pm.test('pickup hours are local times, end after start', function () { pm.expect(body.pickupStartLocal).to.match(/^\\d{2}:\\d{2}(:\\d{2})?$/); pm.expect(body.pickupEndLocal).to.match(/^\\d{2}:\\d{2}(:\\d{2})?$/); pm.expect(minutes(body.pickupEndLocal)).to.be.above(minutes(body.pickupStartLocal)); });",
+                      "pm.test('pickup hours hold a whole number of windows', function () { pm.expect(body.pickupWindowMinutes).to.be.a('number').and.above(0); pm.expect((minutes(body.pickupEndLocal) - minutes(body.pickupStartLocal)) % body.pickupWindowMinutes).to.eql(0); });",
+                      "pm.test('max orders per window is a positive whole number', function () { pm.expect(Number.isInteger(body.maxOrdersPerWindow)).to.be.true; pm.expect(body.maxOrdersPerWindow).to.be.above(0); });"
                     ]
                   }
                 }

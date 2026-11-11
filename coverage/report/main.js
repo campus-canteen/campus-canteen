@@ -290,7 +290,7 @@ var assemblies = [
   {
     "name": "CampusCanteen.Api",
     "classes": [
-      { "name": "CampusCanteen.Api.Features.Canteen.GetCanteenSettings.GetCanteenSettingsHandler", "rp": "CampusCanteen.Api_GetCanteenSettingsHandler.html", "cl": 6, "ucl": 0, "cal": 6, "tl": 21, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Api.Features.Canteen.GetCanteenSettings.GetCanteenSettingsHandler", "rp": "CampusCanteen.Api_GetCanteenSettingsHandler.html", "cl": 6, "ucl": 0, "cal": 6, "tl": 24, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.DailyMenus.DeleteDailyMenu.DeleteDailyMenuHandler", "rp": "CampusCanteen.Api_DeleteDailyMenuHandler.html", "cl": 22, "ucl": 0, "cal": 22, "tl": 42, "cb": 8, "tb": 8, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.DailyMenus.GetDailyMenu.GetDailyMenuHandler", "rp": "CampusCanteen.Api_GetDailyMenuHandler.html", "cl": 6, "ucl": 0, "cal": 6, "tl": 17, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.DailyMenus.GetDailyMenuById.GetDailyMenuByIdHandler", "rp": "CampusCanteen.Api_GetDailyMenuByIdHandler.html", "cl": 6, "ucl": 0, "cal": 6, "tl": 17, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },

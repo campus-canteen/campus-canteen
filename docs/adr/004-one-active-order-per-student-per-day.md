@@ -1,6 +1,6 @@
 # ADR-004: One active order per student per day
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-11-11, Sprint 4: the unread config flag removed)
 - **Date:** 2026-10-15 (Sprint 0)
 - **README:** §15 D4 · R11 · §9.2
 
@@ -16,4 +16,4 @@ A student has at most **one active** (not `Cancelled`) order per menu date (R11)
 
 - The handler gives a clear error; the index stops two parallel requests that both pass the check, and the retry of [ADR-001](001-retry-once-on-a-concurrency-conflict.md) turns that race into `Order.AlreadyExists` too.
 - A student who cancels may order again for the same day.
-- The plan was a configuration flag, `Canteen:OneOrderPerStudentPerDay`. It is in `appsettings.json`, but no code reads it: R11 is always on, and a flag could not switch the index off anyway.
+- R11 is always on. The plan had a configuration flag, `Canteen:OneOrderPerStudentPerDay`, but no code ever read it, and a flag could not switch the index off: keeping it would promise something the system cannot do. It was removed from `appsettings.json` on 11 Nov 2026.

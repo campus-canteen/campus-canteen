@@ -9,20 +9,21 @@ public sealed class GetCanteenSettingsHandlerTests
 {
     [Fact]
     [Trait("Rule", "R1")]
-    public async Task Given_MondayBefore10Local_When_GettingSettings_Then_ReturnsTheCanteenClockWithTodayOpen()
+    public async Task Given_MondayBefore10Local_When_GettingSettings_Then_ReturnsTheCanteenClockWithTodayOpenAndTheDefaultPickupWindows()
     {
-        var handler = new GetCanteenSettingsHandler(TestClock.MondayMorning().ToCanteenClock());
+        var handler = CreateHandler(TestClock.MondayMorning(), new CanteenOptions());
 
         var result = await handler.HandleAsync(new GetCanteenSettingsQuery(), CancellationToken.None);
 
-        result.Value.Should().Be(new GetCanteenSettingsResponse("Europe/Bucharest", new TimeOnly(10, 0), new DateOnly(2026, 11, 2), false));
+        result.Value.Should().Be(new GetCanteenSettingsResponse(
+            "Europe/Bucharest", new TimeOnly(10, 0), new DateOnly(2026, 11, 2), false, new TimeOnly(12, 0), new TimeOnly(15, 0), 15, 20));
     }
 
     [Fact]
     [Trait("Rule", "R1")]
     public async Task Given_ClockAt10Local_When_GettingSettings_Then_TodayOrdersAreClosed()
     {
-        var handler = new GetCanteenSettingsHandler(TestClock.AtLocal(2026, 11, 2, 10, 0).ToCanteenClock());
+        var handler = CreateHandler(TestClock.AtLocal(2026, 11, 2, 10, 0), new CanteenOptions());
 
         var result = await handler.HandleAsync(new GetCanteenSettingsQuery(), CancellationToken.None);
 
@@ -33,12 +34,38 @@ public sealed class GetCanteenSettingsHandlerTests
     [Trait("Rule", "R1")]
     public async Task Given_CutoffConfiguredLater_When_GettingSettingsAfter10_Then_ReturnsTheConfiguredCutoffWithTodayOpen()
     {
-        var options = Options.Create(new CanteenOptions { OrderCutoffLocal = new TimeOnly(23, 59) });
-        var handler = new GetCanteenSettingsHandler(new CanteenClock(TestClock.AtLocal(2026, 11, 2, 17, 0), options));
+        var handler = CreateHandler(TestClock.AtLocal(2026, 11, 2, 17, 0), new CanteenOptions { OrderCutoffLocal = new TimeOnly(23, 59) });
 
         var result = await handler.HandleAsync(new GetCanteenSettingsQuery(), CancellationToken.None);
 
         result.Value.OrderCutoffLocal.Should().Be(new TimeOnly(23, 59));
         result.Value.TodayOrdersClosed.Should().BeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "R3")]
+    public async Task Given_PickupConfigured_When_GettingSettings_Then_ReturnsTheConfiguredHoursWindowAndCapacity()
+    {
+        var options = new CanteenOptions
+        {
+            PickupStartLocal = new TimeOnly(11, 30),
+            PickupEndLocal = new TimeOnly(14, 0),
+            PickupWindowMinutes = 30,
+            MaxOrdersPerWindow = 35,
+        };
+        var handler = CreateHandler(TestClock.MondayMorning(), options);
+
+        var result = await handler.HandleAsync(new GetCanteenSettingsQuery(), CancellationToken.None);
+
+        result.Value.PickupStartLocal.Should().Be(new TimeOnly(11, 30));
+        result.Value.PickupEndLocal.Should().Be(new TimeOnly(14, 0));
+        result.Value.PickupWindowMinutes.Should().Be(30);
+        result.Value.MaxOrdersPerWindow.Should().Be(35);
+    }
+
+    private static GetCanteenSettingsHandler CreateHandler(TestClock clock, CanteenOptions canteen)
+    {
+        var options = Options.Create(canteen);
+        return new GetCanteenSettingsHandler(new CanteenClock(clock, options), options);
     }
 }

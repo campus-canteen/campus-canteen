@@ -1,6 +1,6 @@
 Summary
-  Generated on: 11/10/2026 - 10:31:29 PM
-  Coverage date: 11/10/2026 - 10:30:23 PM - 11/10/2026 - 10:31:27 PM
+  Generated on: 11/11/2026 - 7:00:25 PM
+  Coverage date: 11/11/2026 - 6:59:35 PM - 11/11/2026 - 7:00:21 PM
   Parser: MultiReport (4x Cobertura)
   Assemblies: 3
   Classes: 55
@@ -9,7 +9,7 @@ Summary
   Covered lines: 1055
   Uncovered lines: 0
   Coverable lines: 1055
-  Total lines: 2312
+  Total lines: 2315
   Branch coverage: 100% (358 of 358)
   Covered branches: 358
   Total branches: 358

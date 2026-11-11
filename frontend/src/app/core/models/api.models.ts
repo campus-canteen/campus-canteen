@@ -8,6 +8,11 @@ export interface CanteenSettings {
   orderCutoffLocal: IsoTime;
   today: IsoDate;
   todayOrdersClosed: boolean;
+  /** The default pickup hours, window length and window capacity for a new menu (D3). */
+  pickupStartLocal: IsoTime;
+  pickupEndLocal: IsoTime;
+  pickupWindowMinutes: number;
+  maxOrdersPerWindow: number;
 }
 
 export interface Product {
