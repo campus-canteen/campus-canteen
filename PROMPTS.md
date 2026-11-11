@@ -484,6 +484,14 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - **Look at the screenshots, not only the tests:** both visual flaws passed every spec.
 - **Skill change:** `angular-frontend` *Context* (the D41 tokens and fonts, `shared/` art) and rule 13, now the design's rules (tokens only, outlines not shadows, radii by role, sentence case, `tomato` for states, global CSS only in `styles.css`, focus and `aria-pressed`); `frontend-testing` *Context* (92 specs, the art's specs).
 
+### 35 · 2026-11-11 · Sprint 4 re-review after the redesign: one Minor finding, fixed through the skill
+
+- **Asked:** "Rerun the Sprint 4 review", after the frontend redesign (#66) reopened the sprint; then make the required changes.
+- **Skills:** `code-review` (a second Sprint 4 entry in `REVIEW.md`; the first stays as it is), then `frontend-testing` (the fix).
+- **Result:** `main` at `a1a7572` (CI run 43101689670: build 0 warnings, 415/415 tests, coverage 100 %, Newman 127/337 twice, 92 specs, 3/3 end to end). **0 Critical · 0 Major · 1 Minor:** the meal ticket's chosen-window block (`cart-panel.component.ts:59`: the start set large, "until" its end, the total, the "every window full" fallback) had no spec. Checked clean against the design rules too: no token left from the old theme (a removed Tailwind class fails silently), no `uppercase`, `→`, `·`, inline style or monospace, every raw colour inside SVG art.
+- **Fix:** two specs in `cart-panel.component.spec.ts`; 94/94.
+- **Skill change:** `frontend-testing` *Done when* (before/after 11).
+
 <!--
 Template for the next entries:
 
@@ -766,4 +774,28 @@ GetDemandForecastEndpointTests (Ai:Provider = MlNet): mode "ml", model "ssa-w10"
 ```text
 SsaDemandForecaster.cs:60  // The forecaster's only catch (the module's other one, HostInfo.CpuName, only reads the machine for the log)
 dotnet build 0 warnings · 415/415 tests · coverage 100% (1096/1096, 360/360)
+```
+
+### 11 · `frontend-testing`: logic a change adds gets its own spec
+
+**Before** (*Done when*):
+
+> "`npm test` passes and every changed file under `src/app` has its spec changed with it."
+
+**Bad output it produced.** The redesign (#66) rewrote `cart-panel.component.ts` and added the meal ticket's chosen-window block, a new `computed` and a new `@if`; its five old specs still passed, so the file looked covered. The Sprint 4 re-review found it:
+
+```text
+1 | frontend/src/app/features/cart/cart-panel.component.ts:59 | Minor | test quality
+    the chosen-window block (start, "until" end, total, "every window full") has no spec
+```
+
+**After:**
+
+> "… **Logic a change adds gets its own spec even when the old specs still pass:** a new `computed`, a new `@if` branch or a new value shown."
+
+**Re-run:**
+
+```text
+cart-panel.component.spec.ts: + "the ticket sets its start large with its end and the total", + "every window full"
+npm test 94/94
 ```
