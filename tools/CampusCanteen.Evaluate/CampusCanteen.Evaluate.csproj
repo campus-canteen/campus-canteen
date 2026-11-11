@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Evaluate tool (ml-forecasting skill, README §10.6): a rolling backtest of SSA against the baseline on the canteen's
+       own history, with the very forecasters and series the API uses. Read-only. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CampusCanteen.Domain\CampusCanteen.Domain.csproj" />
+    <ProjectReference Include="..\..\src\CampusCanteen.Forecasting\CampusCanteen.Forecasting.csproj" />
+    <ProjectReference Include="..\..\src\CampusCanteen.Infrastructure\CampusCanteen.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+</Project>

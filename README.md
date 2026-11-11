@@ -483,7 +483,7 @@ campus-canteen/
 │   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, WorkingDayCalendar, ForecastPlan, SsaDemandForecaster (ML.NET), baseline and fake forecasters, ForecastErrors, IForecastLog, HostInfo
 ├── tools/
 │   ├── CampusCanteen.Seed/             # SYNTHETIC order history through the domain (Program, SeedOptions, SeedCalendar, SyntheticDemand, Seeder)
-│   └── CampusCanteen.Evaluate/         # rolling backtest: model MAE vs baseline MAE (Sprint 5, not created yet)
+│   └── CampusCanteen.Evaluate/         # rolling backtest: SSA vs baseline MAE by week and weekday (Program, EvaluateOptions, Backtest, Report)
 ├── tests/                              # each test project mirrors the folders of the project it tests
 │   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects
 │   ├── CampusCanteen.Api.Tests/                # handlers with hand-written fakes (Features/... mirrored)
@@ -657,6 +657,8 @@ Parameters, as Spike A ([§16](#16-verify-before-building)) settled them:
 
 **Check the real history, not the parameter.** ML.NET validates only the `trainSize` it is given, not the rows it receives: with `trainSize` 130 and only 5–20 real days it trains without an error and then forecasts **0 portions with a zero-width interval**. The forecaster therefore counts the real series itself and serves the baseline when it has fewer than 2 × `windowSize` + 1 days (D35).
 
+**Window 10 is not enough on its own.** Spike A saw a window of 10 follow the weekly pattern. On the seed-42 SYNTHETIC history of 11 Nov 2026 (trend, exam dip, noise), the same parameters with ML.NET's automatic rank forecast an almost flat line, and lost to the baseline (§10.6, run 1). On a clean weekly shape they do follow it (`SsaDemandForecasterTests`).
+
 ### 10.5 Response
 
 ```json
@@ -686,7 +688,9 @@ Parameters, as Spike A ([§16](#16-verify-before-building)) settled them:
 
 | Run | Data | Model MAE | Baseline MAE | Winner | Notes |
 | --- | --- | --- | --- | --- | --- |
-| *to be filled* | SYNTHETIC, 26 weeks | – | – | – | – |
+| 1 · 11 Nov 2026, `ssa-w10` (window 10, series 60, ML.NET's automatic rank) | SYNTHETIC, seed 42: 129 working days (13 May to 10 Nov 2026); the last 6 weeks, 27 forecast days | **39.5** | **17.4** | Baseline | SSA forecast an almost flat line (about 424 a day): it smoothed the weekday pattern away, so it missed most on Monday (MAE 64.0 vs 16.0) and Friday (82.2 vs 22.2). The API keeps `Ai:Provider = Baseline`. Next: tune the rank or window and run again |
+
+How to read it: MAE is the average number of portions a forecast was off by, per day; lower is better. Each week is forecast from every working day before it, as the API would have answered the weekend before. `dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6` prints the same table, by week and by weekday.
 
 ### 10.7 Pitfalls we have already identified
 
@@ -1024,11 +1028,13 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 - [x] The SSA forecaster (`SsaDemandForecaster`, ML.NET 5.0.1): fitted on fresh data in every request (D36), the baseline as fallback at 20 days or fewer or when ML.NET cannot load (D35), `Ai:Provider = MlNet`; unit tests on real ML.NET and integration tests through the API with `MlNet`. The committed provider stays `Baseline` until the evaluation (§10.6). On Linux, MKL's OpenMP runtime comes from Intel's NuGet package (D40), so SSA runs in CI too
 
-**Left for Sprint 5:** the Evaluate tool and the evaluation table of §10.6 (which decide whether `MlNet` is served), the hard-rule Postman demo (§9.3, step 3).
+- [x] The Evaluate tool (`tools/CampusCanteen.Evaluate`): a rolling backtest of SSA against the baseline with the API's own series and forecasters; run 1 in §10.6 (SYNTHETIC): SSA MAE 39.5 vs baseline 17.4, so the API keeps serving the baseline
+
+**Left for Sprint 5:** tuning SSA (rank, window) with the Evaluate tool until it beats the baseline, or documenting why it cannot; the hard-rule Postman demo (§9.3, step 3).
 
 ### Brief backlog not yet assigned to a sprint
 
-The Evaluate tool and the evaluation table (§10.6); the hard-rule Postman demo (§9.3, step 3). We schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+SSA tuned against the baseline, more evaluation runs in §10.6; the hard-rule Postman demo (§9.3, step 3). We schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 
@@ -1244,7 +1250,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 
 ## 17. Getting started
 
-> Every command below works today except the Evaluate tool, which arrives in Sprint 5.
+> Every command below works today.
 
 **Prerequisites:** .NET 10 SDK, Git, Postman (or `npm i -g newman`), Node.js **22.22.3+ or 24.15+** for the frontend (Angular 22's requirement).
 
@@ -1296,7 +1302,8 @@ dotnet test
 #    has menus: stop the API and delete canteen.db first.
 dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 42
 
-# 2. compare SSA with the baseline on that history (Sprint 5)
+# 2. compare SSA with the baseline on that history: MAE by week and weekday, and which one wins (read-only, seconds).
+#    Options: --weeks 1..20, --db <path>, --settings <appsettings.json>.
 dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6
 
 # 3. run the API (it fits SSA on the current data at every forecast request, D36)
@@ -1337,7 +1344,7 @@ dotnet run --project src/CampusCanteen.Api
 - [ ] Postman collection with ≥ 3 requests per slice and every error code, run by Newman in CI
 - [ ] `.claude/skills/` (9 skills), `PROMPTS.md`, `REVIEW.md`
 - [ ] Seed and Evaluate tools working from a clean clone
-- [ ] Evaluation table in §10.6 filled in, with an honest comparison against the baseline and the data marked SYNTHETIC
+- [x] Evaluation table in §10.6 filled in, with an honest comparison against the baseline and the data marked SYNTHETIC (run 1; tuning runs to follow)
 - [x] ADRs for every decision in §15 (kept up to date with each new decision)
 - [ ] `v1.0.0` tag and release notes
 - [x] Frontend: the student and publisher flows work against the API, with specs and end-to-end tests, built and tested in CI

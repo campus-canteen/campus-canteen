@@ -445,6 +445,14 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - A graceful fallback hides a broken dependency: the API answered, only the tests that asserted SSA itself noticed. Keep at least one test that fails when the model does not run.
   - Before building the option the user picked, check it can be built: here the container route had no image to use.
 
+### 31 · 2026-11-11 · The Evaluate tool: SSA loses to the baseline, run 1
+
+- **Asked:** "Commit and open the PR, then build the Evaluate tool."
+- **Skill:** `ml-forecasting` (rule 17).
+- **Result:** `tools/CampusCanteen.Evaluate` (`EvaluateOptions`, `Backtest`, `Report`): the API's own series (D6, D38) and forecasters, a rolling-origin backtest by calendar week, forecasts rounded as the API answers, MAE by week, overall and per weekday, a verdict, SYNTHETIC label. Read-only, about 3 s. **Run 1** on the seed-42 history: `ssa-w10` MAE **39.5** vs `seasonal-naive` **17.4** over 27 days; SSA worst on Monday (64.0) and Friday (82.2). The API keeps `Ai:Provider = Baseline`. README §10.4 (Spike A's "window 10 follows the pattern" does not hold on this data), §10.6 (run 1), §8.2, §12, §17, §18.
+- **Skill change:** rule 17 says how the backtest groups weeks (calendar weeks, holiday or unfinished weeks shorter), rounds like the API and labels data; *Context* lists the tool.
+- **Lesson for later runs:** a spike's parameters are a starting point, not a result: measure them on the data the API will serve before trusting them. Here the measurement contradicted Spike A within a day of the model existing.
+
 <!--
 Template for the next entries:
 
