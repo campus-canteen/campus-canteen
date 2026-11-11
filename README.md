@@ -1014,7 +1014,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] `angular-frontend` and `frontend-testing` skills, with their `PROMPTS.md` entries; 67 specs and 3 end-to-end tests green
 - [x] Specs moved from Karma to Vitest, and the app to Angular's current defaults: zoneless, OnPush, `fetch` (D33)
 - [x] Frontend upgraded from Angular 19 (out of support) to 22 (D32): `npm audit` from 45 vulnerabilities to 0, strict template checking on, every test green; an `http-late-cutoff` launch profile for testing after 10:00
-- [x] Frontend built and tested in CI: a second job (build, specs, end-to-end), required on `main`
+- [x] Frontend built and tested in CI: a second job (build, specs, end-to-end), required on `main`; it runs in the Playwright image since an outage of Ubuntu's mirrors broke the browser install (D39)
 - [x] Artifacts kept briefly (D34): the old ones deleted, coverage 7 days, Playwright's report on failure only for 5 days, everything else 14 days
 - [x] An ADR for each of the 38 decisions in `docs/adr/`, linked from §15 (they were due from Sprint 1); the PlaceOrder guide (`docs/PLACE-ORDER.md`) folded into UC-04 (§6.3) and deleted
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
@@ -1121,12 +1121,12 @@ Runs on every pull request to `main` and on every push to `main` (and by hand, *
 5. `dotnet test` (domain, handler and integration tests, the load test included) with coverlet; ReportGenerator builds the report, uploaded as the `coverage-report` artifact; the run fails unless domain and handler coverage is **100 %** of lines and branches
 6. Starts the API on a temporary SQLite file and runs the Postman collection with Newman 6.2.3, **twice on the same database** (the collection must be re-runnable, `postman-newman` skill); the API log is printed when a step fails
 
-**Frontend build, specs, end to end** (D30, `frontend-testing` skill), in `frontend/`:
+**Frontend build, specs, end to end** (D30, `frontend-testing` skill), in `frontend/`, inside the container `mcr.microsoft.com/playwright:v1.64.1-resolute` (D39: Chromium and its libraries come with the image; its tag equals `@playwright/test` in `package.json`):
 
 1. `actions/setup-dotnet@v6` (the end-to-end tests start the API) and `actions/setup-node@v7` with Node 24 and the npm cache keyed on `package-lock.json`; `npm ci`
 2. `npm run build` (strict templates, so a template type error fails it)
 3. `npm test`: the Vitest specs with a coverage summary in the log (reported, no gate)
-4. `dotnet build` of the API, `npx playwright install --with-deps chromium`, then `npm run e2e`: Playwright starts the API on its own fresh database (a `00:00` cutoff) and the dev server, so it never shares data with Newman. On a failure, Playwright's HTML report and traces are uploaded as the `playwright-report` artifact
+4. `dotnet build` of the API, then `npm run e2e` with the image's Chromium (nothing to install): Playwright starts the API on its own fresh database (a `00:00` cutoff) and the dev server, so it never shares data with Newman. On a failure, Playwright's HTML report and traces are uploaded as the `playwright-report` artifact
 
 **Artifacts and logs (D34).** Storage for a private repository's artifacts is limited, so nothing is kept long:
 
@@ -1207,6 +1207,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D36](docs/adr/036-fit-ssa-on-fresh-data-in-every-request.md) | Train SSA once (a Train tool and a model file) or in every request? | **Decided (Sprint 4):** in every request. An SSA model forecasts the days after its own training data, so a saved model is wrong as soon as a working day passes since it was trained; fitting takes about 1 ms (Spike A). The API reads the current series and fits `ForecastBySsa` inside `GetDemandForecast`. The Train tool, `models/demand-model.zip` and D9 are dropped: they were our plan, copied from the brief's general architecture and CampusMarket's price model; the brief's CampusCanteen section asks for SSA, a seed script, the endpoint and the evaluation against the baseline, which all remain |
 | [D37](docs/adr/037-forecast-log.md) | What do we log for the teacher's AI request? | **Decided (Sprint 4):** what the forecast already has, nothing invented: one `ForecastLogs` row per forecast request (request, model used and fallback reason, outcome, times, result, machine), written as telemetry outside the unit of work (§10.8). The request was informal and optional; no endpoint or screen, exported when asked |
 | [D38](docs/adr/038-no-orders-at-the-ends-is-no-data.md) | A working day without orders in the forecast's history: zero demand or no data? | **Decided (Sprint 4):** at the ends of the history, no data: those days are dropped and the forecast counts its steps from the last day with orders. A smoke test showed why: after 10:00 on a day with no menu, today entered the history as 0 and the baseline forecast 0 portions for the same weekday next week. A day without orders inside the range still counts as 0 (rare: a weekday with no menu that is not in `Canteen:Holidays`) |
+| [D39](docs/adr/039-frontend-ci-job-in-the-playwright-image.md) | How does the frontend CI job get its browser? | **Decided (Sprint 4):** the job runs inside Microsoft's Playwright image, `mcr.microsoft.com/playwright:v1.64.1-resolute`, which holds Chromium and every library it needs, so no step installs packages from Ubuntu's mirrors. `npx playwright install --with-deps` had made the job depend on them, and when the runners could not resolve those mirrors (11 Nov 2026) it failed after 11 minutes, twice. The image tag always equals `@playwright/test` in `frontend/package.json`; they are bumped together |
 
 ---
 
