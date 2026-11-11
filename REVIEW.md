@@ -92,6 +92,6 @@ Skill gap: `frontend-testing` *Done when* asks that "every changed file under `s
 
 | # | Decision | Where |
 | --- | --- | --- |
-| 1 | **Fixed as proposed.** Two specs in `cart-panel.component.spec.ts`: a picked window shows its start large, "until" its end and the total (`12:15until 12:30RON 12.50`); with every window full and none picked, the ticket says "Every pickup window is full" and shows no time. `frontend-testing` *Done when* now says that logic a change adds gets its own spec even when the old specs still pass (`PROMPTS.md`, entry 35, before/after 11) | `docs/sprint-4-rereview` |
+| 1 | **Fixed as proposed.** Two specs in `cart-panel.component.spec.ts`: a picked window shows its start large, "until" its end and the total (`12:15until 12:30RON 12.50`); with every window full and none picked, the ticket says "Every pickup window is full" and shows no time. `frontend-testing` *Done when* now says that logic a change adds gets its own spec even when the old specs still pass (`PROMPTS.md`, entry 35, before/after 11) | #67 |
 
 **After the fixes:** `npm test` **94/94 specs** (16 files); the API untouched (415/415 tests and 100% coverage on `main`, CI run 43101689670).
