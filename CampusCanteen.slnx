@@ -12,6 +12,7 @@
     <Project Path="tests/CampusCanteen.Forecasting.Tests/CampusCanteen.Forecasting.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/CampusCanteen.Evaluate/CampusCanteen.Evaluate.csproj" />
     <Project Path="tools/CampusCanteen.Seed/CampusCanteen.Seed.csproj" />
   </Folder>
 </Solution>
