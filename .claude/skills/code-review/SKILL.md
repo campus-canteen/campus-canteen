@@ -12,7 +12,7 @@ Running checks is not part of it either: the caller runs `dotnet build`, `dotnet
 
 ## Context (read this instead of exploring)
 
-- **The project's rules:** `CLAUDE.md` (hard rules), README §5 (R1–R14, where each is enforced), §6 (use cases), §7 (routes, error → HTTP), §8 (layout, how queries read), §11 (test conventions, coverage target 100%), §15 (decisions D1–D26).
+- **The project's rules:** `CLAUDE.md` (hard rules), README §5 (R1–R14, where each is enforced), §6 (use cases), §7 (routes, error → HTTP), §8 (layout, how queries read), §11 (test conventions, coverage target 100%), §15 (decisions, D1 to the latest; each one's context and consequences in its ADR, `docs/adr/NNN-*.md`).
 - **The conventions each area must follow** are the other skills: `cqrs` (slices, handlers, endpoints), `efcore-sqlite-repositories` (persistence), `unit-testing` and `integration-testing` (tests), `postman-newman` (the Postman collection), `angular-frontend` (the UI in `frontend/src`), `frontend-testing` (specs and end-to-end tests) and `ml-forecasting` (the forecast, its series, calendar, fallback, log and tools). Judge code against them.
 - **Layout:** `src/CampusCanteen.Domain` (aggregates `MenuItems`, `DailyMenus`, `Orders`; `Common/`), `src/CampusCanteen.Api` (`Features/<Resource>/<Slice>/`, `Common/`), `src/CampusCanteen.Infrastructure/Persistence`, `tests/` (Domain, Api handler, integration tests; `Shared/TestClock.cs`), `postman/`, `frontend/` (`src/app/` with its `*.spec.ts`, `src/testing/`, `e2e/`; README §8.5).
 - **Don't open:** `coverage/`, `bin/`, `obj/`, `frontend/node_modules/`, `frontend/dist/`, `frontend/.angular/`.

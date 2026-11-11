@@ -12,7 +12,7 @@ Each entry says what we asked, which skill ran, what it produced, and what we ch
 | [`integration-testing`](.claude/skills/integration-testing/SKILL.md) | Real HTTP on in-memory SQLite, status, body and database state |
 | [`postman-newman`](.claude/skills/postman-newman/SKILL.md) | The Postman collection: layout, checks on every request, every error code, re-runnable in Newman |
 | [`angular-frontend`](.claude/skills/angular-frontend/SKILL.md) | The desktop UI in `frontend/`: pages, components, typed services, models, the API's clock (D31) |
-| [`frontend-testing`](.claude/skills/frontend-testing/SKILL.md) | Frontend specs (Jasmine/Karma) and end-to-end flows (Playwright), re-runnable on one database |
+| [`frontend-testing`](.claude/skills/frontend-testing/SKILL.md) | Frontend specs (Vitest on jsdom) and end-to-end flows (Playwright), re-runnable on one database |
 | [`ml-forecasting`](.claude/skills/ml-forecasting/SKILL.md) | The AI module: SSA fitted per request, the baseline and fallback, the series and calendar, the forecast log, the Seed and Evaluate tools |
 | [`code-review`](.claude/skills/code-review/SKILL.md) | A read-only findings table for the repository, a branch or a teammate's PR |
 
@@ -363,6 +363,19 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - **The fake answered with no history.** It ignores the history, so with none it answered, and the response had no dates to show. The handler now refuses an empty series before any forecaster runs. Ask "what does each implementation do with no input?"
   - **`Forecasting` needs `Result`.** It now references `Domain`, which has no ASP.NET or EF Core, rather than defining a second result type (README §8.4).
 - **Skill change:** `ml-forecasting` rules 2, 4 and 10 and its *Context*. *Context* also updated in `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing` and `postman-newman` (the last gains the rule for slices that depend on data and the clock).
+
+### 23 · 2026-11-11 · Docs and skills brought back in line with the code
+
+- **Asked:** "Fix all the problems you mentioned." (A read-through of the README, the skills and the logs, before the Sprint 4 review.)
+- **Skill:** none ran; two `SKILL.md` files and the docs were corrected.
+- **Result:**
+  - `ml-forecasting` *Context* listed as "to create" four things that exist since #55 and said `Canteen:Holidays` was not bound. It now lists only `SsaDemandForecaster` and the Evaluate tool as Sprint 5 work, and says again that there is never a Train tool or a model file (D36: fresh data at every request).
+  - `code-review` *Context* named "D1–D26"; it now points at every decision in §15, so it cannot go stale again.
+  - README: D35 no longer names a missing model file as a fallback; §16 says the spike's saved model is not how the API works; §8.2 lists the nine skills, drops `data/synthetic/` (the Seed tool writes to the database, not CSVs) and marks `docs/adr/` and the Evaluate tool as Sprint 5; §13 says the same of the ADRs; §17 says which `Canteen` keys the code reads; the status badge no longer says "planning".
+  - This log's skill table now says Vitest for `frontend-testing`.
+  - `docs/PLACE-ORDER.md` is deleted: a guide outside the README repeated it and went stale. What only it said (the six 400 codes of the request check, the "dish exists and is active" step, the retry turning a same-student race into `Order.AlreadyExists`, `pickupStart` naming the slot) moved into UC-04 (README §6.3); the rest was already in §5, §7, §9 and the skills.
+  - **ADRs for all 38 decisions** in `docs/adr/` (due since Sprint 1), numbered like the D-IDs and linked from §15, which is now their index (renamed "Decisions"). Writing them showed that two decisions were not what the code does: D3's hours and N = 20 are the publisher page's defaults, and D4's config flag is read by nothing (R11 is always on); both rows now say so. `CLAUDE.md` and `code-review` *Context* name the ADRs.
+- **Lesson for later runs:** a *Context* that lists work "to create" goes stale the moment the work merges. When a change creates something a skill calls "to create", move it in the same PR (the *Done when* item exists for this; #55 missed it). And never pin a skill to a counter that grows (a decision range, a test count) when a pointer to the README will do.
 
 <!--
 Template for the next entries:

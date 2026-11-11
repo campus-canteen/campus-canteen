@@ -10,7 +10,7 @@ University team project (5 people, .NET 10). `README.md` is the full plan; read 
 
 ## Keep the README in sync
 
-Any change to behaviour, a rule, a route, an error code, the layout or a decision must update the README in the **same change**: rules in §5, routes and error mapping in §7, layout in §8.2, tests in §11, decisions in §15. Rule IDs (`R1`…) and decision IDs (`D1`…) are stable: add new ones, never renumber.
+Any change to behaviour, a rule, a route, an error code, the layout or a decision must update the README in the **same change**: rules in §5, routes and error mapping in §7, layout in §8.2, tests in §11, decisions in §15 together with their ADR in `docs/adr/` (`NNN-title.md`, `NNN` = the D number; mark a replaced one **Superseded**). Rule IDs (`R1`…) and decision IDs (`D1`…) are stable: add new ones, never renumber.
 
 When a new sprint starts (Sprint 3 on, planned by the team): add it to the §12 table and give it its own subsection (goal → scope taken from the brief backlog → who does what → deliverables), remove its items from the backlog, then list the other README sections it affects.
 

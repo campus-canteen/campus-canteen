@@ -2,7 +2,7 @@
 
 > Lunch pre-orders for the campus canteen. Students pick lunch in the morning and collect it in a fixed 15-minute window; the kitchen gets a **demand forecast** (ML.NET, SSA time series) for the next working days.
 
-![.NET 10](https://img.shields.io/badge/.NET-10-512BD4) ![EF Core + SQLite](https://img.shields.io/badge/EF%20Core-SQLite-003B57) ![ML.NET](https://img.shields.io/badge/ML.NET-TimeSeries%20(SSA)-blue) ![Team](https://img.shields.io/badge/team-5%20people-success) ![Status](https://img.shields.io/badge/status-planning-orange)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4) ![EF Core + SQLite](https://img.shields.io/badge/EF%20Core-SQLite-003B57) ![ML.NET](https://img.shields.io/badge/ML.NET-TimeSeries%20(SSA)-blue) ![Team](https://img.shields.io/badge/team-5%20people-success) ![Status](https://img.shields.io/badge/status-in%20development-yellow)
 
 **Stack:** .NET 10 minimal APIs · vertical slices · hand-written CQRS handlers · Repository + Unit of Work · EF Core with SQLite · `Result<T>` for expected errors · `TimeProvider` for every clock-dependent rule · xUnit + FluentAssertions 7.* with hand-written fakes · coverlet + ReportGenerator · Postman collections for API tests · ML.NET (`Microsoft.ML.TimeSeries`, `ForecastBySsa`) · code generated from our own Claude skills (`.claude/skills/`).
 
@@ -28,7 +28,7 @@
 12. [Sprint plan](#12-sprint-plan)
 13. [How we work](#13-how-we-work)
 14. [Risks](#14-risks)
-15. [Open decisions](#15-open-decisions)
+15. [Decisions](#15-decisions)
 16. [Verify before building](#16-verify-before-building)
 17. [Getting started](#17-getting-started)
 18. [Final deliverables checklist](#18-final-deliverables-checklist)
@@ -331,15 +331,17 @@ flowchart LR
 | **Actor** | Student |
 | --- | --- |
 | **Preconditions** | A menu is published for the date; the student knows its dishes and slots (UC-03). |
-| **Trigger** | `POST /api/v1/orders` with `studentId`, `menuDate`, `pickupStart`, `lines[]`. |
-| **Main success scenario** | 1. Validate the command (≥ 1 line, quantity ≥ 1, no duplicate dish). 2. Read `now` from `TimeProvider`; check R1. 3. Load the `DailyMenu` for the date; check that the student has no active order for that date (R11). 4. Reserve portions for every line (R4) and book the pickup slot (R3). 5. Create the `Order` in status `Placed`. 6. Unit of Work commits once; EF Core gives every touched entry and slot a new `Version` ([§9.2](#92-design-notes-for-sqlite)). 7. Return **201 Created** with the order in the body; no `Location` header, since no endpoint reads one order back (D24). If the commit loses a race (`Concurrency.Conflict`), reset the tracked state and run steps 2–6 once more (D1). |
+| **Trigger** | `POST /api/v1/orders` with `studentId`, `menuDate`, `pickupStart` (the chosen slot, named by its start time) and `lines[]` (`menuItemId`, `quantity`). |
+| **Main success scenario** | The first check that fails decides the answer, and nothing is written. 1. Validate the request alone, before reading anything stored (`Order.CanPlace`): a student, a date, ≥ 1 line, quantity ≥ 1, each dish once; so a malformed request is always a 400, whatever the menu holds. 2. Read `now` from `TimeProvider`; check R1. 3. Load the `DailyMenu` for the date; check that the student has no active order for that date (R11) and that every dish exists and is active. 4. Reserve portions for every line (R4) and book the pickup slot (R3). 5. Create the `Order` in status `Placed`. 6. Unit of Work commits once; EF Core gives every touched entry and slot a new `Version` ([§9.2](#92-design-notes-for-sqlite)). 7. Return **201 Created** with the order in the body; no `Location` header, since no endpoint reads one order back (D24). If the commit loses a race (`Concurrency.Conflict`), reset the tracked state and run steps 2–6 once more (D1). |
+| **A0 Malformed request** | 400 `Order.StudentRequired`, `Order.MenuDateRequired`, `Order.EmptyLines`, `Order.InvalidQuantity`, `Order.MenuItemRequired` or `Order.DuplicateLine`. Nothing is read or written. |
 | **A1 Menu not published** | 404 `DailyMenu.NotFound`. |
 | **A2 After 10:00** | 422 `Order.OrdersClosed`. Nothing is written. |
 | **A3 Not enough portions** | 409 `DailyMenu.SoldOut` with the dish id. Nothing is written. |
 | **A4 Slot full** | 409 `PickupSlot.Full`. Nothing is written. |
 | **A5 Unknown dish or slot** | 422 `DailyMenu.ItemNotOnMenu` / `PickupSlot.NotFound`. Nothing is written. |
 | **A6 Student already ordered** | 409 `Order.AlreadyExists`. Nothing is written. |
-| **A7 Concurrent conflict** | Another request changed the same entry or slot between read and write: the handler resets the Unit of Work, re-reads, and retries **once** from step 2 (decision D1); if it conflicts again → 409 `Concurrency.Conflict`. |
+| **A7 Concurrent conflict** | Another request changed the same entry or slot between read and write: the handler resets the Unit of Work, re-reads, and retries **once** from step 2 (decision D1); if it conflicts again → 409 `Concurrency.Conflict`. The same retry turns two parallel orders of one student into `Order.AlreadyExists`: the unique index refuses the second save, and the retry finds the first order. |
+| **A8 Dish unknown or inactive** | 422 `DailyMenu.UnknownMenuItem` / `MenuItem.Inactive`. Nothing is written. |
 | **Postconditions** | `PortionsLeft` decreased by exactly the ordered quantity and is ≥ 0; slot `Booked` ≤ `Capacity`. |
 
 **Acceptance criteria (Given / When / Then), as they will appear in the issue:**
@@ -481,20 +483,18 @@ campus-canteen/
 │   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, WorkingDayCalendar, ForecastPlan, baseline and fake forecasters (SSA: Sprint 5), ForecastErrors, IForecastLog, HostInfo
 ├── tools/
 │   ├── CampusCanteen.Seed/             # SYNTHETIC order history through the domain (Program, SeedOptions, SeedCalendar, SyntheticDemand, Seeder)
-│   └── CampusCanteen.Evaluate/         # rolling backtest: model MAE vs baseline MAE
+│   └── CampusCanteen.Evaluate/         # rolling backtest: model MAE vs baseline MAE (Sprint 5, not created yet)
 ├── tests/                              # each test project mirrors the folders of the project it tests
 │   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects
 │   ├── CampusCanteen.Api.Tests/                # handlers with hand-written fakes (Features/... mirrored)
 │   ├── CampusCanteen.Api.IntegrationTests/     # WebApplicationFactory<Program> + in-memory SQLite
 │   ├── CampusCanteen.Forecasting.Tests/        # calendar, plan and series, baseline, fake, errors
 │   └── Shared/TestClock.cs                     # the one TestClock, linked into every test project
-├── .claude/skills/                     # cqrs, efcore-sqlite-repositories, unit-testing, integration-testing, postman-newman, code-review
+├── .claude/skills/                     # our nine skills (§13): cqrs, efcore-sqlite-repositories, unit-testing, integration-testing,
+│                                       #   postman-newman, angular-frontend, frontend-testing, ml-forecasting, code-review
 ├── postman/                            # collection + environment
-├── data/synthetic/                     # generated CSVs, every file marked SYNTHETIC
 ├── coverage/                           # generated coverage report (Sprint 2 deliverable)
-├── docs/                               # feature guides and architecture decision records
-│   ├── PLACE-ORDER.md                  # team guide to the PlaceOrder flow (Sprint 3)
-│   └── adr/                            # architecture decision records
+├── docs/adr/                           # one architecture decision record per decision in §15 (NNN-title.md, NNN = the D number)
 ├── PROMPTS.md                          # log of skill changes and lessons from skill runs (D26)
 ├── REVIEW.md                           # code-review skill output, one entry per sprint end (D26)
 └── .github/workflows/ci.yml           # build, style, clock check, tests + 100 % coverage gate, Newman (§13)
@@ -1016,13 +1016,14 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] Frontend upgraded from Angular 19 (out of support) to 22 (D32): `npm audit` from 45 vulnerabilities to 0, strict template checking on, every test green; an `http-late-cutoff` launch profile for testing after 10:00
 - [x] Frontend built and tested in CI: a second job (build, specs, end-to-end), required on `main`
 - [x] Artifacts kept briefly (D34): the old ones deleted, coverage 7 days, Playwright's report on failure only for 5 days, everything else 14 days
+- [x] An ADR for each of the 38 decisions in `docs/adr/`, linked from §15 (they were due from Sprint 1); the PlaceOrder guide (`docs/PLACE-ORDER.md`) folded into UC-04 (§6.3) and deleted
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
-**Left for Sprint 5:** the SSA forecaster (`"mode": "ml"`), the Evaluate tool and the evaluation table of §10.6, the hard-rule Postman demo (§9.3, step 3), the ADRs.
+**Left for Sprint 5:** the SSA forecaster (`"mode": "ml"`), the Evaluate tool and the evaluation table of §10.6, the hard-rule Postman demo (§9.3, step 3).
 
 ### Brief backlog not yet assigned to a sprint
 
-The Evaluate tool, the SSA forecaster and the evaluation table (§10.6); the hard-rule Postman demo (§9.3, step 3); ADRs for §15. We schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+The Evaluate tool, the SSA forecaster and the evaluation table (§10.6); the hard-rule Postman demo (§9.3, step 3). We schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 
@@ -1139,7 +1140,7 @@ GitHub deletes an artifact when it expires, so space frees itself. Delete one so
 
 Tests run in the default Debug configuration, as on our laptops, so the coverage CI measures is the coverage we measure. Building the same checks locally: README §17.
 
-Decisions are recorded as ADRs in `docs/adr/` (`NNN-title.md`: context, decision, consequences). If it isn't in an ADR or this README, it wasn't decided.
+Decisions are recorded in §15 and as ADRs in `docs/adr/` (`NNN-title.md`, `NNN` = the D number: status, date, context, decision, consequences). A new decision gets both in the same PR; a decision that replaces another marks the old ADR **Superseded** and links to it. If it isn't in an ADR or this README, it wasn't decided.
 
 ---
 
@@ -1162,50 +1163,50 @@ Decisions are recorded as ADRs in `docs/adr/` (`NNN-title.md`: context, decision
 
 ---
 
-## 15. Open decisions
+## 15. Decisions
 
-To be closed and recorded as ADRs. The recommendation is the default if nobody objects; rows marked **Decided** are already agreed.
+Every decision we took, in force unless marked **Superseded**. Each ID links to its architecture decision record in `docs/adr/` (`NNN` = the D number), which holds the context, the decision and its consequences; this table is the index. A new decision gets its row here and its ADR in the same PR, and IDs are never renumbered.
 
-| ID | Question | Recommendation |
+| ID | Question | Decision |
 | --- | --- | --- |
-| D1 | Retry automatically on a `Version` conflict? | Yes, **once** (after resetting the Unit of Work), then 409 |
-| D2 | How to enforce slot capacity (R3)? | `PickupSlot` counter with a concurrency token (not a count query) |
-| D3 | Pickup hours and N per window | 12:00–15:00, N = 20 (config) |
-| D4 | Limit of one order per student per day? | Yes (simple, prevents hoarding); config flag; rule R11 |
-| D5 | Forecast target: total or per dish? | Total first; per dish only as a stretch |
-| D6 | What counts as demand in the series? | `Placed` + `PickedUp` + `NoShow` |
-| D7 | HTTP code for "orders closed" | 422 (rule), keep 409 for conflicts |
-| D8 | Does `NoShow` return portions? | No |
-| D9 | Commit `demand-model.zip` or build it in CI? | **Superseded by D36:** there is no model file. Was: commit the small model trained on synthetic data, with its data hash and parameters in `models/README.md` |
-| D10 | Student identity without authentication | `studentId` in the route/body; documented limitation. The frontend keeps a random id per browser in `localStorage` (D30) |
-| D11 | Can a student order for a future date? | Yes, for any published menu, until the cutoff of that date (R1) |
-| D12 | Route of `GetDailyMenu` (by date) next to `GetDailyMenuById` | `GET /api/v1/daily-menus/by-date/{date}`, so it never clashes with `/{id}` |
-| D13 | How do repositories report a missing item or a duplicate `Id`? | **Decided:** `Result<T>` (`NotFound` / `Conflict`) everywhere, never `null` or an exception |
-| D14 | Who maintains the `Version` concurrency token? | **Decided:** EF Core, as a `Guid` shadow property renewed in `SaveChangesAsync`; not part of the domain. On `DailyMenuEntry` and `PickupSlot` (the stock the brief's hard rule protects) and, since Sprint 4, on `Order` (so two status transitions of one order cannot both succeed, Sprint 3 review); dish edits (`MenuItem`) are last-write-wins |
-| D15 | Deleting a menu item that is on a menu | **Decided:** 409 `MenuItem.InUse` (R13); deactivate through `UpdateMenuItem` instead |
-| D16 | One web project with folders, or separate projects? | **Decided:** separate `Api` / `Domain` / `Infrastructure` / `Forecasting` projects; the domain has one folder per aggregate |
-| D17 | Is the API versioned? | **Decided:** yes, URL-segment versioning: every route under `/api/v1`, a breaking change gets `/api/v2`. The brief's forecast route `GET /api/menu/forecast` is also kept as an alias of `/api/v1/menu/forecast` |
-| D18 | How are prices rounded, and is the rule checked before or after rounding? | **Decided:** rounded to 2 decimals, midpoint away from zero (2.345 → 2.35), and "price > 0" (R12) is checked on the rounded value, so 0.004 is rejected |
-| D19 | What isolation do the Sprint 1 in-memory repositories give? | **Decided:** none: `GetById` returns the stored instance and the endpoint changes it in place, so `Update` only confirms the item still exists. `DailyMenu.Update` swaps in new lists instead of clearing the old ones, so a concurrent read never sees a half-updated menu. Real isolation and R5 arrive with EF Core (a `DbContext` per request and the `Version` token, Sprint 2). **Superseded in Sprint 2:** the in-memory store was removed |
-| D20 | How do we write code after Sprint 2? | **Superseded by D26.** Was: by hand or with a skill, whichever fits the task. The skills-only rule and `PROMPTS.md` were a Sprint 2 requirement; from Sprint 3 the teacher no longer requires them |
-| D21 | Who creates an entity's id, and how? | **Decided (Sprint 2, teacher feedback):** the entity's own factory, with `Guid.CreateVersion7()` (time-ordered, index-friendly). No id is accepted from outside the domain. EF Core maps every key with `ValueGeneratedNever()` |
-| D22 | How complex may a method be? | **Decided (Sprint 2, teacher feedback):** cyclomatic complexity of at most 10 per method, enforced by CA1502 through `CodeMetricsConfig.txt` as a build error |
-| D23 | How is the SQLite database created in Sprint 2? | **Decided:** `EnsureCreated` at startup; the integration tests create a fresh in-memory database the same way. Migrations (owned by M1) start when the schema has to evolve with real data, from Sprint 3. Until then a schema change needs the local `canteen.db` deleted once (`EnsureCreated` never alters an existing database) |
-| D24 | Where does `PlaceOrder`'s 201 point? | **Decided (Sprint 3):** nowhere: the 201 carries the order in its body and has no `Location` header. The brief has no endpoint that reads one order back, and a link to a route that does not exist would be a dead link; a student's orders are read with `GetMyOrders` (backlog) |
-| D25 | Who may merge a PR without an approval? | **Decided (Sprint 3, until M1 changes it):** M1, the only repository admin, may merge their own PRs without waiting for a review (`main`'s protection no longer applies to admins). Every other PR still needs 1 approval. M1 still opens a PR with the template for every change |
-| D26 | How do we use the skills from Sprint 3 on? | **Decided (Sprint 3, our choice):** skills for the important, repeated work (slices, persistence, tests, reviews); small or one-off tasks need no skill, and code may be edited by hand. When a skill gives wrong output, the skill is fixed too. `PROMPTS.md` is the general log of skill changes and of lessons from runs, so later runs learn from earlier mistakes. `REVIEW.md` gets one `code-review` entry at every sprint end. Every skill starts with a *Context* section (the teacher's advice), kept true in the same PR as the code. Replaces D20 |
-| D27 | How does `GetMyOrders` page and sort? | **Decided (Sprint 3):** pages of `Canteen:OrdersPageSize` orders (20), `page` from 1; newest menu date first, then the most recently placed, then the id, so pages never overlap. `from`/`to` filter the menu date, inclusive. A student with no orders, or a page after the last, gets `200` with an empty list; an empty student id, `from` after `to` or `page` below 1 is a `400` (`Order.StudentRequired`, `Order.InvalidDateRange`, `Order.InvalidPage`). Every status is listed, cancelled orders included; dishes carry their current name, `null` if the dish is gone |
-| D28 | What does `GetDailyReport` show? | **Decided (Sprint 3):** for one menu date (`GET /api/v1/reports/daily?date=`), every dish on the menu by name with its stock (`portionsTotal`, `portionsLeft`) and the portions ordered, split into still to collect, picked up and no-show; the day's totals; every pickup slot with capacity and bookings. Portions are counted as D6 counts demand: cancelled orders never count, no-shows do. The counting rule is one Infrastructure query (`DemandQueries.CountedLines`) that the forecast's daily series reuses. No menu that day is `404 DailyMenu.NotFound`; no date is `400 DailyMenu.DateRequired` |
-| D29 | How does SQLite take parallel requests? | **Decided (Sprint 3, Spike B):** every connection unpooled (`UseCanteenSqlite` sets `Pooling=False`), in SQLite's default journal mode, each `DbContext` on its own connection. With pooling, the reset of a connection returned to the pool failed now and then under load (`SQLite Error 5`), a 500; WAL failed more often. Microsoft.Data.Sqlite retries a locked write for up to 30 s. The load test (§9.3) runs on a file database like `canteen.db` and on shared-cache in-memory SQLite |
-| D30 | Is a UI part of the project? | **Decided (Sprint 4):** yes. The desktop Angular frontend from #45 is in scope (it was out of scope in §3 until then). It is a client of the `/api/v1` routes only and adds no business rule; desktop browsers only, no authentication (a student id per browser, D10). It is built in CI like the API |
-| D31 | How does the UI know the cutoff and "today"? | **Decided (Sprint 4):** from the API, `GET /api/v1/canteen/settings` (`GetCanteenSettings`, a query over `CanteenClock`): time zone, `orderCutoffLocal`, the canteen's `today` and `todayOrdersClosed`. The UI never uses the browser's clock or a hardcoded 10:00, so a changed `Canteen:OrderCutoffLocal` changes the UI too, and a browser in another time zone sees the canteen's day |
-| D32 | Which Angular version does the frontend use? | **Decided (Sprint 4):** Angular **22** (latest), upgraded from 19 one major version at a time with `ng update` (19 → 20 → 21 → 22), every test green after each step. 19 was out of support, and `npm audit` reported 45 vulnerabilities (2 critical, 16 high); after the upgrade and Playwright 1.64.1, 0. The upgrade keeps the app's behaviour: zone-based change detection (`provideZoneChangeDetection()`), `ChangeDetectionStrategy.Eager` on every component, the XHR HTTP backend (`withXhr()`). It turns **strict template checking on** (the migration's own config did not build). Karma stayed the spec runner at first; **superseded in part by D33** (Vitest, and the new defaults instead of the pinned ones) |
-| D33 | Which test runner and change-detection model does the frontend use? | **Decided (Sprint 4):** Angular's current defaults. Specs run on **Vitest** (Angular's `unit-test` builder, jsdom, no browser) instead of Karma, which Angular 22 calls legacy: 67 specs in about 5 s, no Chrome on laptops or CI, and `npm ci` prints no deprecation warning. The app is **zoneless** (no `zone.js`), components are **OnPush** (Angular 22's default) and HttpClient uses `fetch`. Under OnPush and zoneless, everything a template reads is a signal: the publisher page's form values and selected dishes became signals |
-| D34 | How long are CI artifacts and logs kept? | **Decided (Sprint 4):** briefly, so the private repository's storage never fills: `coverage-report` 7 days, `playwright-report` (uploaded only when the frontend job fails) 5 days, and the repository's retention for every other artifact and all logs lowered from 90 to 14 days. Expired artifacts are deleted by GitHub; the 17 older ones were deleted when this was set |
-| D35 | Which SSA parameters, and when does the forecast fall back? | **Decided (Sprint 4, Spike A):** `ForecastBySsa` with `windowSize` 10 (two working weeks), `seriesLength` 60, `trainSize` = the real history length, `horizon` 5, `confidenceLevel` 0.95, from `Microsoft.ML` / `Microsoft.ML.TimeSeries` 5.0.1. The forecaster counts the real working-day series and serves the seasonal-naive baseline when it has 20 days or fewer (ML.NET would otherwise forecast zeros without an error), when the model file is missing, or when ML.NET fails to load (x64-only MKL) |
-| D36 | Train SSA once (a Train tool and a model file) or in every request? | **Decided (Sprint 4):** in every request. An SSA model forecasts the days after its own training data, so a saved model is wrong as soon as a working day passes since it was trained; fitting takes about 1 ms (Spike A). The API reads the current series and fits `ForecastBySsa` inside `GetDemandForecast`. The Train tool, `models/demand-model.zip` and D9 are dropped: they were our plan, copied from the brief's general architecture and CampusMarket's price model; the brief's CampusCanteen section asks for SSA, a seed script, the endpoint and the evaluation against the baseline, which all remain |
-| D37 | What do we log for the teacher's AI request? | **Decided (Sprint 4):** what the forecast already has, nothing invented: one `ForecastLogs` row per forecast request (request, model used and fallback reason, outcome, times, result, machine), written as telemetry outside the unit of work (§10.8). The request was informal and optional; no endpoint or screen, exported when asked |
-| D38 | A working day without orders in the forecast's history: zero demand or no data? | **Decided (Sprint 4):** at the ends of the history, no data: those days are dropped and the forecast counts its steps from the last day with orders. A smoke test showed why: after 10:00 on a day with no menu, today entered the history as 0 and the baseline forecast 0 portions for the same weekday next week. A day without orders inside the range still counts as 0 (rare: a weekday with no menu that is not in `Canteen:Holidays`) |
+| [D1](docs/adr/001-retry-once-on-a-concurrency-conflict.md) | Retry automatically on a `Version` conflict? | Yes, **once** (after resetting the Unit of Work), then 409 |
+| [D2](docs/adr/002-slot-capacity-as-a-counter-with-a-token.md) | How to enforce slot capacity (R3)? | `PickupSlot` counter with a concurrency token (not a count query) |
+| [D3](docs/adr/003-pickup-hours-and-window-capacity.md) | Pickup hours and N per window | 12:00–15:00 in 15-minute windows, N = 20: the publisher page's defaults; the API enforces the slots a menu is published with (the `Canteen:Pickup*` and `MaxOrdersPerWindow` keys are not read yet) |
+| [D4](docs/adr/004-one-active-order-per-student-per-day.md) | Limit of one order per student per day? | Yes (simple, prevents hoarding); rule R11, always on: the handler checks it and a filtered unique index enforces it (the planned `Canteen:OneOrderPerStudentPerDay` flag is not read) |
+| [D5](docs/adr/005-forecast-the-total-first.md) | Forecast target: total or per dish? | Total first; per dish only as a stretch |
+| [D6](docs/adr/006-what-counts-as-demand.md) | What counts as demand in the series? | `Placed` + `PickedUp` + `NoShow` |
+| [D7](docs/adr/007-business-rules-are-422-conflicts-are-409.md) | HTTP code for "orders closed" | 422 (rule), keep 409 for conflicts |
+| [D8](docs/adr/008-no-show-keeps-the-portions.md) | Does `NoShow` return portions? | No |
+| [D9](docs/adr/009-commit-the-trained-model.md) | Commit `demand-model.zip` or build it in CI? | **Superseded by D36:** there is no model file. Was: commit the small model trained on synthetic data, with its data hash and parameters in `models/README.md` |
+| [D10](docs/adr/010-student-identity-without-authentication.md) | Student identity without authentication | `studentId` in the route/body; documented limitation. The frontend keeps a random id per browser in `localStorage` (D30) |
+| [D11](docs/adr/011-ordering-for-a-future-date.md) | Can a student order for a future date? | Yes, for any published menu, until the cutoff of that date (R1) |
+| [D12](docs/adr/012-route-for-the-menu-of-a-date.md) | Route of `GetDailyMenu` (by date) next to `GetDailyMenuById` | `GET /api/v1/daily-menus/by-date/{date}`, so it never clashes with `/{id}` |
+| [D13](docs/adr/013-repositories-report-errors-as-results.md) | How do repositories report a missing item or a duplicate `Id`? | **Decided:** `Result<T>` (`NotFound` / `Conflict`) everywhere, never `null` or an exception |
+| [D14](docs/adr/014-version-token-maintained-by-ef-core.md) | Who maintains the `Version` concurrency token? | **Decided:** EF Core, as a `Guid` shadow property renewed in `SaveChangesAsync`; not part of the domain. On `DailyMenuEntry` and `PickupSlot` (the stock the brief's hard rule protects) and, since Sprint 4, on `Order` (so two status transitions of one order cannot both succeed, Sprint 3 review); dish edits (`MenuItem`) are last-write-wins |
+| [D15](docs/adr/015-a-dish-on-a-menu-cannot-be-deleted.md) | Deleting a menu item that is on a menu | **Decided:** 409 `MenuItem.InUse` (R13); deactivate through `UpdateMenuItem` instead |
+| [D16](docs/adr/016-separate-projects.md) | One web project with folders, or separate projects? | **Decided:** separate `Api` / `Domain` / `Infrastructure` / `Forecasting` projects; the domain has one folder per aggregate |
+| [D17](docs/adr/017-url-versioning.md) | Is the API versioned? | **Decided:** yes, URL-segment versioning: every route under `/api/v1`, a breaking change gets `/api/v2`. The brief's forecast route `GET /api/menu/forecast` is also kept as an alias of `/api/v1/menu/forecast` |
+| [D18](docs/adr/018-price-rounding.md) | How are prices rounded, and is the rule checked before or after rounding? | **Decided:** rounded to 2 decimals, midpoint away from zero (2.345 → 2.35), and "price > 0" (R12) is checked on the rounded value, so 0.004 is rejected |
+| [D19](docs/adr/019-isolation-of-the-in-memory-repositories.md) | What isolation do the Sprint 1 in-memory repositories give? | **Decided:** none: `GetById` returns the stored instance and the endpoint changes it in place, so `Update` only confirms the item still exists. `DailyMenu.Update` swaps in new lists instead of clearing the old ones, so a concurrent read never sees a half-updated menu. Real isolation and R5 arrive with EF Core (a `DbContext` per request and the `Version` token, Sprint 2). **Superseded in Sprint 2:** the in-memory store was removed |
+| [D20](docs/adr/020-code-after-sprint-2.md) | How do we write code after Sprint 2? | **Superseded by D26.** Was: by hand or with a skill, whichever fits the task. The skills-only rule and `PROMPTS.md` were a Sprint 2 requirement; from Sprint 3 the teacher no longer requires them |
+| [D21](docs/adr/021-entities-create-their-own-ids.md) | Who creates an entity's id, and how? | **Decided (Sprint 2, teacher feedback):** the entity's own factory, with `Guid.CreateVersion7()` (time-ordered, index-friendly). No id is accepted from outside the domain. EF Core maps every key with `ValueGeneratedNever()` |
+| [D22](docs/adr/022-cyclomatic-complexity-at-most-10.md) | How complex may a method be? | **Decided (Sprint 2, teacher feedback):** cyclomatic complexity of at most 10 per method, enforced by CA1502 through `CodeMetricsConfig.txt` as a build error |
+| [D23](docs/adr/023-ensurecreated-before-migrations.md) | How is the SQLite database created in Sprint 2? | **Decided:** `EnsureCreated` at startup; the integration tests create a fresh in-memory database the same way. Migrations (owned by M1) start when the schema has to evolve with real data, from Sprint 3. Until then a schema change needs the local `canteen.db` deleted once (`EnsureCreated` never alters an existing database) |
+| [D24](docs/adr/024-place-order-201-without-location.md) | Where does `PlaceOrder`'s 201 point? | **Decided (Sprint 3):** nowhere: the 201 carries the order in its body and has no `Location` header. The brief has no endpoint that reads one order back, and a link to a route that does not exist would be a dead link; a student's orders are read with `GetMyOrders` (backlog) |
+| [D25](docs/adr/025-m1-may-merge-own-prs.md) | Who may merge a PR without an approval? | **Decided (Sprint 3, until M1 changes it):** M1, the only repository admin, may merge their own PRs without waiting for a review (`main`'s protection no longer applies to admins). Every other PR still needs 1 approval. M1 still opens a PR with the template for every change |
+| [D26](docs/adr/026-how-we-use-the-skills.md) | How do we use the skills from Sprint 3 on? | **Decided (Sprint 3, our choice):** skills for the important, repeated work (slices, persistence, tests, reviews); small or one-off tasks need no skill, and code may be edited by hand. When a skill gives wrong output, the skill is fixed too. `PROMPTS.md` is the general log of skill changes and of lessons from runs, so later runs learn from earlier mistakes. `REVIEW.md` gets one `code-review` entry at every sprint end. Every skill starts with a *Context* section (the teacher's advice), kept true in the same PR as the code. Replaces D20 |
+| [D27](docs/adr/027-get-my-orders-paging-and-order.md) | How does `GetMyOrders` page and sort? | **Decided (Sprint 3):** pages of `Canteen:OrdersPageSize` orders (20), `page` from 1; newest menu date first, then the most recently placed, then the id, so pages never overlap. `from`/`to` filter the menu date, inclusive. A student with no orders, or a page after the last, gets `200` with an empty list; an empty student id, `from` after `to` or `page` below 1 is a `400` (`Order.StudentRequired`, `Order.InvalidDateRange`, `Order.InvalidPage`). Every status is listed, cancelled orders included; dishes carry their current name, `null` if the dish is gone |
+| [D28](docs/adr/028-what-the-daily-report-shows.md) | What does `GetDailyReport` show? | **Decided (Sprint 3):** for one menu date (`GET /api/v1/reports/daily?date=`), every dish on the menu by name with its stock (`portionsTotal`, `portionsLeft`) and the portions ordered, split into still to collect, picked up and no-show; the day's totals; every pickup slot with capacity and bookings. Portions are counted as D6 counts demand: cancelled orders never count, no-shows do. The counting rule is one Infrastructure query (`DemandQueries.CountedLines`) that the forecast's daily series reuses. No menu that day is `404 DailyMenu.NotFound`; no date is `400 DailyMenu.DateRequired` |
+| [D29](docs/adr/029-sqlite-under-parallel-requests.md) | How does SQLite take parallel requests? | **Decided (Sprint 3, Spike B):** every connection unpooled (`UseCanteenSqlite` sets `Pooling=False`), in SQLite's default journal mode, each `DbContext` on its own connection. With pooling, the reset of a connection returned to the pool failed now and then under load (`SQLite Error 5`), a 500; WAL failed more often. Microsoft.Data.Sqlite retries a locked write for up to 30 s. The load test (§9.3) runs on a file database like `canteen.db` and on shared-cache in-memory SQLite |
+| [D30](docs/adr/030-the-frontend-is-in-scope.md) | Is a UI part of the project? | **Decided (Sprint 4):** yes. The desktop Angular frontend from #45 is in scope (it was out of scope in §3 until then). It is a client of the `/api/v1` routes only and adds no business rule; desktop browsers only, no authentication (a student id per browser, D10). It is built in CI like the API |
+| [D31](docs/adr/031-the-ui-takes-the-clock-from-the-api.md) | How does the UI know the cutoff and "today"? | **Decided (Sprint 4):** from the API, `GET /api/v1/canteen/settings` (`GetCanteenSettings`, a query over `CanteenClock`): time zone, `orderCutoffLocal`, the canteen's `today` and `todayOrdersClosed`. The UI never uses the browser's clock or a hardcoded 10:00, so a changed `Canteen:OrderCutoffLocal` changes the UI too, and a browser in another time zone sees the canteen's day |
+| [D32](docs/adr/032-angular-22.md) | Which Angular version does the frontend use? | **Decided (Sprint 4):** Angular **22** (latest), upgraded from 19 one major version at a time with `ng update` (19 → 20 → 21 → 22), every test green after each step. 19 was out of support, and `npm audit` reported 45 vulnerabilities (2 critical, 16 high); after the upgrade and Playwright 1.64.1, 0. The upgrade keeps the app's behaviour: zone-based change detection (`provideZoneChangeDetection()`), `ChangeDetectionStrategy.Eager` on every component, the XHR HTTP backend (`withXhr()`). It turns **strict template checking on** (the migration's own config did not build). Karma stayed the spec runner at first; **superseded in part by D33** (Vitest, and the new defaults instead of the pinned ones) |
+| [D33](docs/adr/033-vitest-and-angular-defaults.md) | Which test runner and change-detection model does the frontend use? | **Decided (Sprint 4):** Angular's current defaults. Specs run on **Vitest** (Angular's `unit-test` builder, jsdom, no browser) instead of Karma, which Angular 22 calls legacy: 67 specs in about 5 s, no Chrome on laptops or CI, and `npm ci` prints no deprecation warning. The app is **zoneless** (no `zone.js`), components are **OnPush** (Angular 22's default) and HttpClient uses `fetch`. Under OnPush and zoneless, everything a template reads is a signal: the publisher page's form values and selected dishes became signals |
+| [D34](docs/adr/034-short-ci-artifact-lifetimes.md) | How long are CI artifacts and logs kept? | **Decided (Sprint 4):** briefly, so the private repository's storage never fills: `coverage-report` 7 days, `playwright-report` (uploaded only when the frontend job fails) 5 days, and the repository's retention for every other artifact and all logs lowered from 90 to 14 days. Expired artifacts are deleted by GitHub; the 17 older ones were deleted when this was set |
+| [D35](docs/adr/035-ssa-parameters-and-fallback.md) | Which SSA parameters, and when does the forecast fall back? | **Decided (Sprint 4, Spike A):** `ForecastBySsa` with `windowSize` 10 (two working weeks), `seriesLength` 60, `trainSize` = the real history length, `horizon` 5, `confidenceLevel` 0.95, from `Microsoft.ML` / `Microsoft.ML.TimeSeries` 5.0.1. The forecaster counts the real working-day series and serves the seasonal-naive baseline when it has 20 days or fewer (ML.NET would otherwise forecast zeros without an error) or when ML.NET fails to load (x64-only MKL). There is no model file (D36) |
+| [D36](docs/adr/036-fit-ssa-on-fresh-data-in-every-request.md) | Train SSA once (a Train tool and a model file) or in every request? | **Decided (Sprint 4):** in every request. An SSA model forecasts the days after its own training data, so a saved model is wrong as soon as a working day passes since it was trained; fitting takes about 1 ms (Spike A). The API reads the current series and fits `ForecastBySsa` inside `GetDemandForecast`. The Train tool, `models/demand-model.zip` and D9 are dropped: they were our plan, copied from the brief's general architecture and CampusMarket's price model; the brief's CampusCanteen section asks for SSA, a seed script, the endpoint and the evaluation against the baseline, which all remain |
+| [D37](docs/adr/037-forecast-log.md) | What do we log for the teacher's AI request? | **Decided (Sprint 4):** what the forecast already has, nothing invented: one `ForecastLogs` row per forecast request (request, model used and fallback reason, outcome, times, result, machine), written as telemetry outside the unit of work (§10.8). The request was informal and optional; no endpoint or screen, exported when asked |
+| [D38](docs/adr/038-no-orders-at-the-ends-is-no-data.md) | A working day without orders in the forecast's history: zero demand or no data? | **Decided (Sprint 4):** at the ends of the history, no data: those days are dropped and the forecast counts its steps from the last day with orders. A smoke test showed why: after 10:00 on a day with no menu, today entered the history as 0 and the baseline forecast 0 portions for the same weekday next week. A day without orders inside the range still counts as 0 (rare: a weekday with no menu that is not in `Canteen:Holidays`) |
 
 ---
 
@@ -1215,7 +1216,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 
 | Item | Status |
 | --- | --- |
-| ML.NET packages on net10.0 | **Confirmed (Spike A, 10 Nov 2026):** `Microsoft.ML` and `Microsoft.ML.TimeSeries` **5.0.1** (15 Oct 2026; a patch of 5.0.0, .NET Standard 2.0) restore and run on .NET 10.0.12, Windows x64: train, forecast with a 95 % interval, save the model to a `.zip`, load it and forecast again. On 130 SYNTHETIC days with a window of 10: training about 1 ms, load and forecast about 2 ms, the model file about 1 KB. `Microsoft.ML.TimeSeries` depends on `Microsoft.ML.Mkl.Redist` (Intel MKL), which ships **x64 only** (win-x64, linux-x64, osx-x64): fine for our laptops and the CI runner; on an ARM64 machine SSA may not load, and the forecast falls back to the baseline (§8.3, risk 12). Linux x64 is confirmed when the forecaster's tests first run in CI. |
+| ML.NET packages on net10.0 | **Confirmed (Spike A, 10 Nov 2026):** `Microsoft.ML` and `Microsoft.ML.TimeSeries` **5.0.1** (15 Oct 2026; a patch of 5.0.0, .NET Standard 2.0) restore and run on .NET 10.0.12, Windows x64: train, forecast with a 95 % interval, save the model to a `.zip`, load it and forecast again. On 130 SYNTHETIC days with a window of 10: training about 1 ms, load and forecast about 2 ms, the model file about 1 KB. (The spike tried saving a model; the API never does: it fits SSA on fresh data in every request, D36.) `Microsoft.ML.TimeSeries` depends on `Microsoft.ML.Mkl.Redist` (Intel MKL), which ships **x64 only** (win-x64, linux-x64, osx-x64): fine for our laptops and the CI runner; on an ARM64 machine SSA may not load, and the forecast falls back to the baseline (§8.3, risk 12). Linux x64 is confirmed when the forecaster's tests first run in CI. |
 | `ForecastBySsa` parameters | **Confirmed (Spike A):** `trainSize` must be greater than 2 × `windowSize` (11 days for 5, 21 for 10), `seriesLength` greater than `windowSize`; ML.NET checks the parameter, not the data, so too short a real series silently forecasts zeros. A window of 5 forecast flat; 10 follows the weekly pattern. Values in §10.4. |
 | SQLite optimistic concurrency | **Confirmed (Sprint 2):** the SQLite provider does not support database-generated concurrency tokens, so the token is app-managed and set automatically in `SaveChangesAsync` (D14). Proven by committed tests (§9.3, step 1): with two `DbContext`s, the second save of the same dish entry or slot returns `Concurrency.Conflict`. |
 | SQLite under parallel requests | **Decided (Spike B, D29):** stable on a file in the default journal mode and on shared-cache in-memory SQLite, once connection pooling is off; with pooling, 3 of 13 full test runs had a 500. WAL failed even on its own (1 run in 20) and is not used. |
@@ -1236,7 +1237,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 
 ## 17. Getting started
 
-> Commands are the planned interface; they become real as the projects land.
+> Every command below works today except the Evaluate tool, which arrives in Sprint 5.
 
 **Prerequisites:** .NET 10 SDK, Git, Postman (or `npm i -g newman`), Node.js **22.22.3+ or 24.15+** for the frontend (Angular 22's requirement).
 
@@ -1295,7 +1296,7 @@ dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6
 dotnet run --project src/CampusCanteen.Api
 ```
 
-**Configuration** (`src/CampusCanteen.Api/appsettings.json`). `Ai:Provider` is `Baseline` or `Fake` until SSA arrives in Sprint 5 (`MlNet`); `Ai:HostLabel` names your machine in the forecast log (§10.8), so set it to something like "M1 laptop". Today `CanteenOptions` binds and validates at startup only `TimeZone`, which must be a time-zone id known to the machine; the other `Canteen` keys are read once the slices that need them exist.
+**Configuration** (`src/CampusCanteen.Api/appsettings.json`). `Ai:Provider` is `Baseline` or `Fake` until SSA arrives in Sprint 5 (`MlNet`); `Ai:HostLabel` names your machine in the forecast log (§10.8), so set it to something like "M1 laptop". `CanteenOptions` binds `TimeZone` (validated at startup: it must be a time-zone id known to the machine), `OrderCutoffLocal`, `OrdersPageSize` (1..100) and `Holidays`; the pickup keys, `MaxOrdersPerWindow` and `OneOrderPerStudentPerDay` are not read by the code yet (the publisher sends the slots and their capacity, and R11 is always on).
 
 ```json
 {
@@ -1331,7 +1332,7 @@ dotnet run --project src/CampusCanteen.Api
 - [ ] `.claude/skills/` (9 skills), `PROMPTS.md`, `REVIEW.md`
 - [ ] Seed and Evaluate tools working from a clean clone
 - [ ] Evaluation table in §10.6 filled in, with an honest comparison against the baseline and the data marked SYNTHETIC
-- [ ] ADRs for every decision in §15
+- [x] ADRs for every decision in §15 (kept up to date with each new decision)
 - [ ] `v1.0.0` tag and release notes
 - [x] Frontend: the student and publisher flows work against the API, with specs and end-to-end tests, built and tested in CI
 - [ ] Demo rehearsed; every member presents their own slices
