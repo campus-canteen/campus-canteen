@@ -53,6 +53,25 @@ describe('CartPanelComponent', () => {
     expect(buttonWith('Place pre-order').disabled).toBe(true);
   });
 
+  it('given a window picked, when shown, then the ticket sets its start large with its end and the total', () => {
+    cart.add(dish());
+    fixture.componentRef.setInput('selectedSlot', '12:15:00');
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('12:15until 12:30RON 12.50');
+  });
+
+  it('given every window full, when shown, then the ticket says so instead of a pickup time', () => {
+    cart.add(dish());
+    fixture.componentRef.setInput('slots', [slot('12:00', { capacity: 2, booked: 2 })]);
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Every pickup window is full');
+    expect(fixture.nativeElement.textContent).not.toContain('until');
+  });
+
   it('given a window picked, when clicking Place pre-order, then it emits checkout', () => {
     cart.add(dish());
     fixture.componentRef.setInput('selectedSlot', '12:15:00');

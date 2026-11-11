@@ -73,3 +73,25 @@ Skill gap: `ml-forecasting` rule 6 also calls the SSA catch "the only `catch` in
 | 1 | **Fixed as proposed.** The comment now says "the forecaster's only catch" and names the module's other one, `HostInfo.CpuName`, which only reads the machine for the log. `ml-forecasting` rule 6 said the same as the old comment and is corrected too, with a rule that a comment counting catches names them all (`PROMPTS.md`, entry 33, before/after 10) | #65 |
 
 **After the fixes:** `dotnet build` 0 warnings, `dotnet format` clean, **415/415 tests** (133 + 33 + 134 + 115), coverage still **100%** (1096/1096 lines, 360/360 branches); a comment-only change, so the committed coverage report needed no regeneration.
+
+## Sprint 4 · 2026-11-11 · `main` at `a1a7572` (re-review after the frontend redesign)
+
+Reviewed: `src/`, `tests/`, `postman/` and `frontend/` (`src/app`, `e2e`), judged against README.md, CLAUDE.md and the skills; Sprint 4 was reopened for the frontend redesign (#66), and the code changed since the first entry is that redesign and the comment fixed in #65. Checks run by the caller (CI run 43101689670 on `main`): build 0 warnings, format clean, tests 415/415 (133 domain, 33 forecasting, 134 handler, 115 integration), coverage 100% lines (1096/1096) and 100% branches (360/360), Newman 127 requests and 337/337 assertions twice; frontend 92 specs and 3/3 end-to-end.
+
+### Findings
+
+**Summary:** 0 Critical · 0 Major · 1 Minor (1 finding) in `src/`, `tests/`, `postman/`, `frontend/` of CampusCanteen.
+
+| # | File:Line | Severity | Category | Problem | Proposed fix |
+| --- | --- | --- | --- | --- | --- |
+| 1 | frontend/src/app/features/cart/cart-panel.component.ts:59 | Minor | test quality | The meal ticket's chosen-window block, new in the redesign (the `chosen` window's start set large, "until" its end, the total, and "Every pickup window is full" when no window can be chosen), has no spec: `cart-panel.component.spec.ts` covers the empty ticket, full windows, picking a window and checkout only, so the ticket could show the wrong window or lose the total unnoticed | Add two specs to `cart-panel.component.spec.ts`: with `selectedSlot` `12:15:00` the ticket shows `12:15`, `until 12:30` and the cart's total; with every slot full and no `selectedSlot`, it shows "Every pickup window is full" |
+
+Skill gap: `frontend-testing` *Done when* asks that "every changed file under `src/app` has its spec changed with it", but nothing says what to do when a redesign keeps a component's old behaviour and adds new logic to it; the existing specs still passing made the new `chosen` block look covered. The rule should say: logic a change adds (a new `computed`, a new branch in a template) gets its own spec, even when the old specs still pass.
+
+### Resolution
+
+| # | Decision | Where |
+| --- | --- | --- |
+| 1 | **Fixed as proposed.** Two specs in `cart-panel.component.spec.ts`: a picked window shows its start large, "until" its end and the total (`12:15until 12:30RON 12.50`); with every window full and none picked, the ticket says "Every pickup window is full" and shows no time. `frontend-testing` *Done when* now says that logic a change adds gets its own spec even when the old specs still pass (`PROMPTS.md`, entry 35, before/after 11) | `docs/sprint-4-rereview` |
+
+**After the fixes:** `npm test` **94/94 specs** (16 files); the API untouched (415/415 tests and 100% coverage on `main`, CI run 43101689670).

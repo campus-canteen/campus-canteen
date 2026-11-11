@@ -815,7 +815,7 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 
 | Kind | Where | What it proves | Today |
 | --- | --- | --- | --- |
-| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 92 specs in 16 files, about 5 s; statements 97 %, branches 87 % (reported, no gate) |
+| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 94 specs in 16 files, about 5 s; statements 97 %, branches 87 % (reported, no gate) |
 | **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle and the publisher's flow through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API) | 3 tests, green twice in a row on one database |
 
 `npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server. After the run, `e2e/global-teardown.ts` deletes that database, so runs leave nothing in the temp folder.
@@ -857,8 +857,8 @@ Sprints are **one week** long and run back to back from **Thursday to Thursday**
 | 1 | Domain, in-memory repositories, CRUD vertical slices | Thu 15 Oct 2026 | Thu 22 Oct 2026 | Done |
 | 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Done |
 | 3 | Orders, the two read slices, the hard rule proven, CI | Thu 29 Oct 2026 | Thu 5 Nov 2026 | Done |
-| 4 | The AI module (baseline, SSA, the forecast log, the Evaluate tool) and the frontend in scope, tested, in CI and redesigned | Thu 5 Nov 2026 | Thu 12 Nov 2026 | In progress (reopened for the frontend redesign) |
-| 5 | SSA tuned against the baseline, the UI's usability fixes and its own design, the hard-rule Postman demo | Thu 12 Nov 2026 | Thu 19 Nov 2026 | Planned |
+| 4 | The AI module (baseline, SSA, the forecast log, the Evaluate tool) and the frontend in scope, tested, in CI and redesigned | Thu 5 Nov 2026 | Thu 12 Nov 2026 | Done |
+| 5 | Mobile support, SSA tuned against the baseline, a per-dish forecast, schema migrations, sold-out demand counted, the hard-rule Postman demo | Thu 12 Nov 2026 | Thu 19 Nov 2026 | Planned |
 | – | **Final presentation** | ~February 2027 | | |
 
 ### Sprint 0: Team and plan
@@ -1039,33 +1039,40 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] Anthropic's `frontend-design` skill installed and a first UI critique
 - [x] The critique's usability findings fixed and the UI redesigned with that skill (D41): the meal ticket, bundled fonts, the report's own date, the forecast in the publish panel, one picture per dish, keyboard focus; 92 specs and 3/3 end to end; screenshots before and after
 - [x] Sprint-end `code-review` entry in `REVIEW.md`: 0 Critical, 0 Major, 1 Minor, fixed in the same PR
-- [x] 415 tests, coverage 100 % (1096/1096, 360/360), Newman 127/337 twice
+- [x] Re-review after the redesign (the sprint was reopened for it): 0 Critical, 0 Major, 1 Minor (the meal ticket's chosen-window block had no spec), fixed in the same PR
+- [x] 415 tests, coverage 100 % (1096/1096, 360/360), Newman 127/337 twice, 94 specs, 3/3 end to end
 
-### Sprint 5: The forecast earns its place, the UI its identity
+### Sprint 5: Phones, a sharper forecast, and the data behind it
 
-**Goal:** SSA tuned until it beats the baseline, or the README shows with numbers why it cannot (the brief's lesson); the design review's usability problems fixed and the UI given a design of its own; the hard rule shown live in Postman.
+*Re-planned after the frontend usability fixes and the redesign were done in Sprint 4 (D41); mobile support and more backend and AI work take their place.*
+
+**Goal:** the student can order from a phone; the forecast earns its place (SSA tuned against the baseline) and grows towards the brief's "per dish"; the backend gets real schema migrations and records the demand a sold-out dish turns away; the hard rule is shown live in Postman.
 
 **Scope:**
 
-1. **SSA tuned with the Evaluate tool:** rank and window become settings the tool can vary; each variant is a run in §10.6, also on a second seed; `Ai:Provider` becomes `MlNet` only if SSA wins, with an ADR.
-2. **Frontend usability fixes** (`PROMPTS.md` entry 32): the report's own date, the forecast next to the portions (total vs per dish explained), equal card heights, one picture per dish, one date format, an empty price field, no redundant refresh, the range column only when there is a range, keyboard focus and readable disabled buttons.
-3. **A design of its own** with the `frontend-design` skill's two passes (plan, then build), inside the `angular-frontend` rules (desktop only, D30), with screenshots before and after.
-4. **The hard-rule Postman demo** (§9.3, step 3).
-5. **Sprint-end `code-review` entry.**
+1. **Mobile support** (revisits D30, desktop only, with a new decision and its ADR): a responsive layout from 360 px wide that keeps the D41 design; the student flow first (the menu, the meal ticket as a bottom sheet, the confirmation, My orders), the publisher usable on a tablet; the `angular-frontend` and `frontend-testing` skills updated, and the end-to-end flows run on a phone viewport too.
+2. **SSA tuned with the Evaluate tool** (AI): rank and window become settings the tool can vary; each variant is a run in §10.6, also on a second seed with a regime change; `Ai:Provider` becomes `MlNet` only if SSA wins, either way with an ADR.
+3. **Per-dish forecast** (AI, the D5 stretch goal): a design decided first (a dish's own series has gaps on the days it is not served, so a share of the day's total is the likely route), then the API's answer per dish, display only (R10).
+4. **Schema migrations** (backend, D23): EF Core migrations replace `EnsureCreated`, so a schema change no longer means deleting `canteen.db`; M1 creates them personally (the project rules deny `dotnet ef` to Claude).
+5. **Demand a sold-out dish turned away** (backend, the censored-demand pitfall of §10.7): `PlaceOrder`'s `DailyMenu.SoldOut` refusals counted per dish and day, shown in the day report, and available to the forecast's evaluation.
+6. **The hard-rule Postman demo** (§9.3, step 3).
+7. **Sprint-end `code-review` entry.**
 
-**Who:** as in §2: SSA tuning M5; the frontend fixes and redesign M3, with M1; the Postman demo M4, with M3; the review M5.
+**Who:** as in §2: mobile M3, with M1; SSA tuning and the per-dish forecast M5; the migrations M1; the sold-out counts M4 (reporting), with M3 (ordering); the Postman demo M4, with M3; the review M5.
 
 **Deliverables**
 
+- [ ] The student flow on phones (360 px and up) and the publisher on tablets, in the D41 design, with a decision and ADR; specs and end-to-end tests on a phone viewport
 - [ ] SSA's rank and window tunable; runs in §10.6 on two seeds; `Ai:Provider` set by the result, with an ADR
-- [ ] The design review's usability findings fixed, with specs and end-to-end tests
-- [ ] The design plan in §8.5 and the redesigned UI, screenshots before and after
+- [ ] A per-dish forecast, its design recorded as a decision, display only (R10), with tests
+- [ ] EF Core migrations instead of `EnsureCreated` (D23 updated)
+- [ ] Sold-out refusals counted per dish and day, in the day report, with tests and Postman requests
 - [ ] The hard-rule Postman demo
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
 ### Brief backlog not yet assigned to a sprint
 
-Per-dish forecasting (a stretch goal, D5); the `v1.0.0` release and the rehearsed final demo (§18). We schedule them ourselves, a few per sprint, so that everything is done before the February presentation.
+The counter staff's screens (`MarkPickedUp`, `MarkNoShow` in the UI); the `v1.0.0` release and the rehearsed final demo (§18). We schedule them ourselves, a few per sprint, so that everything is done before the February presentation.
 
 ---
 
