@@ -442,7 +442,7 @@ campus-canteen/
 │   ├── src/app/features/               # header, student menu, cart, confirmation, my orders, publisher pages
 │   ├── src/app/**/*.spec.ts            # Vitest specs next to the code (frontend-testing skill)
 │   ├── src/testing/api-fakes.ts        # builders for API records, shared by the specs
-│   ├── e2e/                            # Playwright end-to-end flows (student-ordering, publisher) + support/api.ts
+│   ├── e2e/                            # Playwright end-to-end flows (student-ordering, publisher), support/api.ts, global-teardown.ts
 │   ├── src/styles.css                  # Tailwind entry point and desktop canvas styles
 │   ├── proxy.conf.json                 # dev server: /api → http://localhost:5080
 │   ├── playwright.config.ts            # end-to-end runner (the spec runner is angular.json's test target)
@@ -795,7 +795,7 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 | **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 72 specs in about 5 s; statements 96 %, branches 87 % (reported, no gate) |
 | **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle and the publisher's flow through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API) | 3 tests, green twice in a row on one database |
 
-`npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server.
+`npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server. After the run, `e2e/global-teardown.ts` deletes that database, so runs leave nothing in the temp folder.
 
 ### Rule → test traceability
 
@@ -1078,7 +1078,7 @@ flowchart LR
 | `frontend/tsconfig*.json` | TypeScript strict, and Angular's `strictTemplates`: every template binding is type-checked at build time |
 | `src/CampusCanteen.Api/Properties/launchSettings.json` | Run profiles: `http` (the default: what `dotnet run` and CI use, the real 10:00 cutoff) and `http-late-cutoff` (cutoff 23:59, to order for today while testing, §17) |
 | `frontend/angular.json` (`test` target), `frontend/tsconfig.spec.json` | The spec runner: Angular's `unit-test` builder with Vitest on jsdom (no browser), coverage into `frontend/coverage/` (gitignored) |
-| `frontend/playwright.config.ts` | The end-to-end runner: one worker, the API on a fresh temporary database with a `00:00` cutoff and the dev server started when not running; `E2E_CHANNEL=chrome`/`msedge` uses an installed browser instead of Playwright's Chromium |
+| `frontend/playwright.config.ts` | The end-to-end runner: one worker, the API on a fresh temporary database with a `00:00` cutoff and the dev server started when not running; the database is deleted after the run (`e2e/global-teardown.ts`); `E2E_CHANNEL=chrome`/`msedge` uses an installed browser instead of Playwright's Chromium |
 | `frontend/proxy.conf.json` | Development proxy: `/api` → `http://localhost:5080`, so the browser talks to one origin and the API needs no CORS |
 
 Personal overrides go in `CLAUDE.local.md` and `.claude/settings.local.json` (both gitignored). Claude's memory is per machine: anything the whole team must know goes in `CLAUDE.md` or this README.

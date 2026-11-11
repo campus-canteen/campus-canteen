@@ -5,11 +5,15 @@ import { join } from 'node:path';
 // End-to-end tests (frontend-testing skill): the real UI on :4200 against the real API on :5080.
 // When nothing is running, the API starts on a fresh temporary SQLite file with a 00:00 cutoff, so today is always
 // closed and the next days always open, whatever the hour. Outside CI, servers already running are reused.
-const database = join(tmpdir(), `campus-canteen-e2e-${Date.now()}.db`);
+// The path is chosen once and kept in the environment: workers load this config again and inherit it, and
+// e2e/global-teardown.ts deletes the file after the run, so no database is left in the temp folder.
+process.env['E2E_DATABASE'] ??= join(tmpdir(), `campus-canteen-e2e-${Date.now()}.db`);
+const database = process.env['E2E_DATABASE'];
 
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
+  globalTeardown: './e2e/global-teardown.ts',
   // One database, menu dates picked from it: run the flows one after another.
   workers: 1,
   fullyParallel: false,
