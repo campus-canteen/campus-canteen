@@ -19,6 +19,7 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
     private const double NoShowShare = 0.05;
     private const double SecondDishShare = 0.2;
     private const double StockMargin = 1.3;
+    private const double SlotMargin = 1.2;
 
     private static readonly (string Name, string Category, decimal Price, double Share)[] Dishes =
     [
@@ -77,8 +78,8 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
     private async Task<DaySummary> SeedDayAsync(DateOnly day, int portions, Guid[] dishIds, CancellationToken cancellationToken)
     {
         var plan = PlanOrders(portions, dishIds);
-        var menu = DailyMenu.Publish(day, Entries(plan, dishIds), Slots(plan.Count), today: day).Value;
-        var orders = plan.Select(lines => PlaceOrder(menu, day, lines)).ToList();
+        var menu = DailyMenu.Publish(day, Entries(plan, dishIds), Slots(plan), today: day).Value;
+        var orders = plan.Select(planned => PlaceOrder(menu, day, planned)).ToList();
         var cancelled = orders.Count(order => order.Status == OrderStatus.Cancelled);
 
         using var scope = services.CreateScope();
@@ -95,10 +96,13 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
         return new DaySummary(orders.Count, cancelled, counted);
     }
 
-    /// <summary>The day's orders as lines, until the counted (not cancelled) portions reach the demand.</summary>
-    private List<NewOrderLine[]> PlanOrders(int portions, Guid[] dishIds)
+    /// <summary>
+    /// The day's orders, each with its lines and its pickup window, until the planned portions reach the demand. The
+    /// window is chosen here, before the menu exists, so <see cref="Slots"/> can size every window from its bookings.
+    /// </summary>
+    private List<PlannedOrder> PlanOrders(int portions, Guid[] dishIds)
     {
-        var plan = new List<NewOrderLine[]>();
+        var plan = new List<PlannedOrder>();
         var planned = 0;
         while (planned < portions)
         {
@@ -107,7 +111,7 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
             NewOrderLine[] lines = random.NextDouble() < SecondDishShare && second != first
                 ? [new NewOrderLine(first, 1), new NewOrderLine(second, 1)]
                 : [new NewOrderLine(first, 1)];
-            plan.Add(lines);
+            plan.Add(new PlannedOrder(lines, SeedCalendar.PickupStarts[PickSlot()]));
             planned += lines.Length;
         }
 
@@ -130,21 +134,26 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
     }
 
     /// <summary>Stock per dish: what the plan orders, plus a margin, so the menu never runs out (R4 still checks it).</summary>
-    private static IEnumerable<NewMenuEntry> Entries(List<NewOrderLine[]> plan, Guid[] dishIds) =>
+    private static IEnumerable<NewMenuEntry> Entries(List<PlannedOrder> plan, Guid[] dishIds) =>
         dishIds.Select(id => new NewMenuEntry(
             id,
-            (int)Math.Ceiling(plan.Sum(lines => lines.Count(line => line.MenuItemId == id)) * StockMargin) + 5));
+            (int)Math.Ceiling(plan.Sum(order => order.Lines.Count(line => line.MenuItemId == id)) * StockMargin) + 5));
 
-    /// <summary>The 12 windows of 15 minutes from 12:00 to 15:00 (D3), with room for every order of the day.</summary>
-    private static IEnumerable<NewPickupSlot> Slots(int orders)
-    {
-        var capacity = (int)Math.Ceiling(orders / 12.0 * 2) + 5;
-        return SeedCalendar.PickupStarts.Select(start => new NewPickupSlot(start, start.AddMinutes(15), capacity));
-    }
+    /// <summary>
+    /// The 12 windows of 15 minutes from 12:00 to 15:00 (D3), each sized from the orders planned into it plus a margin,
+    /// like the stock: a booking can never find its window full (R3 still checks it). One capacity for every window was
+    /// not enough: the lunch-peak windows took more than their share and, now and then, overflowed.
+    /// </summary>
+    private static IEnumerable<NewPickupSlot> Slots(List<PlannedOrder> plan) =>
+        SeedCalendar.PickupStarts.Select(start => new NewPickupSlot(
+            start,
+            start.AddMinutes(15),
+            (int)Math.Ceiling(plan.Count(order => order.Pickup == start) * SlotMargin) + 5));
 
-    private Order PlaceOrder(DailyMenu menu, DateOnly day, NewOrderLine[] lines)
+    private Order PlaceOrder(DailyMenu menu, DateOnly day, PlannedOrder planned)
     {
-        var slot = menu.Slots[PickSlot()];
+        var slot = menu.Slots.First(candidate => candidate.Window.Start == planned.Pickup);
+        var lines = planned.Lines;
         var order = Order.Place(NewStudentId(), day, slot.Window, calendar.PlacedAtUtc(day, random), lines).Value;
         foreach (var line in lines)
         {
@@ -210,4 +219,7 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
             throw new InvalidOperationException($"Seeding failed to {step}: {result.Error.Code} ({result.Error.Message})");
         }
     }
+
+    /// <summary>One order of the day's plan: its lines and the start of the pickup window it books.</summary>
+    private sealed record PlannedOrder(NewOrderLine[] Lines, TimeOnly Pickup);
 }
