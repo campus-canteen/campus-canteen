@@ -5,14 +5,16 @@ import { catchError, of } from 'rxjs';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { ReportsApiService } from '../../core/api/reports-api.service';
-import { DailyReport, Product } from '../../core/models/api.models';
+import { DailyReport, DemandForecast, Product } from '../../core/models/api.models';
+import { ForecastApiService } from '../../core/api/forecast-api.service';
+import { DemandForecastComponent } from './demand-forecast.component';
 import { problemMessage } from '../../core/api/api-error';
 import { CanteenApiService } from '../../core/api/canteen-api.service';
 import { PickupWindow, pickupWindows } from '../../core/time/canteen-time';
 
 @Component({
   selector: 'cc-publisher-page',
-  imports: [FormsModule, DecimalPipe],
+  imports: [FormsModule, DecimalPipe, DemandForecastComponent],
   template: `
     <main class="mx-auto max-w-[1500px] px-12 py-10">
       <div class="flex items-end justify-between">
@@ -47,6 +49,7 @@ import { PickupWindow, pickupWindows } from '../../core/time/canteen-time';
           <button (click)="publish()" [disabled]="saving() || selected().size === 0 || windows().length === 0" class="mt-6 h-14 w-full rounded-2xl bg-brand text-sm font-extrabold text-white shadow-lg shadow-brand/20 transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50">Publish daily menu <span class="ml-1">→</span></button>
         </section>
       </div>
+      <cc-demand-forecast class="mt-8 block" [forecast]="forecast()" [error]="forecastError()" [selectedDate]="menuDate()" />
       <section class="mt-8 rounded-2xl bg-white p-7 shadow-card">
         <div class="flex items-center justify-between">
           <div><p class="text-xs font-bold uppercase tracking-[.16em] text-brand">Operations</p><h2 class="mt-2 text-2xl font-extrabold text-ink">Daily report</h2><p class="mt-1 text-sm text-muted">Track demand, pickups and remaining portions for the selected date.</p></div>
@@ -111,6 +114,9 @@ export class PublisherPageComponent {
   readonly reportVisible = signal(false);
   readonly reportError = signal('');
   readonly reportLoading = signal(false);
+  /** The AI forecast of the next working days (UC-10); a suggestion for the portions, never applied (R10). */
+  readonly forecast = signal<DemandForecast | null>(null);
+  readonly forecastError = signal('');
 
   constructor() {
     inject(CanteenApiService).getSettings().subscribe({
@@ -123,6 +129,10 @@ export class PublisherPageComponent {
       error: (error: unknown) => this.notify('', problemMessage(error, 'The canteen settings could not be loaded.'))
     });
     this.loadProducts();
+    inject(ForecastApiService).getForecast().subscribe({
+      next: forecast => this.forecast.set(forecast),
+      error: (error: unknown) => this.forecastError.set(problemMessage(error, 'The forecast could not be loaded.'))
+    });
   }
 
   private loadProducts(): void {

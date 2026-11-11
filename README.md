@@ -73,7 +73,7 @@ Rules of thumb:
 - Two console tools: **Seed** (SYNTHETIC history) and **Evaluate** (model vs baseline). There is no Train tool: the API fits SSA on the current data at every request (D36).
 - Unit, handler and integration tests with coverage reports; a Postman collection covering happy paths and every rule violation.
 - Five Claude skills, `PROMPTS.md` and `REVIEW.md` (Sprint 2).
-- A desktop web UI (`frontend/`, Angular, from Sprint 4, D30) over the same API: a student workspace (menus, cart, pickup window, my orders, cancel) and a publisher workspace (dishes, publish a menu, daily report). It adds no rule of its own: every rule stays in the API ([§8.5](#85-frontend-sprint-4-d30)).
+- A desktop web UI (`frontend/`, Angular, from Sprint 4, D30) over the same API: a student workspace (menus, cart, pickup window, my orders, cancel) and a publisher workspace (dishes, publish a menu, the demand forecast, daily report). It adds no rule of its own: every rule stays in the API ([§8.5](#85-frontend-sprint-4-d30)).
 
 ### Out of scope (explicitly, to protect the deadline)
 
@@ -550,12 +550,12 @@ The header's profile menu switches between two workspaces, without authenticatio
 | Workspace | What it does | Slices it calls |
 | --- | --- | --- |
 | **Student** | Lists the published menus from the canteen's today to 14 days ahead (D11), today marked *closed* after the cutoff; the chosen day's dishes with the portions left, by category and search; a cart that never holds more than the portions left; the pickup window chosen from the menu's slots, full ones disabled (R3); the order confirmation; **My orders** with a *Cancel* button until the cutoff (R2) | `GetCanteenSettings`, `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
-| **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and the pickup windows the API's settings describe (D3: by default 12 of 15 minutes from 12:00 to 15:00), with one capacity that starts at the API's `maxOrdersPerWindow` (20); shows the daily report of the date | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDailyReport` |
+| **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and the pickup windows the API's settings describe (D3: by default 12 of 15 minutes from 12:00 to 15:00), with one capacity that starts at the API's `maxOrdersPerWindow` (20); shows the **demand forecast** of the next 5 working days (portions, likely range, which forecaster answered and the history it read; the menu date being built is marked), a suggestion that fills in nothing (R10), or the API's reason when there is too little history; shows the daily report of the date | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDemandForecast`, `GetDailyReport` |
 
 - **The canteen's clock comes from the API (D31):** "today", the cutoff and whether today is closed come from `GET /api/v1/canteen/settings`, never from the browser's clock or a hardcoded 10:00. Changing `Canteen:OrderCutoffLocal` (for example to test after 10:00, §17) changes what the UI shows too. A new menu's pickup windows and their default capacity come from the same response (D3), never from constants in the UI; until it loads, *Publish* stays disabled.
 - **Student identity (D10):** each browser keeps a random `studentId` in `localStorage`, so two people testing on two machines are two students (R11 allows one order per day each).
 - **Fresh data:** every page loads what it shows when it opens, so a menu just published, or an order just placed or cancelled, is visible without reloading the browser.
-- **Not in the UI yet:** the counter staff's `MarkPickedUp` / `MarkNoShow`, editing or deleting menus and dishes, and the forecast (`GetDemandForecast`, once it exists). They are used through Postman.
+- **Not in the UI yet:** the counter staff's `MarkPickedUp` / `MarkNoShow`, and editing or deleting menus and dishes. They are used through Postman.
 - **Tests:** specs and end-to-end flows, [§11](#frontend-tests-sprint-4); conventions in the `angular-frontend` and `frontend-testing` skills.
 
 ## 9. The hard rule: stock never goes negative
@@ -792,7 +792,7 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 
 | Kind | Where | What it proves | Today |
 | --- | --- | --- | --- |
-| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 72 specs in about 5 s; statements 96 %, branches 87 % (reported, no gate) |
+| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 82 specs in about 5 s; statements 96 %, branches 87 % (reported, no gate) |
 | **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle and the publisher's flow through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API) | 3 tests, green twice in a row on one database |
 
 `npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server. After the run, `e2e/global-teardown.ts` deletes that database, so runs leave nothing in the temp folder.
@@ -1015,6 +1015,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] Specs moved from Karma to Vitest, and the app to Angular's current defaults: zoneless, OnPush, `fetch` (D33)
 - [x] Frontend upgraded from Angular 19 (out of support) to 22 (D32): `npm audit` from 45 vulnerabilities to 0, strict template checking on, every test green; an `http-late-cutoff` launch profile for testing after 10:00
 - [x] Frontend built and tested in CI: a second job (build, specs, end-to-end), required on `main`; it runs in the Playwright image since an outage of Ubuntu's mirrors broke the browser install (D39)
+- [x] The demand forecast in the publisher workspace (`cc-demand-forecast`, `ForecastApiService`): the next 5 working days from `GetDemandForecast`, display only (R10), with specs and an end-to-end check
 - [x] The pickup settings read by the API and served by `GetCanteenSettings`, so the publisher page builds its default slots from them instead of constants (D3); the unread `OneOrderPerStudentPerDay` key removed (D4)
 - [x] Artifacts kept briefly (D34): the old ones deleted, coverage 7 days, Playwright's report on failure only for 5 days, everything else 14 days
 - [x] An ADR for each of the 38 decisions in `docs/adr/`, linked from §15 (they were due from Sprint 1); the PlaceOrder guide (`docs/PLACE-ORDER.md`) folded into UC-04 (§6.3) and deleted

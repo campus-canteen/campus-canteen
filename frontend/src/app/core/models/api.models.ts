@@ -110,3 +110,25 @@ export interface DailyReportSlot {
   capacity: number;
   booked: number;
 }
+
+/** `GET /api/v1/menu/forecast` (UC-10, README §10.5): a suggestion for the next working days, never applied to stock (R10). */
+export interface DemandForecast {
+  /** `ml` (SSA), `baseline` (the same weekday last week, also when SSA falls back) or `fake` (tests). */
+  mode: 'ml' | 'baseline' | 'fake';
+  /** The forecaster that answered: `ssa-w10`, `seasonal-naive`, `fake`. */
+  model: string;
+  generatedAtUtc: string;
+  historyFrom: IsoDate;
+  historyTo: IsoDate;
+  historyDays: number;
+  days: ForecastDay[];
+  note: string;
+}
+
+/** Total portions forecast for one working day, with its interval (rounded up, lower never below 0). */
+export interface ForecastDay {
+  date: IsoDate;
+  portions: number;
+  lower: number;
+  upper: number;
+}

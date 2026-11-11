@@ -20,7 +20,8 @@ const messages: Record<string, string> = {
   'MenuItem.NameRequired': 'Enter a dish name.',
   'MenuItem.InvalidPrice': 'Enter a price greater than zero.',
   'MenuItem.Inactive': 'One of the selected dishes is inactive.',
-  'Concurrency.Conflict': 'Someone else changed this at the same moment. Please try again.'
+  'Concurrency.Conflict': 'Someone else changed this at the same moment. Please try again.',
+  'Forecast.NotEnoughHistory': 'Not enough order history for a forecast yet: it needs at least 5 past working days with orders.'
 };
 
 /** A message for a failed API call: the code's message, else the API's detail, else the fallback. */
