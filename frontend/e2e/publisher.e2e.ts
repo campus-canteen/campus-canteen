@@ -3,7 +3,8 @@ import { freeMenuDates, runId } from './support/api';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
 // The publisher's flow through the real UI and API (README §8.5): dishes created, a duplicate name refused (R12), a menu
-// published and refused the second time (R9), its report, and the student seeing it without a page reload.
+// published and refused the second time (R9), its report, and the student seeing it without a page reload. The forecast
+// (UC-10) answers from the API's history: on a fresh database there is none, so either outcome is accepted.
 test.describe('publisher', () => {
   const switchTo = async (page: Page, role: 'Student' | 'Publisher') => {
     await page.getByRole('button', { name: /Workspace/ }).click();
@@ -22,6 +23,8 @@ test.describe('publisher', () => {
 
     await page.goto('/');
     await switchTo(page, 'Publisher');
+    await expect(page.getByText('Portions for the next working days')).toBeVisible();
+    await expect(page.getByText(/Not enough order history for a forecast yet|working days of history/)).toBeVisible();
     await createDish(page, soup, 'Soup', '12.5');
     await expect(page.getByText(`${soup} created and selected for the next menu.`)).toBeVisible();
     await createDish(page, soup.toUpperCase(), 'Soup', '10');

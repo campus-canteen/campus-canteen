@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PublisherPageComponent } from './publisher-page.component';
-import { problem, product, report, settings } from '../../../testing/api-fakes';
+import { forecast, problem, product, report, settings } from '../../../testing/api-fakes';
 
 describe('PublisherPageComponent', () => {
   let fixture: ComponentFixture<PublisherPageComponent>;
@@ -19,6 +19,7 @@ describe('PublisherPageComponent', () => {
     fixture = TestBed.createComponent(PublisherPageComponent);
     http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
     http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup] });
+    http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
     fixture.detectChanges();
   });
 
@@ -27,6 +28,23 @@ describe('PublisherPageComponent', () => {
   it('given the API\'s today, when loaded, then the menu date starts there and the active dishes are listed', () => {
     expect(page().menuDate()).toBe('2026-11-02');
     expect(text()).toContain('Tomato soup');
+  });
+
+  it('given a forecast, when loaded, then the next working days show with their portions', () => {
+    expect(text()).toContain('Portions for the next working days');
+    expect(text()).toContain('412');
+    expect(text()).toContain('Baseline: the same weekday last week');
+  });
+
+  it('given a menu date that is forecast, when chosen, then its forecast row is marked as the menu date', () => {
+    page().menuDate.set('2026-11-04');
+
+    fixture.detectChanges();
+
+    const marked = (Array.from(fixture.nativeElement.querySelectorAll('cc-demand-forecast tr')) as HTMLElement[])
+      .filter(row => row.textContent!.includes('menu date'));
+    expect(marked.length).toBe(1);
+    expect(marked[0].textContent).toContain('398');
   });
 
   it('given the API\'s default pickup settings, when loaded, then it shows 12 windows from 12:00 to 15:00 and a capacity of 20', () => {
@@ -151,6 +169,7 @@ describe('PublisherPageComponent with the API\'s pickup settings', () => {
       pickupStartLocal: '11:30:00', pickupEndLocal: '14:00:00', pickupWindowMinutes: 30, maxOrdersPerWindow: 35
     }));
     http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup] });
+    http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
     fixture.componentInstance.toggle(soup.id);
     fixture.detectChanges();
 
@@ -168,11 +187,26 @@ describe('PublisherPageComponent with the API\'s pickup settings', () => {
     const refusal = problem('Server.Unexpected', 500, '');
     http.expectOne('/api/v1/canteen/settings').flush(refusal.body, refusal.init);
     http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup] });
+    http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
     fixture.componentInstance.toggle(soup.id);
 
     fixture.detectChanges();
 
     expect(publishButton().disabled).toBe(true);
     expect(text()).toContain('The canteen settings could not be loaded.');
+  });
+
+  it('given too little order history, when the forecast is refused, then its message shows and the rest of the page works', () => {
+    const refusal = problem('Forecast.NotEnoughHistory', 422);
+    http.expectOne('/api/v1/canteen/settings').flush(settings());
+    http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup] });
+    const request = http.expectOne(r => r.url === '/api/v1/menu/forecast');
+
+    request.flush(refusal.body, refusal.init);
+    fixture.detectChanges();
+
+    expect(request.request.params.get('days')).toBe('5');
+    expect(text()).toContain('Not enough order history for a forecast yet');
+    expect(text()).toContain('Tomato soup');
   });
 });

@@ -419,6 +419,13 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Skill change:** `ml-forecasting` rule 16 says how windows are sized and why.
 - **Lesson for later runs:** a generator that passes once can still fail on another day: size every limit from what was actually planned, never from an average, and the tool's "stop on the first refused step" rule (which caught this) stays.
 
+### 28 · 2026-11-11 · The demand forecast in the publisher workspace
+
+- **Asked:** "Let's also hook up the AI forecaster in the UI."
+- **Skills:** `angular-frontend` → `frontend-testing`.
+- **Result:** `ForecastApiService` (`GET /api/v1/menu/forecast?days=5`), `DemandForecast` / `ForecastDay` models mirroring the API's records, a message for `Forecast.NotEnoughHistory`, and `DemandForecastComponent` in the publisher workspace: the next working days with portions and likely range, which forecaster answered and the history it read, the menu date being built marked. Display only: it fills in nothing (R10). The publisher page loads it with its other data. 10 new specs (82), and the publisher end-to-end flow checks the panel (on a fresh database the API has no history, so it accepts the message or the table). Checked against the seeded database: the real response matches the model (baseline, 129 days, 397 to 488 portions).
+- **Skill change:** *Context* only: the forecast service and component (`angular-frontend`); 82 specs, the `forecast()` builder, and that a page loading several things answers every request in each spec's setup (`frontend-testing`).
+
 <!--
 Template for the next entries:
 

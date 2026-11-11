@@ -1,6 +1,6 @@
 // Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
 import {
-  CanteenSettings, DailyMenu, DailyReport, MenuDish, MenuEntry, PickupSlot, PlaceOrderResponse, Product, StudentOrder
+  CanteenSettings, DailyMenu, DailyReport, DemandForecast, MenuDish, MenuEntry, PickupSlot, PlaceOrderResponse, Product, StudentOrder
 } from '../app/core/models/api.models';
 
 let next = 0;
@@ -53,6 +53,22 @@ export function report(overrides: Partial<DailyReport> = {}): DailyReport {
     menuId: id('0195a000'), date: '2026-11-02', portionsTotal: 20, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1,
     dishes: [{ menuItemId: id('0195d000'), name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1 }],
     slots: [], ...overrides
+  };
+}
+
+/** A baseline forecast for Tue 3 to Mon 9 Nov 2026 from 20 working days of history (UC-10). */
+export function forecast(overrides: Partial<DemandForecast> = {}): DemandForecast {
+  return {
+    mode: 'baseline', model: 'seasonal-naive', generatedAtUtc: '2026-11-02T07:30:00Z',
+    historyFrom: '2026-10-05', historyTo: '2026-10-30', historyDays: 20,
+    days: [
+      { date: '2026-11-03', portions: 412, lower: 412, upper: 412 },
+      { date: '2026-11-04', portions: 398, lower: 398, upper: 398 },
+      { date: '2026-11-05', portions: 377, lower: 377, upper: 377 },
+      { date: '2026-11-06', portions: 318, lower: 318, upper: 318 },
+      { date: '2026-11-09', portions: 455, lower: 455, upper: 455 }
+    ],
+    note: 'Suggestion only. Stock is never changed automatically.', ...overrides
   };
 }
 

@@ -3,11 +3,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CanteenApiService } from './canteen-api.service';
 import { DailyMenusApiService } from './daily-menus-api.service';
+import { ForecastApiService } from './forecast-api.service';
 import { MenuItemsApiService } from './menu-items-api.service';
 import { OrdersApiService } from './orders-api.service';
 import { ReportsApiService } from './reports-api.service';
 
-// One spec for the five thin HTTP services: each method sends the route and parameters of README §7.
+// One spec for the six thin HTTP services: each method sends the route and parameters of README §7.
 describe('API services', () => {
   let http: HttpTestingController;
 
@@ -42,6 +43,14 @@ describe('API services', () => {
     TestBed.inject(OrdersApiService).cancelOrder('0195b000-0000-7000-8000-000000000001').subscribe();
 
     expect(http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001/cancel').request.method).toBe('POST');
+  });
+
+  it('given ForecastApiService, when getting the forecast, then it GETs /api/v1/menu/forecast for the brief\'s 5 days', () => {
+    TestBed.inject(ForecastApiService).getForecast().subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/menu/forecast').request;
+    expect(request.method).toBe('GET');
+    expect(request.params.get('days')).toBe('5');
   });
 
   it('given ReportsApiService, when getting a day, then it sends the date', () => {
