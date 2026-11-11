@@ -10,6 +10,16 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.ML" />
     <PackageReference Include="Microsoft.ML.TimeSeries" />
+    <!-- Only its files: nothing of it is compiled against or flows to other projects as a package (D40). -->
+    <PackageReference Include="intelopenmp.devel.linux" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- D40: libMklImports.so (ML.NET's Linux MKL) loads libiomp5.so from its own folder (RPATH $ORIGIN), and ML.NET ships
+       none for Linux. Copy Intel's next to it, with its licence, into every build and publish output that holds this
+       project, so SSA runs on Linux x64 too. Without it the forecaster returns Forecast.ModelUnavailable there. -->
+  <ItemGroup>
+    <None Include="$(Pkgintelopenmp_devel_linux)/build/native/linux-x64/libiomp5.so" Link="runtimes/linux-x64/native/libiomp5.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(Pkgintelopenmp_devel_linux)/license.txt" Link="runtimes/linux-x64/native/libiomp5.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

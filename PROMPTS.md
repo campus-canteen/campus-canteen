@@ -434,6 +434,17 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Skill change** (before/after 9): rule 6 said one `MLContext` per instance, and the example kept it in a field and caught `InvalidOperationException`. The forecaster is a DI singleton, so that `MLContext` would be shared by concurrent requests, and catching `InvalidOperationException` would turn a real ML.NET bug into a silent fallback. Now: a new seeded `MLContext` per call, only native-load exceptions caught, the ML.NET call behind a delegate a test can replace (no coverage exclusion). Rule 9: the committed provider follows the evaluation. *Context* lists what exists.
 - **Lesson for later runs:** check a skill's example against how the code is wired (a singleton here) before copying it.
 
+### 30 · 2026-11-11 · SSA on Linux: the OpenMP runtime ML.NET does not ship
+
+- **Asked:** after CI failed on Linux: "Go with option 3" (a container), then, after the check below, "go with the NuGet route".
+- **Skill:** `ml-forecasting`.
+- **Result:** the first CI run with real ML.NET tests (#62) failed four forecasting tests on the Ubuntu runner with `Forecast.ModelUnavailable` (the `MlNet` integration test fell back to the baseline as designed). Reading the ELF headers, not guessing, gave the cause: `libMklImports.so` needs `libiomp5.so` (Intel OpenMP), which ML.NET ships only for Windows, and its `RPATH` is `$ORIGIN`. A container was the chosen option, but no public image has the .NET 10 SDK and `libiomp5.so`, so it would have needed apt again or an image of our own; Intel's NuGet package `intelopenmp.devel.linux` has the file. `CampusCanteen.Forecasting` now copies it, with its licence, next to `libMklImports.so` in every output (D40, ADR-040, `THIRD-PARTY-NOTICES.md`; README §16 and risk 12 corrected).
+- **Skill change:** *Context* (Spike A): Linux also needs `libiomp5.so`, where it comes from, never remove the copy, and how to diagnose a native load failure.
+- **Lessons for later runs:**
+  - A platform claim from a spike on one OS is not a result for another: Spike A ran on Windows only, and §16 said "Linux x64 is confirmed when the forecaster's tests first run in CI". They ran, and it was not.
+  - A graceful fallback hides a broken dependency: the API answered, only the tests that asserted SSA itself noticed. Keep at least one test that fails when the model does not run.
+  - Before building the option the user picked, check it can be built: here the container route had no image to use.
+
 <!--
 Template for the next entries:
 

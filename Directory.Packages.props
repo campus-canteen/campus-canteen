@@ -22,6 +22,9 @@
          Intel MKL is x64 only: on another architecture the forecaster falls back to the baseline (risk 12). -->
     <PackageVersion Include="Microsoft.ML" Version="5.0.1" />
     <PackageVersion Include="Microsoft.ML.TimeSeries" Version="5.0.1" />
+    <!-- ML.NET's Linux MKL (libMklImports.so) needs Intel's OpenMP runtime, libiomp5.so, which ML.NET ships only for
+         Windows (D40). Intel publishes it here (Intel Simplified Software License, THIRD-PARTY-NOTICES.md). -->
+    <PackageVersion Include="intelopenmp.devel.linux" Version="2026.2.0.863" />
   </ItemGroup>
   <ItemGroup>
     <!-- Sprint 2: FluentAssertions must stay on 7.x (Apache 2.0). Never upgrade to 8. -->
