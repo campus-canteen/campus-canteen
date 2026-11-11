@@ -400,6 +400,14 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   - The Seed tool hardcodes the same 12 windows. They stay: they are part of its SYNTHETIC demand model (a lunch peak), and seeded menus carry their own slots (ADR-003).
 - **Skill change:** `angular-frontend` rule 2 and *Context* (pickup values come from the settings, `pickupWindows`); `frontend-testing` *Done when* (how to check the ports) and *Context* (72 specs); *Context* counts in `cqrs`, `unit-testing`, `integration-testing`, `postman-newman`.
 
+### 26 · 2026-11-11 · End-to-end runs no longer leave databases behind
+
+- **Asked:** "Where exactly is the data from the database stored?", then "add the e2e cleanup and delete the old files".
+- **Skill:** `frontend-testing`.
+- **Result:** looking for `canteen.db` found seven `campus-canteen-e2e-<timestamp>.db` files in the temp folder, one per `npm run e2e`: `playwright.config.ts` created a fresh database each run and nothing deleted it. The path is now chosen once into `E2E_DATABASE` (workers load the config again, and `Date.now()` would differ), and `e2e/global-teardown.ts` deletes it with its journal files after the run. Checked: 3/3 end to end, no new file left, no warning; the seven old files deleted.
+- **Skill change:** `frontend-testing` *Context* and layout: the teardown, and that a setting which creates a file needs the same cleanup.
+- **Lesson for later runs:** a test setup that creates something outside the repository (a temp file, a process) needs its teardown in the same change; nothing else will ever remove it.
+
 <!--
 Template for the next entries:
 
