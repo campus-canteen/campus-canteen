@@ -453,6 +453,14 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Skill change:** rule 17 says how the backtest groups weeks (calendar weeks, holiday or unfinished weeks shorter), rounds like the API and labels data; *Context* lists the tool.
 - **Lesson for later runs:** a spike's parameters are a starting point, not a result: measure them on the data the API will serve before trusting them. Here the measurement contradicted Spike A within a day of the model existing.
 
+### 32 · 2026-11-11 · `frontend-design`: Anthropic's skill installed, and a critique of our UI
+
+- **Asked:** "Install the anthropic FE/UI skill and use it to check our FE."
+- **Skill:** `frontend-design` (third-party, new). Read in full before installing: guidance only, no scripts; Apache 2.0. Installed in the project (M1's choice over user-level or the `example-skills` plugin), copied byte for byte from `anthropics/skills` at `41bbe19d1a1a` with its `LICENSE.txt`.
+- **Result:** a critique of the student and publisher workspaces from screenshots of every screen (a copy of the seeded database, real Chrome at 1600 × 1000) and the design tokens in code. Main findings: the UI is close to the skill's list of generated-design defaults (15 all-caps tracked eyebrows, one radius and shadow on every card, gradient washes, middle-dot meta strings, `→` on buttons, generic marketing copy); Inter is declared but never loaded; no visible keyboard focus in 6 of 8 components; ragged card heights; one date input drives both publishing and the report; the forecast sits apart from the portions it is meant to inform. The full list is in the reply that ran it; nothing was changed yet.
+- **Skill change:** none (a vendor copy is never edited). README §8.2 and §13 list it.
+- **Lesson for later runs:** a design critique needs pictures: the screenshots showed problems the code alone does not (ragged cards, the same emoji for every main dish, a US-format date next to "Thu 12 Nov").
+
 <!--
 Template for the next entries:
 
