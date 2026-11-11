@@ -51,3 +51,25 @@ Skill gap: `efcore-sqlite-repositories` (mapping rule 7) puts the `Version` toke
 | 2 | **Fixed as proposed.** `CanteenApiFactoryBase` holds the environment, the `DbContext` and `TimeProvider` swaps, `Clock` and `InDatabaseAsync`; `CanteenApiFactory` and `ParallelCanteenApiFactory` only override `ConfigureDatabase` (and add settings or quiet logging) | `fix/sprint-3-review` |
 
 **After the fixes:** `dotnet build` 0 warnings, `dotnet format` clean, **351/351 tests** (133 + 115 + 103), coverage still **100%** (876/876 lines, 304/304 branches), Newman 308/308 twice on a fresh database.
+
+## Sprint 4 · 2026-11-11 · `main` at `ce6cbd8`
+
+Reviewed: `src/`, `tests/`, `postman/` and `frontend/` (`src/app`, `e2e`), judged against README.md, CLAUDE.md and the skills. Checks run by the caller (CI run 43086934117 on `main`): build 0 warnings, format clean, tests 415/415 (133 domain, 33 forecasting, 134 handler, 115 integration), coverage 100% lines (1096/1096) and 100% branches (360/360), Newman 127 requests and 337/337 assertions twice; frontend 82 specs and 3/3 end-to-end.
+
+### Findings
+
+**Summary:** 0 Critical · 0 Major · 1 Minor (1 finding) in `src/`, `tests/`, `postman/`, `frontend/` of CampusCanteen.
+
+| # | File:Line | Severity | Category | Problem | Proposed fix |
+| --- | --- | --- | --- | --- | --- |
+| 1 | src/CampusCanteen.Forecasting/SsaDemandForecaster.cs:60 | Minor | error handling | The comment calls this "the only catch in the module", but `HostInfo.CpuName` in the same project catches too (`src/CampusCanteen.Forecasting/HostInfo.cs:40`), so a reader looking for every swallowed exception is misled | Change the comment to "The forecaster's only catch: …" (or name both catches), so it stays true while `HostInfo` reads the machine |
+
+Skill gap: `ml-forecasting` rule 6 also calls the SSA catch "the only `catch` in the module", so the misleading comment came from the skill; it should say "the forecaster's only `catch`" and name `HostInfo`'s machine-reading catch as the other one.
+
+### Resolution
+
+| # | Decision | Where |
+| --- | --- | --- |
+| 1 | **Fixed as proposed.** The comment now says "the forecaster's only catch" and names the module's other one, `HostInfo.CpuName`, which only reads the machine for the log. `ml-forecasting` rule 6 said the same as the old comment and is corrected too, with a rule that a comment counting catches names them all (`PROMPTS.md`, entry 33, before/after 10) | `docs/sprint-4-review` |
+
+**After the fixes:** `dotnet build` 0 warnings, `dotnet format` clean, **415/415 tests** (133 + 33 + 134 + 115), coverage still **100%** (1096/1096 lines, 360/360 branches); a comment-only change, so the committed coverage report needed no regeneration.
