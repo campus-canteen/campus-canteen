@@ -387,6 +387,19 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Skill change:** `frontend-testing` *Context*: CI runs in the image and never adds `--with-deps` back; bumping `@playwright/test` bumps the image tag in the same PR.
 - **Lesson for later runs:** a CI step that downloads from a third party fails PRs that never touched it. Prefer what the runner or a pinned image already holds, and read the failed step's log before re-running: one re-run 15 minutes later failed the same way.
 
+### 25 · 2026-11-11 · Pickup settings from the API; a stale server that faked an end-to-end failure
+
+- **Asked:** "Should the API read these settings or would it be better to remove them?" → read the pickup ones, remove `OneOrderPerStudentPerDay`; then "you can get to the settings part now".
+- **Skills:** `cqrs` → `unit-testing` → `integration-testing` → `postman-newman` → `angular-frontend` → `frontend-testing`.
+- **Result:**
+  - `CanteenOptions` binds `PickupStartLocal`, `PickupEndLocal`, `PickupWindowMinutes`, `MaxOrdersPerWindow`, validated at startup (`HasWholePickupWindows`, ranges); a bad value stops the API with a clear message (checked by hand with a 25-minute window). `GetCanteenSettings` returns them; the unread `OneOrderPerStudentPerDay` key is gone (D3, D4 and their ADRs amended).
+  - The publisher page builds its windows and default capacity from the response (`pickupWindows` in `canteen-time.ts`) and cannot publish before it loads; the 12-window constant is gone.
+  - Tests: 1 handler, 6 options (a `[Theory]`), 1 integration, 3 Postman assertions, 5 specs. 405 backend tests, coverage 100 % (1055/1055, 358/358); Newman 127/337 twice and the `Canteen` folder alone; 72 specs; 3/3 end-to-end.
+- **What went wrong, and the lesson for later runs:**
+  - **All three end-to-end tests failed in under a second, with a 500 from `GET /api/v1/daily-menus`.** Not the change: the API started for Newman was still running on `:5080`, and its database had been deleted. My port check had said the port was free, because it grepped `netstat` for `LISTENING`, a word this machine's `netstat` does not print. Playwright reuses a server it finds outside CI, so it ran against the broken one. The API's own log (`address already in use` when a second one started) showed it. Check by process or with `curl`, and read the server's log before suspecting the test. `frontend-testing` *Done when* and `CLAUDE.md` now say so.
+  - The Seed tool hardcodes the same 12 windows. They stay: they are part of its SYNTHETIC demand model (a lunch peak), and seeded menus carry their own slots (ADR-003).
+- **Skill change:** `angular-frontend` rule 2 and *Context* (pickup values come from the settings, `pickupWindows`); `frontend-testing` *Done when* (how to check the ports) and *Context* (72 specs); *Context* counts in `cqrs`, `unit-testing`, `integration-testing`, `postman-newman`.
+
 <!--
 Template for the next entries:
 

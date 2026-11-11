@@ -1,4 +1,23 @@
-import { CanteenSettings, IsoDate } from '../models/api.models';
+import { CanteenSettings, IsoDate, IsoTime } from '../models/api.models';
+
+/** One pickup window of a new menu, before the publisher gives it a capacity. */
+export interface PickupWindow {
+  start: IsoTime;
+  end: IsoTime;
+}
+
+/**
+ * The default pickup windows for a new menu: back to back from the API's pickup start to its end, each
+ * `pickupWindowMinutes` long (D3). The API validates at startup that the hours hold a whole number of windows.
+ */
+export function pickupWindows(settings: CanteenSettings): PickupWindow[] {
+  const toMinutes = (time: IsoTime) => { const [hours, minutes] = time.split(':').map(Number); return hours * 60 + minutes; };
+  const toTime = (minutes: number): IsoTime => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00`;
+  const start = toMinutes(settings.pickupStartLocal);
+  const step = settings.pickupWindowMinutes;
+  const count = Math.floor((toMinutes(settings.pickupEndLocal) - start) / step);
+  return Array.from({ length: count }, (_, i) => ({ start: toTime(start + i * step), end: toTime(start + (i + 1) * step) }));
+}
 
 /**
  * The canteen's day as the API sees it (D31): its today and whether today's orders are closed. The UI never takes

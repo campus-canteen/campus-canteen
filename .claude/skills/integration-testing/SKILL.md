@@ -14,7 +14,7 @@ Integration tests prove that a slice works **end to end**: routing, binding, han
 - **Helpers that exist** (`Infrastructure/`): `ApiClientExtensions` (`MenuItems`, `DailyMenus`, `Orders` routes; `CreateMenuItemAsync`, `PublishMenuAsync`, `PublishRequest`, `Noon(capacity)`, `OrderRequest`, `PlaceOrderAsync`, `CancelOrderAsync`, `MarkPickedUpAsync`, `MarkNoShowAsync`, `StudentOrders(studentId)`, `DailyReport(date)`) and `ProblemDetailsExtensions.ReadProblemCodeAsync`.
 - **Global usings** (csproj): `System.Net`, `System.Net.Http.Json`, `Xunit`, `FluentAssertions`, `Microsoft.EntityFrameworkCore`, `CampusCanteen.Testing`, the `Infrastructure` and `Persistence` namespaces.
 - **Parallel requests:** `Infrastructure/ParallelCanteenApiFactory.cs` (`OnTemporaryFile()`, `OnSharedCacheMemory()`): one connection per `DbContext` to one database, warnings-only logging. `CanteenApiFactory`'s single connection cannot serve two requests at once.
-- **Routes and codes:** README §7; rules README §5. Today 112 tests: 68 cover all 19 slices, 4 deterministic concurrency tests (`Persistence/`: last portion, last slot place, the retry seeing `SoldOut`, cancel against pickup of one order), 40 load-test runs (§9.3).
+- **Routes and codes:** README §7; rules README §5. Today 113 tests: 69 cover all 19 slices, 4 deterministic concurrency tests (`Persistence/`: last portion, last slot place, the retry seeing `SoldOut`, cancel against pickup of one order), 40 load-test runs (§9.3).
 - **Don't open:** `coverage/`, `bin/`, `obj/`, `tests/CampusCanteen.Api.Tests/` (other skill).
 
 ## When to use

@@ -15,7 +15,7 @@ The UI shows what the API says and sends what the user chooses. Every rule (cuto
   - `core/api/` one `<resource>-api.service.ts` per API resource: `menu-items`, `daily-menus`, `orders`, `reports`, `canteen` (settings, D31); `api-error.ts` (`problemMessage(error, fallback)`: the message for an error `code`, else the API's `detail`, else the fallback).
   - `core/models/api.models.ts`: every request and response shape, plus UI-only shapes (`MenuDish`, `CartItem`).
   - `core/state/`: `CartStore` (one menu day, capped at the portions left), `StudentIdentity` (a random student id per browser in `localStorage`, D10).
-  - `core/time/canteen-time.ts`: `CanteenDay` (the API's today and whether today is closed) and pure helpers `isClosed(date, day)`, `addDays`, `formatMenuDate`.
+  - `core/time/canteen-time.ts`: `CanteenDay` (the API's today and whether today is closed) and pure helpers `isClosed(date, day)`, `addDays`, `formatMenuDate`, `pickupWindows(settings)` (a new menu's default slots from the API's pickup settings, D3).
   - `features/<area>/`: `header`, `menu` (`StudentMenuPageComponent`, `ProductCardComponent`), `cart`, `confirmation`, `orders` (`MyOrdersPageComponent`), `publisher` (`PublisherPageComponent`); `shared/icon.component.ts`.
 - **What the UI does and which slices it calls:** README §8.5. Routes and response records: README §7 and `src/CampusCanteen.Api/Features/**/<Slice>Response.cs`. Error codes: README §7.
 - **Tests:** the `frontend-testing` skill (unit and component specs next to the code, Playwright end-to-end tests in `frontend/e2e/`).
@@ -32,7 +32,7 @@ Not for tests (use `frontend-testing`) or backend slices (use `cqrs`).
 
 **The API decides**
 1. No business rule in the UI. A hint (disabled *Add to cart*, *closed* label, *full* slot) is computed only from data the API returned: portions left, slot capacity and bookings, `GET /api/v1/canteen/settings`. When the API refuses, show `problemMessage(error, '<fallback>')`; never guess why.
-2. **The clock comes from the API (D31).** The canteen's today, cutoff and "is today closed" come from `CanteenApiService.getSettings()`; dates are `yyyy-MM-dd` strings handled by the helpers in `core/time/canteen-time.ts`. Never `new Date()` or `toISOString()` for a canteen date (it is the browser's zone or UTC), and never a hardcoded `10:00`: the cutoff is configurable (`Canteen:OrderCutoffLocal`).
+2. **The clock comes from the API (D31).** The canteen's today, cutoff and "is today closed" come from `CanteenApiService.getSettings()`; dates are `yyyy-MM-dd` strings handled by the helpers in `core/time/canteen-time.ts`. Never `new Date()` or `toISOString()` for a canteen date (it is the browser's zone or UTC), and never a hardcoded `10:00`: the cutoff is configurable (`Canteen:OrderCutoffLocal`). The same goes for the pickup hours, window length and capacity (D3): they come from the settings response (`pickupWindows`), never from constants; anything that needs them stays disabled until it loads.
 3. A new error code the UI can meet gets a message in `api-error.ts` in the same change; the message says what the user can do next.
 
 **Services and models**

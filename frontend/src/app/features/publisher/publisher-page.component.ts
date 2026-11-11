@@ -8,12 +8,7 @@ import { ReportsApiService } from '../../core/api/reports-api.service';
 import { DailyReport, Product } from '../../core/models/api.models';
 import { problemMessage } from '../../core/api/api-error';
 import { CanteenApiService } from '../../core/api/canteen-api.service';
-
-/** Pickup windows of a published menu: 15 minutes each from 12:00 to 15:00 (README D3, appsettings Canteen:Pickup*). */
-const PICKUP_WINDOWS = Array.from({ length: 12 }, (_, i) => {
-  const time = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00`;
-  return { start: time(720 + i * 15), end: time(735 + i * 15) };
-});
+import { PickupWindow, pickupWindows } from '../../core/time/canteen-time';
 
 @Component({
   selector: 'cc-publisher-page',
@@ -21,7 +16,7 @@ const PICKUP_WINDOWS = Array.from({ length: 12 }, (_, i) => {
   template: `
     <main class="mx-auto max-w-[1500px] px-12 py-10">
       <div class="flex items-end justify-between">
-        <div><p class="text-sm font-bold uppercase tracking-[.16em] text-brand">Publisher workspace</p><h1 class="mt-2 text-4xl font-extrabold tracking-[-.03em] text-ink">Build a daily menu</h1><p class="mt-3 text-sm text-muted">Create dishes, choose the menu items and publish them with 15-minute pickup windows from 12:00 to 15:00.</p></div>
+        <div><p class="text-sm font-bold uppercase tracking-[.16em] text-brand">Publisher workspace</p><h1 class="mt-2 text-4xl font-extrabold tracking-[-.03em] text-ink">Build a daily menu</h1><p class="mt-3 text-sm text-muted">Create dishes, choose the menu items and publish them{{ pickupSummary() }}.</p></div>
         <div class="rounded-xl bg-white px-5 py-4 text-right shadow-card"><p class="text-xs text-muted">Menu date</p><input [(ngModel)]="menuDate" (ngModelChange)="report.set(null)" type="date" [min]="today()" class="mt-1 border-0 text-sm font-bold text-ink outline-none"></div>
       </div>
       @if (message()) { <div class="mt-8 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-semibold text-emerald-700">{{ message() }}</div> }
@@ -49,7 +44,7 @@ const PICKUP_WINDOWS = Array.from({ length: 12 }, (_, i) => {
             <label><span class="text-xs font-bold text-muted">Portions per dish</span><input [(ngModel)]="portions" type="number" min="1" class="mt-2 h-12 w-full rounded-xl bg-canvas px-4 text-sm outline-none"></label>
             <label><span class="text-xs font-bold text-muted">Pickup capacity / slot</span><input [(ngModel)]="capacity" type="number" min="1" class="mt-2 h-12 w-full rounded-xl bg-canvas px-4 text-sm outline-none"></label>
           </div>
-          <button (click)="publish()" [disabled]="saving() || selected().size === 0" class="mt-6 h-14 w-full rounded-2xl bg-brand text-sm font-extrabold text-white shadow-lg shadow-brand/20 transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50">Publish daily menu <span class="ml-1">→</span></button>
+          <button (click)="publish()" [disabled]="saving() || selected().size === 0 || windows().length === 0" class="mt-6 h-14 w-full rounded-2xl bg-brand text-sm font-extrabold text-white shadow-lg shadow-brand/20 transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50">Publish daily menu <span class="ml-1">→</span></button>
         </section>
       </div>
       <section class="mt-8 rounded-2xl bg-white p-7 shadow-card">
@@ -87,6 +82,14 @@ export class PublisherPageComponent {
   readonly selected = signal<ReadonlySet<string>>(new Set());
   /** The canteen's today from the API (D31): the default and the earliest menu date. */
   readonly today = signal('');
+  /** The new menu's pickup windows, from the API's pickup settings (D3); empty until they load, so nothing publishes without slots. */
+  readonly windows = signal<PickupWindow[]>([]);
+  /** " with 12 pickup windows from 12:00 to 15:00", from the API's settings; empty until they load. */
+  readonly pickupSummary = computed(() => {
+    const windows = this.windows();
+    if (!windows.length) return '';
+    return ` with ${windows.length} pickup windows from ${windows[0].start.slice(0, 5)} to ${windows[windows.length - 1].end.slice(0, 5)}`;
+  });
   // Form values: writable signals, bound with [(ngModel)].
   readonly menuDate = signal('');
   readonly newName = signal('');
@@ -111,7 +114,12 @@ export class PublisherPageComponent {
 
   constructor() {
     inject(CanteenApiService).getSettings().subscribe({
-      next: settings => { this.today.set(settings.today); if (!this.menuDate()) this.menuDate.set(settings.today); },
+      next: settings => {
+        this.today.set(settings.today);
+        if (!this.menuDate()) this.menuDate.set(settings.today);
+        this.windows.set(pickupWindows(settings));
+        this.capacity.set(settings.maxOrdersPerWindow);
+      },
       error: (error: unknown) => this.notify('', problemMessage(error, 'The canteen settings could not be loaded.'))
     });
     this.loadProducts();
@@ -166,7 +174,7 @@ export class PublisherPageComponent {
     this.saving.set(true);
     const date = this.menuDate();
     const entries = this.products().filter(product => this.selected().has(product.id)).map(product => ({ menuItemId: product.id, portionsTotal: Number(this.portions()) }));
-    const slots = PICKUP_WINDOWS.map(window => ({ ...window, capacity: Number(this.capacity()) }));
+    const slots = this.windows().map(window => ({ ...window, capacity: Number(this.capacity()) }));
     this.menusApi.publish({ date, entries, slots }).subscribe({
       next: () => { this.notify(`Daily menu for ${date} published with ${entries.length} dish(es).`); this.saving.set(false); },
       error: (error: unknown) => { this.notify('', problemMessage(error, 'The menu could not be published.')); this.saving.set(false); }

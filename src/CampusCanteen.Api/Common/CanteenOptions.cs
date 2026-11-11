@@ -14,6 +14,30 @@ public sealed class CanteenOptions
     /// <summary>Local time on a menu's date after which its orders close and the menu is locked (R1, R14).</summary>
     public TimeOnly OrderCutoffLocal { get; init; } = new(10, 0);
 
+    /// <summary>Local time the first pickup window opens (D3): the publisher's default slots start here.</summary>
+    public TimeOnly PickupStartLocal { get; init; } = new(12, 0);
+
+    /// <summary>Local time the last pickup window closes (D3).</summary>
+    public TimeOnly PickupEndLocal { get; init; } = new(15, 0);
+
+    /// <summary>Length of one pickup window in minutes (R3, D3); the pickup hours hold a whole number of them.</summary>
+    [Range(1, 180)]
+    public int PickupWindowMinutes { get; init; } = 15;
+
+    /// <summary>The default capacity of a pickup window, N in R3 (D3). A menu may publish other capacities.</summary>
+    [Range(1, 1000)]
+    public int MaxOrdersPerWindow { get; init; } = 20;
+
+    /// <summary>
+    /// Whether the pickup hours run forwards and hold a whole number of windows, so the default slots tile them exactly
+    /// (validated at startup, Program.cs).
+    /// </summary>
+    public bool HasWholePickupWindows()
+    {
+        var minutes = (PickupEndLocal - PickupStartLocal).TotalMinutes;
+        return PickupEndLocal > PickupStartLocal && PickupWindowMinutes > 0 && minutes % PickupWindowMinutes == 0;
+    }
+
     /// <summary>How many orders one page of <c>GetMyOrders</c> holds (UC-08, D27).</summary>
     [Range(1, 100)]
     public int OrdersPageSize { get; init; } = 20;

@@ -29,6 +29,11 @@ describe('PublisherPageComponent', () => {
     expect(text()).toContain('Tomato soup');
   });
 
+  it('given the API\'s default pickup settings, when loaded, then it shows 12 windows from 12:00 to 15:00 and a capacity of 20', () => {
+    expect(text()).toContain('with 12 pickup windows from 12:00 to 15:00.');
+    expect(page().capacity()).toBe(20);
+  });
+
   it('given a name, category and price, when creating a dish, then it posts them and selects the new dish', () => {
     page().newName.set('  Pasta ');
     page().newCategory.set('Main');
@@ -122,5 +127,52 @@ describe('PublisherPageComponent', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('There is no menu published for this day.');
+  });
+});
+
+describe('PublisherPageComponent with the API\'s pickup settings', () => {
+  let fixture: ComponentFixture<PublisherPageComponent>;
+  let http: HttpTestingController;
+  const soup = product({ name: 'Tomato soup' });
+  const text = () => fixture.nativeElement.textContent as string;
+  const publishButton = () =>
+    (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.includes('Publish daily menu'))!;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(PublisherPageComponent);
+  });
+
+  afterEach(() => http.verify());
+
+  it('given half-hour windows from 11:30 to 14:00 for 35 orders, when publishing, then it sends those 5 windows with 35 each', () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings({
+      pickupStartLocal: '11:30:00', pickupEndLocal: '14:00:00', pickupWindowMinutes: 30, maxOrdersPerWindow: 35
+    }));
+    http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup] });
+    fixture.componentInstance.toggle(soup.id);
+    fixture.detectChanges();
+
+    publishButton().click();
+    const request = http.expectOne('/api/v1/daily-menus');
+    request.flush({});
+
+    expect(text()).toContain('with 5 pickup windows from 11:30 to 14:00.');
+    expect(request.request.body.slots.length).toBe(5);
+    expect(request.request.body.slots[0]).toEqual({ start: '11:30:00', end: '12:00:00', capacity: 35 });
+    expect(request.request.body.slots[4]).toEqual({ start: '13:30:00', end: '14:00:00', capacity: 35 });
+  });
+
+  it('given the settings could not be loaded, when a dish is selected, then Publish stays disabled and the message shows', () => {
+    const refusal = problem('Server.Unexpected', 500, '');
+    http.expectOne('/api/v1/canteen/settings').flush(refusal.body, refusal.init);
+    http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup] });
+    fixture.componentInstance.toggle(soup.id);
+
+    fixture.detectChanges();
+
+    expect(publishButton().disabled).toBe(true);
+    expect(text()).toContain('The canteen settings could not be loaded.');
   });
 });

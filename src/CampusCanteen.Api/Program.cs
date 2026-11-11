@@ -23,6 +23,10 @@ builder.Services.AddOptions<CanteenOptions>()
     .Validate(
         options => TimeZoneInfo.TryFindSystemTimeZoneById(options.TimeZone, out _),
         $"{CanteenOptions.SectionName}:{nameof(CanteenOptions.TimeZone)} must be a time-zone id known to this machine.")
+    .Validate(
+        options => options.HasWholePickupWindows(),
+        $"{CanteenOptions.SectionName}:{nameof(CanteenOptions.PickupEndLocal)} must be after {nameof(CanteenOptions.PickupStartLocal)}, "
+            + $"and the pickup hours must hold a whole number of {nameof(CanteenOptions.PickupWindowMinutes)}.")
     .ValidateOnStart();
 builder.Services.AddSingleton<CanteenClock>();
 
