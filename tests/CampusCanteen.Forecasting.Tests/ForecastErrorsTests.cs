@@ -12,4 +12,13 @@ public sealed class ForecastErrorsTests
         (error.Code, error.Type).Should().Be(("Forecast.InvalidDays", ErrorType.Validation));
         error.Message.Should().Contain("1 and 10");
     }
+
+    [Fact]
+    public void Given_ModelUnavailable_When_Reading_Then_ItNamesTheReasonAndTheBaseline()
+    {
+        var error = ForecastErrors.ModelUnavailable("DllNotFoundException");
+
+        error.Code.Should().Be("Forecast.ModelUnavailable");
+        error.Message.Should().Contain("DllNotFoundException").And.Contain("baseline");
+    }
 }

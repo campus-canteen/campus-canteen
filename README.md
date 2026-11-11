@@ -480,7 +480,7 @@ campus-canteen/
 │   ├── CampusCanteen.Infrastructure/
 │   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), EnsureDatabaseCreated()
 │   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6) and EfDemandSeriesSource, EfUnitOfWork, EfForecastLog (D37)
-│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, WorkingDayCalendar, ForecastPlan, baseline and fake forecasters (SSA: Sprint 5), ForecastErrors, IForecastLog, HostInfo
+│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, WorkingDayCalendar, ForecastPlan, SsaDemandForecaster (ML.NET), baseline and fake forecasters, ForecastErrors, IForecastLog, HostInfo
 ├── tools/
 │   ├── CampusCanteen.Seed/             # SYNTHETIC order history through the domain (Program, SeedOptions, SeedCalendar, SyntheticDemand, Seeder)
 │   └── CampusCanteen.Evaluate/         # rolling backtest: model MAE vs baseline MAE (Sprint 5, not created yet)
@@ -674,7 +674,7 @@ Parameters, as Spike A ([§16](#16-verify-before-building)) settled them:
 }
 ```
 
-`mode` is `"ml"` (SSA), `"baseline"` (the seasonal naive, also when SSA falls back) or `"fake"` (tests); `model` names the forecaster that answered. The history is the working days that fed it, ending at the last finished working day. Portions are rounded **up**; the lower bound is **clipped at 0** (SSA intervals can go negative). `days` outside 1..10 is `400 Forecast.InvalidDays`; fewer than 5 working days of history (not even the baseline can answer) is `422 Forecast.NotEnoughHistory`.
+`mode` is `"ml"` (SSA), `"baseline"` (the seasonal naive, also when SSA falls back) or `"fake"` (tests); `model` names the forecaster that answered. The history is the working days that fed it, ending at the last finished working day. Portions are rounded **up**; the lower bound is **clipped at 0** (SSA intervals can go negative). `days` outside 1..10 is `400 Forecast.InvalidDays`; fewer than 5 working days of history (not even the baseline can answer) is `422 Forecast.NotEnoughHistory`. When SSA cannot answer (20 working days or fewer, or `Forecast.ModelUnavailable`: ML.NET's native code would not load), the baseline answers with `"mode": "baseline"` and the forecast log keeps SSA's error code as the fallback reason; `Forecast.ModelUnavailable` is never an HTTP answer.
 
 ### 10.6 Evaluation (not a unit test)
 
@@ -759,7 +759,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 4): 100 %**: 1055/1055 lines, 358/358 branches, 205/205 methods, from 292 tests (133 domain, 25 forecasting, 134 handler and API options); with the 113 integration tests the suite has 405.
+- **Current (Sprint 4): 100 %**: 1096/1096 lines, 360/360 branches, 212/212 methods, from 300 tests (133 domain, 33 forecasting with SSA on real ML.NET, 134 handler and API options); with the 115 integration tests the suite has 415.
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 19 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
@@ -1021,11 +1021,13 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] An ADR for each of the 38 decisions in `docs/adr/`, linked from §15 (they were due from Sprint 1); the PlaceOrder guide (`docs/PLACE-ORDER.md`) folded into UC-04 (§6.3) and deleted
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
-**Left for Sprint 5:** the SSA forecaster (`"mode": "ml"`), the Evaluate tool and the evaluation table of §10.6, the hard-rule Postman demo (§9.3, step 3).
+- [x] The SSA forecaster (`SsaDemandForecaster`, ML.NET 5.0.1): fitted on fresh data in every request (D36), the baseline as fallback at 20 days or fewer or when ML.NET cannot load (D35), `Ai:Provider = MlNet`; unit tests on real ML.NET and integration tests through the API with `MlNet`. The committed provider stays `Baseline` until the evaluation (§10.6)
+
+**Left for Sprint 5:** the Evaluate tool and the evaluation table of §10.6 (which decide whether `MlNet` is served), the hard-rule Postman demo (§9.3, step 3).
 
 ### Brief backlog not yet assigned to a sprint
 
-The Evaluate tool, the SSA forecaster and the evaluation table (§10.6); the hard-rule Postman demo (§9.3, step 3). We schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
+The Evaluate tool and the evaluation table (§10.6); the hard-rule Postman demo (§9.3, step 3). We schedule them ourselves, a few per sprint, so that everything in the brief is done before the February presentation.
 
 ---
 
@@ -1299,7 +1301,7 @@ dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6
 dotnet run --project src/CampusCanteen.Api
 ```
 
-**Configuration** (`src/CampusCanteen.Api/appsettings.json`). `Ai:Provider` is `Baseline` or `Fake` until SSA arrives in Sprint 5 (`MlNet`); `Ai:HostLabel` names your machine in the forecast log (§10.8), so set it to something like "M1 laptop". `CanteenOptions` binds every `Canteen` key and validates them at startup, so a bad value stops the API before it serves: `TimeZone` must be a time-zone id known to the machine, `OrdersPageSize` is 1..100, `PickupWindowMinutes` 1..180, `MaxOrdersPerWindow` 1..1000, and `PickupEndLocal` must come after `PickupStartLocal` by a whole number of windows (D3). The pickup keys are the defaults the publisher page builds a new menu's slots from; the Seed tool keeps its own 12 windows from 12:00, part of its SYNTHETIC model.
+**Configuration** (`src/CampusCanteen.Api/appsettings.json`). `Ai:Provider` is `MlNet` (SSA), `Baseline` or `Fake`; the committed value stays `Baseline` until the Evaluate tool shows SSA beats it (§10.6), and `Ai__Provider=MlNet` in the environment tries SSA locally; `Ai:HostLabel` names your machine in the forecast log (§10.8), so set it to something like "M1 laptop". `CanteenOptions` binds every `Canteen` key and validates them at startup, so a bad value stops the API before it serves: `TimeZone` must be a time-zone id known to the machine, `OrdersPageSize` is 1..100, `PickupWindowMinutes` 1..180, `MaxOrdersPerWindow` 1..1000, and `PickupEndLocal` must come after `PickupStartLocal` by a whole number of windows (D3). The pickup keys are the defaults the publisher page builds a new menu's slots from; the Seed tool keeps its own 12 windows from 12:00, part of its SYNTHETIC model.
 
 ```json
 {

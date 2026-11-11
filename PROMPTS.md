@@ -426,6 +426,14 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Result:** `ForecastApiService` (`GET /api/v1/menu/forecast?days=5`), `DemandForecast` / `ForecastDay` models mirroring the API's records, a message for `Forecast.NotEnoughHistory`, and `DemandForecastComponent` in the publisher workspace: the next working days with portions and likely range, which forecaster answered and the history it read, the menu date being built marked. Display only: it fills in nothing (R10). The publisher page loads it with its other data. 10 new specs (82), and the publisher end-to-end flow checks the panel (on a fresh database the API has no history, so it accepts the message or the table). Checked against the seeded database: the real response matches the model (baseline, 129 days, 397 to 488 portions).
 - **Skill change:** *Context* only: the forecast service and component (`angular-frontend`); 82 specs, the `forecast()` builder, and that a page loading several things answers every request in each spec's setup (`frontend-testing`).
 
+### 29 · 2026-11-11 · The SSA forecaster: ML.NET in the API
+
+- **Asked:** "How much of the AI part do we actually have?", then "can we start to build it now? What remains will be left for Sprint 5."
+- **Skills:** `ml-forecasting` → `cqrs` (the provider) → `unit-testing` → `integration-testing`.
+- **Result:** `Microsoft.ML` and `Microsoft.ML.TimeSeries` 5.0.1 in `CampusCanteen.Forecasting`; `SsaDemandForecaster` (`ssa-w10`, mode `ml`): `ForecastBySsa` fitted on the current series in every call (D36), window 10, series 60, train size = the history, 95 % interval; `NotEnoughHistory` at 20 days or fewer before ML.NET runs (D35); `Forecast.ModelUnavailable` when the native code cannot load. `Ai:Provider = MlNet`; the committed value stays `Baseline` until the Evaluate tool decides (§10.6). Tests: 8 forecasting (real ML.NET: it follows a SYNTHETIC weekly shape within 15 portions, points inside intervals, deterministic; the guard and the load failure through a seam), 2 integration (22 working days through the API with `MlNet`: `ml`, `ssa-w10`, intervals, stock unchanged, log row; one week: baseline answers, log reason `Forecast.NotEnoughHistory`). 415 tests, coverage 100 % (1096/1096, 360/360).
+- **Skill change** (before/after 9): rule 6 said one `MLContext` per instance, and the example kept it in a field and caught `InvalidOperationException`. The forecaster is a DI singleton, so that `MLContext` would be shared by concurrent requests, and catching `InvalidOperationException` would turn a real ML.NET bug into a silent fallback. Now: a new seeded `MLContext` per call, only native-load exceptions caught, the ML.NET call behind a delegate a test can replace (no coverage exclusion). Rule 9: the committed provider follows the evaluation. *Context* lists what exists.
+- **Lesson for later runs:** check a skill's example against how the code is wired (a singleton here) before copying it.
+
 <!--
 Template for the next entries:
 
@@ -665,3 +673,22 @@ GET /api/v1/menu/forecast  ->  history 2026-10-13 .. 2026-11-09 (20 days)
   2026-11-16 Mon 447
   2026-11-17 Tue 387      = Tue 3 Nov in the daily report (387)
 ```
+
+### 9 · `ml-forecasting`: one `MLContext` per call, and only native-load failures caught
+
+**Before** (rule 6 and the example):
+
+> "One `MLContext` per instance (seeded) … `catch (Exception exception) when (exception is DllNotFoundException or TypeInitializationException or InvalidOperationException)`", with `_ml` kept in a field.
+
+**Bad output it would produce.** `ForecastHandlers` registers the primary forecaster as a **singleton**, so the instance's `MLContext` would be shared by every concurrent forecast request; and an `InvalidOperationException` from a real ML.NET mistake (a wrong column name, a bad parameter) would be reported as "model unavailable" and quietly answered by the baseline, hiding the bug in the log's fallback reason.
+
+**After:**
+
+> "A new seeded `MLContext` **per call** … A failure to **load** ML.NET's native code (`DllNotFoundException`, `EntryPointNotFoundException`, `TypeInitializationException`, `BadImageFormatException`) is caught **here, once** … any other exception is a bug and is not caught. The ML.NET call sits behind a delegate an `internal` constructor replaces in tests."
+
+**Result:**
+
+```text
+SsaDemandForecaster: new MLContext(seed: 0) inside FitAndPredict; catch only the four native-load types
+SsaDemandForecasterTests: 7 tests (5 on real ML.NET, 2 through the seam); coverage 100 % with no exclusion
+GetDemandForecastEndpointTests (Ai:Provider = MlNet): mode "ml", model "ssa-w10", 22 days, intervals; fallback logged

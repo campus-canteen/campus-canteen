@@ -14,6 +14,17 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
     private static readonly DateOnly Monday = new(2026, 11, 2);
     private static readonly int[] OrdersPerDay = [3, 2, 4, 1, 5];
 
+    /// <summary>
+    /// The 22 working days from Mon 2 Nov to Thu 3 Dec 2026: weekends out, and Mon 30 Nov and Tue 1 Dec, which are
+    /// holidays in the API's <c>Canteen:Holidays</c>. One more than SSA's minimum of 21 (D35).
+    /// </summary>
+    private static readonly DateOnly[] TwentyTwoWorkingDays =
+    [
+        .. Enumerable.Range(0, 32).Select(Monday.AddDays)
+            .Where(date => date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+            .Where(date => date != new DateOnly(2026, 11, 30) && date != new DateOnly(2026, 12, 1)),
+    ];
+
     private readonly CanteenApiFactory _factory = new();
     private readonly HttpClient _client;
 
@@ -77,6 +88,66 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
         (await _factory.InDatabaseAsync(db => db.ForecastLogs.AsNoTracking().SingleAsync())).Outcome.Should().Be("Forecast.NotEnoughHistory");
     }
 
+    [Fact]
+    [Trait("Rule", "R10")]
+    public async Task Given_MlNetAndTwentyTwoWorkingDaysOfOrders_When_Forecasting_Then_SsaAnswersWithIntervalsAndChangesNoStock()
+    {
+        using var factory = new CanteenApiFactory(("Ai:Provider", "MlNet"));
+        using var client = factory.CreateClient();
+        await ArrangeOrdersAsync(client, TwentyTwoWorkingDays);
+        // Saturday 5 Dec, 09:00: every arranged day is finished history.
+        factory.Clock.Advance(TimeSpan.FromDays(33) - TimeSpan.FromMinutes(30));
+        var stockBefore = await PortionsLeftAsync(factory);
+
+        var response = await client.GetAsync($"{Route}?days=5");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<GetDemandForecastResponse>();
+        body.Should().BeEquivalentTo(new
+        {
+            Mode = "ml",
+            Model = "ssa-w10",
+            HistoryFrom = Monday,
+            HistoryTo = new DateOnly(2026, 12, 3),
+            HistoryDays = 22,
+        });
+        body!.Days.Select(day => day.Date).Should().Equal(
+            new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 11));
+        body.Days.Should().OnlyContain(day => day.Lower <= day.Portions && day.Portions <= day.Upper);
+        (await PortionsLeftAsync(factory)).Should().Be(stockBefore);
+        (await factory.InDatabaseAsync(db => db.ForecastLogs.AsNoTracking().SingleAsync())).Should().BeEquivalentTo(new
+        {
+            Provider = "MlNet",
+            Model = "ssa-w10",
+            Mode = "ml",
+            FallbackReason = (string?)null,
+            Outcome = "ok",
+            HistoryDays = 22,
+        });
+    }
+
+    [Fact]
+    public async Task Given_MlNetAndOneWeekOfOrders_When_Forecasting_Then_TheBaselineAnswersAndTheLogSaysWhy()
+    {
+        using var factory = new CanteenApiFactory(("Ai:Provider", "MlNet"));
+        using var client = factory.CreateClient();
+        await ArrangeOrdersAsync(client, [.. Enumerable.Range(0, 5).Select(Monday.AddDays)]);
+        factory.Clock.Advance(TimeSpan.FromDays(5) - TimeSpan.FromMinutes(30));
+
+        var response = await client.GetAsync($"{Route}?days=5");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<GetDemandForecastResponse>())!.Mode.Should().Be("baseline");
+        (await factory.InDatabaseAsync(db => db.ForecastLogs.AsNoTracking().SingleAsync())).Should().BeEquivalentTo(new
+        {
+            Provider = "MlNet",
+            Model = "seasonal-naive",
+            Mode = "baseline",
+            FallbackReason = "Forecast.NotEnoughHistory",
+            Outcome = "ok",
+        });
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(11)]
@@ -97,20 +168,31 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
 
     private async Task ArrangeAWeekOfOrdersAsync()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
-        for (var day = 0; day < OrdersPerDay.Length; day++)
-        {
-            await _client.PublishMenuAsync(Monday.AddDays(day), soup.Id);
-            for (var order = 0; order < OrdersPerDay[day]; order++)
-            {
-                await _client.PlaceOrderAsync(Guid.CreateVersion7(), Monday.AddDays(day), soup.Id);
-            }
-        }
+        await ArrangeOrdersAsync(_client, [.. Enumerable.Range(0, 5).Select(Monday.AddDays)]);
 
         // Saturday 7 Nov, 09:00: Monday to Friday are finished working days.
         _factory.Clock.Advance(TimeSpan.FromDays(5) - TimeSpan.FromMinutes(30));
     }
 
-    private Task<int> PortionsLeftAsync() =>
-        _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().AsNoTracking().SumAsync(entry => entry.PortionsLeft));
+    /// <summary>
+    /// A menu on each day and, on the i-th day, <see cref="OrdersPerDay"/>[i % 5] orders of one portion: a weekly shape.
+    /// All placed on Mon 2 Nov 09:30, before every cutoff (future dates may be ordered, D11).
+    /// </summary>
+    private static async Task ArrangeOrdersAsync(HttpClient client, DateOnly[] days)
+    {
+        var soup = await client.CreateMenuItemAsync("Tomato soup");
+        for (var day = 0; day < days.Length; day++)
+        {
+            await client.PublishMenuAsync(days[day], soup.Id);
+            for (var order = 0; order < OrdersPerDay[day % OrdersPerDay.Length]; order++)
+            {
+                await client.PlaceOrderAsync(Guid.CreateVersion7(), days[day], soup.Id);
+            }
+        }
+    }
+
+    private Task<int> PortionsLeftAsync() => PortionsLeftAsync(_factory);
+
+    private static Task<int> PortionsLeftAsync(CanteenApiFactory factory) =>
+        factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().AsNoTracking().SumAsync(entry => entry.PortionsLeft));
 }

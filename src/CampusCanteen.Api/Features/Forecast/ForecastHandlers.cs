@@ -21,6 +21,7 @@ public static class ForecastHandlers
         services.AddSingleton<IDemandForecaster>(provider => provider.GetRequiredService<IOptions<AiOptions>>().Value.Provider switch
         {
             AiProvider.Fake => new FakeDemandForecaster(),
+            AiProvider.MlNet => new SsaDemandForecaster(),
             _ => provider.GetRequiredService<SeasonalNaiveForecaster>(),
         });
         services.AddSingleton(provider => new WorkingDayCalendar(provider.GetRequiredService<IOptions<CanteenOptions>>().Value.Holidays));

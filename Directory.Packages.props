@@ -18,6 +18,12 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The AI module (README §10.4, D35, Spike A): ML.NET 5.0.1 runs on .NET 10; SSA comes from TimeSeries. Its native
+         Intel MKL is x64 only: on another architecture the forecaster falls back to the baseline (risk 12). -->
+    <PackageVersion Include="Microsoft.ML" Version="5.0.1" />
+    <PackageVersion Include="Microsoft.ML.TimeSeries" Version="5.0.1" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Sprint 2: FluentAssertions must stay on 7.x (Apache 2.0). Never upgrade to 8. -->
     <PackageVersion Include="FluentAssertions" Version="7.*" />
     <!-- Tests (unit-testing skill): versions checked together on net10.0. No mocking library. -->

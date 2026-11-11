@@ -2,12 +2,17 @@ using System.ComponentModel.DataAnnotations;
 
 namespace CampusCanteen.Api.Common;
 
-/// <summary>Which forecaster answers <c>GetDemandForecast</c> (README §8.3); SSA (<c>MlNet</c>) arrives in Sprint 5.</summary>
+/// <summary>
+/// Which forecaster answers <c>GetDemandForecast</c> (README §8.3): SSA (<c>MlNet</c>), the seasonal-naive baseline, or
+/// the deterministic fake. Whatever is picked, the baseline is the fallback.
+/// </summary>
 public enum AiProvider
 {
     Baseline,
 
     Fake,
+
+    MlNet,
 }
 
 /// <summary>The <c>Ai</c> section of <c>appsettings.json</c> (README §10, D37).</summary>

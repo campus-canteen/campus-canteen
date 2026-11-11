@@ -1,23 +1,23 @@
 Summary
-  Generated on: 11/11/2026 - 7:00:25 PM
-  Coverage date: 11/11/2026 - 6:59:35 PM - 11/11/2026 - 7:00:21 PM
+  Generated on: 11/11/2026 - 8:34:39 PM
+  Coverage date: 11/11/2026 - 8:34:01 PM - 11/11/2026 - 8:34:38 PM
   Parser: MultiReport (4x Cobertura)
   Assemblies: 3
-  Classes: 55
-  Files: 49
+  Classes: 56
+  Files: 50
   Line coverage: 100%
-  Covered lines: 1055
+  Covered lines: 1096
   Uncovered lines: 0
-  Coverable lines: 1055
-  Total lines: 2315
-  Branch coverage: 100% (358 of 358)
-  Covered branches: 358
-  Total branches: 358
-  Method coverage: 100% (205 of 205)
-  Full method coverage: 100% (205 of 205)
-  Covered methods: 205
-  Fully covered methods: 205
-  Total methods: 205
+  Coverable lines: 1096
+  Total lines: 2429
+  Branch coverage: 100% (360 of 360)
+  Covered branches: 360
+  Total branches: 360
+  Method coverage: 100% (212 of 212)
+  Full method coverage: 100% (212 of 212)
+  Covered methods: 212
+  Fully covered methods: 212
+  Total methods: 212
 
 CampusCanteen.Api                                                                    100%
   CampusCanteen.Api.Features.Canteen.GetCanteenSettings.GetCanteenSettingsHandler    100%
@@ -77,5 +77,6 @@ CampusCanteen.Forecasting                                                       
   CampusCanteen.Forecasting.ForecastPlan                                             100%
   CampusCanteen.Forecasting.HostInfo                                                 100%
   CampusCanteen.Forecasting.SeasonalNaiveForecaster                                  100%
+  CampusCanteen.Forecasting.SsaDemandForecaster                                      100%
   CampusCanteen.Forecasting.StepForecast                                             100%
   CampusCanteen.Forecasting.WorkingDayCalendar                                       100%
