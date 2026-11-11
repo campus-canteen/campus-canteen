@@ -10,9 +10,9 @@ The brief's question: *"how many portions should the kitchen plan for each of th
 ## Context (read this instead of exploring)
 
 - **Brief (binding):** SSA on portions sold per day (total first, D5); the next 5 working days with a confidence interval; `GET /api/menu/forecast?days=5`; history from the same counting as `GetDailyReport`; a seed script with SYNTHETIC weeks; evaluation = MAE against "the same weekday last week", and a model that cannot beat it is not served. Swappable port: `Ai:Provider` = `MlNet` | `Baseline` | `Fake`; the fake is deterministic; tests never touch ML.NET.
-- **Spike A (README §10.4, §16, D35):** `Microsoft.ML` + `Microsoft.ML.TimeSeries` **5.0.1** run on .NET 10. `windowSize` **10** (5 forecast flat), `seriesLength` 60, `trainSize` = the real series length, `horizon` = the steps asked, `confidenceLevel` 0.95. ML.NET refuses `trainSize` ≤ 2 × `windowSize` but checks the **parameter, not the data**: a real series of 20 days or fewer with a larger `trainSize` "trains" and forecasts zeros. MKL is x64 only.
+- **Spike A (README §10.4, §16, D35):** `Microsoft.ML` + `Microsoft.ML.TimeSeries` **5.0.1** run on .NET 10. `windowSize` **10** (5 forecast flat), `seriesLength` 60, `trainSize` = the real series length, `horizon` = the steps asked, `confidenceLevel` 0.95. ML.NET refuses `trainSize` ≤ 2 × `windowSize` but checks the **parameter, not the data**: a real series of 20 days or fewer with a larger `trainSize` "trains" and forecasts zeros. MKL is x64 only, and on Linux its `libMklImports.so` also needs Intel's OpenMP runtime `libiomp5.so`, which ML.NET does not ship: `CampusCanteen.Forecasting.csproj` copies it from the NuGet package `intelopenmp.devel.linux` into `runtimes/linux-x64/native/`, next to MKL (D40). **Never remove that copy**: without it SSA cannot load on Linux (CI included) and the forecast quietly serves the baseline. A Linux load failure shows as `Forecast.ModelUnavailable`; read the `.so`'s dependencies (`NEEDED`, `RPATH`) before guessing.
 - **What exists:** `Persistence/Queries/DemandQueries.CountedLines` (D6: every line of a non-cancelled order, with its `MenuDate`, the start of every portion count); `CanteenClock` (`Today`, `IsPastCutoff(date)`, `UtcNow`) and `CanteenOptions` in `src/CampusCanteen.Api/Common/`; the `Canteen:Holidays` list in `appsettings.json` (bound as `CanteenOptions.Holidays`); route groups and error mapping as in the `cqrs` skill.
-- **Exists (Sprint 4):** `src/CampusCanteen.Forecasting/` (references `CampusCanteen.Domain` only, for `Result`/`Error`; ML.NET joins in Sprint 5): `DemandDay`, `IDemandSeriesSource`, `WorkingDayCalendar`, `ForecastPlan` (`For`, `Series`, `Steps`) and `DemandSeries` (`From`, `To`, `Values`), `IDemandForecaster` and `StepForecast`, `SeasonalNaiveForecaster`, `FakeDemandForecaster`, `ForecastErrors` (`InvalidDays`, `NotEnoughHistory`, `MaxDays`), `ForecastLogEntry` and `IForecastLog`, `HostInfo`; `Features/Forecast/` (`ForecastHandlers` with `Ai:Provider` = `Baseline` | `Fake`, `ForecastEndpoints` mapped on `/api/v1` and `/api`, `GetDemandForecast/`); `EfDemandSeriesSource` and `EfForecastLog` + `ForecastLogConfiguration` in Infrastructure; `AiOptions`, `CanteenOptions.Holidays`, `CanteenClock.GetTimestamp`/`ElapsedSince` in `Api/Common`; `tests/CampusCanteen.Forecasting.Tests`, `FakeDemandSeriesSource` and `FakeForecastLog` in `Api.Tests/Fakes`; `tools/CampusCanteen.Seed/` (`Program`, `SeedOptions`, `SeedCalendar` from the API's `appsettings.json`, `SyntheticDemand`, `Seeder`), in `CampusCanteen.slnx` under `/tools/`. **To create (Sprint 5):** `SsaDemandForecaster` (with the `Microsoft.ML` / `Microsoft.ML.TimeSeries` 5.0.1 packages and `Ai:Provider` = `MlNet`) and `tools/CampusCanteen.Evaluate/`. Never a Train tool or a model file: SSA is always fitted on fresh data (D36).
+- **Exists (Sprint 4):** `src/CampusCanteen.Forecasting/` (references `CampusCanteen.Domain`, for `Result`/`Error`, and `Microsoft.ML` / `Microsoft.ML.TimeSeries` 5.0.1): `DemandDay`, `IDemandSeriesSource`, `WorkingDayCalendar`, `ForecastPlan` (`For`, `Series`, `Steps`) and `DemandSeries` (`From`, `To`, `Values`), `IDemandForecaster` and `StepForecast`, `SeasonalNaiveForecaster`, `FakeDemandForecaster`, `SsaDemandForecaster` (+ `SeriesPoint`, `SsaPrediction`), `ForecastErrors` (`InvalidDays`, `NotEnoughHistory`, `ModelUnavailable`, `MaxDays`), `ForecastLogEntry` and `IForecastLog`, `HostInfo`; `Features/Forecast/` (`ForecastHandlers` with `Ai:Provider` = `Baseline` | `Fake` | `MlNet`, `ForecastEndpoints` mapped on `/api/v1` and `/api`, `GetDemandForecast/`); `EfDemandSeriesSource` and `EfForecastLog` + `ForecastLogConfiguration` in Infrastructure; `AiOptions`, `CanteenOptions.Holidays`, `CanteenClock.GetTimestamp`/`ElapsedSince` in `Api/Common`; `tests/CampusCanteen.Forecasting.Tests`, `FakeDemandSeriesSource` and `FakeForecastLog` in `Api.Tests/Fakes`; `tools/CampusCanteen.Seed/` (`Program`, `SeedOptions`, `SeedCalendar` from the API's `appsettings.json`, `SyntheticDemand`, `Seeder`), in `CampusCanteen.slnx` under `/tools/`. **To create:** `tools/CampusCanteen.Evaluate/`. Never a Train tool or a model file: SSA is always fitted on fresh data (D36).
 - **README:** §8.3 (the port), §8.4 (project dependencies), §10 (data, model, response, evaluation, pitfalls, forecast log), §15 (D5, D6, D35, D36, D37), §17 (seed, evaluate).
 - **Other skills it works with:** `cqrs` (the slice), `efcore-sqlite-repositories` (the series source, the log table), `unit-testing` / `integration-testing` / `postman-newman` (tests), `angular-frontend` (the publisher workspace shows the forecast: `ForecastApiService`, `DemandForecastComponent`; a change to the response changes its model in the same PR).
 - **Don't open:** `frontend/`, `coverage/`, `bin/`, `obj/`.
@@ -55,10 +55,10 @@ tests/CampusCanteen.Forecasting.Tests/                        calendar, plan, th
 
 **The forecasters**
 5. `IDemandForecaster.Forecast(history, steps)` returns `Result<StepForecast[]>` (portions, lower, upper per step); expected failures are `ForecastErrors`, never exceptions. Each forecaster has a `Name` used in the response and the log: `ssa-w10`, `seasonal-naive`, `fake`.
-6. **`SsaDemandForecaster` (D35, D36):** fits `ForecastBySsa` on the history **in the call**, with `trainSize = history.Count`. When `history.Count` ≤ 2 × `windowSize` it returns `ForecastErrors.NotEnoughHistory` **before** calling ML.NET (never trust ML.NET's own check). One `MLContext` per instance (seeded); a new prediction engine per call, never kept, never fed new observations. A failure to load or run ML.NET (an ARM64 machine without MKL) is caught **here, once**, and returned as `ForecastErrors.ModelUnavailable`: the only `catch` in the module.
+6. **`SsaDemandForecaster` (D35, D36):** fits `ForecastBySsa` on the history **in the call**, with `trainSize = history.Count`. When `history.Count` ≤ 2 × `windowSize` it returns `ForecastErrors.NotEnoughHistory` **before** calling ML.NET (never trust ML.NET's own check). A new seeded `MLContext` **per call** (the forecaster is a DI singleton, so one per instance would be shared by concurrent requests) and a new prediction engine per call, never kept, never fed new observations. A failure to **load** ML.NET's native code (an ARM64 machine without MKL: `DllNotFoundException`, `EntryPointNotFoundException`, `TypeInitializationException`, `BadImageFormatException`) is caught **here, once**, and returned as `ForecastErrors.ModelUnavailable`: the only `catch` in the module; any other exception is a bug and is not caught. The ML.NET call sits behind a delegate an `internal` constructor replaces in tests, so that branch is tested without excluding it from coverage.
 7. **`SeasonalNaiveForecaster`:** step *k* = the value of the same weekday in the last finished week (`history[n − 5 + ((k − 1) % 5)]`); its interval is the point itself (lower = upper). It needs ≥ 5 days, else `NotEnoughHistory`.
 8. **`FakeDemandForecaster`:** `100 + 10 × step`, lower −10, upper +10; never fails.
-9. `Ai:Provider` (`MlNet` default | `Baseline` | `Fake`) picks the **primary** `IDemandForecaster` in DI. The handler always also gets `SeasonalNaiveForecaster` as the fallback.
+9. `Ai:Provider` (`MlNet` | `Baseline` | `Fake`) picks the **primary** `IDemandForecaster` in DI. The handler always also gets `SeasonalNaiveForecaster` as the fallback. The committed `appsettings.json` serves `MlNet` only once the Evaluate tool shows SSA beats the baseline (rule 17, README §10.6); until then it stays `Baseline`, and `Ai__Provider=MlNet` tries SSA locally.
 
 **The handler (cqrs skill; a query)**
 10. Order: validate `days` (1..10, else `Forecast.InvalidDays` 400) → plan → read the series → **no series at all: `Forecast.NotEnoughHistory`** before any forecaster (the fake ignores history and would answer with no dates) → primary → on failure the baseline (skipped when the primary *is* the baseline) (`mode` `"baseline"`, the primary's error code kept as the fallback reason) → on failure `Forecast.NotEnoughHistory` (422) → map to the response → write the log → return. Split into private steps to stay ≤ complexity 10.
@@ -90,22 +90,31 @@ public Result<StepForecast[]> Forecast(IReadOnlyList<int> history, int steps)
 
     try
     {
-        var data = _ml.Data.LoadFromEnumerable(history.Select(value => new SeriesPoint { Portions = value }));
-        var model = _ml.Forecasting.ForecastBySsa(nameof(SeriesForecast.Portions), nameof(SeriesPoint.Portions),
-                windowSize: WindowSize, seriesLength: SeriesLength, trainSize: history.Count, horizon: steps,
-                confidenceLevel: 0.95f, confidenceLowerBoundColumn: nameof(SeriesForecast.Lower),
-                confidenceUpperBoundColumn: nameof(SeriesForecast.Upper))
-            .Fit(data);
-        var forecast = model.CreateTimeSeriesEngine<SeriesPoint, SeriesForecast>(_ml).Predict();
+        var prediction = _fit(history, steps);   // FitAndPredict below; an internal constructor swaps it in tests
         return Enumerable.Range(0, steps)
-            .Select(i => new StepForecast(forecast.Portions[i], forecast.Lower[i], forecast.Upper[i]))
+            .Select(i => new StepForecast(prediction.Portions[i], prediction.Lower[i], prediction.Upper[i]))
             .ToArray();
     }
-    catch (Exception exception) when (exception is DllNotFoundException or TypeInitializationException or InvalidOperationException)
+    catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException
+        or TypeInitializationException or BadImageFormatException)
     {
-        // ML.NET's native MKL is x64 only (risk 12): the handler serves the baseline instead.
+        // ML.NET's native MKL is x64 only (risk 12): the handler serves the baseline instead. Only native-load
+        // failures: an ML.NET bug (InvalidOperationException, ArgumentException) must fail loudly, not fall back.
         return ForecastErrors.ModelUnavailable(exception.GetType().Name);
     }
+}
+
+private static SsaPrediction FitAndPredict(IReadOnlyList<int> history, int steps)
+{
+    var ml = new MLContext(seed: 0);   // per call: the forecaster is a singleton shared by concurrent requests
+    var data = ml.Data.LoadFromEnumerable(history.Select(value => new SeriesPoint { Portions = value }));
+    var model = ml.Forecasting.ForecastBySsa(nameof(SsaPrediction.Portions), nameof(SeriesPoint.Portions),
+            windowSize: WindowSize, seriesLength: SeriesLength, trainSize: history.Count, horizon: steps,
+            confidenceLevel: ConfidenceLevel, confidenceLowerBoundColumn: nameof(SsaPrediction.Lower),
+            confidenceUpperBoundColumn: nameof(SsaPrediction.Upper))
+        .Fit(data);
+    using var engine = model.CreateTimeSeriesEngine<SeriesPoint, SsaPrediction>(ml);
+    return engine.Predict();
 }
 ```
 
