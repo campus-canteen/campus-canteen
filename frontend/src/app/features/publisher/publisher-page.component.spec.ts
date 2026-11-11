@@ -31,24 +31,33 @@ describe('PublisherPageComponent', () => {
   });
 
   it('given a forecast, when loaded, then the next working days show with their portions', () => {
-    expect(text()).toContain('Portions for the next working days');
+    expect(text()).toContain('Forecast for the next working days');
     expect(text()).toContain('412');
     expect(text()).toContain('Baseline: the same weekday last week');
   });
 
-  it('given a menu date that is forecast, when chosen, then its forecast row is marked as the menu date', () => {
+  it('given a menu date that is forecast, when chosen, then its forecast day is marked as the menu date', () => {
     page().menuDate.set('2026-11-04');
 
     fixture.detectChanges();
 
-    const marked = (Array.from(fixture.nativeElement.querySelectorAll('cc-demand-forecast tr')) as HTMLElement[])
-      .filter(row => row.textContent!.includes('menu date'));
+    const marked = fixture.nativeElement.querySelectorAll('cc-demand-forecast li[aria-current="date"]') as NodeListOf<HTMLElement>;
     expect(marked.length).toBe(1);
     expect(marked[0].textContent).toContain('398');
   });
 
+  it('given a forecast for the menu date and two selected dishes, when shown, then the hint gives the day\'s total and per dish', () => {
+    page().menuDate.set('2026-11-04');
+    page().toggle(soup.id);
+    page().toggle('0195d000-0000-7000-8000-00000000beef');
+
+    fixture.detectChanges();
+
+    expect(text()).toContain('About 398 portions in total on Wed 4 Nov: roughly 199 per dish across the 2 selected.');
+  });
+
   it('given the API\'s default pickup settings, when loaded, then it shows 12 windows from 12:00 to 15:00 and a capacity of 20', () => {
-    expect(text()).toContain('with 12 pickup windows from 12:00 to 15:00.');
+    expect(text()).toContain('Students pick one of 12 pickup windows from 12:00 to 15:00.');
     expect(page().capacity()).toBe(20);
   });
 
@@ -137,6 +146,17 @@ describe('PublisherPageComponent', () => {
     expect(text()).toContain('17');
   });
 
+  it('given another menu date, when generating the report, then it asks for the report\'s own date, today', () => {
+    page().menuDate.set('2026-11-20');
+    fixture.detectChanges();
+
+    buttonWith('Generate report').click();
+    const request = http.expectOne(r => r.url === '/api/v1/reports/daily');
+    request.flush(report());
+
+    expect(request.request.params.get('date')).toBe('2026-11-02');
+  });
+
   it('given no menu that day, when generating the report, then the API\'s message shows', () => {
     const refusal = problem('DailyMenu.NotFound', 404);
 
@@ -177,7 +197,7 @@ describe('PublisherPageComponent with the API\'s pickup settings', () => {
     const request = http.expectOne('/api/v1/daily-menus');
     request.flush({});
 
-    expect(text()).toContain('with 5 pickup windows from 11:30 to 14:00.');
+    expect(text()).toContain('Students pick one of 5 pickup windows from 11:30 to 14:00.');
     expect(request.request.body.slots.length).toBe(5);
     expect(request.request.body.slots[0]).toEqual({ start: '11:30:00', end: '12:00:00', capacity: 35 });
     expect(request.request.body.slots[4]).toEqual({ start: '13:30:00', end: '14:00:00', capacity: 35 });

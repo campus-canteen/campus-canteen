@@ -34,9 +34,10 @@ describe('MyOrdersPageComponent', () => {
   it('given this browser\'s student has orders, when loaded, then each shows its day, window, lines and status', () => {
     answerLoad(settings(), [studentOrder({ menuDate: '2026-11-03', status: 'PickedUp' })]);
 
-    expect(text()).toContain('Tue 3 Nov · pickup 12:15–12:30');
+    expect(text()).toContain('Tue 3 Nov');
+    expect(text()).toContain('12:15until 12:30');
     expect(text()).toContain('Tomato soup');
-    expect(text()).toContain('×2');
+    expect(text()).toContain('2 × Tomato soup');
     expect(text()).toContain('Picked up');
   });
 
