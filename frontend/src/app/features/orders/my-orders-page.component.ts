@@ -11,34 +11,47 @@ import { StudentOrder } from '../../core/models/api.models';
 @Component({
   selector: 'cc-my-orders-page',
   template: `
-    <main class="mx-auto max-w-[1200px] px-12 py-10">
-      <div class="flex items-end justify-between">
-        <div><p class="text-sm font-bold uppercase tracking-[.16em] text-brand">Student workspace</p><h1 class="mt-2 text-4xl font-extrabold tracking-[-.03em] text-ink">My orders</h1><p class="mt-3 text-sm text-muted">Review your pre-orders and pickup details. @if (day(); as canteen) {An order can be cancelled until {{ canteen.cutoff }} on its menu day.}</p></div>
-        <div class="flex items-center gap-3">
-          <button (click)="back.emit()" class="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-ink transition hover:border-brand hover:text-brand">Back to menu</button>
-          <button (click)="loadOrders()" [disabled]="loading()" class="rounded-xl bg-ink px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-700 disabled:opacity-50">{{ loading() ? 'Refreshing...' : 'Refresh orders' }}</button>
+    <main class="mx-auto max-w-[1100px] px-12 py-10">
+      <div class="flex items-end justify-between gap-8">
+        <div>
+          <h1 class="font-display text-5xl font-extrabold tracking-tight text-ink">My orders</h1>
+          <p class="mt-3 text-[15px] text-muted">Newest first. @if (day(); as canteen) {An order can be cancelled until {{ canteen.cutoff }} on its menu day.}</p>
         </div>
+        <button (click)="back.emit()" class="rounded-full border-2 border-ink bg-white px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-mustard-soft">Back to menu</button>
       </div>
-      @if (message()) { <div class="mt-8 rounded-2xl border border-emerald-100 bg-emerald-50 p-5 text-sm font-semibold text-emerald-700">{{ message() }}</div> }
-      @if (error()) { <div class="mt-8 rounded-2xl border border-red-100 bg-red-50 p-5 text-sm font-semibold text-red-700">{{ error() }}</div> }
+      @if (message()) { <div class="mt-8 rounded-2xl border-2 border-ink bg-mint-soft p-5 text-sm font-medium text-ink">{{ message() }}</div> }
+      @if (error()) { <div class="mt-8 rounded-2xl border-2 border-ink bg-tomato-soft p-5 text-sm font-medium text-tomato-ink">{{ error() }}</div> }
       <div class="mt-8 space-y-4">
         @for (order of orders(); track order.id) {
-          <article class="rounded-2xl bg-white p-6 shadow-card">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-5">
-              <div><p class="font-mono text-xs font-bold uppercase tracking-wider text-muted">#{{ order.id.slice(-6).toUpperCase() }}</p><p class="mt-2 text-lg font-extrabold text-ink">{{ dateLabel(order.menuDate) }} · pickup {{ order.pickupStart.slice(0, 5) }}–{{ order.pickupEnd.slice(0, 5) }}</p></div>
-              <div class="flex items-center gap-3">
-                @if (canCancel(order)) {
-                  <button (click)="cancel(order)" [disabled]="cancelling() === order.id" class="rounded-xl border border-red-100 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-50">{{ cancelling() === order.id ? 'Cancelling...' : 'Cancel order' }}</button>
-                }
-                <span class="rounded-full px-3 py-2 text-xs font-extrabold" [class]="statusClass(order.status)">{{ statusText(order.status) }}</span>
-              </div>
+          <article class="flex overflow-hidden rounded-2xl border-2 border-ink bg-white" [class.opacity-70]="order.status === 'Cancelled'">
+            <div class="flex w-36 shrink-0 flex-col justify-center border-r-2 border-dashed border-ink/40 bg-tray px-5 py-4 text-white">
+              <p class="text-xs text-white/80">Pickup</p>
+              <p class="font-display text-3xl font-extrabold leading-tight">{{ order.pickupStart.slice(0, 5) }}</p>
+              <p class="text-xs text-white/80">until {{ order.pickupEnd.slice(0, 5) }}</p>
             </div>
-            <div class="mt-5 grid grid-cols-2 gap-3">
-              @for (line of order.lines; track line.menuItemId) { <div class="flex items-center justify-between rounded-xl bg-canvas px-4 py-3 text-sm"><span class="font-semibold text-ink">{{ line.name || 'Menu item' }}</span><span class="font-bold text-muted">×{{ line.quantity }}</span></div> }
+            <div class="flex flex-1 items-center justify-between gap-6 p-5">
+              <div class="min-w-0">
+                <p class="font-display text-xl font-bold text-ink">{{ dateLabel(order.menuDate) }}</p>
+                <p class="mt-1 text-xs text-muted">Order #{{ order.id.slice(-6).toUpperCase() }}</p>
+                <ul class="mt-3 flex flex-wrap gap-2">
+                  @for (line of order.lines; track line.menuItemId) { <li class="rounded-full bg-tile px-3 py-1 text-sm text-ink">{{ line.quantity }} × {{ line.name || 'Menu item' }}</li> }
+                </ul>
+              </div>
+              <div class="flex shrink-0 items-center gap-3">
+                @if (canCancel(order)) {
+                  <button (click)="cancel(order)" [disabled]="cancelling() === order.id" class="rounded-full px-4 py-2 text-sm font-semibold text-tomato-ink ring-2 ring-inset ring-tomato transition hover:bg-tomato-soft disabled:opacity-50">{{ cancelling() === order.id ? 'Cancelling...' : 'Cancel order' }}</button>
+                }
+                <span class="rounded-full border-2 border-ink px-3 py-1 text-sm font-semibold text-ink" [class]="statusClass(order.status)">{{ statusText(order.status) }}</span>
+              </div>
             </div>
           </article>
         } @empty {
-          @if (!loading() && !error()) { <div class="rounded-2xl bg-white p-16 text-center text-muted">You have no orders yet.</div> }
+          @if (!loading() && !error()) {
+            <div class="rounded-2xl border-2 border-dashed border-ink/30 p-16 text-center">
+              <p class="font-display text-xl font-bold text-ink">You have no orders yet.</p>
+              <p class="mt-1 text-sm text-muted">Pick a dish and a pickup window on the menu; your order shows up here.</p>
+            </div>
+          }
         }
       </div>
     </main>
@@ -93,10 +106,6 @@ export class MyOrdersPageComponent {
   }
 
   statusClass(status: string): string {
-    return status === 'Placed'
-      ? 'bg-orange-50 text-brand'
-      : status === 'PickedUp'
-        ? 'bg-emerald-50 text-emerald-700'
-        : 'bg-slate-100 text-slate-600';
+    return status === 'Placed' ? 'bg-mustard' : status === 'PickedUp' ? 'bg-mint' : status === 'NoShow' ? 'bg-tomato' : 'bg-tile';
   }
 }

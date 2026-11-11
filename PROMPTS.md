@@ -469,6 +469,21 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Fix:** the comment names both catches; 415/415 tests, coverage unchanged.
 - **Skill change:** `ml-forecasting` rule 6, which the comment had copied (before/after 10). The review named the gap after its table, as the `code-review` skill asks.
 
+### 34 · 2026-11-11 · The UI redesigned with `frontend-design`: Corporate Memphis on a tray
+
+- **Asked:** "Fix the problems and give the page a distinguished, modern, but not generic look. We can take inspiration from the 'corporate art style'", built in Sprint 4; then "go ahead and build it as planned".
+- **Skills:** `frontend-design` (the two passes: a design plan checked against the brief and the generic defaults, shown to M1 and approved, then the build), `angular-frontend`, `frontend-testing`.
+- **Result** (D41, ADR-041, README §8.5):
+  - **Tokens:** six named colours (`tile`, `ink`, `tray`, `mint`, `mustard`, `tomato`), Bricolage Grotesque and Instrument Sans bundled from `@fontsource-variable` (OFL; `Inter` had been declared but never loaded), ink outlines instead of soft shadows, radii by role, sentence case.
+  - **The bold element:** the cart as a cobalt meal ticket with a perforated edge and the pickup time set large, reused for the confirmation and My orders; one flat illustration (`cc-hero-art`); a picture per dish (`cc-dish-art`).
+  - **The critique's fixes:** the day report's own date; the forecast as bars in the publish panel, with what the day's total means per selected dish; equal card heights; one date format in the app's text; an empty price field; no *Refresh orders*; the range only when there is one; a visible keyboard focus everywhere; plain wording.
+  - **Checks:** build clean; 92 specs (10 new: the art, the report's own date, the forecast hint); 3/3 end to end; screenshots on a copy of the seeded database, before and after, which caught two more flaws (letterboxed dish pictures, a forecast date wrapping and lifting its bar) fixed before the PR.
+- **What went wrong, and the lessons for later runs:**
+  - **An end-to-end locator matched the old casing:** `/Workspace/` stopped matching "Student workspace" once labels became sentence case, and the flow timed out after 60 s. Locate by a case-insensitive pattern, or by role and label, never by a word's casing.
+  - **One `input[type=date]` became two** (menu date, report date): the end-to-end test now finds each by its label. Locate form fields by label from the start.
+  - **Look at the screenshots, not only the tests:** both visual flaws passed every spec.
+- **Skill change:** `angular-frontend` *Context* (the D41 tokens and fonts, `shared/` art) and rule 13, now the design's rules (tokens only, outlines not shadows, radii by role, sentence case, `tomato` for states, global CSS only in `styles.css`, focus and `aria-pressed`); `frontend-testing` *Context* (92 specs, the art's specs).
+
 <!--
 Template for the next entries:
 

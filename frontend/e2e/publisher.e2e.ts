@@ -7,7 +7,7 @@ import { formatMenuDate } from '../src/app/core/time/canteen-time';
 // (UC-10) answers from the API's history: on a fresh database there is none, so either outcome is accepted.
 test.describe('publisher', () => {
   const switchTo = async (page: Page, role: 'Student' | 'Publisher') => {
-    await page.getByRole('button', { name: /Workspace/ }).click();
+    await page.getByRole('button', { name: /workspace/i }).click();
     await page.getByRole('button', { name: role, exact: true }).click();
   };
   const createDish = async (page: Page, name: string, category: string, price: string) => {
@@ -23,7 +23,7 @@ test.describe('publisher', () => {
 
     await page.goto('/');
     await switchTo(page, 'Publisher');
-    await expect(page.getByText('Portions for the next working days')).toBeVisible();
+    await expect(page.getByText('Forecast for the next working days')).toBeVisible();
     await expect(page.getByText(/Not enough order history for a forecast yet|working days of history/)).toBeVisible();
     await createDish(page, soup, 'Soup', '12.5');
     await expect(page.getByText(`${soup} created and selected for the next menu.`)).toBeVisible();
@@ -31,13 +31,14 @@ test.describe('publisher', () => {
     await expect(page.getByText('A dish with this name already exists.')).toBeVisible();
     await expect(page.getByText('created and selected for the next menu.')).toHaveCount(0);
 
-    await page.locator('input[type=date]').fill(date);
+    await page.getByLabel('Menu date').fill(date);
     await page.getByLabel('Portions per dish').fill('3');
     await page.getByRole('button', { name: /Publish daily menu/ }).click();
-    await expect(page.getByText(`Daily menu for ${date} published`)).toBeVisible();
+    await expect(page.getByText(`Daily menu for ${formatMenuDate(date)} published`)).toBeVisible();
     await page.getByRole('button', { name: /Publish daily menu/ }).click();
     await expect(page.getByText('A menu is already published for this date.')).toBeVisible();
 
+    await page.getByLabel('Report date').fill(date);
     await page.getByRole('button', { name: 'Generate report' }).click();
     const row = page.getByRole('row', { name: new RegExp(soup) });
     await expect(row).toBeVisible();

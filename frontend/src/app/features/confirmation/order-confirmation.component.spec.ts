@@ -24,7 +24,8 @@ describe('OrderConfirmationComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('12:15 · Tue 3 Nov');
+    expect(text).toContain('Pick it up Tue 3 Nov');
+    expect(text).toContain('12:15');
     expect(text).toContain('until 11:30 on Tue 3 Nov');
   });
 
@@ -35,6 +36,6 @@ describe('OrderConfirmationComponent', () => {
     http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('· today');
+    expect(fixture.nativeElement.textContent).toContain('Pick it up today');
   });
 });

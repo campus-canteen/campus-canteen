@@ -439,11 +439,13 @@ campus-canteen/
 │   ├── src/app/core/models/            # TypeScript shapes of the API's requests and responses (§7)
 │   ├── src/app/core/state/             # CartStore (one menu day), StudentIdentity (a student id per browser, D10)
 │   ├── src/app/core/time/              # canteen-time.ts: the canteen's day from the API (D31), date helpers
-│   ├── src/app/features/               # header, student menu, cart, confirmation, my orders, publisher pages
+│   ├── src/app/features/               # header, student menu, cart (the meal ticket), confirmation, my orders, publisher pages
+│   ├── src/app/shared/                 # icon, dish-art (a flat picture per dish), hero-art (the one illustration), D41
 │   ├── src/app/**/*.spec.ts            # Vitest specs next to the code (frontend-testing skill)
 │   ├── src/testing/api-fakes.ts        # builders for API records, shared by the specs
 │   ├── e2e/                            # Playwright end-to-end flows (student-ordering, publisher), support/api.ts, global-teardown.ts
-│   ├── src/styles.css                  # Tailwind entry point and desktop canvas styles
+│   ├── src/styles.css                  # Tailwind entry, the two bundled fonts, the focus ring, the ticket's perforation, reduced motion
+│   ├── tailwind.config.js              # the design tokens: tile, ink, tray, mint, mustard, tomato, lilac; display and sans fonts (D41)
 │   ├── proxy.conf.json                 # dev server: /api → http://localhost:5080
 │   ├── playwright.config.ts            # end-to-end runner (the spec runner is angular.json's test target)
 │   └── package.json                    # scripts (start, build, test, e2e) and dependencies; package-lock.json pins them
@@ -551,14 +553,29 @@ The header's profile menu switches between two workspaces, without authenticatio
 
 | Workspace | What it does | Slices it calls |
 | --- | --- | --- |
-| **Student** | Lists the published menus from the canteen's today to 14 days ahead (D11), today marked *closed* after the cutoff; the chosen day's dishes with the portions left, by category and search; a cart that never holds more than the portions left; the pickup window chosen from the menu's slots, full ones disabled (R3); the order confirmation; **My orders** with a *Cancel* button until the cutoff (R2) | `GetCanteenSettings`, `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
-| **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and the pickup windows the API's settings describe (D3: by default 12 of 15 minutes from 12:00 to 15:00), with one capacity that starts at the API's `maxOrdersPerWindow` (20); shows the **demand forecast** of the next 5 working days (portions, likely range, which forecaster answered and the history it read; the menu date being built is marked), a suggestion that fills in nothing (R10), or the API's reason when there is too little history; shows the daily report of the date | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDemandForecast`, `GetDailyReport` |
+| **Student** | Lists the published menus from the canteen's today to 14 days ahead (D11), today marked *closed* after the cutoff; the chosen day's dishes with the portions left, by category and search; the cart as a **meal ticket** that never holds more than the portions left, with the pickup window chosen from the menu's slots, full ones disabled (R3); the order confirmation as the ticket's stub; **My orders** with a *Cancel* button until the cutoff (R2) | `GetCanteenSettings`, `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
+| **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and the pickup windows the API's settings describe (D3: by default 12 of 15 minutes from 12:00 to 15:00), with one capacity that starts at the API's `maxOrdersPerWindow` (20); the publish panel shows the **demand forecast** of the next 5 working days as bars (the day's total portions, the range when there is one, which forecaster answered and the history it read; the menu date being built is marked, with a hint of what the total means per selected dish), a suggestion that fills in nothing (R10), or the API's reason when there is too little history; the **day report** of any date, with its own date input, apart from the menu being built | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDemandForecast`, `GetDailyReport` |
 
 - **The canteen's clock comes from the API (D31):** "today", the cutoff and whether today is closed come from `GET /api/v1/canteen/settings`, never from the browser's clock or a hardcoded 10:00. Changing `Canteen:OrderCutoffLocal` (for example to test after 10:00, §17) changes what the UI shows too. A new menu's pickup windows and their default capacity come from the same response (D3), never from constants in the UI; until it loads, *Publish* stays disabled.
 - **Student identity (D10):** each browser keeps a random `studentId` in `localStorage`, so two people testing on two machines are two students (R11 allows one order per day each).
 - **Fresh data:** every page loads what it shows when it opens, so a menu just published, or an order just placed or cancelled, is visible without reloading the browser.
 - **Not in the UI yet:** the counter staff's `MarkPickedUp` / `MarkNoShow`, and editing or deleting menus and dishes. They are used through Postman.
 - **Tests:** specs and end-to-end flows, [§11](#frontend-tests-sprint-4); conventions in the `angular-frontend` and `frontend-testing` skills.
+
+**Design (D41, made with the `frontend-design` skill).** *Corporate Memphis served on a canteen tray*: flat colour fields, crisp 2 px ink outlines instead of soft shadows, radii by role (chips round, cards 16 px, the ticket 24 px), sentence case everywhere (no all-caps labels, no `→`, no `·` meta strings).
+
+| Token | Hex | Role |
+| --- | --- | --- |
+| `tile` | `#F3F5FA` | page background: the cool white of canteen tiles |
+| `ink` | `#1E1B4B` | text and outlines (`muted` `#57557A` for secondary text) |
+| `tray` | `#3B4CCA` | primary actions, the meal ticket |
+| `mint` | `#6FD3B0` | open, available, picked up (a fill under ink text) |
+| `mustard` | `#FFC94A` | the chosen day and window, the focus halo (a fill under ink text) |
+| `tomato` | `#F25C54` | states only: sold out, closed, errors (`tomato-ink` `#B3261E` for text) |
+
+- **Type:** Bricolage Grotesque for headings and big numbers, Instrument Sans for the rest, both bundled with the app from `@fontsource-variable` (OFL, no CDN).
+- **The one bold element:** the cart as a cobalt **meal ticket** with a perforated edge and the pickup time set large; the same shape for the confirmation (its stub) and each order in My orders. One flat illustration (`cc-hero-art`, students carrying trays) beside the day picker, and nowhere else. Each dish gets its own flat plate picture (`cc-dish-art`: the category gives the motif, the dish's id its colours).
+- **Quality floor:** a visible keyboard focus everywhere (an ink outline with a mustard halo), readable disabled buttons, reduced motion respected, the illustrations hidden from screen readers. Desktop only (D30); mobile is later work.
 
 ## 9. The hard rule: stock never goes negative
 
@@ -798,7 +815,7 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 
 | Kind | Where | What it proves | Today |
 | --- | --- | --- | --- |
-| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 82 specs in about 5 s; statements 96 %, branches 87 % (reported, no gate) |
+| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 92 specs in 16 files, about 5 s; statements 97 %, branches 87 % (reported, no gate) |
 | **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle and the publisher's flow through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API) | 3 tests, green twice in a row on one database |
 
 `npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server. After the run, `e2e/global-teardown.ts` deletes that database, so runs leave nothing in the temp folder.
@@ -840,7 +857,7 @@ Sprints are **one week** long and run back to back from **Thursday to Thursday**
 | 1 | Domain, in-memory repositories, CRUD vertical slices | Thu 15 Oct 2026 | Thu 22 Oct 2026 | Done |
 | 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Done |
 | 3 | Orders, the two read slices, the hard rule proven, CI | Thu 29 Oct 2026 | Thu 5 Nov 2026 | Done |
-| 4 | The AI module (baseline, SSA, the forecast log, the Evaluate tool) and the frontend in scope, tested and in CI | Thu 5 Nov 2026 | Thu 12 Nov 2026 | Done |
+| 4 | The AI module (baseline, SSA, the forecast log, the Evaluate tool) and the frontend in scope, tested, in CI and redesigned | Thu 5 Nov 2026 | Thu 12 Nov 2026 | In progress (reopened for the frontend redesign) |
 | 5 | SSA tuned against the baseline, the UI's usability fixes and its own design, the hard-rule Postman demo | Thu 12 Nov 2026 | Thu 19 Nov 2026 | Planned |
 | – | **Final presentation** | ~February 2027 | | |
 
@@ -1005,7 +1022,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 | Review fixes | Sprint 3's findings: a `Version` token on `Order`, one base class for the test hosts | #46 |
 | AI module | Spike A; the `ml-forecasting` skill; `CampusCanteen.Forecasting`; `GetDemandForecast` on both routes with the forecast log; SSA fitted on fresh data in every request, with Intel OpenMP from NuGet so it runs on Linux; the Evaluate tool and run 1 (SSA 39.5 vs baseline 17.4 MAE, so the baseline is served) | #52, #53, #55, #62, #63 · D35, D36, D37, D38, D40 |
 | SYNTHETIC history | The Seed tool through the domain; each pickup window later sized from its planned orders | #54, #60 |
-| Frontend | In scope and walked through, its problems fixed; settings from the API (cutoff, today, pickup windows) and the unread R11 flag removed; Angular 22; Vitest and current defaults; the forecast panel; `angular-frontend` and `frontend-testing` skills | #45, #47, #48, #49, #50, #58, #61 · D3, D4, D30–D33 |
+| Frontend | In scope and walked through, its problems fixed; settings from the API (cutoff, today, pickup windows) and the unread R11 flag removed; Angular 22; Vitest and current defaults; the forecast panel; `angular-frontend` and `frontend-testing` skills; then the design review's usability fixes and a design of its own with the `frontend-design` skill (the meal ticket, bundled fonts, the report's own date, the forecast in the publish panel, keyboard focus) | #45, #47, #48, #49, #50, #58, #61, this PR · D3, D4, D30–D33, D41 |
 | CI | A frontend job, run in the Playwright image; short artifact lifetimes; end-to-end runs delete their database | #51, #57, #59 · D34, D39 |
 | Docs and skills | An ADR for every decision, the PlaceOrder guide folded into UC-04, stale docs fixed; Anthropic's `frontend-design` skill and a first UI critique; this sprint's review | #56, #64, this PR |
 
@@ -1019,7 +1036,8 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 - [x] Seed tool: a reproducible SYNTHETIC history, pickup windows sized from the plan
 - [x] Frontend in scope (D30): settings from the API (D31, D3), Angular 22 (D32), Vitest (D33), the forecast panel, two skills, 82 specs and 3 end-to-end tests, built in CI in the Playwright image (D39), artifacts kept briefly (D34)
 - [x] An ADR for each decision, linked from §15
-- [x] Anthropic's `frontend-design` skill installed and a first UI critique (Sprint 5's frontend scope)
+- [x] Anthropic's `frontend-design` skill installed and a first UI critique
+- [x] The critique's usability findings fixed and the UI redesigned with that skill (D41): the meal ticket, bundled fonts, the report's own date, the forecast in the publish panel, one picture per dish, keyboard focus; 92 specs and 3/3 end to end; screenshots before and after
 - [x] Sprint-end `code-review` entry in `REVIEW.md`: 0 Critical, 0 Major, 1 Minor, fixed in the same PR
 - [x] 415 tests, coverage 100 % (1096/1096, 360/360), Newman 127/337 twice
 
@@ -1233,6 +1251,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D38](docs/adr/038-no-orders-at-the-ends-is-no-data.md) | A working day without orders in the forecast's history: zero demand or no data? | **Decided (Sprint 4):** at the ends of the history, no data: those days are dropped and the forecast counts its steps from the last day with orders. A smoke test showed why: after 10:00 on a day with no menu, today entered the history as 0 and the baseline forecast 0 portions for the same weekday next week. A day without orders inside the range still counts as 0 (rare: a weekday with no menu that is not in `Canteen:Holidays`) |
 | [D39](docs/adr/039-frontend-ci-job-in-the-playwright-image.md) | How does the frontend CI job get its browser? | **Decided (Sprint 4):** the job runs inside Microsoft's Playwright image, `mcr.microsoft.com/playwright:v1.64.1-resolute`, which holds Chromium and every library it needs, so no step installs packages from Ubuntu's mirrors. `npx playwright install --with-deps` had made the job depend on them, and when the runners could not resolve those mirrors (11 Nov 2026) it failed after 11 minutes, twice. The image tag always equals `@playwright/test` in `frontend/package.json`; they are bumped together |
 | [D40](docs/adr/040-intel-openmp-from-nuget-for-linux.md) | How does SSA run on Linux, where ML.NET's MKL needs `libiomp5.so`? | **Decided (Sprint 4):** from Intel's NuGet package `intelopenmp.devel.linux` (Intel Simplified Software License, `THIRD-PARTY-NOTICES.md`): `CampusCanteen.Forecasting` copies its `libiomp5.so` into `runtimes/linux-x64/native/`, next to `libMklImports.so`, which loads it from its own folder (`RPATH $ORIGIN`). No apt and no custom image: it arrives with `dotnet restore`, in CI and in any Linux build or publish. A container with the SDK and OpenMP was considered first (no public image has both, so it would have needed apt again or an image of our own) |
+| [D41](docs/adr/041-the-ui-design-memphis-on-a-tray.md) | What should the UI look like? | **Decided (Sprint 4):** *Corporate Memphis served on a canteen tray*, made with the `frontend-design` skill after its critique found the first UI close to generated-design defaults (an orange near the flagged terracotta, identical shadowed cards, all-caps eyebrows, an unloaded font): six named colours (`tile`, `ink`, `tray`, `mint`, `mustard`, `tomato`), Bricolage Grotesque and Instrument Sans bundled from `@fontsource-variable` (OFL, no CDN), ink outlines instead of shadows, the cart as a **meal ticket** (the one bold element), one flat illustration, a picture per dish, sentence case, visible keyboard focus. Desktop only still (D30). The tokens live in `tailwind.config.js` and README §8.5 |
 
 ---
 

@@ -1,49 +1,75 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { CartStore } from '../../core/state/cart.store';
 import { PickupSlot } from '../../core/models/api.models';
 import { IconComponent } from '../../shared/icon.component';
+import { DishArtComponent } from '../../shared/dish-art.component';
 
-/** The cart for the chosen menu day, with the 15-minute pickup window the student picks (R3). */
+/**
+ * The cart as a canteen meal ticket (README §8.5: the page's one bold element): the dishes for the chosen menu day, the
+ * pickup window the student picks (R3, full ones disabled from the API's numbers), and the pickup time set large.
+ */
 @Component({
   selector: 'cc-cart-panel',
-  imports: [CurrencyPipe, IconComponent],
+  imports: [CurrencyPipe, IconComponent, DishArtComponent],
   template: `
-    <aside class="sticky top-8 rounded-2xl bg-white p-7 shadow-panel">
-      <div class="flex items-center justify-between"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-brand">Your order</p><h2 class="mt-1 text-2xl font-extrabold tracking-tight text-ink">Cart</h2></div><div class="grid h-9 min-w-9 place-items-center rounded-full bg-[#fff0ea] px-2 text-sm font-bold text-brand">{{ cart.count() }}</div></div>
-      @if (cart.items().length === 0) {
-        <div class="my-12 text-center"><div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-canvas text-slate-400"><cc-icon name="bag"></cc-icon></div><p class="mt-4 font-bold text-ink">Your cart is empty</p><p class="mt-1 text-sm leading-6 text-muted">Add something delicious<br>from the menu.</p></div>
-      } @else {
-        <div class="mt-7 space-y-5">
-          @for (item of cart.items(); track item.product.id) {
-            <div class="flex items-center gap-3">
-              <div class="grid h-12 w-12 place-items-center rounded-xl bg-orange-50 text-2xl">🍛</div>
-              <div class="min-w-0 flex-1"><p class="truncate text-sm font-bold text-ink">{{ item.product.name }}</p><p class="mt-1 text-xs text-muted">{{ item.product.price | currency:'RON ':'symbol':'1.2-2' }}</p></div>
-              <div class="flex items-center gap-2 rounded-xl bg-canvas p-1">
-                <button (click)="cart.decrement(item.product.id)" aria-label="One less" class="grid h-7 w-7 place-items-center rounded-lg text-muted hover:bg-white hover:text-ink"><cc-icon name="minus"></cc-icon></button>
-                <span class="w-4 text-center text-sm font-bold">{{ item.quantity }}</span>
-                <button (click)="cart.add(item.product)" [disabled]="!cart.canAdd(item.product)" aria-label="One more" class="grid h-7 w-7 place-items-center rounded-lg text-muted hover:bg-white hover:text-ink disabled:opacity-30"><cc-icon name="plus"></cc-icon></button>
-              </div>
-            </div>
-          }
+    <aside class="sticky top-8 rounded-3xl border-2 border-ink bg-tray p-7 text-white shadow-flat">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="font-display text-3xl font-extrabold leading-none">Your ticket</h2>
+          <p class="mt-2 text-sm text-white/80">{{ dateLabel() ? 'Lunch on ' + dateLabel() : 'Choose a day' }}</p>
         </div>
-        <div class="my-7 h-px bg-slate-100"></div>
-        <p class="text-xs font-bold uppercase tracking-[.16em] text-muted">Pickup window · {{ dateLabel() }}</p>
-        <div class="mt-3 grid grid-cols-3 gap-2">
+        <span class="grid h-9 min-w-9 place-items-center rounded-full border-2 border-ink bg-mustard px-2 font-display font-bold text-ink" aria-label="Items in the ticket">{{ cart.count() }}</span>
+      </div>
+      @if (cart.items().length === 0) {
+        <div class="my-10 text-center">
+          <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white/15"><cc-icon name="bag"></cc-icon></div>
+          <p class="mt-4 font-semibold">Your cart is empty</p>
+          <p class="mt-1 text-sm text-white/80">Add a dish from the menu to start your ticket.</p>
+        </div>
+      } @else {
+        <ul class="mt-6 space-y-4">
+          @for (item of cart.items(); track item.product.id) {
+            <li class="flex items-center gap-3">
+              <cc-dish-art class="h-11 w-14 shrink-0 overflow-hidden rounded-lg border-2 border-ink" [id]="item.product.id" [category]="item.product.category"></cc-dish-art>
+              <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold">{{ item.product.name }}</p><p class="text-xs text-white/80">{{ item.product.price | currency:'RON ':'symbol':'1.2-2' }}</p></div>
+              <div class="flex items-center gap-1 rounded-full bg-white/15 p-1">
+                <button (click)="cart.decrement(item.product.id)" aria-label="One less" class="grid h-7 w-7 place-items-center rounded-full hover:bg-white/20"><cc-icon name="minus"></cc-icon></button>
+                <span class="w-5 text-center text-sm font-semibold">{{ item.quantity }}</span>
+                <button (click)="cart.add(item.product)" [disabled]="!cart.canAdd(item.product)" aria-label="One more" class="grid h-7 w-7 place-items-center rounded-full hover:bg-white/20 disabled:opacity-30"><cc-icon name="plus"></cc-icon></button>
+              </div>
+            </li>
+          }
+        </ul>
+
+        <div class="perforation -mx-7 mb-6 mt-7" aria-hidden="true"></div>
+
+        <p class="text-sm font-semibold">Pickup window</p>
+        <div class="mt-3 grid grid-cols-4 gap-2">
           @for (slot of slots(); track slot.id) {
-            <button (click)="slotChange.emit(slot.start)" [disabled]="slot.booked >= slot.capacity" [class]="slotClass(slot)">
-              <span class="block text-sm font-bold">{{ slot.start.slice(0, 5) }}</span>
+            <button (click)="slotChange.emit(slot.start)" [disabled]="slot.booked >= slot.capacity" [class]="slotClass(slot)"
+              [attr.aria-pressed]="slot.start === selectedSlot()">
+              <span class="block text-sm font-semibold">{{ slot.start.slice(0, 5) }}</span>
               <span class="block text-[11px]">{{ slot.booked >= slot.capacity ? 'full' : (slot.capacity - slot.booked) + ' left' }}</span>
             </button>
           }
         </div>
-        <div class="my-7 h-px bg-slate-100"></div>
-        <div class="flex items-center justify-between"><span class="text-sm text-muted">Subtotal</span><strong class="text-lg text-ink">{{ cart.total() | currency:'RON ':'symbol':'1.2-2' }}</strong></div>
-        <button (click)="checkout.emit()" [disabled]="disabled() || !selectedSlot()" class="mt-6 h-14 w-full rounded-2xl bg-brand text-sm font-extrabold text-white shadow-lg shadow-brand/20 transition hover:bg-brand-dark active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50">Place pre-order <span class="ml-1">→</span></button>
-        <p class="mt-3 text-center text-xs text-muted">{{ selectedSlot() ? 'Pickup ' + dateLabel() + ' at ' + selectedSlot().slice(0, 5) + ' · 15 minute window' : 'Every pickup window is full' }}</p>
+
+        <div class="mt-6 flex items-end justify-between">
+          @if (chosen(); as slot) {
+            <p class="font-display text-6xl font-extrabold leading-none tracking-tight">{{ slot.start.slice(0, 5) }}</p>
+            <p class="pb-1 text-right text-sm text-white/80">until {{ slot.end.slice(0, 5) }}<br>{{ cart.total() | currency:'RON ':'symbol':'1.2-2' }}</p>
+          } @else {
+            <p class="text-sm font-semibold">Every pickup window is full</p>
+          }
+        </div>
+
+        <button (click)="checkout.emit()" [disabled]="disabled() || !selectedSlot()"
+          class="mt-6 h-14 w-full rounded-full border-2 border-ink bg-mustard font-display text-lg font-bold text-ink transition hover:bg-white active:translate-y-px disabled:border-white/30 disabled:bg-white/20 disabled:text-white/80">Place pre-order</button>
       }
     </aside>
-  `
+  `,
+  styles: `:host { display:block; }`
 })
 export class CartPanelComponent {
   readonly cart = inject(CartStore);
@@ -53,9 +79,10 @@ export class CartPanelComponent {
   readonly disabled = input(false);
   readonly slotChange = output<string>();
   readonly checkout = output<void>();
+  readonly chosen = computed(() => this.slots().find(slot => slot.start === this.selectedSlot()) ?? null);
 
   slotClass(slot: PickupSlot): string {
-    const base = 'rounded-xl border px-2 py-2 text-center transition disabled:cursor-not-allowed disabled:opacity-40';
-    return slot.start === this.selectedSlot() ? `${base} border-brand bg-orange-50 text-brand` : `${base} border-slate-100 bg-canvas text-ink hover:border-brand`;
+    const base = 'rounded-xl border-2 px-1 py-2 text-center transition disabled:border-transparent disabled:bg-white/5 disabled:text-white/50';
+    return slot.start === this.selectedSlot() ? `${base} border-ink bg-mustard text-ink` : `${base} border-white/30 bg-white/10 text-white hover:border-white`;
   }
 }
