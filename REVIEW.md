@@ -70,6 +70,6 @@ Skill gap: `ml-forecasting` rule 6 also calls the SSA catch "the only `catch` in
 
 | # | Decision | Where |
 | --- | --- | --- |
-| 1 | **Fixed as proposed.** The comment now says "the forecaster's only catch" and names the module's other one, `HostInfo.CpuName`, which only reads the machine for the log. `ml-forecasting` rule 6 said the same as the old comment and is corrected too, with a rule that a comment counting catches names them all (`PROMPTS.md`, entry 33, before/after 10) | `docs/sprint-4-review` |
+| 1 | **Fixed as proposed.** The comment now says "the forecaster's only catch" and names the module's other one, `HostInfo.CpuName`, which only reads the machine for the log. `ml-forecasting` rule 6 said the same as the old comment and is corrected too, with a rule that a comment counting catches names them all (`PROMPTS.md`, entry 33, before/after 10) | #65 |
 
 **After the fixes:** `dotnet build` 0 warnings, `dotnet format` clean, **415/415 tests** (133 + 33 + 134 + 115), coverage still **100%** (1096/1096 lines, 360/360 branches); a comment-only change, so the committed coverage report needed no regeneration.
