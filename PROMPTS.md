@@ -492,6 +492,16 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Fix:** two specs in `cart-panel.component.spec.ts`; 94/94.
 - **Skill change:** `frontend-testing` *Done when* (before/after 11).
 
+### 36 · 2026-11-23 · `impeccable` and `ux-designer` installed for the UI overhaul
+
+- **Asked:** "I would like to overhaul the UI/UX again, this time even more serious than the last one … I have some GitHub repos for you to check so we can get some proper skills": `pbakaus/impeccable`, `VoltAgent/awesome-design-md`, `szilu/ux-designer-skill`. M1 chose: vendor them if the licence allows, and impeccable as guidance only.
+- **Skills:** two third-party skills, new, both vendor copies (never edited, updated only by copying a newer upstream version), each with its licence:
+  - **`impeccable`** (Apache 2.0, `pbakaus/impeccable` at `b49177d32788`, v4.10.0): `SKILL.md` and `reference/` from its `.claude/skills/impeccable/`, byte for byte, with the repository's `LICENSE` (as `LICENSE.txt`) and `NOTICE.md`. **Its `scripts/` folder is left out on purpose:** the launcher there downloads and runs a native binary from the project's GitHub releases, and can install a hook that runs after every UI edit. Without it the skill takes its own *Launcher unavailable* path (it reads `PRODUCT.md` and `DESIGN.md` directly), so commands that need the engine (`detect`, `shot`, `live`, `hooks`, `doctor --fix`, the sign-in) are not used; Playwright takes the screenshots.
+  - **`ux-designer`** (MIT, `szilu/ux-designer-skill` at `342ccb82d01f`): `SKILL.md` and `references/`, byte for byte, with its `LICENSE` (as `LICENSE.txt`). Guidance only, no scripts.
+  - **`awesome-design-md` is not installed:** it is not a skill but 84 `DESIGN.md` files copied from real brands' sites, and building on one would copy that brand's look. What we take from it is the format: the overhaul writes our own `DESIGN.md`.
+- **How they were checked:** both `SKILL.md` files read in full; all the reference files (about 1 MB) scanned for shell commands, downloads, settings or hook changes and instructions aimed at the agent. The only ones found are impeccable's engine commands, which cannot run without `scripts/`.
+- **Skill change:** none (vendor copies). README §8.2 and §13 list them; `angular-frontend` still sets our UI's rules, and where any of them disagrees, the brief and the README win.
+
 <!--
 Template for the next entries:
 
