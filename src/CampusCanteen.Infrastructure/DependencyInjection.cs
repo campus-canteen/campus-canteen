@@ -1,5 +1,6 @@
 using System.Data.Common;
 
+using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
@@ -35,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderRepository, EfOrderRepository>();
         services.AddScoped<IStudentOrdersReader, EfStudentOrdersReader>();
         services.AddScoped<IDailyReportReader, EfDailyReportReader>();
+        services.AddScoped<IAccountRepository, EfAccountRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         // The demand forecast (README §8.4, D37): the daily series over the D6 query, and the telemetry log.

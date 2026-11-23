@@ -18,8 +18,8 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 | A2 | Routed shell, role areas and navigation | A1 | FE | Planned |
 | A3 | Student pages on the serving line | A2 | FE | Planned |
 | A4 | Manager pages | A2 | FE | Planned |
-| B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Done (this PR) |
-| B1 | Accounts: register, sign in, sign out, me | B0 | BE | Planned |
+| B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Done (#71) |
+| B1 | Accounts: register, sign in, sign out, me | B0 | BE | Done (this PR) |
 | B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE | Planned |
 | B3 | Sign-in and register pages, guards, `StudentIdentity` removed | A2, B2 | FE | Planned |
 | B4 | Administrator: extra sign-in data and staff accounts | B3 | BE + FE | Planned |

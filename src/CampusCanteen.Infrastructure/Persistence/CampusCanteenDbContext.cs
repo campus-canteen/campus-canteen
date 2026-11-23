@@ -1,3 +1,4 @@
+using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
@@ -25,6 +26,9 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
     public DbSet<DailyMenu> DailyMenus => Set<DailyMenu>();
 
     public DbSet<Order> Orders => Set<Order>();
+
+    /// <summary>Who signs in, and as what (D42).</summary>
+    public DbSet<Account> Accounts => Set<Account>();
 
     /// <summary>The forecast log (README §10.8, D37): telemetry, written by <c>EfForecastLog</c> only.</summary>
     public DbSet<ForecastLogEntry> ForecastLogs => Set<ForecastLogEntry>();

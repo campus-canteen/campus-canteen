@@ -1,0 +1,65 @@
+using CampusCanteen.Api.Features.Accounts.Shared;
+
+namespace CampusCanteen.Api.IntegrationTests.Features.Auth.GetMe;
+
+public sealed class GetMeEndpointTests : IDisposable
+{
+    private readonly CanteenApiFactory _factory = new();
+    private readonly HttpClient _client;
+
+    public GetMeEndpointTests() => _client = _factory.CreateClient();
+
+    [Fact]
+    public async Task Given_NoCookie_When_GettingMe_Then_Returns401SignInRequiredAsProblemDetails()
+    {
+        var response = await _client.GetAsync(ApiClientExtensions.Me);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        (await response.ReadProblemCodeAsync()).Should().Be("Auth.SignInRequired");
+    }
+
+    [Fact]
+    public async Task Given_ACookieThatWasTamperedWith_When_GettingMe_Then_Returns401()
+    {
+        _client.DefaultRequestHeaders.Add("Cookie", "CampusCanteen.Auth=not-a-real-ticket");
+
+        var response = await _client.GetAsync(ApiClientExtensions.Me);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await response.ReadProblemCodeAsync()).Should().Be("Auth.SignInRequired");
+    }
+
+    [Fact]
+    public async Task Given_ASignedInStudent_When_GettingMe_Then_Returns200WithTheStoredAccount()
+    {
+        await _client.RegisterStudentAsync("ana@student.example");
+        await _client.SignInAsync("ana@student.example");
+
+        var response = await _client.GetAsync(ApiClientExtensions.Me);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<AccountResponse>();
+        var stored = await _factory.InDatabaseAsync(db => db.Accounts.AsNoTracking().SingleAsync());
+        body.Should().BeEquivalentTo(new { stored.Id, stored.Email, stored.Name, Role = "Student" });
+    }
+
+    [Fact]
+    public async Task Given_TheAccountWasDeletedAfterSignIn_When_GettingMe_Then_Returns404NotFound()
+    {
+        await _client.RegisterStudentAsync("ana@student.example");
+        await _client.SignInAsync("ana@student.example");
+        await _factory.InDatabaseAsync(db => db.Accounts.ExecuteDeleteAsync());
+
+        var response = await _client.GetAsync(ApiClientExtensions.Me);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await response.ReadProblemCodeAsync()).Should().Be("Account.NotFound");
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _factory.Dispose();
+    }
+}
