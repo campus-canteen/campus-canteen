@@ -530,6 +530,22 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 
   A handler method whose only parameter is `HttpContext` binds as a `RequestDelegate`, so the 204 would have been dropped. **After:** rule 7 says to map such a method as `(Delegate)HandleAsync`, and names the two endpoint shapes D42 brings (`SignIn` issues the cookie after the handler succeeds; `SignOut` has no handler). **Re-run:** 0 warnings, and the integration test sees the 204.
 
+### 39 · 2026-11-24 · Roles on every route (Sprint 5 B2)
+
+- **Asked:** "let's start working on B2". M1 chose, when asked: `GET /api/v1/me/orders`; counter staff read only dishes and menus besides their own routes; the administrator only reads until B4; another student's order is a 404; and the frontend's minimum in the same PR, so CI's end-to-end job stays green although the UI has no sign-in page yet.
+- **Skills:** `cqrs` (the policies, the three Orders slices), `unit-testing`, `integration-testing` (role clients, `RouteAuthorizationTests`), `postman-newman` (sign-in per folder, the `Authorization` folder), `angular-frontend` and `frontend-testing` (no `studentId`, `/me/orders`, `StudentIdentity` removed, e2e tests signed in through the API).
+- **Result:** `dotnet build` 0 warnings · 596/596 tests (242 integration: +107, of them 104 for the route × role matrix) · coverage 100 % (1229/1229 lines, 424/424 branches) · Newman 195 requests / 476 assertions, 0 failures, twice on one fresh database; every changed folder green alone · frontend build clean, 92/92 specs, 3/3 end to end.
+- **Skill change:** every skill's *Context* now says what B2 changed. Three lessons went into the skills:
+  1. `integration-testing`: moving a class to `IAsyncLifetime` (to sign in before each test) and dropping `IDisposable` failed the build on all 19 classes:
+
+     ```text
+     error CA1001: Type 'CreateMenuItemEndpointTests' owns disposable field(s) '_factory' but is not disposable
+     ```
+
+     **After:** a class signs in in `InitializeAsync` and stays `IDisposable` for the factory. Also from this run: the 22-working-day forecast test moved the clock 33 days and got a 401, because the cookie's 14 days run on the same `TimeProvider`. **After:** the skill says to sign in again after such a jump (and `GetMe` now has a test for the expiry).
+  2. `postman-newman`: with one signed-in student per folder, R11 answers first: a student who already ordered gets `Order.AlreadyExists` before any stock or slot check, so "sold out" and "slot full" requests would have changed code. **After:** the skill says such requests run as a new student with no order that day, and shows the sign-in request to copy.
+  3. `cqrs`: every new route gets its access in the same change (a policy in its `Map` or `AllowAnonymous()`, a row in README §7 *Who may call it* and in `RouteAuthorizationTests`), and the signed-in account is passed as `request.ToCommand(user.AccountId())`, never bound from the route or body.
+
 <!--
 Template for the next entries:
 

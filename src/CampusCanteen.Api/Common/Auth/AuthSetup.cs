@@ -33,7 +33,7 @@ public static class AuthSetup
                 options.Events.OnRedirectToLogin = context => SetStatus(context.Response, StatusCodes.Status401Unauthorized);
                 options.Events.OnRedirectToAccessDenied = context => SetStatus(context.Response, StatusCodes.Status403Forbidden);
             });
-        services.AddAuthorization();
+        services.AddCanteenPolicies();
 
         return services;
     }

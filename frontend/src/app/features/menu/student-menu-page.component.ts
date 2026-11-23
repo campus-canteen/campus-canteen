@@ -9,7 +9,6 @@ import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { CartStore } from '../../core/state/cart.store';
-import { StudentIdentity } from '../../core/state/student-identity';
 import { addDays, CanteenDay, canteenDay, formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { DailyMenu, IsoDate, MenuDish, PlaceOrderResponse, Product } from '../../core/models/api.models';
 
@@ -92,7 +91,6 @@ export class StudentMenuPageComponent {
   private readonly productsApi = inject(MenuItemsApiService);
   private readonly menusApi = inject(DailyMenusApiService);
   private readonly ordersApi = inject(OrdersApiService);
-  private readonly student = inject(StudentIdentity);
   readonly cart = inject(CartStore);
   readonly searchText = input('');
   readonly placed = output<PlaceOrderResponse>();
@@ -165,7 +163,6 @@ export class StudentMenuPageComponent {
     this.checkoutError.set('');
     this.placing.set(true);
     this.ordersApi.placeOrder({
-      studentId: this.student.id,
       menuDate: menu.date,
       pickupStart: this.pickupStart(),
       lines: this.cart.items().map(item => ({ menuItemId: item.product.id, quantity: item.quantity }))

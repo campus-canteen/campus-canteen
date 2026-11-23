@@ -1,3 +1,6 @@
+using CampusCanteen.Api.Common.Auth;
+using CampusCanteen.Domain.Accounts;
+
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,8 +15,41 @@ namespace CampusCanteen.Api.IntegrationTests.Infrastructure;
 /// </summary>
 public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
 {
+    /// <summary>The password of every account <see cref="CreateClientAsAsync"/> makes.</summary>
+    public const string TestPassword = "correct-horse";
+
+    // Hashing costs ~100 ms (PBKDF2, D42): once per test run, not once per account. Read-only after the first use.
+    private static readonly Lazy<string> TestPasswordHash = new(() => new IdentityPasswordHasher().Hash(TestPassword));
+
+    private readonly List<HttpClient> _clients = [];
+
     /// <summary>The API's clock: Monday 2 Nov 2026, 09:30 Bucharest, until a test moves it.</summary>
     public TestClock Clock { get; } = TestClock.MondayMorning();
+
+    /// <summary>
+    /// Makes a new account with <paramref name="role"/> (straight in the database, as the staff seed does; a student could
+    /// register, but one path for every role keeps tests short) and returns a client signed in as it, through the real
+    /// sign-in route and cookie. Each call is a different account, so two student clients are two students. The factory
+    /// disposes the client.
+    /// </summary>
+    public async Task<HttpClient> CreateClientAsAsync(AccountRole role)
+    {
+        var email = $"{role}-{Guid.CreateVersion7():N}@test.example".ToLowerInvariant();
+        var account = Account.Create(email, $"{role} (SYNTHETIC)", TestPasswordHash.Value, role).Value;
+        await InDatabaseAsync(db =>
+        {
+            db.Accounts.Add(account);
+            return db.SaveChangesAsync();
+        });
+
+        var client = CreateClient();
+        _clients.Add(client);
+        (await client.SignInAsync(email, TestPassword)).EnsureSuccessStatusCode();
+        return client;
+    }
+
+    /// <summary>A client signed in as a new student (<see cref="CreateClientAsAsync"/>).</summary>
+    public Task<HttpClient> CreateStudentAsync() => CreateClientAsAsync(AccountRole.Student);
 
     /// <summary>Runs <paramref name="query"/> on a fresh <see cref="CampusCanteenDbContext"/> to check what the API stored.</summary>
     public async Task<T> InDatabaseAsync<T>(Func<CampusCanteenDbContext, Task<T>> query)
@@ -40,5 +76,15 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
         });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _clients.ForEach(client => client.Dispose());
+        }
+
+        base.Dispose(disposing);
     }
 }

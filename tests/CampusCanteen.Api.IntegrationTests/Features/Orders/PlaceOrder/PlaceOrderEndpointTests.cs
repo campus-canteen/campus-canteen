@@ -7,24 +7,23 @@ using CampusCanteen.Domain.Orders;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.Orders.PlaceOrder;
 
-public sealed class PlaceOrderEndpointTests : IDisposable
+public sealed class PlaceOrderEndpointTests : IAsyncLifetime, IDisposable
 {
     private static readonly DateOnly Today = new(2026, 11, 2);
 
     private readonly CanteenApiFactory _factory = new();
-    private readonly HttpClient _client;
-
-    public PlaceOrderEndpointTests() => _client = _factory.CreateClient();
+    private HttpClient _manager = null!;
+    private HttpClient _student = null!;
 
     [Fact]
     [Trait("Rule", "R4")]
     public async Task Given_PublishedMenu_When_PlacingOrder_Then_Returns201AndReservesStock()
     {
-        var dish = await _client.CreateMenuItemAsync("Soup");
-        await _client.PublishMenuAsync(Today, dish.Id);
-        var studentId = Guid.CreateVersion7();
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        var studentId = await _student.AccountIdAsync();
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(studentId, Today, dish.Id));
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Today, dish.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         response.Headers.Location.Should().BeNull();
@@ -40,11 +39,27 @@ public sealed class PlaceOrderEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Given_AnotherStudentsIdInTheBody_When_PlacingOrder_Then_TheOrderIsTheSignedInStudents()
+    {
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        var someoneElse = Guid.CreateVersion7();
+        var body = new { studentId = someoneElse, menuDate = Today, pickupStart = new TimeOnly(12, 0), lines = new[] { new { menuItemId = dish.Id, quantity = 1 } } };
+
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, body);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var studentId = await _student.AccountIdAsync();
+        (await response.Content.ReadFromJsonAsync<PlaceOrderResponse>())!.StudentId.Should().Be(studentId);
+        (await _factory.InDatabaseAsync(db => db.Orders.AsNoTracking().SingleAsync())).StudentId.Should().Be(studentId);
+    }
+
+    [Fact]
     public async Task Given_NoLines_When_PlacingOrder_Then_Returns400EvenWithoutAMenu()
     {
-        var request = new PlaceOrderRequest(Guid.CreateVersion7(), Today, new TimeOnly(12, 0), []);
+        var request = new PlaceOrderRequest(Today, new TimeOnly(12, 0), []);
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, request);
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, request);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.ReadProblemCodeAsync()).Should().Be("Order.EmptyLines");
@@ -55,11 +70,11 @@ public sealed class PlaceOrderEndpointTests : IDisposable
     [Trait("Rule", "R1")]
     public async Task Given_CutoffPassed_When_PlacingOrder_Then_Returns422AndStoresNothing()
     {
-        var dish = await _client.CreateMenuItemAsync("Soup");
-        await _client.PublishMenuAsync(Today, dish.Id);
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
         _factory.Clock.Advance(TimeSpan.FromMinutes(30));
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), Today, dish.Id));
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Today, dish.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.ReadProblemCodeAsync()).Should().Be("Order.OrdersClosed");
@@ -70,12 +85,11 @@ public sealed class PlaceOrderEndpointTests : IDisposable
     [Trait("Rule", "R11")]
     public async Task Given_ActiveOrderForTheDate_When_TheStudentOrdersAgain_Then_Returns409AndKeepsOneOrder()
     {
-        var dish = await _client.CreateMenuItemAsync("Soup");
-        await _client.PublishMenuAsync(Today, dish.Id);
-        var studentId = Guid.CreateVersion7();
-        await _client.PlaceOrderAsync(studentId, Today, dish.Id);
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        await _student.PlaceOrderAsync(Today, dish.Id);
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(studentId, Today, dish.Id));
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Today, dish.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.ReadProblemCodeAsync()).Should().Be("Order.AlreadyExists");
@@ -87,13 +101,12 @@ public sealed class PlaceOrderEndpointTests : IDisposable
     [Trait("Rule", "R11")]
     public async Task Given_CancelledOrderForTheDate_When_TheStudentOrdersAgain_Then_Returns201()
     {
-        var dish = await _client.CreateMenuItemAsync("Soup");
-        await _client.PublishMenuAsync(Today, dish.Id);
-        var studentId = Guid.CreateVersion7();
-        var first = await _client.PlaceOrderAsync(studentId, Today, dish.Id);
-        await _client.CancelOrderAsync(first.Id);
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        var first = await _student.PlaceOrderAsync(Today, dish.Id);
+        await _student.CancelOrderAsync(first.Id);
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(studentId, Today, dish.Id));
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Today, dish.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var body = await response.Content.ReadFromJsonAsync<PlaceOrderResponse>();
@@ -106,10 +119,10 @@ public sealed class PlaceOrderEndpointTests : IDisposable
     [Trait("Rule", "R11")]
     public async Task Given_ActiveOrderForTheDate_When_SavingASecondOneDirectly_Then_TheUniqueIndexRefusesIt()
     {
-        var dish = await _client.CreateMenuItemAsync("Soup");
-        await _client.PublishMenuAsync(Today, dish.Id);
-        var studentId = Guid.CreateVersion7();
-        await _client.PlaceOrderAsync(studentId, Today, dish.Id);
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        var studentId = await _student.AccountIdAsync();
+        await _student.PlaceOrderAsync(Today, dish.Id);
         var noon = PickupWindow.Create(new TimeOnly(12, 0), new TimeOnly(12, 15)).Value;
         var second = Order.Place(studentId, Today, noon, _factory.Clock.GetUtcNow().UtcDateTime, [new NewOrderLine(dish.Id, 1)]).Value;
 
@@ -127,12 +140,12 @@ public sealed class PlaceOrderEndpointTests : IDisposable
     [Trait("Rule", "R4")]
     public async Task Given_InactiveDish_When_PlacingOrder_Then_Returns422AndStoresNothing()
     {
-        var soup = await _client.CreateMenuItemAsync("Soup");
-        var oldSoup = await _client.CreateMenuItemAsync("Old soup");
-        await _client.PublishMenuAsync(Today, soup.Id);
-        await _client.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{oldSoup.Id}", new UpdateMenuItemRequest("Old soup", "Soup", 10m, false));
+        var soup = await _manager.CreateMenuItemAsync("Soup");
+        var oldSoup = await _manager.CreateMenuItemAsync("Old soup");
+        await _manager.PublishMenuAsync(Today, soup.Id);
+        await _manager.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{oldSoup.Id}", new UpdateMenuItemRequest("Old soup", "Soup", 10m, false));
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), Today, oldSoup.Id));
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Today, oldSoup.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.ReadProblemCodeAsync()).Should().Be("MenuItem.Inactive");
@@ -143,11 +156,11 @@ public sealed class PlaceOrderEndpointTests : IDisposable
     [Trait("Rule", "R4")]
     public async Task Given_DishNotOnTheMenu_When_PlacingOrder_Then_Returns422AndStoresNothing()
     {
-        var soup = await _client.CreateMenuItemAsync("Soup");
-        var pasta = await _client.CreateMenuItemAsync("Pasta");
-        await _client.PublishMenuAsync(Today, soup.Id);
+        var soup = await _manager.CreateMenuItemAsync("Soup");
+        var pasta = await _manager.CreateMenuItemAsync("Pasta");
+        await _manager.PublishMenuAsync(Today, soup.Id);
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), Today, pasta.Id));
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Today, pasta.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.ItemNotOnMenu");
@@ -158,11 +171,11 @@ public sealed class PlaceOrderEndpointTests : IDisposable
     [Trait("Rule", "R4")]
     public async Task Given_InsufficientStock_When_PlacingOrder_Then_Returns409AndKeepsStock()
     {
-        var dish = await _client.CreateMenuItemAsync("Soup");
-        await _client.PublishMenuAsync(Today, dish.Id);
-        var request = new PlaceOrderRequest(Guid.CreateVersion7(), Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 11)]);
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        var request = new PlaceOrderRequest(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 11)]);
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, request);
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, request);
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.SoldOut");
@@ -174,11 +187,11 @@ public sealed class PlaceOrderEndpointTests : IDisposable
     [Trait("Rule", "R3")]
     public async Task Given_SlotNotOnTheMenu_When_PlacingOrder_Then_Returns422AndStoresNothing()
     {
-        var dish = await _client.CreateMenuItemAsync("Soup");
-        await _client.PublishMenuAsync(Today, dish.Id);
-        var request = new PlaceOrderRequest(Guid.CreateVersion7(), Today, new TimeOnly(13, 0), [new PlaceOrderLineRequest(dish.Id, 1)]);
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        var request = new PlaceOrderRequest(Today, new TimeOnly(13, 0), [new PlaceOrderLineRequest(dish.Id, 1)]);
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, request);
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, request);
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.ReadProblemCodeAsync()).Should().Be("PickupSlot.NotFound");
@@ -190,14 +203,14 @@ public sealed class PlaceOrderEndpointTests : IDisposable
     [Trait("Rule", "R3")]
     public async Task Given_FullSlot_When_PlacingOrder_Then_Returns409AndKeepsOneBooking()
     {
-        var dish = await _client.CreateMenuItemAsync("Soup");
-        var publish = await _client.PostAsJsonAsync(
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        var publish = await _manager.PostAsJsonAsync(
             ApiClientExtensions.DailyMenus,
             new PublishDailyMenuRequest(Today, [new MenuEntryRequest(dish.Id, 10)], [ApiClientExtensions.Noon(capacity: 1)]));
         publish.EnsureSuccessStatusCode();
-        await _client.PlaceOrderAsync(Guid.CreateVersion7(), Today, dish.Id);
+        await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Today, dish.Id);
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), Today, dish.Id));
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Today, dish.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.ReadProblemCodeAsync()).Should().Be("PickupSlot.Full");
@@ -206,9 +219,16 @@ public sealed class PlaceOrderEndpointTests : IDisposable
         (await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().Select(entry => entry.PortionsLeft).SingleAsync())).Should().Be(9);
     }
 
+    public async Task InitializeAsync()
+    {
+        _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
+        _student = await _factory.CreateClientAsAsync(AccountRole.Student);
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     public void Dispose()
     {
-        _client.Dispose();
         _factory.Dispose();
     }
 }

@@ -2,19 +2,17 @@ using CampusCanteen.Api.Features.MenuItems.CreateMenuItem;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.MenuItems.CreateMenuItem;
 
-public sealed class CreateMenuItemEndpointTests : IDisposable
+public sealed class CreateMenuItemEndpointTests : IAsyncLifetime, IDisposable
 {
     private readonly CanteenApiFactory _factory = new();
-    private readonly HttpClient _client;
-
-    public CreateMenuItemEndpointTests() => _client = _factory.CreateClient();
+    private HttpClient _manager = null!;
 
     [Fact]
     public async Task Given_ValidDish_When_Creating_Then_Returns201WithLocationAndStoresIt()
     {
         var request = new CreateMenuItemRequest(" Tomato soup ", "Soup", 12.5m);
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.MenuItems, request);
+        var response = await _manager.PostAsJsonAsync(ApiClientExtensions.MenuItems, request);
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var body = await response.Content.ReadFromJsonAsync<CreateMenuItemResponse>();
@@ -31,9 +29,9 @@ public sealed class CreateMenuItemEndpointTests : IDisposable
     [Trait("Rule", "R12")]
     public async Task Given_NameTakenInOtherCase_When_Creating_Then_Returns409DuplicateNameAndStoresNothing()
     {
-        await _client.CreateMenuItemAsync("Tomato soup");
+        await _manager.CreateMenuItemAsync("Tomato soup");
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.MenuItems, new CreateMenuItemRequest("TOMATO SOUP", "Soup", 10m));
+        var response = await _manager.PostAsJsonAsync(ApiClientExtensions.MenuItems, new CreateMenuItemRequest("TOMATO SOUP", "Soup", 10m));
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.ReadProblemCodeAsync()).Should().Be("MenuItem.DuplicateName");
@@ -46,16 +44,19 @@ public sealed class CreateMenuItemEndpointTests : IDisposable
     {
         var request = new CreateMenuItemRequest("Tomato soup", "Soup", 0m);
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.MenuItems, request);
+        var response = await _manager.PostAsJsonAsync(ApiClientExtensions.MenuItems, request);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.ReadProblemCodeAsync()).Should().Be("MenuItem.InvalidPrice");
         (await _factory.InDatabaseAsync(db => db.MenuItems.CountAsync())).Should().Be(0);
     }
 
+    public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     public void Dispose()
     {
-        _client.Dispose();
         _factory.Dispose();
     }
 }

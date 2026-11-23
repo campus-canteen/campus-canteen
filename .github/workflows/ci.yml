@@ -104,7 +104,7 @@ jobs:
         run: |
           nohup dotnet run --project src/CampusCanteen.Api --no-build > "$RUNNER_TEMP/api.log" 2>&1 &
           for attempt in $(seq 1 60); do
-            if curl --silent --fail --output /dev/null http://localhost:5080/api/v1/menu-items; then
+            if curl --silent --fail --output /dev/null http://localhost:5080/api/v1/canteen/settings; then
               exit 0
             fi
             sleep 1

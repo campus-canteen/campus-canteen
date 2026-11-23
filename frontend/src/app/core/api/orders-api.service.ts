@@ -13,8 +13,9 @@ export class OrdersApiService {
     return this.http.post<PlaceOrderResponse>('/api/v1/orders', request);
   }
 
-  getStudentOrders(studentId: string, page = 1): Observable<StudentOrdersResponse> {
-    return this.http.get<StudentOrdersResponse>(`/api/v1/students/${studentId}/orders`, {
+  /** The signed-in student's orders (D42): the API reads the student from the sign-in cookie. */
+  getMyOrders(page = 1): Observable<StudentOrdersResponse> {
+    return this.http.get<StudentOrdersResponse>('/api/v1/me/orders', {
       params: { page }
     });
   }

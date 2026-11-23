@@ -8,7 +8,7 @@ namespace CampusCanteen.Api.IntegrationTests.Features.Forecast.GetDemandForecast
 /// orders of one portion; then the clock moves to Sat 7 Nov, so that week is the finished history and the baseline
 /// repeats it for Mon 9 to Fri 13 Nov.
 /// </summary>
-public sealed class GetDemandForecastEndpointTests : IDisposable
+public sealed class GetDemandForecastEndpointTests : IAsyncLifetime, IDisposable
 {
     private const string Route = "/api/v1/menu/forecast";
     private static readonly DateOnly Monday = new(2026, 11, 2);
@@ -26,9 +26,7 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
     ];
 
     private readonly CanteenApiFactory _factory = new();
-    private readonly HttpClient _client;
-
-    public GetDemandForecastEndpointTests() => _client = _factory.CreateClient();
+    private HttpClient _manager = null!;
 
     [Fact]
     [Trait("Rule", "R10")]
@@ -37,7 +35,7 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
         await ArrangeAWeekOfOrdersAsync();
         var stockBefore = await PortionsLeftAsync();
 
-        var response = await _client.GetAsync($"{Route}?days=5");
+        var response = await _manager.GetAsync($"{Route}?days=5");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetDemandForecastResponse>();
@@ -69,9 +67,9 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
     public async Task Given_AFinishedWeekOfOrders_When_UsingTheBriefsRoute_Then_ItAnswersTheSameDays()
     {
         await ArrangeAWeekOfOrdersAsync();
-        var v1 = await _client.GetFromJsonAsync<GetDemandForecastResponse>($"{Route}?days=3");
+        var v1 = await _manager.GetFromJsonAsync<GetDemandForecastResponse>($"{Route}?days=3");
 
-        var response = await _client.GetAsync("/api/menu/forecast?days=3");
+        var response = await _manager.GetAsync("/api/menu/forecast?days=3");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadFromJsonAsync<GetDemandForecastResponse>())!.Days.Should().Equal(v1!.Days);
@@ -81,7 +79,7 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
     [Fact]
     public async Task Given_NoOrdersYet_When_Forecasting_Then_Returns422NotEnoughHistory()
     {
-        var response = await _client.GetAsync(Route);
+        var response = await _manager.GetAsync(Route);
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.ReadProblemCodeAsync()).Should().Be("Forecast.NotEnoughHistory");
@@ -93,10 +91,13 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
     public async Task Given_MlNetAndTwentyTwoWorkingDaysOfOrders_When_Forecasting_Then_SsaAnswersWithIntervalsAndChangesNoStock()
     {
         using var factory = new CanteenApiFactory(("Ai:Provider", "MlNet"));
-        using var client = factory.CreateClient();
-        await ArrangeOrdersAsync(client, TwentyTwoWorkingDays);
+        var client = await factory.CreateClientAsAsync(AccountRole.Manager);
+        await ArrangeOrdersAsync(factory, client, TwentyTwoWorkingDays);
         // Saturday 5 Dec, 09:00: every arranged day is finished history.
         factory.Clock.Advance(TimeSpan.FromDays(33) - TimeSpan.FromMinutes(30));
+
+        // 33 days on, the first sign-in has expired (14 days, ADR-042, on the same clock): the manager signs in again.
+        client = await factory.CreateClientAsAsync(AccountRole.Manager);
         var stockBefore = await PortionsLeftAsync(factory);
 
         var response = await client.GetAsync($"{Route}?days=5");
@@ -130,8 +131,8 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
     public async Task Given_MlNetAndOneWeekOfOrders_When_Forecasting_Then_TheBaselineAnswersAndTheLogSaysWhy()
     {
         using var factory = new CanteenApiFactory(("Ai:Provider", "MlNet"));
-        using var client = factory.CreateClient();
-        await ArrangeOrdersAsync(client, [.. Enumerable.Range(0, 5).Select(Monday.AddDays)]);
+        var client = await factory.CreateClientAsAsync(AccountRole.Manager);
+        await ArrangeOrdersAsync(factory, client, [.. Enumerable.Range(0, 5).Select(Monday.AddDays)]);
         factory.Clock.Advance(TimeSpan.FromDays(5) - TimeSpan.FromMinutes(30));
 
         var response = await client.GetAsync($"{Route}?days=5");
@@ -153,22 +154,25 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
     [InlineData(11)]
     public async Task Given_DaysOutsideOneToTen_When_Forecasting_Then_Returns400InvalidDays(int days)
     {
-        var response = await _client.GetAsync($"{Route}?days={days}");
+        var response = await _manager.GetAsync($"{Route}?days={days}");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.ReadProblemCodeAsync()).Should().Be("Forecast.InvalidDays");
         (await _factory.InDatabaseAsync(db => db.ForecastLogs.AsNoTracking().SingleAsync())).Days.Should().Be(days);
     }
 
+    public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     public void Dispose()
     {
-        _client.Dispose();
         _factory.Dispose();
     }
 
     private async Task ArrangeAWeekOfOrdersAsync()
     {
-        await ArrangeOrdersAsync(_client, [.. Enumerable.Range(0, 5).Select(Monday.AddDays)]);
+        await ArrangeOrdersAsync(_factory, _manager, [.. Enumerable.Range(0, 5).Select(Monday.AddDays)]);
 
         // Saturday 7 Nov, 09:00: Monday to Friday are finished working days.
         _factory.Clock.Advance(TimeSpan.FromDays(5) - TimeSpan.FromMinutes(30));
@@ -176,17 +180,24 @@ public sealed class GetDemandForecastEndpointTests : IDisposable
 
     /// <summary>
     /// A menu on each day and, on the i-th day, <see cref="OrdersPerDay"/>[i % 5] orders of one portion: a weekly shape.
-    /// All placed on Mon 2 Nov 09:30, before every cutoff (future dates may be ordered, D11).
+    /// All placed on Mon 2 Nov 09:30, before every cutoff (future dates may be ordered, D11). The manager publishes; the
+    /// k-th order of a day is the k-th student's, so no student orders twice on one date (R11).
     /// </summary>
-    private static async Task ArrangeOrdersAsync(HttpClient client, DateOnly[] days)
+    private static async Task ArrangeOrdersAsync(CanteenApiFactory factory, HttpClient manager, DateOnly[] days)
     {
-        var soup = await client.CreateMenuItemAsync("Tomato soup");
+        var students = new List<HttpClient>();
+        for (var student = 0; student < OrdersPerDay.Max(); student++)
+        {
+            students.Add(await factory.CreateStudentAsync());
+        }
+
+        var soup = await manager.CreateMenuItemAsync("Tomato soup");
         for (var day = 0; day < days.Length; day++)
         {
-            await client.PublishMenuAsync(days[day], soup.Id);
+            await manager.PublishMenuAsync(days[day], soup.Id);
             for (var order = 0; order < OrdersPerDay[day % OrdersPerDay.Length]; order++)
             {
-                await client.PlaceOrderAsync(Guid.CreateVersion7(), days[day], soup.Id);
+                await students[order].PlaceOrderAsync(days[day], soup.Id);
             }
         }
     }

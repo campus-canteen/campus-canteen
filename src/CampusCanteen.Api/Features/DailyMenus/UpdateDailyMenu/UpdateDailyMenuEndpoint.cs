@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
 
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -11,7 +12,7 @@ public static class UpdateDailyMenuEndpoint
     public const string Name = "UpdateDailyMenu";
 
     public static void Map(RouteGroupBuilder group) =>
-        group.MapPut("/{id:guid}", HandleAsync).WithName(Name);
+        group.MapPut("/{id:guid}", HandleAsync).WithName(Name).RequireAuthorization(Policies.Manager);
 
     private static async Task<Results<Ok<UpdateDailyMenuResponse>, ProblemHttpResult>> HandleAsync(
         Guid id,

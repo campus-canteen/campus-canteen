@@ -49,13 +49,14 @@ public sealed class PlaceOrderLoadTests(ITestOutputHelper output)
     public async Task Given_MoreStudentsThanPortions_When_AllOrderAtOnce_Then_NoPortionIsSoldTwiceAndEvery201HasItsPortion(string database, int run)
     {
         using var factory = Databases[database]();
-        using var client = factory.CreateClient();
-        var dish = await client.CreateMenuItemAsync("Tomato soup");
+        var manager = await factory.CreateClientAsAsync(AccountRole.Manager);
+        var dish = await manager.CreateMenuItemAsync("Tomato soup");
         var menu = new PublishDailyMenuRequest(Monday, [new MenuEntryRequest(dish.Id, Portions)], [ApiClientExtensions.Noon(capacity: Students)]);
-        (await client.PostAsJsonAsync(ApiClientExtensions.DailyMenus, menu)).EnsureSuccessStatusCode();
+        (await manager.PostAsJsonAsync(ApiClientExtensions.DailyMenus, menu)).EnsureSuccessStatusCode();
+        var students = await Task.WhenAll(Enumerable.Range(0, Students).Select(_ => factory.CreateStudentAsync()));
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, Students).Select(_ =>
-            client.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Guid.CreateVersion7(), Monday, dish.Id))));
+        var responses = await Task.WhenAll(students.Select(student =>
+            student.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Monday, dish.Id))));
 
         var created = responses.Count(response => response.StatusCode == HttpStatusCode.Created);
         var refusals = await Task.WhenAll(responses.Where(response => response.StatusCode != HttpStatusCode.Created).Select(response => response.ReadProblemCodeAsync()));

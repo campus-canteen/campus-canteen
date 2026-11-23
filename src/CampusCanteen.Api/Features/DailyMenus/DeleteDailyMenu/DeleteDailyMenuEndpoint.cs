@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
 
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -11,7 +12,7 @@ public static class DeleteDailyMenuEndpoint
     public const string Name = "DeleteDailyMenu";
 
     public static void Map(RouteGroupBuilder group) =>
-        group.MapDelete("/{id:guid}", HandleAsync).WithName(Name);
+        group.MapDelete("/{id:guid}", HandleAsync).WithName(Name).RequireAuthorization(Policies.Manager);
 
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         [AsParameters] DeleteDailyMenuRequest request,

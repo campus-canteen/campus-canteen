@@ -3,7 +3,6 @@ import { forkJoin } from 'rxjs';
 import { CanteenApiService } from '../../core/api/canteen-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
-import { StudentIdentity } from '../../core/state/student-identity';
 import { CanteenDay, canteenDay, formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { StudentOrder } from '../../core/models/api.models';
 
@@ -60,7 +59,6 @@ import { StudentOrder } from '../../core/models/api.models';
 export class MyOrdersPageComponent {
   private readonly canteen = inject(CanteenApiService);
   private readonly ordersApi = inject(OrdersApiService);
-  private readonly student = inject(StudentIdentity);
   readonly orders = signal<StudentOrder[]>([]);
   readonly loading = signal(false);
   readonly cancelling = signal('');
@@ -75,7 +73,7 @@ export class MyOrdersPageComponent {
   loadOrders(clearMessages = true): void {
     this.loading.set(true);
     if (clearMessages) this.error.set('');
-    forkJoin({ settings: this.canteen.getSettings(), orders: this.ordersApi.getStudentOrders(this.student.id) }).subscribe({
+    forkJoin({ settings: this.canteen.getSettings(), orders: this.ordersApi.getMyOrders() }).subscribe({
       next: ({ settings, orders }) => { this.day.set(canteenDay(settings)); this.orders.set(orders.items); this.loading.set(false); },
       error: (error: unknown) => { this.error.set(problemMessage(error, 'Orders could not be loaded. Please try again.')); this.loading.set(false); }
     });

@@ -3,22 +3,20 @@ using CampusCanteen.Api.Features.MenuItems.UpdateMenuItem;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.MenuItems.GetMenuItems;
 
-public sealed class GetMenuItemsEndpointTests : IDisposable
+public sealed class GetMenuItemsEndpointTests : IAsyncLifetime, IDisposable
 {
     private readonly CanteenApiFactory _factory = new();
-    private readonly HttpClient _client;
-
-    public GetMenuItemsEndpointTests() => _client = _factory.CreateClient();
+    private HttpClient _manager = null!;
 
     [Fact]
     public async Task Given_ActiveAndInactiveDishes_When_ListingActiveOnly_Then_Returns200WithTheActiveOnesByName()
     {
-        await _client.CreateMenuItemAsync("Tomato soup");
-        await _client.CreateMenuItemAsync("Bean soup");
-        var old = await _client.CreateMenuItemAsync("Lentil soup");
-        await _client.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{old.Id}", new UpdateMenuItemRequest("Lentil soup", "Soup", 10m, false));
+        await _manager.CreateMenuItemAsync("Tomato soup");
+        await _manager.CreateMenuItemAsync("Bean soup");
+        var old = await _manager.CreateMenuItemAsync("Lentil soup");
+        await _manager.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{old.Id}", new UpdateMenuItemRequest("Lentil soup", "Soup", 10m, false));
 
-        var response = await _client.GetAsync($"{ApiClientExtensions.MenuItems}?isActive=true");
+        var response = await _manager.GetAsync($"{ApiClientExtensions.MenuItems}?isActive=true");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetMenuItemsResponse>();
@@ -29,18 +27,21 @@ public sealed class GetMenuItemsEndpointTests : IDisposable
     [Fact]
     public async Task Given_ActiveFilterThatIsNotABoolean_When_Listing_Then_Returns400Malformed()
     {
-        await _client.CreateMenuItemAsync("Tomato soup");
+        await _manager.CreateMenuItemAsync("Tomato soup");
 
-        var response = await _client.GetAsync($"{ApiClientExtensions.MenuItems}?isActive=maybe");
+        var response = await _manager.GetAsync($"{ApiClientExtensions.MenuItems}?isActive=maybe");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.ReadProblemCodeAsync()).Should().Be("Request.Malformed");
         (await _factory.InDatabaseAsync(db => db.MenuItems.CountAsync())).Should().Be(1);
     }
 
+    public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     public void Dispose()
     {
-        _client.Dispose();
         _factory.Dispose();
     }
 }

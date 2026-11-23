@@ -19,13 +19,13 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 | A3 | Student pages on the serving line | A2 | FE | Planned |
 | A4 | Manager pages | A2 | FE | Planned |
 | B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Done (#71) |
-| B1 | Accounts: register, sign in, sign out, me | B0 | BE | Done (this PR) |
-| B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE | Planned |
-| B3 | Sign-in and register pages, guards, `StudentIdentity` removed | A2, B2 | FE | Planned |
+| B1 | Accounts: register, sign in, sign out, me | B0 | BE | Done (#72) |
+| B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE (+ the frontend's calls) | Done (this PR) |
+| B3 | Sign-in and register pages, guards | A2, B2 | FE | Planned |
 | B4 | Administrator: extra sign-in data and staff accounts | B3 | BE + FE | Planned |
 | A5 | Finish: `DESIGN.md`, finish review, README §8.5, skills | A3, A4, B3 | FE + docs | Planned |
 
-A1–A4 and B0–B2 can run in parallel (frontend and backend do not touch). Until B3, the frontend keeps today's workspace switch and per-browser student id, so every step ships working.
+A1–A4 and B0–B2 can run in parallel. Until B3, the frontend keeps today's workspace switch. **Since B2 the API needs a signed-in account and the UI has no sign-in page yet:** the end-to-end tests sign in through the API first, so CI stays green, but using the UI by hand waits for B3.
 
 **Time:** Sprint 5 ends on Thu 26 Nov. Whatever is not merged by then moves to Sprint 6 whole (README risk 7); the order above is the order of value.
 
@@ -93,13 +93,14 @@ A1–A4 and B0–B2 can run in parallel (frontend and backend do not touch). Unt
 - **Skills:** `cqrs`, `integration-testing`, `postman-newman`, `unit-testing`.
 - **Read first:** every `*Endpoints.cs` under `Features/`, README §7, the Postman collection's folder layout.
 - **Done when:** every route has a policy, tests prove 401 and 403 per role, Newman green twice; README §7 and D10/D42 text agree.
+- **As built:** `GET /api/v1/me/orders`; a policy per role in `Policies.cs`, sign-in required on the route groups; pickups and no-shows counter staff only; the administrator only reads; another student's order is a 404 (ADR-042 *Roles on every route*, R16). It also took the frontend's minimum (no `studentId`, `/me/orders`, `StudentIdentity` removed, e2e tests signed in through the API) so CI's end-to-end job stays green.
 
 ## B3 · Sign-in and register pages, guards
 
 - **Goal:** the frontend uses accounts.
-- **Scope:** the student's sign-in and register pages, the staff sign-in page(s) (one or per role, as ADR-042 decides); route guards per area; an HTTP interceptor for 401 (back to sign-in); the temporary role switch and `StudentIdentity` removed; Me shows the account and sign-out.
+- **Scope:** the student's sign-in and register pages, the staff sign-in page(s) (one or per role, as ADR-042 decides); route guards per area; an HTTP interceptor for 401 (back to sign-in); the temporary role switch removed (`StudentIdentity` already went in B2); Me shows the account and sign-out; the end-to-end tests sign in through the pages instead of the API.
 - **Skills:** `ux-designer` (`07-forms-and-inputs.md`, `03-accessibility.md`), `impeccable` (`onboard.md`, `clarify.md`), `angular-frontend`, `frontend-testing`.
-- **Read first:** ADR-042, `core/state/student-identity.ts`, the routes from A2.
+- **Read first:** ADR-042 (*Roles on every route*), `e2e/support/api.ts` (how the tests sign in today), the routes from A2.
 - **Done when:** end-to-end flows register a student, sign in and order; staff sign in to their areas; a student cannot open `/manage`.
 
 ## B4 · Administrator

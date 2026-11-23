@@ -20,6 +20,8 @@ const messages: Record<string, string> = {
   'MenuItem.NameRequired': 'Enter a dish name.',
   'MenuItem.InvalidPrice': 'Enter a price greater than zero.',
   'MenuItem.Inactive': 'One of the selected dishes is inactive.',
+  'Auth.SignInRequired': 'Your sign-in has ended. Sign in again to continue.',
+  'Auth.Forbidden': 'Your account cannot do this. Sign in with an account that can.',
   'Concurrency.Conflict': 'Someone else changed this at the same moment. Please try again.',
   'Forecast.NotEnoughHistory': 'Not enough order history for a forecast yet: it needs at least 5 past working days with orders.'
 };

@@ -14,19 +14,18 @@ namespace CampusCanteen.Api.IntegrationTests.Persistence;
 /// second save must lose with <c>Concurrency.Conflict</c>, and the database never sells a portion it does not have, nor
 /// lets two transitions of one order both succeed.
 /// </summary>
-public sealed class EfUnitOfWorkConcurrencyTests : IDisposable
+public sealed class EfUnitOfWorkConcurrencyTests : IAsyncLifetime, IDisposable
 {
     private static readonly DateOnly Monday = new(2026, 11, 2);
     private static readonly TimeOnly Noon = new(12, 0);
 
     private readonly CanteenApiFactory _factory = new();
-    private readonly HttpClient _client;
+    private HttpClient _manager = null!;
     private readonly IServiceScope _first;
     private readonly IServiceScope _second;
 
     public EfUnitOfWorkConcurrencyTests()
     {
-        _client = _factory.CreateClient();
         _first = _factory.Services.CreateScope();
         _second = _factory.Services.CreateScope();
     }
@@ -94,9 +93,9 @@ public sealed class EfUnitOfWorkConcurrencyTests : IDisposable
     [Trait("Rule", "R8")]
     public async Task Given_TwoRequestsReadOnePlacedOrder_When_OneCancelsAndTheOtherPicksItUp_Then_TheSecondSaveConflictsAndTheOrderKeepsTheFirstStatus()
     {
-        var dish = await _client.CreateMenuItemAsync("Tomato soup");
-        await _client.PublishMenuAsync(Monday, dish.Id);
-        var placed = await _client.PlaceOrderAsync(Guid.CreateVersion7(), Monday, dish.Id);
+        var dish = await _manager.CreateMenuItemAsync("Tomato soup");
+        await _manager.PublishMenuAsync(Monday, dish.Id);
+        var placed = await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday, dish.Id);
         var clock = _first.ServiceProvider.GetRequiredService<CanteenClock>();
         var first = await OrderAsync(_first, placed.Id);
         var second = await OrderAsync(_second, placed.Id);
@@ -111,11 +110,14 @@ public sealed class EfUnitOfWorkConcurrencyTests : IDisposable
         (await _factory.InDatabaseAsync(db => db.Orders.AsNoTracking().SingleAsync())).Status.Should().Be(OrderStatus.Cancelled);
     }
 
+    public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     public void Dispose()
     {
         _first.Dispose();
         _second.Dispose();
-        _client.Dispose();
         _factory.Dispose();
     }
 
@@ -131,9 +133,9 @@ public sealed class EfUnitOfWorkConcurrencyTests : IDisposable
 
     private async Task<Guid> PublishAsync(int portions, int capacity)
     {
-        var dish = await _client.CreateMenuItemAsync("Tomato soup");
+        var dish = await _manager.CreateMenuItemAsync("Tomato soup");
         var request = new PublishDailyMenuRequest(Monday, [new MenuEntryRequest(dish.Id, portions)], [ApiClientExtensions.Noon(capacity)]);
-        (await _client.PostAsJsonAsync(ApiClientExtensions.DailyMenus, request)).EnsureSuccessStatusCode();
+        (await _manager.PostAsJsonAsync(ApiClientExtensions.DailyMenus, request)).EnsureSuccessStatusCode();
         return dish.Id;
     }
 }

@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { createDish, freeMenuDates, publishMenu, runId, settings, todaysMenu } from './support/api';
+import { createDish, freeMenuDates, publishMenu, runId, settings, signInAsManager, signInAsNewStudent, todaysMenu } from './support/api';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
 // The student's whole order lifecycle through the real UI and API (README §8.5): a day picked, the cart capped at the
@@ -10,6 +10,8 @@ test.describe('student ordering', () => {
   const chooseDay = async (page: Page, date: string) => page.getByRole('button', { name: formatMenuDate(date) }).click();
 
   test('order on an open day → confirmation, sold out, second order refused, cancel returns the portions', async ({ page, request }) => {
+    await signInAsManager(request);
+    await signInAsNewStudent(page.request);
     const [date] = await freeMenuDates(request, 1);
     const soup = await createDish(request, `Tomato soup ${runId}`);
     const pasta = await createDish(request, `Pasta ${runId}`, 'Main', 20);
@@ -51,6 +53,8 @@ test.describe('student ordering', () => {
   });
 
   test('today after the cutoff → marked closed, read-only', async ({ page, request }) => {
+    await signInAsManager(request);
+    await signInAsNewStudent(page.request);
     const canteen = await settings(request);
     test.skip(!canteen.todayOrdersClosed, 'Today is still open on this API (the config of playwright.config.ts closes it).');
     const soup = await createDish(request, `Closed-day soup ${runId}`);

@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { StudentMenuPageComponent } from './student-menu-page.component';
-import { StudentIdentity } from '../../core/state/student-identity';
 import { CanteenSettings, DailyMenu, PlaceOrderResponse, Product } from '../../core/models/api.models';
 import { entry, menu, placedOrder, problem, product, settings, slot } from '../../../testing/api-fakes';
 
@@ -27,7 +26,6 @@ describe('StudentMenuPageComponent', () => {
   }
 
   beforeEach(() => {
-    localStorage.clear();
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(StudentMenuPageComponent);
@@ -84,7 +82,7 @@ describe('StudentMenuPageComponent', () => {
     expect(text()).toContain('Something broke on the server.');
   });
 
-  it('given dishes in the cart, when placing the order, then it sends the student, the day, the first free window and the lines', () => {
+  it('given dishes in the cart, when placing the order, then it sends the day, the first free window and the lines', () => {
     answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, pasta]);
     let placed: PlaceOrderResponse | undefined;
     fixture.componentInstance.placed.subscribe(order => placed = order);
@@ -95,7 +93,6 @@ describe('StudentMenuPageComponent', () => {
 
     const request = http.expectOne('/api/v1/orders');
     expect(request.request.body).toEqual({
-      studentId: TestBed.inject(StudentIdentity).id,
       menuDate: '2026-11-03',
       pickupStart: '12:15:00',
       lines: [{ menuItemId: soup.id, quantity: 1 }]

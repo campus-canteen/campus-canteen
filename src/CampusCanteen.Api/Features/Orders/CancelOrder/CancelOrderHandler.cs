@@ -6,6 +6,7 @@ using CampusCanteen.Domain.Orders;
 
 namespace CampusCanteen.Api.Features.Orders.CancelOrder;
 
+/// <summary>UC-05: the signed-in student cancels their own order before the cutoff (R2); the portions and the slot place go back (R8).</summary>
 public sealed class CancelOrderHandler(
     IOrderRepository orders,
     IDailyMenuRepository dailyMenus,
@@ -20,6 +21,13 @@ public sealed class CancelOrderHandler(
         if (order.IsFailure)
         {
             return order.Error;
+        }
+
+        // D42: a student cancels only their own order. Another student's order answers as if it did not exist, so the
+        // answer does not tell anyone which order ids are real.
+        if (order.Value.StudentId != command.StudentId)
+        {
+            return OrderErrors.NotFound(command.Id);
         }
 
         var menu = await dailyMenus.GetByDateAsync(order.Value.MenuDate, cancellationToken);

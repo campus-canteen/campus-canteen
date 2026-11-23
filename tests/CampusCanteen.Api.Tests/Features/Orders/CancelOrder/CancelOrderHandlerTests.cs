@@ -21,7 +21,7 @@ public sealed class CancelOrderHandlerTests
         var order = OrderBuilder.Placed(menu, _soup.Id, _clock);
         var handler = CreateHandler(new FakeOrderRepository(order), menu);
 
-        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id, order.StudentId), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         order.Status.Should().Be(OrderStatus.Cancelled);
@@ -35,9 +35,24 @@ public sealed class CancelOrderHandlerTests
     {
         var handler = CreateHandler(new FakeOrderRepository());
 
-        var result = await handler.HandleAsync(new CancelOrderCommand(Guid.CreateVersion7()), CancellationToken.None);
+        var result = await handler.HandleAsync(new CancelOrderCommand(Guid.CreateVersion7(), Guid.CreateVersion7()), CancellationToken.None);
 
         result.Error.Code.Should().Be("Order.NotFound");
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Given_AnotherStudentsOrder_When_Cancelling_Then_ReturnsNotFoundAndChangesNothing()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        var order = OrderBuilder.Placed(menu, _soup.Id, _clock);
+        var handler = CreateHandler(new FakeOrderRepository(order), menu);
+
+        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id, Guid.CreateVersion7()), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Order.NotFound");
+        order.Status.Should().Be(OrderStatus.Placed);
+        menu.Entries.Single().PortionsLeft.Should().Be(9);
         _unitOfWork.SaveCount.Should().Be(0);
     }
 
@@ -47,7 +62,7 @@ public sealed class CancelOrderHandlerTests
         var order = OrderBuilder.Placed(DailyMenuBuilder.On(Monday, _soup.Id), _soup.Id, _clock);
         var handler = CreateHandler(new FakeOrderRepository(order));
 
-        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id, order.StudentId), CancellationToken.None);
 
         result.Error.Code.Should().Be("DailyMenu.NotFound");
         order.Status.Should().Be(OrderStatus.Placed);
@@ -63,7 +78,7 @@ public sealed class CancelOrderHandlerTests
         _clock.Advance(TimeSpan.FromMinutes(30));
         var handler = CreateHandler(new FakeOrderRepository(order), menu);
 
-        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id, order.StudentId), CancellationToken.None);
 
         result.Error.Code.Should().Be("Order.CancelWindowClosed");
         menu.Entries.Single().PortionsLeft.Should().Be(9);
@@ -79,7 +94,7 @@ public sealed class CancelOrderHandlerTests
         order.MarkPickedUp(Monday);
         var handler = CreateHandler(new FakeOrderRepository(order), menu);
 
-        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id, order.StudentId), CancellationToken.None);
 
         result.Error.Code.Should().Be("Order.InvalidTransition");
         _unitOfWork.SaveCount.Should().Be(0);
@@ -93,7 +108,7 @@ public sealed class CancelOrderHandlerTests
         var order = OrderBuilder.PlacedWithoutReservation(menu, _soup.Id, _clock);
         var handler = CreateHandler(new FakeOrderRepository(order), menu);
 
-        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id, order.StudentId), CancellationToken.None);
 
         result.Error.Code.Should().Be("DailyMenu.ReleaseExceedsReserved");
         _unitOfWork.SaveCount.Should().Be(0);
@@ -108,7 +123,7 @@ public sealed class CancelOrderHandlerTests
         menu.ReservePortions(_soup.Id, 1);
         var handler = CreateHandler(new FakeOrderRepository(order), menu);
 
-        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id, order.StudentId), CancellationToken.None);
 
         result.Error.Code.Should().Be("PickupSlot.NotBooked");
         _unitOfWork.SaveCount.Should().Be(0);
@@ -122,7 +137,7 @@ public sealed class CancelOrderHandlerTests
         var orders = new FakeOrderRepository(order) { NextUpdateError = OrderErrors.NotFound(order.Id) };
         var handler = CreateHandler(orders, menu);
 
-        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id, order.StudentId), CancellationToken.None);
 
         result.Error.Code.Should().Be("Order.NotFound");
         _unitOfWork.SaveCount.Should().Be(0);
@@ -137,7 +152,7 @@ public sealed class CancelOrderHandlerTests
         _unitOfWork.NextSaveError = ConcurrencyErrors.Conflict;
         var handler = CreateHandler(new FakeOrderRepository(order), menu);
 
-        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new CancelOrderCommand(order.Id, order.StudentId), CancellationToken.None);
 
         result.Error.Code.Should().Be("Concurrency.Conflict");
         _unitOfWork.SaveCount.Should().Be(0);

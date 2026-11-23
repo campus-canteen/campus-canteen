@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
 
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -11,7 +12,7 @@ public static class GetDailyReportEndpoint
     public const string Name = "GetDailyReport";
 
     public static void Map(RouteGroupBuilder group) =>
-        group.MapGet("/daily", HandleAsync).WithName(Name);
+        group.MapGet("/daily", HandleAsync).WithName(Name).RequireAuthorization(Policies.Manager);
 
     private static async Task<Results<Ok<GetDailyReportResponse>, ProblemHttpResult>> HandleAsync(
         [AsParameters] GetDailyReportRequest request,
