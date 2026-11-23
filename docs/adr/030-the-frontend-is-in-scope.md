@@ -1,6 +1,6 @@
 # ADR-030: The desktop frontend is part of the project
 
-- **Status:** Accepted
+- **Status:** Accepted; its "desktop only" and "no authentication" parts are replaced by [ADR-043](043-the-ui-design-the-serving-line.md) and [ADR-042](042-accounts-and-roles.md) (Sprint 5)
 - **Date:** 2026-11-10 (Sprint 4)
 - **README:** §15 D30 · §3 · §8.5
 

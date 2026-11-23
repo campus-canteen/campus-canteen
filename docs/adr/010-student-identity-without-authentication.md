@@ -1,6 +1,6 @@
 # ADR-010: Student identity without authentication
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-042](042-accounts-and-roles.md) (Sprint 5)
 - **Date:** 2026-10-15 (Sprint 0)
 - **README:** §15 D10 · §3 (out of scope) · §8.5
 

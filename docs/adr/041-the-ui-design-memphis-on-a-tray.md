@@ -1,6 +1,6 @@
 # ADR-041: The UI's design: Corporate Memphis served on a canteen tray
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-043](043-the-ui-design-the-serving-line.md) (Sprint 5)
 - **Date:** 2026-11-11 (Sprint 4)
 - **README:** §15 D41 · §8.5 · `tailwind.config.js`
 

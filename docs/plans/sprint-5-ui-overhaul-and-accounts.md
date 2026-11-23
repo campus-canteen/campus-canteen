@@ -1,0 +1,116 @@
+# Plan: the UI overhaul (D43) and accounts (D42)
+
+The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one PR = ideally one Claude Code session.** A fresh session starts from this file: it reads *Read first* of its step, not the whole repo.
+
+**How to use it**
+
+- Pick the first step in the status table whose *Depends on* are all merged. Branch from a fresh `main`.
+- Read only the step's *Read first* list (plus `CLAUDE.md` and `CLAUDE.local.md`, loaded automatically). The skills' *Context* sections say what exists.
+- Before any UI edit, read `.claude/skills/impeccable/reference/craft-floor.md` (impeccable runs without its engine: no `impeccable` commands, Playwright takes the screenshots).
+- The step's PR updates the README sections it changes (CLAUDE.md *Keep the README in sync*), ticks its row below, and adds a `PROMPTS.md` entry when a skill was changed or taught us something.
+- A step that grows beyond one PR is split here first, in the same PR, so the next session sees the new steps.
+
+## Status
+
+| Step | Title | Depends on | Area | Status |
+| --- | --- | --- | --- | --- |
+| A1 | Design tokens, themes and base components | – | FE | Planned |
+| A2 | Routed shell, role areas and navigation | A1 | FE | Planned |
+| A3 | Student pages on the serving line | A2 | FE | Planned |
+| A4 | Manager pages | A2 | FE | Planned |
+| B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Planned |
+| B1 | Accounts: register, sign in, sign out, me | B0 | BE | Planned |
+| B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE | Planned |
+| B3 | Sign-in and register pages, guards, `StudentIdentity` removed | A2, B2 | FE | Planned |
+| B4 | Administrator: extra sign-in data and staff accounts | B3 | BE + FE | Planned |
+| A5 | Finish: `DESIGN.md`, finish review, README §8.5, skills | A3, A4, B3 | FE + docs | Planned |
+
+A1–A4 and B0–B2 can run in parallel (frontend and backend do not touch). Until B3, the frontend keeps today's workspace switch and per-browser student id, so every step ships working.
+
+**Time:** Sprint 5 ends on Thu 26 Nov. Whatever is not merged by then moves to Sprint 6 whole (README risk 7); the order above is the order of value.
+
+## Checks every step runs
+
+- Backend steps: `dotnet build` (0 warnings), `dotnet test` with coverage at 100 % of domain and handlers, Newman twice on one database (README §17).
+- Frontend steps: `npm run build`, `npm test`, `npm run e2e`; screenshots at **360 × 800, 768 × 1024 and 1440 × 900, light and dark**, of every page the step touched, looked at before the PR (a copy of the seeded `canteen.db`). Stop every server afterwards (CLAUDE.md *Commands*).
+
+---
+
+## A1 · Design tokens, themes and base components
+
+- **Goal:** the D43 world as code, before any page changes: the pages keep their layout but wear the new tokens.
+- **Scope:** colour tokens as CSS variables with light and dark values (steel neutrals; food colours per category: soup, main, side, dessert; separate state colours: sold out, closed, error, success), switched by `prefers-color-scheme` and a stored override; the type pair (bundled with `@fontsource`, Romanian diacritics ș ț ă î â checked, no font from impeccable's overused list without a reason); spacing, radii (tight, gastronorm) and motion tokens; `tailwind.config.js` mapped to the variables; base components in `shared/ui/`: button, input with label and error, the **pan** (a dish's container with its fill bar and "N left", the signature), chip, the window slot. D41's `cc-hero-art` and `cc-dish-art` are removed.
+- **Not in it:** routing, new pages, new layouts.
+- **Skills:** `impeccable` (new-work step 4 *Commit the world*, `craft-floor.md`, `colorize.md`, `typeset.md`), `ux-designer` (`references/04-visual-design.md`, `03-accessibility.md`), `angular-frontend`, `frontend-testing`.
+- **Read first:** `.impeccable/surfaces/app.md`, `PRODUCT.md`, README §8.5, `frontend/tailwind.config.js`, `frontend/src/styles.css`, `frontend/src/app/shared/`.
+- **Done when:** every page renders in light and dark with contrast ≥ 4.5:1 for text (checked, not guessed); the pan shows full, low and sold out without relying on colour alone; specs for the base components; README §8.5 tokens table replaced; `angular-frontend` rule 13 rewritten for D43.
+
+## A2 · Routed shell, role areas and navigation
+
+- **Goal:** the page map that leaves room for every role, on real routes.
+- **Scope:** `@angular/router` with lazy routes: `/` (the student's today), `/week`, `/ticket`, `/orders`, `/orders/:id`, `/me`; `/manage/...` (today, menus, dishes, forecast, reports); `/counter` (placeholder: the backlog's screens); `/admin` (placeholder); `/sign-in`, `/register` (placeholders until B3). Student shell: top bar with the day and the cutoff countdown, bottom bar on phones (4 items: Menu, Week, Ticket, Me), top navigation on desktop. Staff shell: side rail on desktop, collapsible on tablet. A temporary role switch (today's header menu) chooses the area until B3. `withViewTransitions()` with reduced motion respected. The cart state survives navigation.
+- **Not in it:** the new page content (A3, A4), sign-in.
+- **Skills:** `ux-designer` (`references/05-information-architecture.md`, `08-mobile-ux.md`), `impeccable` (`layout.md`, `adapt.md`, `animate.md`), `angular-frontend`, `frontend-testing`.
+- **Read first:** `frontend/src/app/app.component.ts`, `app.config.ts`, `features/header/`, the end-to-end tests in `frontend/e2e/`.
+- **Done when:** every route reachable by link and by URL, back and forward work, the current place always visible; end-to-end flows pass on desktop and on a phone viewport (a Playwright project for 360 × 800); README §8.2 and §8.5 describe the routes.
+
+## A3 · Student pages on the serving line
+
+- **Goal:** the student's flow in the D43 design, phone first.
+- **Scope:** today's menu as the serving line (pans grouped by category, search, sold out and closed states); the pickup windows as a timetable column with capacity; the ticket (bottom sheet on phones, side panel on desktop) with the cutoff countdown; the confirmation; My orders with cancel until the cutoff; the week view (the next published menus, D11). Every refusal still from the API's error code.
+- **Skills:** `impeccable` (`craft-floor.md`, `clarify.md`, `harden.md`), `ux-designer` (`07-forms-and-inputs.md`, `09-ux-writing.md`), `angular-frontend`, `frontend-testing`.
+- **Read first:** `features/menu/`, `features/cart/`, `features/confirmation/`, `features/orders/`, `core/state/cart.store.ts`, `core/time/canteen-time.ts`.
+- **Done when:** the student end-to-end flow passes on phone and desktop; empty, loading, error, sold-out and closed states each have a spec; screenshots checked at the three sizes in both themes.
+
+## A4 · Manager pages
+
+- **Goal:** the manager's working screens: calm, dense, clear.
+- **Scope:** a today page (orders per window, portions left per dish, sold-out dishes); dishes (list, create; edit and deactivate where the API has them); publish a menu; the forecast (the 5 working days, a suggestion, R10); the day report. The same API calls as today's publisher page, split into pages.
+- **Skills:** `impeccable` (`operate.md`, `layout.md`), `ux-designer` (`18-data-visualization.md`, `21-data-tables.md`), `angular-frontend`, `frontend-testing`, `dataviz` for the forecast chart.
+- **Read first:** `features/publisher/`, `core/api/`.
+- **Done when:** the publisher end-to-end flow passes on desktop and on a tablet viewport; specs per page.
+
+## B0 · Schema migrations (Sprint 5 item 5)
+
+- **Goal:** EF Core migrations replace `EnsureCreated` (D23), so accounts arrive as a migration.
+- **Scope:** Claude prepares the code (`Program.cs` applies migrations at start, the design-time factory if needed, tests' database creation); **M1 runs `dotnet ef migrations add Initial` personally**; README D23 and §17 updated.
+- **Skills:** `efcore-sqlite-repositories`, `integration-testing`.
+- **Read first:** `src/CampusCanteen.Api/Program.cs` (line ~45), `src/CampusCanteen.Infrastructure/` DbContext, ADR-023.
+- **Done when:** a fresh clone creates the database from the migration; all tests and Newman pass.
+
+## B1 · Accounts: register, sign in, sign out, me
+
+- **Goal:** accounts exist; nothing is enforced yet.
+- **Scope:** decide and record in ADR-042 the mechanism (recommendation to weigh: ASP.NET Core Identity's password hasher with an HTTP-only, SameSite cookie, which suits a same-origin SPA behind the dev proxy, against bearer tokens); an `Account` with email, password hash and role; `POST /api/v1/accounts/register` (students only), `POST /api/v1/auth/sign-in`, `POST /api/v1/auth/sign-out`, `GET /api/v1/auth/me`; seeded staff accounts (SYNTHETIC, development passwords in configuration, never in code); error codes as `Result` errors (README §7); the model change described for M1's migration.
+- **Skills:** `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`.
+- **Read first:** README §5, §7, §15 D42; `Features/Orders/` as the pattern; ADR-042.
+- **Done when:** register, sign in, me and sign out work end to end with tests and Postman requests for every error code; ADR-042 completed.
+
+## B2 · Roles on every route
+
+- **Goal:** the API enforces D42's roles.
+- **Scope:** authorization policies per group (student, manager, counter staff, administrator); the student's id comes from the signed-in account, not the route or body (`/students/{id}/orders` becomes `/me/orders` or similar, decided here); 401 and 403 in the error mapping; the Postman collection signs in per folder; integration tests sign in.
+- **Skills:** `cqrs`, `integration-testing`, `postman-newman`, `unit-testing`.
+- **Read first:** every `*Endpoints.cs` under `Features/`, README §7, the Postman collection's folder layout.
+- **Done when:** every route has a policy, tests prove 401 and 403 per role, Newman green twice; README §7 and D10/D42 text agree.
+
+## B3 · Sign-in and register pages, guards
+
+- **Goal:** the frontend uses accounts.
+- **Scope:** the student's sign-in and register pages, the staff sign-in page(s) (one or per role, as ADR-042 decides); route guards per area; an HTTP interceptor for 401 (back to sign-in); the temporary role switch and `StudentIdentity` removed; Me shows the account and sign-out.
+- **Skills:** `ux-designer` (`07-forms-and-inputs.md`, `03-accessibility.md`), `impeccable` (`onboard.md`, `clarify.md`), `angular-frontend`, `frontend-testing`.
+- **Read first:** ADR-042, `core/state/student-identity.ts`, the routes from A2.
+- **Done when:** end-to-end flows register a student, sign in and order; staff sign in to their areas; a student cannot open `/manage`.
+
+## B4 · Administrator
+
+- **Goal:** the administrator's extra sign-in data and staff account management.
+- **Scope:** decide the extra data in ADR-042 (to weigh: a TOTP second factor against a separate admin code); create, deactivate and change the role of staff accounts; the `/admin` pages.
+- **Skills:** as B1 and B3.
+- **Done when:** tests and Postman cover it; the admin end-to-end flow passes.
+
+## A5 · Finish
+
+- **Goal:** close the overhaul the way impeccable asks.
+- **Scope:** `DESIGN.md` written from the built design (impeccable `document.md`, run without its engine); a finish review against `.impeccable/surfaces/app.md` from fresh screenshots (a fresh session, not the build session); its fixes; README §8.5 rewritten (and the D41 note removed); `angular-frontend` and `frontend-testing` *Context* sections true; `PROMPTS.md` entry.
+- **Done when:** the review's verdict is *ship*, and `DESIGN.md` and README §8.5 describe what is built.
