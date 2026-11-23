@@ -8,4 +8,10 @@
     <ProjectReference Include="..\CampusCanteen.Infrastructure\CampusCanteen.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Design time only (D23): lets `dotnet ef` build this host to read the DbContext. The migrations themselves live in
+         CampusCanteen.Infrastructure (Persistence/Migrations). Not shipped with the app. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+
 </Project>

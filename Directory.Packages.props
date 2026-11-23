@@ -12,6 +12,8 @@
   <ItemGroup>
     <!-- Every Microsoft.* package of the 10.0 line stays on one patch version (10.0.12 = installed runtime). -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.12" />
+    <!-- Design time only, for `dotnet ef migrations add` (M1 runs it, D23); referenced by CampusCanteen.Api. -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.12" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.12" />

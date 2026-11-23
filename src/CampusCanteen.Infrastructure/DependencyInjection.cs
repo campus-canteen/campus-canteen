@@ -65,10 +65,14 @@ public static class DependencyInjection
         return options.UseSqlite(connection);
     }
 
-    /// <summary>Creates the SQLite schema if the database does not exist yet (D23: no migrations this sprint).</summary>
-    public static void EnsureDatabaseCreated(this IServiceProvider services)
+    /// <summary>
+    /// Creates the SQLite database, or brings it up to date, by applying the migrations in
+    /// <c>Persistence/Migrations</c> it has not had yet (D23). EF Core refuses to migrate when the model has changes no
+    /// migration covers, so a model change without its migration fails at startup and in every integration test.
+    /// </summary>
+    public static void MigrateDatabase(this IServiceProvider services)
     {
         using var scope = services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<CampusCanteenDbContext>().Database.EnsureCreated();
+        scope.ServiceProvider.GetRequiredService<CampusCanteenDbContext>().Database.Migrate();
     }
 }

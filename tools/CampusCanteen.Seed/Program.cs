@@ -33,7 +33,7 @@ var database = new ConfigurationBuilder()
     .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Canteen"] = $"Data Source={Path.GetFullPath(options.DatabasePath)}" })
     .Build();
 await using var services = new ServiceCollection().AddInfrastructure(database).BuildServiceProvider();
-services.EnsureDatabaseCreated();
+services.MigrateDatabase();
 
 var days = calendar.WorkingDaysBefore(calendar.Today(TimeProvider.System), options.Weeks);
 var seeder = new Seeder(services, calendar, new Random(options.Seed));
