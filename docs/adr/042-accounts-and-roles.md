@@ -1,6 +1,6 @@
 # ADR-042: Accounts and roles: everyone signs in
 
-- **Status:** Accepted (the scope; the mechanism is decided in the implementation PR and recorded here)
+- **Status:** Accepted (the scope; the mechanism decided in step B1 on 24 Nov 2026, below; the administrator's extra sign-in data and the staff sign-in pages are still open, steps B3 and B4)
 - **Date:** 2026-11-23 (Sprint 5)
 - **README:** §15 D42 · §3 · §8.5 · §12 Sprint 5
 - **Supersedes:** [ADR-010](010-student-identity-without-authentication.md)
@@ -23,3 +23,16 @@ Since Sprint 0 authentication was out of scope (§3) to protect the deadline: a 
 - The frontend's per-browser student id (`StudentIdentity`) goes away; every order belongs to an account.
 - Backend work in Sprint 5 grows: accounts, roles on every route, tests, Postman requests for every new error code.
 - Seeded staff accounts are **SYNTHETIC** and their passwords are for development only.
+
+## Mechanism (step B1, 24 Nov 2026, chosen by M1)
+
+- **An HTTP-only cookie, not a bearer token.** `CampusCanteen.Auth`, `HttpOnly`, `SameSite=Strict`, `Secure` when the request is HTTPS, 14 days with sliding expiration; ASP.NET Core's cookie authentication, encrypted with Data Protection. The frontend reaches the API on the same origin (the dev server's proxy), so the browser sends the cookie by itself and no token is ever readable by JavaScript; Postman, Newman and the integration tests' `HttpClient` keep it the same way. Rejected: a JWT bearer token (a signing key to manage, a token stored in the browser where any XSS can read it, every client copying it into a header, and no real sign-out).
+- **CSRF:** `SameSite=Strict` keeps the cookie off every request another site starts, and every endpoint takes JSON, which a cross-site form cannot send without a CORS preflight the API never allows. No antiforgery token for now.
+- **Passwords:** ASP.NET Core Identity's `PasswordHasher` only (PBKDF2 with HMAC-SHA512, a random salt, 100 000 iterations, all in one string), behind the domain's `IPasswordHasher`. Identity's user stores and UI are not used. 8 to 128 characters, no composition rules (NIST SP 800-63B).
+- **Who registers:** students only, with email, name and password; any valid email (no university domain). One account per email, compared case-insensitively (R15). Registering does not sign in.
+- **One sign-in route for every role**, `POST /api/v1/auth/sign-in`; the answer carries the role, so each sign-in page (B3) can send the account to its area. An unknown email, an empty field and a wrong password all get `Account.InvalidCredentials` (401), so the route never says which part was wrong. (Registering does say an email is taken, `Account.EmailTaken`: the usual trade-off for a usable form.)
+- **Routes and codes:** `POST /api/v1/accounts/register` (201), `POST /api/v1/auth/sign-in` (200), `POST /api/v1/auth/sign-out` (204, always), `GET /api/v1/auth/me` (200; 401 `Auth.SignInRequired` without a valid cookie). New `ErrorType.Unauthorized` (401); the cookie handler answers 401 and 403 instead of redirecting, and the HTTP layer gives them the codes `Auth.SignInRequired` and `Auth.Forbidden` (README §7).
+- **The cookie holds** the account's id and role only; `GET /me` reads the rest from the database.
+- **Seeded staff accounts:** `Accounts:Seed` in `appsettings.Development.json` (committed, SYNTHETIC, development passwords that are public by design): a manager, a counter staff member and an administrator, made at startup when missing and never changed afterwards. No other environment has the section, so nothing is seeded there. An entry the domain refuses stops the API at startup.
+- **Schema:** table `Accounts` (`Id`, `Email` unique `NOCASE`, `Name`, `PasswordHash`, `Role` as a number), migration `Accounts` created by M1.
+- **Not in B1:** roles on the other routes (B2: until then they stay open), the sign-in pages (B3), the administrator's extra sign-in data and staff account management (B4).

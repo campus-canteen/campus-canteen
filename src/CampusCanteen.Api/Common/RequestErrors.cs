@@ -10,6 +10,12 @@ public static class RequestErrors
     /// <summary>The request could not be bound: invalid JSON, <c>2026-13-45</c> as a date, <c>isActive=maybe</c> (400).</summary>
     public const string MalformedCode = "Request.Malformed";
 
+    /// <summary>The route needs a signed-in account and the request has none, or its cookie expired (401, D42).</summary>
+    public const string SignInRequiredCode = "Auth.SignInRequired";
+
+    /// <summary>The signed-in account's role may not use this route (403, D42).</summary>
+    public const string ForbiddenCode = "Auth.Forbidden";
+
     /// <summary>No endpoint matches the route, including an id that is not a GUID on a <c>{id:guid}</c> route (404).</summary>
     public const string UnknownRouteCode = "Request.UnknownRoute";
 
@@ -39,6 +45,8 @@ public static class RequestErrors
         var code = status switch
         {
             StatusCodes.Status400BadRequest => MalformedCode,
+            StatusCodes.Status401Unauthorized => SignInRequiredCode,
+            StatusCodes.Status403Forbidden => ForbiddenCode,
             StatusCodes.Status404NotFound => UnknownRouteCode,
             StatusCodes.Status405MethodNotAllowed => MethodNotAllowedCode,
             >= StatusCodes.Status500InternalServerError => UnexpectedCode,

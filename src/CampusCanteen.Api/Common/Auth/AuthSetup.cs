@@ -1,0 +1,46 @@
+using CampusCanteen.Domain.Accounts;
+
+using Microsoft.AspNetCore.Authentication.Cookies;
+
+namespace CampusCanteen.Api.Common.Auth;
+
+/// <summary>
+/// Sign-in with an HTTP-only cookie (D42, ADR-042). The frontend reaches the API on the same origin (the dev server's
+/// proxy), so the browser sends the cookie by itself and no token is ever visible to JavaScript.
+/// </summary>
+public static class AuthSetup
+{
+    public const string CookieName = "CampusCanteen.Auth";
+
+    public static IServiceCollection AddCanteenAuth(this IServiceCollection services)
+    {
+        services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
+
+        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddCookie(options =>
+            {
+                options.Cookie.Name = CookieName;
+                options.Cookie.HttpOnly = true;
+
+                // Never sent on a request started by another site: with JSON-only endpoints, that is the CSRF defence.
+                options.Cookie.SameSite = SameSiteMode.Strict;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                options.ExpireTimeSpan = TimeSpan.FromDays(14);
+                options.SlidingExpiration = true;
+
+                // An API answers 401 and 403; it never redirects to a sign-in page. Status code pages then write the
+                // ProblemDetails with its code (RequestErrors).
+                options.Events.OnRedirectToLogin = context => SetStatus(context.Response, StatusCodes.Status401Unauthorized);
+                options.Events.OnRedirectToAccessDenied = context => SetStatus(context.Response, StatusCodes.Status403Forbidden);
+            });
+        services.AddAuthorization();
+
+        return services;
+    }
+
+    private static Task SetStatus(HttpResponse response, int statusCode)
+    {
+        response.StatusCode = statusCode;
+        return Task.CompletedTask;
+    }
+}

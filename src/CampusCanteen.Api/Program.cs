@@ -1,4 +1,8 @@
 using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
+using CampusCanteen.Api.Features.Accounts;
+using CampusCanteen.Api.Features.Accounts.SeedAccounts;
+using CampusCanteen.Api.Features.Auth;
 using CampusCanteen.Api.Features.Canteen;
 using CampusCanteen.Api.Features.DailyMenus;
 using CampusCanteen.Api.Features.Forecast;
@@ -32,6 +36,9 @@ builder.Services.AddSingleton<CanteenClock>();
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Sign-in with an HTTP-only cookie and the password hasher (D42, ADR-042).
+builder.Services.AddCanteenAuth();
+
 // One hand-written handler per use case, registered explicitly by interface (README §8.1, no mediator).
 builder.Services.AddMenuItemsHandlers();
 builder.Services.AddDailyMenusHandlers();
@@ -39,11 +46,16 @@ builder.Services.AddOrdersHandlers();
 builder.Services.AddReportsHandlers();
 builder.Services.AddCanteenHandlers();
 builder.Services.AddForecastHandlers();
+builder.Services.AddAccountsHandlers();
+builder.Services.AddAuthHandlers();
 
 var app = builder.Build();
 
 // SQLite schema from the EF Core migrations, applied at startup (D23).
 app.Services.MigrateDatabase();
+
+// The staff accounts of Accounts:Seed that are missing (D42; only appsettings.Development.json has any, SYNTHETIC).
+await app.Services.SeedAccountsAsync();
 
 // A request that cannot be bound (malformed JSON, "2026-13-45" as a date) is the client's fault: keep its 400
 // instead of turning it into a 500.
@@ -55,6 +67,10 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 });
 app.UseStatusCodePages();
 
+// After status code pages, so a 401 or 403 from the cookie handler also gets its ProblemDetails and code (README §7).
+app.UseAuthentication();
+app.UseAuthorization();
+
 // Every route is versioned (README §7, D17). A breaking change gets a new group, e.g. "/api/v2".
 var v1 = app.MapGroup("/api/v1");
 v1.MapMenuItemsEndpoints();
@@ -63,6 +79,8 @@ v1.MapOrdersEndpoints();
 v1.MapReportsEndpoints();
 v1.MapCanteenEndpoints();
 v1.MapForecastEndpoints();
+v1.MapAccountsEndpoints();
+v1.MapAuthEndpoints();
 
 // The brief's own forecast route, kept as an alias of /api/v1/menu/forecast (D17).
 app.MapGroup("/api").MapForecastEndpoints(GetDemandForecastEndpoint.BriefRouteName);

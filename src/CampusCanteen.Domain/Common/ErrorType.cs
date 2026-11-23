@@ -16,4 +16,7 @@ public enum ErrorType
 
     /// <summary>The request is well formed but a business rule forbids it right now (422).</summary>
     BusinessRule,
+
+    /// <summary>The caller could not be identified: wrong sign-in data (401, D42).</summary>
+    Unauthorized,
 }

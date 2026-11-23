@@ -1,0 +1,40 @@
+using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
+using CampusCanteen.Api.Common.Cqrs;
+using CampusCanteen.Api.Features.Accounts.Shared;
+using CampusCanteen.Domain.Accounts;
+
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http.HttpResults;
+
+namespace CampusCanteen.Api.Features.Auth.SignIn;
+
+/// <summary><c>POST /api/v1/auth/sign-in</c>: one route for every role (D42); the answer carries the role.</summary>
+public static class SignInEndpoint
+{
+    public const string Name = "SignIn";
+
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapPost("/sign-in", HandleAsync).WithName(Name);
+
+    private static async Task<Results<Ok<AccountResponse>, ProblemHttpResult>> HandleAsync(
+        SignInRequest request,
+        ICommandHandler<SignInCommand, AccountResponse> handler,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);
+        if (result.IsFailure)
+        {
+            return result.Error.ToProblem();
+        }
+
+        // The one thing the handler cannot do: set the HTTP-only cookie on this response (ADR-042).
+        var account = result.Value;
+        await httpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            AccountClaims.ToPrincipal(account.Id, Enum.Parse<AccountRole>(account.Role)));
+        return TypedResults.Ok(account);
+    }
+}

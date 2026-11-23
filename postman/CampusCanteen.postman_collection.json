@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6f1d0f5e-3b8e-4c5a-9a59-2c7f0c3b1a01",
     "name": "CampusCanteen API v1",
-    "description": "MenuItems, DailyMenus (with GetDailyMenu by date), Orders (with GetMyOrders) and Reports.\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, students are new GUIDs, and every folder that publishes a menu asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code. Conventions: the `postman-newman` skill.",
+    "description": "MenuItems, DailyMenus (with GetDailyMenu by date), Orders (with GetMyOrders), Reports, Canteen, Forecast, Accounts (register a student) and Auth (sign in, me, sign out; the sign-in cookie is kept between requests).\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, students are new GUIDs, and every folder that publishes a menu asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code. Conventions: the `postman-newman` skill.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -126,6 +126,22 @@
     },
     {
       "key": "forecastStatus",
+      "value": ""
+    },
+    {
+      "key": "accountEmail",
+      "value": ""
+    },
+    {
+      "key": "accountEmailLower",
+      "value": ""
+    },
+    {
+      "key": "authEmail",
+      "value": ""
+    },
+    {
+      "key": "authAccountId",
       "value": ""
     }
   ],
@@ -3850,6 +3866,675 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/menu/forecast?days=five"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Accounts",
+      "description": "RegisterStudent (D42): POST /api/v1/accounts/register. Only students register; staff accounts are seeded (Accounts:Seed). Each run registers a new email, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two registrations of one email at the same moment; the unique email index refuses the second, covered by the unit tests of RegisterStudentHandler).",
+      "item": [
+        {
+          "name": "RegisterStudent",
+          "item": [
+            {
+              "name": "Register - happy path",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new email every run, in mixed case: the API stores it lower case (R15).",
+                      "pm.collectionVariables.set('accountEmail', 'Ana.' + Date.now().toString(36) + '@Student.Example');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "const json = pm.response.json();",
+                      "pm.test('email is stored trimmed and lower case', function () { pm.expect(json.email).to.eql(pm.collectionVariables.get('accountEmail').toLowerCase()); });",
+                      "pm.test('role is Student', function () { pm.expect(json.role).to.eql('Student'); });",
+                      "pm.test('name is Ana Pop', function () { pm.expect(json.name).to.eql('Ana Pop'); });",
+                      "pm.test('no password or hash in the answer', function () { pm.expect(Object.keys(json)).to.have.members(['id', 'email', 'name', 'role']); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register",
+                "description": "Registers this run's student; the email is new every run and typed in mixed case with spaces.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"  {{accountEmail}} \",\n  \"name\": \" Ana Pop \",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Register - same email in lower case -> 409",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('accountEmailLower', pm.collectionVariables.get('accountEmail').toLowerCase());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is Account.EmailTaken', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailTaken'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{accountEmailLower}}\",\n  \"name\": \"Another Ana\",\n  \"password\": \"another-password\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Register - no email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Register - not an email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailInvalid', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailInvalid'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"ana-at-student.example\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Register - no name -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.NameRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.NameRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"name\": \"  \",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Register - name over 100 characters -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.NameTooLong', function () { pm.expect(pm.response.json().code).to.eql('Account.NameTooLong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"name\": \"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Register - password under 8 characters -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.PasswordTooShort', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooShort'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"short\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Register - password over 128 characters -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.PasswordTooLong', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooLong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "SignIn, GetMe, SignOut (D42, ADR-042): the HTTP-only cookie CampusCanteen.Auth, which Postman and Newman keep between requests like a browser. Setup signs out first (a cookie left from an earlier run in the Postman app) and registers its own student. Not reachable here: Account.NotFound on GetMe (the account deleted while signed in; there is no route that deletes one yet), covered by GetMeEndpointTests.",
+      "item": [
+        {
+          "name": "Setup",
+          "item": [
+            {
+              "name": "Setup - sign out first",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/auth/sign-out",
+                "description": "Clears any sign-in cookie this client still has, so the folder starts signed out."
+              }
+            },
+            {
+              "name": "Setup - register the auth student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('authEmail', 'auth.' + Date.now().toString(36) + '@student.example');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{authEmail}}\",\n  \"name\": \"Auth Student\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "SignIn",
+          "item": [
+            {
+              "name": "Sign in - wrong password -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Account.InvalidCredentials', function () { pm.expect(pm.response.json().code).to.eql('Account.InvalidCredentials'); });",
+                      "pm.test('no cookie is set', function () { pm.expect(pm.response.headers.has('Set-Cookie')).to.eql(false); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{authEmail}}\",\n  \"password\": \"wrong-password\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Sign in - unknown email -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Account.InvalidCredentials', function () { pm.expect(pm.response.json().code).to.eql('Account.InvalidCredentials'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "description": "The same code as a wrong password: sign-in never says which part was wrong.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"nobody.{{authEmail}}\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Sign in - empty fields -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Account.InvalidCredentials', function () { pm.expect(pm.response.json().code).to.eql('Account.InvalidCredentials'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"\",\n  \"password\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Sign in - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('email is the auth student', function () { pm.expect(json.email).to.eql(pm.collectionVariables.get('authEmail')); });",
+                      "pm.test('role is Student', function () { pm.expect(json.role).to.eql('Student'); });",
+                      "pm.test('the cookie is HTTP-only and SameSite=Strict', function () { const cookie = pm.response.headers.get('Set-Cookie').toLowerCase(); pm.expect(cookie).to.include('campuscanteen.auth=').and.to.include('httponly').and.to.include('samesite=strict'); });",
+                      "pm.collectionVariables.set('authAccountId', json.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"  {{authEmail}} \",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetMe",
+          "item": [
+            {
+              "name": "Get me - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('id is the signed-in account', function () { pm.expect(json.id).to.eql(pm.collectionVariables.get('authAccountId')); });",
+                      "pm.test('name is Auth Student', function () { pm.expect(json.name).to.eql('Auth Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/auth/me"
+              }
+            },
+            {
+              "name": "Get me - a failed sign-in keeps the account signed in",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/auth/sign-in', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('authEmail'), password: 'wrong-password' }) } }, function (err, res) {",
+                      "    if (err || res.code !== 401) { throw new Error('setup sign-in with a wrong password should be 401, got ' + (err || res.code)); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('still the same account', function () { pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('authAccountId')); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/auth/me"
+              }
+            },
+            {
+              "name": "Get me - wrong method -> 405",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 405', function () { pm.response.to.have.status(405); });",
+                      "pm.test('error code is Request.MethodNotAllowed', function () { pm.expect(pm.response.json().code).to.eql('Request.MethodNotAllowed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/auth/me"
+              }
+            }
+          ]
+        },
+        {
+          "name": "SignOut",
+          "item": [
+            {
+              "name": "Sign out - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/auth/sign-out"
+              }
+            },
+            {
+              "name": "Sign out - me needs a sign-in again -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Auth.SignInRequired', function () { pm.expect(pm.response.json().code).to.eql('Auth.SignInRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/auth/me"
+              }
+            },
+            {
+              "name": "Sign out - nobody signed in -> 204",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/auth/sign-out",
+                "description": "Signing out is always allowed, so a client never has to know whether it was signed in."
               }
             }
           ]
