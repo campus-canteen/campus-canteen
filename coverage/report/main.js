@@ -290,6 +290,11 @@ var assemblies = [
   {
     "name": "CampusCanteen.Api",
     "classes": [
+      { "name": "CampusCanteen.Api.Features.Accounts.RegisterStudent.RegisterStudentHandler", "rp": "CampusCanteen.Api_RegisterStudentHandler.html", "cl": 18, "ucl": 0, "cal": 18, "tl": 39, "cb": 8, "tb": 8, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Api.Features.Accounts.SeedAccounts.SeedAccountsHandler", "rp": "CampusCanteen.Api_SeedAccountsHandler.html", "cl": 23, "ucl": 0, "cal": 23, "tl": 47, "cb": 10, "tb": 10, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Api.Features.Accounts.SeedAccounts.SeedAccountsStartup", "rp": "CampusCanteen.Api_SeedAccountsStartup.html", "cl": 13, "ucl": 0, "cal": 13, "tl": 30, "cb": 4, "tb": 4, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Api.Features.Auth.GetMe.GetMeHandler", "rp": "CampusCanteen.Api_GetMeHandler.html", "cl": 6, "ucl": 0, "cal": 6, "tl": 18, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Api.Features.Auth.SignIn.SignInHandler", "rp": "CampusCanteen.Api_SignInHandler.html", "cl": 12, "ucl": 0, "cal": 12, "tl": 33, "cb": 8, "tb": 8, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.Canteen.GetCanteenSettings.GetCanteenSettingsHandler", "rp": "CampusCanteen.Api_GetCanteenSettingsHandler.html", "cl": 6, "ucl": 0, "cal": 6, "tl": 24, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.DailyMenus.DeleteDailyMenu.DeleteDailyMenuHandler", "rp": "CampusCanteen.Api_DeleteDailyMenuHandler.html", "cl": 22, "ucl": 0, "cal": 22, "tl": 42, "cb": 8, "tb": 8, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.DailyMenus.GetDailyMenu.GetDailyMenuHandler", "rp": "CampusCanteen.Api_GetDailyMenuHandler.html", "cl": 6, "ucl": 0, "cal": 6, "tl": 17, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
@@ -304,7 +309,7 @@ var assemblies = [
       { "name": "CampusCanteen.Api.Features.MenuItems.GetMenuItemById.GetMenuItemByIdHandler", "rp": "CampusCanteen.Api_GetMenuItemByIdHandler.html", "cl": 6, "ucl": 0, "cal": 6, "tl": 17, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.MenuItems.GetMenuItems.GetMenuItemsHandler", "rp": "CampusCanteen.Api_GetMenuItemsHandler.html", "cl": 10, "ucl": 0, "cal": 10, "tl": 24, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.MenuItems.UpdateMenuItem.UpdateMenuItemHandler", "rp": "CampusCanteen.Api_UpdateMenuItemHandler.html", "cl": 30, "ucl": 0, "cal": 30, "tl": 54, "cb": 14, "tb": 14, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
-      { "name": "CampusCanteen.Api.Features.Orders.CancelOrder.CancelOrderHandler", "rp": "CampusCanteen.Api_CancelOrderHandler.html", "cl": 36, "ucl": 0, "cal": 36, "tl": 61, "cb": 14, "tb": 14, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Api.Features.Orders.CancelOrder.CancelOrderHandler", "rp": "CampusCanteen.Api_CancelOrderHandler.html", "cl": 39, "ucl": 0, "cal": 39, "tl": 69, "cb": 16, "tb": 16, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.Orders.GetMyOrders.GetMyOrdersHandler", "rp": "CampusCanteen.Api_GetMyOrdersHandler.html", "cl": 22, "ucl": 0, "cal": 22, "tl": 44, "cb": 8, "tb": 8, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.Orders.MarkNoShow.MarkNoShowHandler", "rp": "CampusCanteen.Api_MarkNoShowHandler.html", "cl": 22, "ucl": 0, "cal": 22, "tl": 39, "cb": 6, "tb": 6, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Api.Features.Orders.MarkPickedUp.MarkPickedUpHandler", "rp": "CampusCanteen.Api_MarkPickedUpHandler.html", "cl": 20, "ucl": 0, "cal": 20, "tl": 37, "cb": 6, "tb": 6, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
@@ -314,8 +319,10 @@ var assemblies = [
   {
     "name": "CampusCanteen.Domain",
     "classes": [
+      { "name": "CampusCanteen.Domain.Accounts.Account", "rp": "CampusCanteen.Domain_Account.html", "cl": 46, "ucl": 0, "cal": 46, "tl": 113, "cb": 30, "tb": 30, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Domain.Accounts.AccountErrors", "rp": "CampusCanteen.Domain_AccountErrors.html", "cl": 11, "ucl": 0, "cal": 11, "tl": 27, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Domain.Common.ConcurrencyErrors", "rp": "CampusCanteen.Domain_ConcurrencyErrors.html", "cl": 1, "ucl": 0, "cal": 1, "tl": 10, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
-      { "name": "CampusCanteen.Domain.Common.Error", "rp": "CampusCanteen.Domain_Error.html", "cl": 5, "ucl": 0, "cal": 5, "tl": 27, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Domain.Common.Error", "rp": "CampusCanteen.Domain_Error.html", "cl": 6, "ucl": 0, "cal": 6, "tl": 29, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Domain.Common.Result", "rp": "CampusCanteen.Domain_Result.html", "cl": 13, "ucl": 0, "cal": 13, "tl": 112, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Domain.Common.Result\u003CT\u003E", "rp": "CampusCanteen.Domain_Result_1.html", "cl": 22, "ucl": 0, "cal": 22, "tl": 112, "cb": 4, "tb": 4, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Domain.Common.ResultList", "rp": "CampusCanteen.Domain_ResultList.html", "cl": 14, "ucl": 0, "cal": 14, "tl": 31, "cb": 4, "tb": 4, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
@@ -351,7 +358,7 @@ var assemblies = [
       { "name": "CampusCanteen.Forecasting.ForecastPlan", "rp": "CampusCanteen.Forecasting_ForecastPlan.html", "cl": 35, "ucl": 0, "cal": 35, "tl": 66, "cb": 12, "tb": 12, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Forecasting.HostInfo", "rp": "CampusCanteen.Forecasting_HostInfo.html", "cl": 1, "ucl": 0, "cal": 1, "tl": 45, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Forecasting.SeasonalNaiveForecaster", "rp": "CampusCanteen.Forecasting_SeasonalNaiveForecaster.html", "cl": 13, "ucl": 0, "cal": 13, "tl": 34, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
-      { "name": "CampusCanteen.Forecasting.SsaDemandForecaster", "rp": "CampusCanteen.Forecasting_SsaDemandForecaster.html", "cl": 38, "ucl": 0, "cal": 38, "tl": 106, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
+      { "name": "CampusCanteen.Forecasting.SsaDemandForecaster", "rp": "CampusCanteen.Forecasting_SsaDemandForecaster.html", "cl": 38, "ucl": 0, "cal": 38, "tl": 107, "cb": 2, "tb": 2, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Forecasting.StepForecast", "rp": "CampusCanteen.Forecasting_StepForecast.html", "cl": 1, "ucl": 0, "cal": 1, "tl": 22, "cb": 0, "tb": 0, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
       { "name": "CampusCanteen.Forecasting.WorkingDayCalendar", "rp": "CampusCanteen.Forecasting_WorkingDayCalendar.html", "cl": 20, "ucl": 0, "cal": 20, "tl": 41, "cb": 12, "tb": 12, "cm": 0, "fcm": 0, "tm": 0, "lch": [], "bch": [], "mch": [], "mfch": [], "hc": [], "metrics": { } },
     ]},
@@ -362,9 +369,17 @@ var metrics = [{ "name": "Crap Score", "abbreviation": "crp", "explanationUrl": 
 var historicCoverageExecutionTimes = [];
 
 var riskHotspotMetrics = [
+      { "name": "Crap Score", "explanationUrl": "https://googletesting.blogspot.de/2011/02/this-code-is-crap.html" },
+      { "name": "Cyclomatic complexity", "explanationUrl": "https://en.wikipedia.org/wiki/Cyclomatic_complexity" },
 ];
 
 var riskHotspots = [
+  {
+    "assembly": "CampusCanteen.Api", "class": "CampusCanteen.Api.Features.Orders.CancelOrder.CancelOrderHandler", "reportPath": "CampusCanteen.Api_CancelOrderHandler.html", "methodName": "HandleAsync()", "methodShortName": "HandleAsync()", "fileIndex": 0, "line": 17,
+    "metrics": [
+      { "value": 16, "exceeded": false },
+      { "value": 16, "exceeded": true },
+    ]},
 ];
 
 var branchCoverageAvailable = true;

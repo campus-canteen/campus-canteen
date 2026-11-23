@@ -5,25 +5,23 @@ using CampusCanteen.Domain.DailyMenus;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.DailyMenus.UpdateDailyMenu;
 
-public sealed class UpdateDailyMenuEndpointTests : IDisposable
+public sealed class UpdateDailyMenuEndpointTests : IAsyncLifetime, IDisposable
 {
     private static readonly DateOnly Today = new(2026, 11, 2);
     private static readonly DateOnly Tomorrow = new(2026, 11, 3);
 
     private readonly CanteenApiFactory _factory = new();
-    private readonly HttpClient _client;
-
-    public UpdateDailyMenuEndpointTests() => _client = _factory.CreateClient();
+    private HttpClient _manager = null!;
 
     [Fact]
     public async Task Given_FutureMenu_When_ChangingTheTotalAndAddingADish_Then_Returns200KeepsTheEntryIdAndStoresBoth()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
-        var pasta = await _client.CreateMenuItemAsync("Pasta");
-        var menu = await _client.PublishMenuAsync(Tomorrow, soup.Id);
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        var pasta = await _manager.CreateMenuItemAsync("Pasta");
+        var menu = await _manager.PublishMenuAsync(Tomorrow, soup.Id);
         var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 25), new MenuEntryRequest(pasta.Id, 8)], [ApiClientExtensions.Noon()]);
 
-        var response = await _client.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
+        var response = await _manager.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<UpdateDailyMenuResponse>();
@@ -37,12 +35,12 @@ public sealed class UpdateDailyMenuEndpointTests : IDisposable
     [Trait("Rule", "R14")]
     public async Task Given_TodaysMenuAfterTheCutoff_When_Updating_Then_Returns422LockedAndStoresNothing()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
-        var menu = await _client.PublishMenuAsync(Today, soup.Id);
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        var menu = await _manager.PublishMenuAsync(Today, soup.Id);
         _factory.Clock.Advance(TimeSpan.FromMinutes(30));
         var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 99)], [ApiClientExtensions.Noon()]);
 
-        var response = await _client.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
+        var response = await _manager.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.Locked");
@@ -53,13 +51,13 @@ public sealed class UpdateDailyMenuEndpointTests : IDisposable
     [Trait("Rule", "R14")]
     public async Task Given_ReservedPortions_When_SettingTheTotalBelowThem_Then_Returns422BelowReservedAndKeepsTheStock()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
-        var menu = await _client.PublishMenuAsync(Tomorrow, soup.Id);
-        var order = new PlaceOrderRequest(Guid.CreateVersion7(), Tomorrow, new TimeOnly(12, 0), [new PlaceOrderLineRequest(soup.Id, 4)]);
-        (await _client.PostAsJsonAsync(ApiClientExtensions.Orders, order)).EnsureSuccessStatusCode();
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        var menu = await _manager.PublishMenuAsync(Tomorrow, soup.Id);
+        var order = new PlaceOrderRequest(Tomorrow, new TimeOnly(12, 0), [new PlaceOrderLineRequest(soup.Id, 4)]);
+        (await (await _factory.CreateStudentAsync()).PostAsJsonAsync(ApiClientExtensions.Orders, order)).EnsureSuccessStatusCode();
         var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 3)], [ApiClientExtensions.Noon()]);
 
-        var response = await _client.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
+        var response = await _manager.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.BelowReserved");
@@ -72,20 +70,23 @@ public sealed class UpdateDailyMenuEndpointTests : IDisposable
     [Trait("Rule", "R9")]
     public async Task Given_UnknownDish_When_AddingIt_Then_Returns422UnknownMenuItemAndStoresNothing()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
-        var menu = await _client.PublishMenuAsync(Tomorrow, soup.Id);
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        var menu = await _manager.PublishMenuAsync(Tomorrow, soup.Id);
         var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 10), new MenuEntryRequest(Guid.CreateVersion7(), 5)], [ApiClientExtensions.Noon()]);
 
-        var response = await _client.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
+        var response = await _manager.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.UnknownMenuItem");
         (await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().CountAsync())).Should().Be(1);
     }
 
+    public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     public void Dispose()
     {
-        _client.Dispose();
         _factory.Dispose();
     }
 }

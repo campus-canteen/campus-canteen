@@ -245,6 +245,7 @@ Every rule has an ID. Issues and PRs refer to these IDs, and tests carry them as
 | **R13** | A menu item that appears on any daily menu cannot be deleted; it can only be deactivated (`UpdateMenuItem` with `isActive = false`). | `DeleteMenuItem` handler | `MenuItem.InUse` → 409 |
 | **R14** | A daily menu can be updated or deleted only before the cutoff of its date. Once it has orders: `PortionsTotal` cannot drop below the portions already reserved, slot `Capacity` cannot drop below `Booked`, a dish or slot that has orders cannot be removed, and the menu cannot be deleted. | `DailyMenu.Update` (below ordered, removing ordered) + `UpdateDailyMenu`, `DeleteDailyMenu` handlers (cutoff lock via `CanteenClock.IsPastCutoff`, menu with orders via `DailyMenu.HasOrders`) | `DailyMenu.Locked` → 422, `DailyMenu.BelowReserved` → 422, `DailyMenu.InUse` → 409 |
 | **R15** | One account per email: emails are stored trimmed and lower case and compared case-insensitively. An account has a valid email, a name (≤ 100 characters) and a password of 8 to 128 characters, kept only as a salted hash (D42). | `Account.CanCreate` / `Account.Create` + `RegisterStudent` handler (email taken) + unique `NOCASE` index on `Accounts.Email` | `Account.EmailTaken` → 409, validation → 400 |
+| **R16** | Each route serves only its roles (D42, §7 *Who may call it*): a student places, cancels and reads only their own orders, the student being the signed-in account and never a value in the request; the manager runs dishes, menus, the forecast and the reports; counter staff mark pickups and no-shows; every signed-in role reads dishes and menus; registering, signing in and out and the canteen settings are open. | route policies (`Policies`, the route groups in `Program.cs`) + `CancelOrder` handler (another student's order) | `Auth.SignInRequired` → 401, `Auth.Forbidden` → 403, `Order.NotFound` → 404 |
 
 **Time rules are always computed from `TimeProvider`.** No `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` anywhere in `src/` (a Claude Code hook rejects it on write, and CI fails if it finds one, see [§13](#13-how-we-work)). Instants are stored as UTC; the cutoff is evaluated in the configured time zone, so **10:00 local is 07:00 UTC in summer time (EEST) and 08:00 UTC in winter time (EET)**. The DST switches themselves (Sun 25 Oct 2026, Sun 28 Mar 2027) fall on weekends, when there are no menus; what the tests must cover is the working days on each side, for example Fri 23 Oct 2026 (cutoff 07:00 UTC) and Mon 26 Oct 2026 (cutoff 08:00 UTC).
 
@@ -318,10 +319,10 @@ flowchart LR
 | UC-15 | Manage daily menus: view one by id, list, update, delete | Manager | `GetDailyMenuById`, `GetDailyMenus`, `UpdateDailyMenu`, `DeleteDailyMenu` | R14 | M3 (reads), M2 (writes) |
 | UC-03 | View the menu of a date with portions left per dish, and capacity and booked count per pickup slot | Student, staff | `GetDailyMenu` | – | M2 |
 | UC-04 | Place order | Student | `PlaceOrder` | R1, R3, R4, R5, R11 | M3 |
-| UC-05 | Cancel order | Student | `CancelOrder` | R2, R5, R8 | M3 |
+| UC-05 | Cancel order (their own) | Student | `CancelOrder` | R2, R5, R8, R16 | M3 |
 | UC-06 | Mark order picked up | Counter staff | `MarkPickedUp` | R7 | M4 |
 | UC-07 | Mark order no-show | Counter staff | `MarkNoShow` | R6, R8 | M4 |
-| UC-08 | View my orders | Student | `GetMyOrders` | – | M1 |
+| UC-08 | View my orders | Student | `GetMyOrders` | R16 | M1 |
 | UC-09 | View daily report (portions per dish, no entity loading) | Manager | `GetDailyReport` | – | M4 |
 | UC-10 | Get demand forecast for the next working days | Manager / cook | `GetDemandForecast` | R10 | M5 |
 | UC-11, UC-13 | Seed, Evaluate (UC-12 *Train* was dropped, D36) | ML maintainer | console tools | – | M5 |
@@ -333,9 +334,9 @@ flowchart LR
 | **Actor** | Student |
 | --- | --- |
 | **Preconditions** | A menu is published for the date; the student knows its dishes and slots (UC-03). |
-| **Trigger** | `POST /api/v1/orders` with `studentId`, `menuDate`, `pickupStart` (the chosen slot, named by its start time) and `lines[]` (`menuItemId`, `quantity`). |
+| **Trigger** | A signed-in student sends `POST /api/v1/orders` with `menuDate`, `pickupStart` (the chosen slot, named by its start time) and `lines[]` (`menuItemId`, `quantity`); the student is the signed-in account (R16). |
 | **Main success scenario** | The first check that fails decides the answer, and nothing is written. 1. Validate the request alone, before reading anything stored (`Order.CanPlace`): a student, a date, ≥ 1 line, quantity ≥ 1, each dish once; so a malformed request is always a 400, whatever the menu holds. 2. Read `now` from `TimeProvider`; check R1. 3. Load the `DailyMenu` for the date; check that the student has no active order for that date (R11) and that every dish exists and is active. 4. Reserve portions for every line (R4) and book the pickup slot (R3). 5. Create the `Order` in status `Placed`. 6. Unit of Work commits once; EF Core gives every touched entry and slot a new `Version` ([§9.2](#92-design-notes-for-sqlite)). 7. Return **201 Created** with the order in the body; no `Location` header, since no endpoint reads one order back (D24). If the commit loses a race (`Concurrency.Conflict`), reset the tracked state and run steps 2–6 once more (D1). |
-| **A0 Malformed request** | 400 `Order.StudentRequired`, `Order.MenuDateRequired`, `Order.EmptyLines`, `Order.InvalidQuantity`, `Order.MenuItemRequired` or `Order.DuplicateLine`. Nothing is read or written. |
+| **A0 Malformed request** | 400 `Order.StudentRequired` (the domain's own guard: through the API the student is always the signed-in account, R16), `Order.MenuDateRequired`, `Order.EmptyLines`, `Order.InvalidQuantity`, `Order.MenuItemRequired` or `Order.DuplicateLine`. Nothing is read or written. |
 | **A1 Menu not published** | 404 `DailyMenu.NotFound`. |
 | **A2 After 10:00** | 422 `Order.OrdersClosed`. Nothing is written. |
 | **A3 Not enough portions** | 409 `DailyMenu.SoldOut` with the dish id. Nothing is written. |
@@ -358,33 +359,33 @@ flowchart LR
 
 Proposed routes. The forecast route is the one from the brief. Each resource has a `<Resource>Endpoints.cs` file that creates the `MapGroup` and calls each slice's `Map` method (Sprint 1).
 
-| # | Slice | Method & route | Type | Success | Origin | Owner |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | CreateMenuItem | `POST /api/v1/menu-items` | Command | 201 | brief + CRUD | M1 |
-| 2 | GetMenuItemById | `GET /api/v1/menu-items/{id}` | Query | 200 | CRUD | M5 |
-| 3 | GetMenuItems | `GET /api/v1/menu-items?category=&isActive=` | Query | 200 | CRUD | M5 |
-| 4 | UpdateMenuItem | `PUT /api/v1/menu-items/{id}` (`isActive`: `false` deactivates, `true` reactivates, omitted keeps the current state) | Command | 200 | CRUD | M1 |
-| 5 | DeleteMenuItem | `DELETE /api/v1/menu-items/{id}` | Command | 204 | CRUD | M1 |
-| 6 | PublishDailyMenu | `POST /api/v1/daily-menus` | Command | 201 | brief + CRUD | M2 |
-| 7 | GetDailyMenuById | `GET /api/v1/daily-menus/{id}` | Query | 200 | CRUD | M3 |
-| 8 | GetDailyMenus | `GET /api/v1/daily-menus?from=&to=` | Query | 200 | CRUD | M3 |
-| 9 | GetDailyMenu | `GET /api/v1/daily-menus/by-date/{date}` | Query | 200 | brief | M2 |
-| 10 | UpdateDailyMenu | `PUT /api/v1/daily-menus/{id}` | Command | 200 | CRUD | M2 |
-| 11 | DeleteDailyMenu | `DELETE /api/v1/daily-menus/{id}` | Command | 204 | CRUD | M2 |
-| 12 | PlaceOrder | `POST /api/v1/orders` | Command | 201 | brief | M3 |
-| 13 | CancelOrder | `POST /api/v1/orders/{id}/cancel` | Command | 204 | brief | M3 |
-| 14 | MarkPickedUp | `POST /api/v1/orders/{id}/pickup` | Command | 204 | brief | M4 |
-| 15 | MarkNoShow | `POST /api/v1/orders/{id}/no-show` | Command | 204 | brief | M4 |
-| 16 | GetMyOrders | `GET /api/v1/students/{studentId}/orders?from=&to=&page=` | Query | 200 | brief | M1 |
-| 17 | GetDailyReport | `GET /api/v1/reports/daily?date=` | Query (projection) | 200 | brief | M4 |
-| 18 | GetDemandForecast | `GET /api/v1/menu/forecast?days=5`, also `GET /api/menu/forecast?days=5` (the brief's route, D17); `days` 1..10, default 5 | Query (AI) | 200 | brief | M5 |
-| 19 | GetCanteenSettings | `GET /api/v1/canteen/settings` (time zone, `orderCutoffLocal`, the canteen's `today`, `todayOrdersClosed`, and the default pickup windows: `pickupStartLocal`, `pickupEndLocal`, `pickupWindowMinutes`, `maxOrdersPerWindow`) | Query | 200 | frontend (D3, D31) | M1 |
-| 20 | RegisterStudent | `POST /api/v1/accounts/register` (`email`, `name`, `password`); a student only, and it does not sign in | Command | 201 | D42 | M1 |
-| 21 | SignIn | `POST /api/v1/auth/sign-in` (`email`, `password`); one route for every role, sets the HTTP-only cookie `CampusCanteen.Auth` | Command | 200 | D42 | M1 |
-| 22 | SignOut | `POST /api/v1/auth/sign-out`; clears the cookie, also when nobody was signed in (no handler: nothing stored changes) | – | 204 | D42 | M1 |
-| 23 | GetMe | `GET /api/v1/auth/me`; the signed-in account (`id`, `email`, `name`, `role`), 401 without a valid cookie | Query | 200 | D42 | M1 |
+| # | Slice | Method & route | Type | Who may call it | Success | Origin | Owner |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | CreateMenuItem | `POST /api/v1/menu-items` | Command | Manager | 201 | brief + CRUD | M1 |
+| 2 | GetMenuItemById | `GET /api/v1/menu-items/{id}` | Query | Signed in | 200 | CRUD | M5 |
+| 3 | GetMenuItems | `GET /api/v1/menu-items?category=&isActive=` | Query | Signed in | 200 | CRUD | M5 |
+| 4 | UpdateMenuItem | `PUT /api/v1/menu-items/{id}` (`isActive`: `false` deactivates, `true` reactivates, omitted keeps the current state) | Command | Manager | 200 | CRUD | M1 |
+| 5 | DeleteMenuItem | `DELETE /api/v1/menu-items/{id}` | Command | Manager | 204 | CRUD | M1 |
+| 6 | PublishDailyMenu | `POST /api/v1/daily-menus` | Command | Manager | 201 | brief + CRUD | M2 |
+| 7 | GetDailyMenuById | `GET /api/v1/daily-menus/{id}` | Query | Signed in | 200 | CRUD | M3 |
+| 8 | GetDailyMenus | `GET /api/v1/daily-menus?from=&to=` | Query | Signed in | 200 | CRUD | M3 |
+| 9 | GetDailyMenu | `GET /api/v1/daily-menus/by-date/{date}` | Query | Signed in | 200 | brief | M2 |
+| 10 | UpdateDailyMenu | `PUT /api/v1/daily-menus/{id}` | Command | Manager | 200 | CRUD | M2 |
+| 11 | DeleteDailyMenu | `DELETE /api/v1/daily-menus/{id}` | Command | Manager | 204 | CRUD | M2 |
+| 12 | PlaceOrder | `POST /api/v1/orders` (`menuDate`, `pickupStart`, `lines`; the student is the signed-in account, D42) | Command | Student | 201 | brief | M3 |
+| 13 | CancelOrder | `POST /api/v1/orders/{id}/cancel` | Command | Student (own order) | 204 | brief | M3 |
+| 14 | MarkPickedUp | `POST /api/v1/orders/{id}/pickup` | Command | Counter staff | 204 | brief | M4 |
+| 15 | MarkNoShow | `POST /api/v1/orders/{id}/no-show` | Command | Counter staff | 204 | brief | M4 |
+| 16 | GetMyOrders | `GET /api/v1/me/orders?from=&to=&page=` (the signed-in student's own, D42) | Query | Student (own orders) | 200 | brief | M1 |
+| 17 | GetDailyReport | `GET /api/v1/reports/daily?date=` | Query (projection) | Manager | 200 | brief | M4 |
+| 18 | GetDemandForecast | `GET /api/v1/menu/forecast?days=5`, also `GET /api/menu/forecast?days=5` (the brief's route, D17); `days` 1..10, default 5 | Query (AI) | Manager | 200 | brief | M5 |
+| 19 | GetCanteenSettings | `GET /api/v1/canteen/settings` (time zone, `orderCutoffLocal`, the canteen's `today`, `todayOrdersClosed`, and the default pickup windows: `pickupStartLocal`, `pickupEndLocal`, `pickupWindowMinutes`, `maxOrdersPerWindow`) | Query | Open | 200 | frontend (D3, D31) | M1 |
+| 20 | RegisterStudent | `POST /api/v1/accounts/register` (`email`, `name`, `password`); a student only, and it does not sign in | Command | Open | 201 | D42 | M1 |
+| 21 | SignIn | `POST /api/v1/auth/sign-in` (`email`, `password`); one route for every role, sets the HTTP-only cookie `CampusCanteen.Auth` | Command | Open | 200 | D42 | M1 |
+| 22 | SignOut | `POST /api/v1/auth/sign-out`; clears the cookie, also when nobody was signed in (no handler: nothing stored changes) | – | Open | 204 | D42 | M1 |
+| 23 | GetMe | `GET /api/v1/auth/me`; the signed-in account (`id`, `email`, `name`, `role`), 401 without a valid cookie | Query | Signed in | 200 | D42 | M1 |
 
-Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 401, 404, 409, 422). Until B2 of the Sprint 5 plan, only `GetMe` requires a signed-in account; every other route is still open. `PlaceOrder`'s 201 has no `Location`: there is no endpoint for a single order (D24). A daily menu's pickup slots are always returned in time order (`PickupSlotResponse.ListFrom`); the database keeps no order for them.
+Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 401, 403, 404, 409, 422). **Who may call it (D42, R16):** *Open* needs no account; *Signed in* is any role, the administrator included; a role name is that role only. Without a valid sign-in cookie a route that is not open answers 401 `Auth.SignInRequired`; another role answers 403 `Auth.Forbidden`. A student's id is never read from a route or a body: it is the signed-in account, and another student's order answers 404 `Order.NotFound`, as if it did not exist. The administrator manages accounts (B4) and runs no canteen work. The policies are in `Api/Common/Auth/Policies.cs`; the `/api/v1` group (and the brief's `/api` alias) requires a signed-in account, the open routes say `AllowAnonymous()`, and each role's slice adds its policy in its `Map`. `PlaceOrder`'s 201 has no `Location`: there is no endpoint for a single order (D24). A daily menu's pickup slots are always returned in time order (`PickupSlotResponse.ListFrom`); the database keeps no order for them.
 **Versioning (D17):** every route lives under `/api/v1`, mapped once in `Program.cs` as a route group. A breaking change to a route or a contract gets a new group (`/api/v2`) while `/api/v1` keeps working. One exception keeps the brief literally satisfied: when `GetDemandForecast` is built, it also answers on the brief's own route `GET /api/menu/forecast?days=5`, with the same handler as `/api/v1/menu/forecast`.
 
 ### Error → HTTP mapping (one place, in the API layer)
@@ -392,7 +393,7 @@ Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 401, 404, 4
 | `ErrorType` | HTTP | Examples |
 | --- | --- | --- |
 | `Validation` | 400 | `Account.EmailRequired`, `Account.EmailInvalid`, `Account.NameRequired`, `Account.NameTooLong`, `Account.PasswordTooShort`, `Account.PasswordTooLong`, empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, `days` outside 1..10 (`Forecast.InvalidDays`), releasing a slot with no bookings (`PickupSlot.NotBooked`) |
-| `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound`, `Account.NotFound` (the signed-in account no longer exists) |
+| `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` (also another student's order, R16), `Account.NotFound` (the signed-in account no longer exists) |
 | `Conflict` | 409 | `Account.EmailTaken`, `Account.DuplicateId`, `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `Order.DuplicateId`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse`, `MenuItem.DuplicateId`, `DailyMenu.DuplicateId` |
 | `Unauthorized` | 401 | `Account.InvalidCredentials` (an unknown email, an empty field and a wrong password give the same code, D42) |
 | `BusinessRule` | 422 | `Order.OrdersClosed`, `Order.CancelWindowClosed`, `Order.TooEarlyForNoShow`, `Order.NotOnMenuDate`, `DailyMenu.ItemNotOnMenu`, `DailyMenu.UnknownMenuItem`, `PickupSlot.NotFound`, `MenuItem.Inactive`, `DailyMenu.Locked`, `DailyMenu.BelowReserved`, `Forecast.NotEnoughHistory` |
@@ -403,7 +404,7 @@ All errors are returned as RFC 9457 `ProblemDetails` with the error `code` in an
 | --- | --- | --- |
 | 400 | `Request.Malformed` | the request cannot be bound: malformed JSON, a `null` element in `entries`/`slots`, `2026-13-45` as a date, `isActive=maybe`; `detail` carries the binder's message |
 | 401 | `Auth.SignInRequired` | the route needs a signed-in account and the request has no valid sign-in cookie (D42) |
-| 403 | `Auth.Forbidden` | the signed-in account's role may not use the route (D42; enforced from step B2) |
+| 403 | `Auth.Forbidden` | the signed-in account's role may not use the route (D42, R16) |
 | 404 | `Request.UnknownRoute` | no route matches, including an id that is not a GUID on a `{id:guid}` route |
 | 405 | `Request.MethodNotAllowed` | the route exists, but not for this HTTP method |
 | 500 | `Server.Unexpected` | an unhandled exception: always a bug, never an expected failure |
@@ -446,7 +447,7 @@ campus-canteen/
 ├── frontend/                           # Angular 22 + Tailwind desktop UI, zoneless (D30, D32, D33, §8.5)
 │   ├── src/app/core/api/               # one HTTP service per API resource; api-error.ts maps error codes to messages
 │   ├── src/app/core/models/            # TypeScript shapes of the API's requests and responses (§7)
-│   ├── src/app/core/state/             # CartStore (one menu day), StudentIdentity (a student id per browser, D10)
+│   ├── src/app/core/state/             # CartStore (one menu day)
 │   ├── src/app/core/time/              # canteen-time.ts: the canteen's day from the API (D31), date helpers
 │   ├── src/app/features/               # header, student menu, cart (the meal ticket), confirmation, my orders, publisher pages
 │   ├── src/app/shared/                 # icon, dish-art (a flat picture per dish), hero-art (the one illustration), D41
@@ -461,7 +462,7 @@ campus-canteen/
 ├── src/
 │   ├── CampusCanteen.Api/              # minimal API host, DI, appsettings, error mapping
 │   │   ├── Common/                     # ErrorHttpMapping, RequestErrors, CanteenOptions, CanteenClock; Cqrs/ handler interfaces;
-│   │   │                               #   Auth/ (AuthSetup: the cookie, AccountClaims, IdentityPasswordHasher; D42)
+│   │   │                               #   Auth/ (AuthSetup: the cookie, Policies: who may call a route, AccountClaims, IdentityPasswordHasher; D42)
 │   │   └── Features/                   # one folder per vertical slice
 │   │       ├── MenuItems/
 │   │       │   ├── MenuItemsEndpoints.cs      # MapGroup("/menu-items") inside the /api/v1 group, calls each slice's Map
@@ -566,7 +567,7 @@ flowchart TB
 
 A desktop-only Angular application (wide screens, 1080p and above) in `frontend/`, served in development by `ng serve` with a proxy that sends `/api` to the API on `http://localhost:5080`. It calls only the `/api/v1` routes of §7 and adds **no rule of its own**: the cutoff and the portions left are shown as hints, but the API decides, and every refusal is shown from its error `code` (`core/api/api-error.ts`, falling back to the `detail` of the `ProblemDetails`).
 
-The header's profile menu switches between two workspaces, without authentication (§3):
+The header's profile menu switches between two workspaces (a temporary switch: the role areas and sign-in pages replace it in steps A2 and B3 of the Sprint 5 plan):
 
 | Workspace | What it does | Slices it calls |
 | --- | --- | --- |
@@ -574,7 +575,7 @@ The header's profile menu switches between two workspaces, without authenticatio
 | **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and the pickup windows the API's settings describe (D3: by default 12 of 15 minutes from 12:00 to 15:00), with one capacity that starts at the API's `maxOrdersPerWindow` (20); the publish panel shows the **demand forecast** of the next 5 working days as bars (the day's total portions, the range when there is one, which forecaster answered and the history it read; the menu date being built is marked, with a hint of what the total means per selected dish), a suggestion that fills in nothing (R10), or the API's reason when there is too little history; the **day report** of any date, with its own date input, apart from the menu being built | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDemandForecast`, `GetDailyReport` |
 
 - **The canteen's clock comes from the API (D31):** "today", the cutoff and whether today is closed come from `GET /api/v1/canteen/settings`, never from the browser's clock or a hardcoded 10:00. Changing `Canteen:OrderCutoffLocal` (for example to test after 10:00, §17) changes what the UI shows too. A new menu's pickup windows and their default capacity come from the same response (D3), never from constants in the UI; until it loads, *Publish* stays disabled.
-- **Student identity (D10):** each browser keeps a random `studentId` in `localStorage`, so two people testing on two machines are two students (R11 allows one order per day each).
+- **Sign-in (D42):** the API needs a signed-in account on every route but the canteen settings (R16), and takes the student from the sign-in cookie. The sign-in pages come with step B3 of the Sprint 5 plan; until then the UI works only in a browser that already holds a cookie, which is how the end-to-end tests run it (they sign in through the API first). Using the UI by hand waits for B3.
 - **Fresh data:** every page loads what it shows when it opens, so a menu just published, or an order just placed or cancelled, is visible without reloading the browser.
 - **Not in the UI yet:** the counter staff's `MarkPickedUp` / `MarkNoShow`, and editing or deleting menus and dishes. They are used through Postman.
 - **Tests:** specs and end-to-end flows, [§11](#frontend-tests-sprint-4); conventions in the `angular-frontend` and `frontend-testing` skills.
@@ -810,7 +811,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 5, with accounts): 100 %**: 1226/1226 lines, 422/422 branches, 239/239 methods, from 353 tests (167 domain, 33 forecasting with SSA on real ML.NET, 153 handler and API options); with the 135 integration tests the suite has 488.
+- **Current (Sprint 5, with accounts and roles): 100 %**: 1229/1229 lines, 424/424 branches, 239/239 methods, from 354 tests (167 domain, 33 forecasting with SSA on real ML.NET, 154 handler and API options); with the 242 integration tests the suite has 596.
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 23 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share) and `SeedAccountsStartup` (the seed at startup, covered by the integration tests). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
@@ -833,7 +834,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
-- **Current (Sprint 4): 112 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 68 for the 19 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state. Sprint 5 adds 20 for accounts (D42): register, sign-in (the cookie's `HttpOnly` and `SameSite=Strict` flags too), me (no cookie, a forged cookie, a deleted account), sign-out, and the account seed at startup (a refused entry stops the API).
+- **Current (Sprint 4): 112 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 68 for the 19 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state. Sprint 5 adds 20 for accounts (D42): register, sign-in (the cookie's `HttpOnly` and `SameSite=Strict` flags too), me (no cookie, a forged cookie, a deleted account), sign-out, and the account seed at startup (a refused entry stops the API). **B2 (roles on every route) brings the project to 242:** `RouteAuthorizationTests` proves R16 on every route against every role (104 cases: 401 without a cookie, 403 for a role the route is not for, the slice reached for the roles it is for, the open routes open); a student cancelling another's order (404), a `studentId` in the body ignored, and a sign-in expiring after 14 days on the test clock. Tests act through role clients (`CreateClientAsAsync(role)`, `CreateStudentAsync()`): a new account per call, signed in through the real route.
 - `CanteenApiFactory` (derived, like `ParallelCanteenApiFactory`, from `CanteenApiFactoryBase : WebApplicationFactory<Program>`, which holds the clock swap, `Clock` and `InDatabaseAsync`; a derived factory only picks its database) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself by applying the migrations (`MigrateDatabase()`, D23), so every test also proves the migrations build the schema the model expects.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`, `PlaceOrderAsync`). The `DbContext` is used to arrange only what the API refuses: a second active order for one student, to prove the R11 index on its own.
 
@@ -843,7 +844,7 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 
 | Kind | Where | What it proves | Today |
 | --- | --- | --- | --- |
-| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 94 specs in 16 files, about 5 s; statements 97 %, branches 87 % (reported, no gate) |
+| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 92 specs in 15 files, about 5 s; statements 97 %, branches 87 % (reported, no gate) |
 | **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle and the publisher's flow through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API) | 3 tests, green twice in a row on one database |
 
 `npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server. After the run, `e2e/global-teardown.ts` deletes that database, so runs leave nothing in the temp folder.
@@ -867,6 +868,7 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 | R13 item in use | – | ✅ | ✅ | ✅ |
 | R14 menu update/delete | ✅ | ✅ | – | ✅ |
 | R15 one account per email | ✅ | email taken in other case | ✅ | ✅ |
+| R16 roles on every route | – | another student's order | every route × every role (`RouteAuthorizationTests`) | one route per role |
 
 ---
 
@@ -1261,7 +1263,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D7](docs/adr/007-business-rules-are-422-conflicts-are-409.md) | HTTP code for "orders closed" | 422 (rule), keep 409 for conflicts |
 | [D8](docs/adr/008-no-show-keeps-the-portions.md) | Does `NoShow` return portions? | No |
 | [D9](docs/adr/009-commit-the-trained-model.md) | Commit `demand-model.zip` or build it in CI? | **Superseded by D36:** there is no model file. Was: commit the small model trained on synthetic data, with its data hash and parameters in `models/README.md` |
-| [D10](docs/adr/010-student-identity-without-authentication.md) | Student identity without authentication | **Superseded by D42.** Was: `studentId` in the route/body; documented limitation. The frontend keeps a random id per browser in `localStorage` (D30) |
+| [D10](docs/adr/010-student-identity-without-authentication.md) | Student identity without authentication | **Superseded by D42.** Was: `studentId` in the route/body; documented limitation; the frontend kept a random id per browser in `localStorage` (D30). Since B2 the student is the signed-in account |
 | [D11](docs/adr/011-ordering-for-a-future-date.md) | Can a student order for a future date? | Yes, for any published menu, until the cutoff of that date (R1) |
 | [D12](docs/adr/012-route-for-the-menu-of-a-date.md) | Route of `GetDailyMenu` (by date) next to `GetDailyMenuById` | `GET /api/v1/daily-menus/by-date/{date}`, so it never clashes with `/{id}` |
 | [D13](docs/adr/013-repositories-report-errors-as-results.md) | How do repositories report a missing item or a duplicate `Id`? | **Decided:** `Result<T>` (`NotFound` / `Conflict`) everywhere, never `null` or an exception |
@@ -1293,7 +1295,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D39](docs/adr/039-frontend-ci-job-in-the-playwright-image.md) | How does the frontend CI job get its browser? | **Decided (Sprint 4):** the job runs inside Microsoft's Playwright image, `mcr.microsoft.com/playwright:v1.64.1-resolute`, which holds Chromium and every library it needs, so no step installs packages from Ubuntu's mirrors. `npx playwright install --with-deps` had made the job depend on them, and when the runners could not resolve those mirrors (11 Nov 2026) it failed after 11 minutes, twice. The image tag always equals `@playwright/test` in `frontend/package.json`; they are bumped together |
 | [D40](docs/adr/040-intel-openmp-from-nuget-for-linux.md) | How does SSA run on Linux, where ML.NET's MKL needs `libiomp5.so`? | **Decided (Sprint 4):** from Intel's NuGet package `intelopenmp.devel.linux` (Intel Simplified Software License, `THIRD-PARTY-NOTICES.md`): `CampusCanteen.Forecasting` copies its `libiomp5.so` into `runtimes/linux-x64/native/`, next to `libMklImports.so`, which loads it from its own folder (`RPATH $ORIGIN`). No apt and no custom image: it arrives with `dotnet restore`, in CI and in any Linux build or publish. A container with the SDK and OpenMP was considered first (no public image has both, so it would have needed apt again or an image of our own) |
 | [D41](docs/adr/041-the-ui-design-memphis-on-a-tray.md) | What should the UI look like? | **Superseded by D43.** Was (Sprint 4): *Corporate Memphis served on a canteen tray*, made with the `frontend-design` skill after its critique found the first UI close to generated-design defaults (an orange near the flagged terracotta, identical shadowed cards, all-caps eyebrows, an unloaded font): six named colours (`tile`, `ink`, `tray`, `mint`, `mustard`, `tomato`), Bricolage Grotesque and Instrument Sans bundled from `@fontsource-variable` (OFL, no CDN), ink outlines instead of shadows, the cart as a **meal ticket** (the one bold element), one flat illustration, a picture per dish, sentence case, visible keyboard focus. Desktop only still (D30). The tokens live in `tailwind.config.js` and README §8.5 |
-| [D42](docs/adr/042-accounts-and-roles.md) | Who signs in, and how are roles enforced? | **Decided (Sprint 5), supersedes D10:** everyone signs in, in four roles: student, canteen manager, counter staff, administrator. Only students register; the other accounts are seeded (SYNTHETIC) and the administrator manages them. Sign-in pages are separate by role where that makes sense, and the administrator gives more than a password. The API enforces the roles (a student only on their own orders, the manager on menus, dishes, forecast and reports, counter staff on pickups and no-shows), and the signed-in student replaces the `studentId` in requests. **Mechanism (B1):** an HTTP-only, `SameSite=Strict` cookie (`CampusCanteen.Auth`, 14 days, sliding), passwords hashed with ASP.NET Core Identity's hasher (PBKDF2), one sign-in route for every role; students register with email, name and password (any valid email); staff accounts are seeded from `Accounts:Seed` in `appsettings.Development.json` (SYNTHETIC, development passwords). Still to decide: the admin's extra sign-in data (B4) and whether manager and counter staff share a sign-in page (B3) |
+| [D42](docs/adr/042-accounts-and-roles.md) | Who signs in, and how are roles enforced? | **Decided (Sprint 5), supersedes D10:** everyone signs in, in four roles: student, canteen manager, counter staff, administrator. Only students register; the other accounts are seeded (SYNTHETIC) and the administrator manages them. Sign-in pages are separate by role where that makes sense, and the administrator gives more than a password. The API enforces the roles (a student only on their own orders, the manager on menus, dishes, forecast and reports, counter staff on pickups and no-shows), and the signed-in student replaces the `studentId` in requests. **Mechanism (B1):** an HTTP-only, `SameSite=Strict` cookie (`CampusCanteen.Auth`, 14 days, sliding), passwords hashed with ASP.NET Core Identity's hasher (PBKDF2), one sign-in route for every role; students register with email, name and password (any valid email); staff accounts are seeded from `Accounts:Seed` in `appsettings.Development.json` (SYNTHETIC, development passwords). **Roles on every route (B2):** every route needs a signed-in account except register, sign-in, sign-out and the canteen settings; policies Student, Manager and CounterStaff per slice (pickups and no-shows counter staff only); the administrator only reads like every role until B4; the student's orders are `GET /api/v1/me/orders`, another student's order is a 404 (R16, §7 *Who may call it*). Still to decide: the admin's extra sign-in data (B4) and whether manager and counter staff share a sign-in page (B3) |
 | [D43](docs/adr/043-the-ui-design-the-serving-line.md) | What should the UI look like, now on phones and for every role? | **Decided (Sprint 5), supersedes D41 and D30's desktop-only limit:** *the serving line*, chosen with the `impeccable` skill: each dish is a pan on the canteen's counter whose fill level shows the portions left (R4 made visible), dishes grouped by category, pickup windows in a strict timetable column; brushed steel neutrals with food colours by category as the only saturated colour; light and dark themes following the device; students phone first from 360 px with a bottom bar, the manager desktop first, counter staff tablet first; standard layouts and controls; WCAG 2.2 AA. Tokens go to `DESIGN.md` and §8.5 when built; product facts in `PRODUCT.md` |
 
 ---

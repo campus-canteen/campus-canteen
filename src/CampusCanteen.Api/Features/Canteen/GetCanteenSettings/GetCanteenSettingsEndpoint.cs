@@ -11,7 +11,7 @@ public static class GetCanteenSettingsEndpoint
     public const string Name = "GetCanteenSettings";
 
     public static void Map(RouteGroupBuilder group) =>
-        group.MapGet("/settings", HandleAsync).WithName(Name);
+        group.MapGet("/settings", HandleAsync).WithName(Name).AllowAnonymous();
 
     private static async Task<Results<Ok<GetCanteenSettingsResponse>, ProblemHttpResult>> HandleAsync(
         IQueryHandler<GetCanteenSettingsQuery, GetCanteenSettingsResponse> handler,

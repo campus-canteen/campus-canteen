@@ -45,6 +45,20 @@ public sealed class GetMeEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Given_NoRequestForMoreThan14Days_When_GettingMe_Then_Returns401BecauseTheSignInExpired()
+    {
+        await _client.RegisterStudentAsync("ana@student.example");
+        await _client.SignInAsync("ana@student.example");
+        _factory.Clock.Advance(TimeSpan.FromDays(14) + TimeSpan.FromMinutes(1));
+
+        var response = await _client.GetAsync(ApiClientExtensions.Me);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await response.ReadProblemCodeAsync()).Should().Be("Auth.SignInRequired");
+        (await _factory.InDatabaseAsync(db => db.Accounts.CountAsync())).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Given_TheAccountWasDeletedAfterSignIn_When_GettingMe_Then_Returns404NotFound()
     {
         await _client.RegisterStudentAsync("ana@student.example");

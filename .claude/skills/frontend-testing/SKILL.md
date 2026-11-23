@@ -38,7 +38,7 @@ frontend/
   src/app/**/<name>.spec.ts            its spec, next to it (the thin HTTP services share core/api/api-services.spec.ts)
   src/testing/api-fakes.ts             builders for API records, shared by specs
   e2e/<flow>.e2e.ts                    one file per flow: student-ordering, publisher
-  e2e/support/api.ts                   API calls a test uses to arrange data
+  e2e/support/api.ts                   API calls a test uses to arrange data, and sign-in (signInAsManager, signInAsNewStudent)
   e2e/global-teardown.ts               deletes the run's temporary database (path in E2E_DATABASE)
   playwright.config.ts, tsconfig.spec.json   (the spec runner is configured in angular.json, test target)
 ```
@@ -52,7 +52,7 @@ frontend/
 2. **No server, no real clock.** `TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] })`, then `HttpTestingController.expectOne(...)` for every request the code sends and `.flush(body)` or `.flush(problem, { status, statusText })`; `afterEach(() => http.verify())`. "Today" and the cutoff always come from a flushed `/api/v1/canteen/settings` (`settings({ today: '2026-11-02', todayOrdersClosed: true })`), never from `new Date()`.
 3. **Assert what the user sees or what the API receives:** rendered text, a button's `disabled`, the request's method, URL, params and body. Not private fields, not which method ran.
 4. **Every request a component sends is asserted** (its URL and, for a write, its body), and every refusal the component handles has a spec that flushes the error and checks the message (`problemMessage`).
-5. `localStorage.clear()` in `beforeEach` of any spec that touches `StudentIdentity`; specs share no state and pass in any order.
+5. `localStorage.clear()` in `beforeEach` of any spec whose code reads `localStorage`; specs share no state and pass in any order.
 6. **Vitest matchers, not Jasmine's:** `toBe(true)` / `toBe(false)`, never `toBeTrue()` / `toBeFalse()`; `vi.fn()` and `vi.spyOn()` if a spy is ever needed (none is today: fakes and `HttpTestingController` cover it).
 7. **Zoneless:** nothing re-renders by itself in a spec. After setting an input, clicking or flushing a request, call `fixture.detectChanges()` (or `await fixture.whenStable()`) before reading the DOM. A spec cannot prove the real app re-renders on its own; the end-to-end tests do.
 8. A page's own data loads are answered in the order the page sends them (a helper such as `answerLoad(settings, menus, products)`); a reload after an action is answered again, so `http.verify()` proves no request was left unanswered and none was sent twice.
@@ -61,7 +61,7 @@ frontend/
 
 ## Rules for every end-to-end test
 
-11. **Real everything:** the UI on `:4200`, the API on `:5080`, real HTTP and SQLite. Arrange through the API (`e2e/support/api.ts`) only what the flow under test does not create itself.
+11. **Real everything:** the UI on `:4200`, the API on `:5080`, real HTTP and SQLite. Arrange through the API (`e2e/support/api.ts`) only what the flow under test does not create itself. **Sign in first (D42):** the test's `request` signs in as the manager to arrange (`signInAsManager(request)`); the page signs in through `page.request`, which shares the browser's cookies (`signInAsNewStudent(page.request)`, a new student every test, so R11 never meets an earlier run's order). Until B3's pages exist, that is the only way the UI is signed in. The manager is the SYNTHETIC account of `appsettings.Development.json`: the e2e API runs in Development.
 12. **Re-runnable on the same database, any number of times** (as the `postman-newman` skill): dish names carry a run id (`` `Soup ${runId}` ``); a menu date is a free day asked from the API (`freeMenuDates`), never a fixed date; each test gets a **new browser context**, so a new student (`StudentIdentity`).
 13. **Clock-independent:** read `/api/v1/canteen/settings` and assert against it (today closed or not); with the config's `00:00` cutoff, today is closed and tomorrow open.
 14. Locate by role and text (`getByRole('button', { name: 'Place pre-order' })`, `getByText`); wait with Playwright's auto-waiting assertions (`await expect(locator).toBeVisible()`), never `waitForTimeout`.

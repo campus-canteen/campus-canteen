@@ -4,34 +4,34 @@ using CampusCanteen.Domain.Orders;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.Reports.GetDailyReport;
 
-public sealed class GetDailyReportEndpointTests : IDisposable
+public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
 {
     private static readonly DateOnly Monday = new(2026, 11, 2);
 
     private readonly CanteenApiFactory _factory = new();
-    private readonly HttpClient _client;
-
-    public GetDailyReportEndpointTests() => _client = _factory.CreateClient();
+    private HttpClient _manager = null!;
 
     [Fact]
     [Trait("Rule", "R8")]
     public async Task Given_OrdersInEveryStatus_When_Reporting_Then_Returns200CountingAllButCancelledPerDish()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
-        var pasta = await _client.CreateMenuItemAsync("Pasta");
-        await _client.PublishMenuAsync(Monday, soup.Id, pasta.Id);
-        await _client.PublishMenuAsync(Monday.AddDays(1), soup.Id);
-        await _client.PlaceOrderAsync(Guid.CreateVersion7(), Monday, soup.Id);
-        var pickedUp = await _client.PlaceOrderAsync(Guid.CreateVersion7(), Monday, soup.Id);
-        var cancelled = await _client.PlaceOrderAsync(Guid.CreateVersion7(), Monday, soup.Id);
-        var noShow = await _client.PlaceOrderAsync(Guid.CreateVersion7(), Monday, pasta.Id);
-        await _client.PlaceOrderAsync(Guid.CreateVersion7(), Monday.AddDays(1), soup.Id);
-        await _client.CancelOrderAsync(cancelled.Id);
-        await _client.MarkPickedUpAsync(pickedUp.Id);
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        var pasta = await _manager.CreateMenuItemAsync("Pasta");
+        await _manager.PublishMenuAsync(Monday, soup.Id, pasta.Id);
+        await _manager.PublishMenuAsync(Monday.AddDays(1), soup.Id);
+        await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday, soup.Id);
+        var pickedUp = await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday, soup.Id);
+        var canceller = await _factory.CreateStudentAsync();
+        var cancelled = await canceller.PlaceOrderAsync(Monday, soup.Id);
+        var noShow = await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday, pasta.Id);
+        await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday.AddDays(1), soup.Id);
+        var counter = await _factory.CreateClientAsAsync(AccountRole.CounterStaff);
+        await canceller.CancelOrderAsync(cancelled.Id);
+        await counter.MarkPickedUpAsync(pickedUp.Id);
         _factory.Clock.Advance(TimeSpan.FromHours(3));
-        await _client.MarkNoShowAsync(noShow.Id);
+        await counter.MarkNoShowAsync(noShow.Id);
 
-        var response = await _client.GetAsync(ApiClientExtensions.DailyReport(Monday));
+        var response = await _manager.GetAsync(ApiClientExtensions.DailyReport(Monday));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetDailyReportResponse>();
@@ -51,10 +51,10 @@ public sealed class GetDailyReportEndpointTests : IDisposable
     [Fact]
     public async Task Given_MenuWithoutOrders_When_Reporting_Then_Returns200WithFullStockAndNothingOrdered()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
-        var menu = await _client.PublishMenuAsync(Monday, soup.Id);
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        var menu = await _manager.PublishMenuAsync(Monday, soup.Id);
 
-        var response = await _client.GetAsync(ApiClientExtensions.DailyReport(Monday));
+        var response = await _manager.GetAsync(ApiClientExtensions.DailyReport(Monday));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetDailyReportResponse>();
@@ -67,7 +67,7 @@ public sealed class GetDailyReportEndpointTests : IDisposable
     [Fact]
     public async Task Given_NoMenuThatDay_When_Reporting_Then_Returns404()
     {
-        var response = await _client.GetAsync(ApiClientExtensions.DailyReport(Monday));
+        var response = await _manager.GetAsync(ApiClientExtensions.DailyReport(Monday));
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.NotFound");
@@ -79,16 +79,19 @@ public sealed class GetDailyReportEndpointTests : IDisposable
     [InlineData("/api/v1/reports/daily?date=2026-13-45", "Request.Malformed")]
     public async Task Given_NoDateOrABadOne_When_Reporting_Then_Returns400WithItsCode(string url, string expectedCode)
     {
-        var response = await _client.GetAsync(url);
+        var response = await _manager.GetAsync(url);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.ReadProblemCodeAsync()).Should().Be(expectedCode);
         (await _factory.InDatabaseAsync(db => db.DailyMenus.CountAsync())).Should().Be(0);
     }
 
+    public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     public void Dispose()
     {
-        _client.Dispose();
         _factory.Dispose();
     }
 }

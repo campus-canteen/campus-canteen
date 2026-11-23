@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
 
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -16,7 +17,7 @@ public static class GetDemandForecastEndpoint
     public const string BriefRouteName = "GetDemandForecastBriefRoute";
 
     public static void Map(RouteGroupBuilder group, string name) =>
-        group.MapGet("/forecast", HandleAsync).WithName(name);
+        group.MapGet("/forecast", HandleAsync).WithName(name).RequireAuthorization(Policies.Manager);
 
     private static async Task<Results<Ok<GetDemandForecastResponse>, ProblemHttpResult>> HandleAsync(
         [AsParameters] GetDemandForecastRequest request,

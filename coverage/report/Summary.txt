@@ -1,25 +1,30 @@
 Summary
-  Generated on: 11/11/2026 - 8:34:39 PM
-  Coverage date: 11/11/2026 - 8:34:01 PM - 11/11/2026 - 8:34:38 PM
+  Generated on: 11/24/2026 - 1:13:33 AM
+  Coverage date: 11/24/2026 - 1:11:39 AM - 11/24/2026 - 1:13:29 AM
   Parser: MultiReport (4x Cobertura)
   Assemblies: 3
-  Classes: 56
-  Files: 50
+  Classes: 63
+  Files: 57
   Line coverage: 100%
-  Covered lines: 1096
+  Covered lines: 1229
   Uncovered lines: 0
-  Coverable lines: 1096
-  Total lines: 2429
-  Branch coverage: 100% (360 of 360)
-  Covered branches: 360
-  Total branches: 360
-  Method coverage: 100% (212 of 212)
-  Full method coverage: 100% (212 of 212)
-  Covered methods: 212
-  Fully covered methods: 212
-  Total methods: 212
+  Coverable lines: 1229
+  Total lines: 2747
+  Branch coverage: 100% (424 of 424)
+  Covered branches: 424
+  Total branches: 424
+  Method coverage: 100% (239 of 239)
+  Full method coverage: 100% (239 of 239)
+  Covered methods: 239
+  Fully covered methods: 239
+  Total methods: 239
 
 CampusCanteen.Api                                                                    100%
+  CampusCanteen.Api.Features.Accounts.RegisterStudent.RegisterStudentHandler         100%
+  CampusCanteen.Api.Features.Accounts.SeedAccounts.SeedAccountsHandler               100%
+  CampusCanteen.Api.Features.Accounts.SeedAccounts.SeedAccountsStartup               100%
+  CampusCanteen.Api.Features.Auth.GetMe.GetMeHandler                                 100%
+  CampusCanteen.Api.Features.Auth.SignIn.SignInHandler                               100%
   CampusCanteen.Api.Features.Canteen.GetCanteenSettings.GetCanteenSettingsHandler    100%
   CampusCanteen.Api.Features.DailyMenus.DeleteDailyMenu.DeleteDailyMenuHandler       100%
   CampusCanteen.Api.Features.DailyMenus.GetDailyMenu.GetDailyMenuHandler             100%
@@ -42,6 +47,8 @@ CampusCanteen.Api                                                               
   CampusCanteen.Api.Features.Reports.GetDailyReport.GetDailyReportHandler            100%
 
 CampusCanteen.Domain                                                                 100%
+  CampusCanteen.Domain.Accounts.Account                                              100%
+  CampusCanteen.Domain.Accounts.AccountErrors                                        100%
   CampusCanteen.Domain.Common.ConcurrencyErrors                                      100%
   CampusCanteen.Domain.Common.Error                                                  100%
   CampusCanteen.Domain.Common.Result                                                 100%

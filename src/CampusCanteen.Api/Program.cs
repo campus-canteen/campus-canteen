@@ -72,7 +72,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // Every route is versioned (README §7, D17). A breaking change gets a new group, e.g. "/api/v2".
-var v1 = app.MapGroup("/api/v1");
+// Every route needs a signed-in account (D42): the few open ones say AllowAnonymous(), and a slice that belongs to one
+// role adds its policy (Policies). On the group, not as a fallback policy, so an unknown route stays a 404.
+var v1 = app.MapGroup("/api/v1").RequireAuthorization();
 v1.MapMenuItemsEndpoints();
 v1.MapDailyMenusEndpoints();
 v1.MapOrdersEndpoints();
@@ -82,7 +84,7 @@ v1.MapForecastEndpoints();
 v1.MapAccountsEndpoints();
 v1.MapAuthEndpoints();
 
-// The brief's own forecast route, kept as an alias of /api/v1/menu/forecast (D17).
-app.MapGroup("/api").MapForecastEndpoints(GetDemandForecastEndpoint.BriefRouteName);
+// The brief's own forecast route, kept as an alias of /api/v1/menu/forecast (D17), with the same policy.
+app.MapGroup("/api").RequireAuthorization().MapForecastEndpoints(GetDemandForecastEndpoint.BriefRouteName);
 
 app.Run();

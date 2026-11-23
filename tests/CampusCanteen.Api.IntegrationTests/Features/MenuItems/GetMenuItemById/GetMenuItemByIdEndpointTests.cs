@@ -2,19 +2,17 @@ using CampusCanteen.Api.Features.MenuItems.GetMenuItemById;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.MenuItems.GetMenuItemById;
 
-public sealed class GetMenuItemByIdEndpointTests : IDisposable
+public sealed class GetMenuItemByIdEndpointTests : IAsyncLifetime, IDisposable
 {
     private readonly CanteenApiFactory _factory = new();
-    private readonly HttpClient _client;
-
-    public GetMenuItemByIdEndpointTests() => _client = _factory.CreateClient();
+    private HttpClient _manager = null!;
 
     [Fact]
     public async Task Given_ExistingDish_When_GettingById_Then_Returns200WithItAndChangesNothing()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup", 12.5m);
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup", 12.5m);
 
-        var response = await _client.GetAsync($"{ApiClientExtensions.MenuItems}/{soup.Id}");
+        var response = await _manager.GetAsync($"{ApiClientExtensions.MenuItems}/{soup.Id}");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetMenuItemByIdResponse>();
@@ -27,16 +25,19 @@ public sealed class GetMenuItemByIdEndpointTests : IDisposable
     {
         var unknown = Guid.CreateVersion7();
 
-        var response = await _client.GetAsync($"{ApiClientExtensions.MenuItems}/{unknown}");
+        var response = await _manager.GetAsync($"{ApiClientExtensions.MenuItems}/{unknown}");
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.ReadProblemCodeAsync()).Should().Be("MenuItem.NotFound");
         (await _factory.InDatabaseAsync(db => db.MenuItems.CountAsync())).Should().Be(0);
     }
 
+    public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     public void Dispose()
     {
-        _client.Dispose();
         _factory.Dispose();
     }
 }

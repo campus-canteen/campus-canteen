@@ -16,9 +16,9 @@ public static class OrdersEndpoints
         MarkPickedUpEndpoint.Map(group);
         MarkNoShowEndpoint.Map(group);
 
-        // A student's orders are read under the student: /students/{studentId}/orders (README §7).
-        var students = app.MapGroup("/students").WithTags("Orders");
-        GetMyOrdersEndpoint.Map(students);
+        // The signed-in student's own orders: /me/orders, the student taken from the cookie (README §7, D42).
+        var me = app.MapGroup("/me").WithTags("Orders");
+        GetMyOrdersEndpoint.Map(me);
         return app;
     }
 }

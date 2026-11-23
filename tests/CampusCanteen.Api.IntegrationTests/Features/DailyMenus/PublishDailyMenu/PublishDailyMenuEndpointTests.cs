@@ -4,22 +4,20 @@ using CampusCanteen.Domain.DailyMenus;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.DailyMenus.PublishDailyMenu;
 
-public sealed class PublishDailyMenuEndpointTests : IDisposable
+public sealed class PublishDailyMenuEndpointTests : IAsyncLifetime, IDisposable
 {
     private static readonly DateOnly Tomorrow = new(2026, 11, 3);
 
     private readonly CanteenApiFactory _factory = new();
-    private readonly HttpClient _client;
-
-    public PublishDailyMenuEndpointTests() => _client = _factory.CreateClient();
+    private HttpClient _manager = null!;
 
     [Fact]
     [Trait("Rule", "R9")]
     public async Task Given_ActiveDishAndFreeDate_When_Publishing_Then_Returns201WithLocationAndStoresMenuEntriesAndSlots()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.DailyMenus, ApiClientExtensions.PublishRequest(Tomorrow, soup.Id));
+        var response = await _manager.PostAsJsonAsync(ApiClientExtensions.DailyMenus, ApiClientExtensions.PublishRequest(Tomorrow, soup.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var body = await response.Content.ReadFromJsonAsync<PublishDailyMenuResponse>();
@@ -35,10 +33,10 @@ public sealed class PublishDailyMenuEndpointTests : IDisposable
     [Trait("Rule", "R9")]
     public async Task Given_MenuAlreadyPublishedForDate_When_PublishingAgain_Then_Returns409AndKeepsOneMenu()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
-        await _client.PublishMenuAsync(Tomorrow, soup.Id);
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        await _manager.PublishMenuAsync(Tomorrow, soup.Id);
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.DailyMenus, ApiClientExtensions.PublishRequest(Tomorrow, soup.Id));
+        var response = await _manager.PostAsJsonAsync(ApiClientExtensions.DailyMenus, ApiClientExtensions.PublishRequest(Tomorrow, soup.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.AlreadyPublished");
@@ -49,10 +47,10 @@ public sealed class PublishDailyMenuEndpointTests : IDisposable
     [Trait("Rule", "R9")]
     public async Task Given_InactiveDish_When_Publishing_Then_Returns422InactiveAndStoresNothing()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
-        await _client.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{soup.Id}", new UpdateMenuItemRequest("Tomato soup", "Soup", 10m, false));
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        await _manager.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{soup.Id}", new UpdateMenuItemRequest("Tomato soup", "Soup", 10m, false));
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.DailyMenus, ApiClientExtensions.PublishRequest(Tomorrow, soup.Id));
+        var response = await _manager.PostAsJsonAsync(ApiClientExtensions.DailyMenus, ApiClientExtensions.PublishRequest(Tomorrow, soup.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.ReadProblemCodeAsync()).Should().Be("MenuItem.Inactive");
@@ -63,18 +61,21 @@ public sealed class PublishDailyMenuEndpointTests : IDisposable
     [Trait("Rule", "R9")]
     public async Task Given_YesterdayInTheCanteenTimeZone_When_Publishing_Then_Returns400DateInPastAndStoresNothing()
     {
-        var soup = await _client.CreateMenuItemAsync("Tomato soup");
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
 
-        var response = await _client.PostAsJsonAsync(ApiClientExtensions.DailyMenus, ApiClientExtensions.PublishRequest(new DateOnly(2026, 11, 1), soup.Id));
+        var response = await _manager.PostAsJsonAsync(ApiClientExtensions.DailyMenus, ApiClientExtensions.PublishRequest(new DateOnly(2026, 11, 1), soup.Id));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.DateInPast");
         (await _factory.InDatabaseAsync(db => db.DailyMenus.CountAsync())).Should().Be(0);
     }
 
+    public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     public void Dispose()
     {
-        _client.Dispose();
         _factory.Dispose();
     }
 }

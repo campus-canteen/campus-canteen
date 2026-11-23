@@ -1,11 +1,36 @@
 // API calls an end-to-end test uses to arrange data (frontend-testing skill). They go through the dev server's /api
 // proxy, like the UI's own requests. Every name carries the run id and every date is asked from the API, so the tests
 // can run any number of times on one database.
+//
+// Every route but the canteen settings needs a signed-in account (D42). A request context keeps the sign-in cookie like
+// a browser: the test's `request` signs in as the manager to arrange dishes and menus, and `page.request`, which shares
+// the browser's cookies, signs the page in (until B3 adds the sign-in pages).
 import { APIRequestContext, expect } from '@playwright/test';
 import { addDays } from '../../src/app/core/time/canteen-time';
 import { CanteenSettings, DailyMenu, Product } from '../../src/app/core/models/api.models';
 
 export const runId = Date.now().toString(36);
+
+/** The SYNTHETIC manager seeded in Development (appsettings.Development.json); the e2e API runs in Development. */
+const manager = { email: 'manager@canteen.example', password: 'dev-manager-2026' };
+
+async function signIn(request: APIRequestContext, email: string, password: string): Promise<void> {
+  const response = await request.post('/api/v1/auth/sign-in', { data: { email, password } });
+  expect(response.status(), `sign in as ${email}`).toBe(200);
+}
+
+export async function signInAsManager(request: APIRequestContext): Promise<void> {
+  await signIn(request, manager.email, manager.password);
+}
+
+/** Registers a new student (a new email every call) and signs `request` in as it. */
+export async function signInAsNewStudent(request: APIRequestContext): Promise<void> {
+  const email = `e2e.${runId}.${Math.random().toString(36).slice(2, 8)}@student.example`;
+  const password = 'e2e-student-2026';
+  const response = await request.post('/api/v1/accounts/register', { data: { email, name: 'E2E Student (SYNTHETIC)', password } });
+  expect(response.status(), `register ${email}`).toBe(201);
+  await signIn(request, email, password);
+}
 
 export async function settings(request: APIRequestContext): Promise<CanteenSettings> {
   const response = await request.get('/api/v1/canteen/settings');

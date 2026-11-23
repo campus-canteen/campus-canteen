@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.DailyMenus.GetDailyMenuById;
 
@@ -12,7 +13,7 @@ public static class PublishDailyMenuEndpoint
     public const string Name = "PublishDailyMenu";
 
     public static void Map(RouteGroupBuilder group) =>
-        group.MapPost("/", HandleAsync).WithName(Name);
+        group.MapPost("/", HandleAsync).WithName(Name).RequireAuthorization(Policies.Manager);
 
     private static async Task<Results<CreatedAtRoute<PublishDailyMenuResponse>, ProblemHttpResult>> HandleAsync(
         PublishDailyMenuRequest request,

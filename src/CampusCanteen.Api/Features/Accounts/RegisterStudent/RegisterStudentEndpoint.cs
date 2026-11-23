@@ -12,7 +12,7 @@ public static class RegisterStudentEndpoint
     public const string Name = "RegisterStudent";
 
     public static void Map(RouteGroupBuilder group) =>
-        group.MapPost("/register", HandleAsync).WithName(Name);
+        group.MapPost("/register", HandleAsync).WithName(Name).AllowAnonymous();
 
     private static async Task<Results<Created<AccountResponse>, ProblemHttpResult>> HandleAsync(
         RegisterStudentRequest request,

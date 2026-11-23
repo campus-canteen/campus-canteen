@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.Accounts.RegisterStudent;
+using CampusCanteen.Api.Features.Accounts.Shared;
 using CampusCanteen.Api.Features.Auth.SignIn;
 using CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
 using CampusCanteen.Api.Features.DailyMenus.Shared;
@@ -7,7 +8,10 @@ using CampusCanteen.Api.Features.Orders.PlaceOrder;
 
 namespace CampusCanteen.Api.IntegrationTests.Infrastructure;
 
-/// <summary>Request shortcuts for arranging a test through the API itself.</summary>
+/// <summary>
+/// Request shortcuts for arranging a test through the API itself. Each needs a client signed in with the role the route
+/// asks for (<see cref="CanteenApiFactoryBase.CreateClientAsAsync"/>): dishes and menus the manager, orders a student.
+/// </summary>
 public static class ApiClientExtensions
 {
     public const string MenuItems = "/api/v1/menu-items";
@@ -18,8 +22,8 @@ public static class ApiClientExtensions
     public const string SignOut = "/api/v1/auth/sign-out";
     public const string Me = "/api/v1/auth/me";
 
-    /// <summary><c>GetMyOrders</c>: a student's orders.</summary>
-    public static string StudentOrders(Guid studentId) => $"/api/v1/students/{studentId}/orders";
+    /// <summary><c>GetMyOrders</c>: the signed-in student's orders.</summary>
+    public const string MyOrders = "/api/v1/me/orders";
 
     /// <summary><c>GetDailyReport</c> for <paramref name="date"/>.</summary>
     public static string DailyReport(DateOnly date) => $"/api/v1/reports/daily?date={date:yyyy-MM-dd}";
@@ -44,13 +48,13 @@ public static class ApiClientExtensions
 
     public static PickupSlotRequest Noon(int capacity = 20) => new(new TimeOnly(12, 0), new TimeOnly(12, 15), capacity);
 
-    public static PlaceOrderRequest OrderRequest(Guid studentId, DateOnly date, Guid dishId) =>
-        new(studentId, date, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 1)]);
+    public static PlaceOrderRequest OrderRequest(DateOnly date, Guid dishId) =>
+        new(date, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 1)]);
 
-    /// <summary>One portion of <paramref name="dishId"/> in the 12:00 slot.</summary>
-    public static async Task<PlaceOrderResponse> PlaceOrderAsync(this HttpClient client, Guid studentId, DateOnly date, Guid dishId)
+    /// <summary>One portion of <paramref name="dishId"/> in the 12:00 slot, for the student <paramref name="client"/> is signed in as.</summary>
+    public static async Task<PlaceOrderResponse> PlaceOrderAsync(this HttpClient client, DateOnly date, Guid dishId)
     {
-        var response = await client.PostAsJsonAsync(Orders, OrderRequest(studentId, date, dishId));
+        var response = await client.PostAsJsonAsync(Orders, OrderRequest(date, dishId));
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<PlaceOrderResponse>())!;
     }
@@ -70,6 +74,10 @@ public static class ApiClientExtensions
         var response = await client.PostAsJsonAsync(Register, new RegisterStudentRequest(email, "Ana Pop", password));
         response.EnsureSuccessStatusCode();
     }
+
+    /// <summary>The id of the account <paramref name="client"/> is signed in as (<c>GET /auth/me</c>).</summary>
+    public static async Task<Guid> AccountIdAsync(this HttpClient client) =>
+        (await client.GetFromJsonAsync<AccountResponse>(Me))!.Id;
 
     /// <summary>Signs in; the client keeps the cookie for its next requests.</summary>
     public static Task<HttpResponseMessage> SignInAsync(this HttpClient client, string email, string password = "correct-horse") =>

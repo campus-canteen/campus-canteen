@@ -16,7 +16,7 @@ public static class SignInEndpoint
     public const string Name = "SignIn";
 
     public static void Map(RouteGroupBuilder group) =>
-        group.MapPost("/sign-in", HandleAsync).WithName(Name);
+        group.MapPost("/sign-in", HandleAsync).WithName(Name).AllowAnonymous();
 
     private static async Task<Results<Ok<AccountResponse>, ProblemHttpResult>> HandleAsync(
         SignInRequest request,

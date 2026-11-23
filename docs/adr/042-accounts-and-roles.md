@@ -1,8 +1,8 @@
 # ADR-042: Accounts and roles: everyone signs in
 
-- **Status:** Accepted (the scope; the mechanism decided in step B1 on 24 Nov 2026, below; the administrator's extra sign-in data and the staff sign-in pages are still open, steps B3 and B4)
+- **Status:** Accepted (the scope; the mechanism decided in step B1 and the roles on every route in step B2, both 24 Nov 2026, below; the administrator's extra sign-in data and the staff sign-in pages are still open, steps B3 and B4)
 - **Date:** 2026-11-23 (Sprint 5)
-- **README:** §15 D42 · §3 · §8.5 · §12 Sprint 5
+- **README:** §15 D42 · §3 · §5 R16 · §7 · §8.5 · §12 Sprint 5
 - **Supersedes:** [ADR-010](010-student-identity-without-authentication.md)
 
 ## Context
@@ -36,3 +36,13 @@ Since Sprint 0 authentication was out of scope (§3) to protect the deadline: a 
 - **Seeded staff accounts:** `Accounts:Seed` in `appsettings.Development.json` (committed, SYNTHETIC, development passwords that are public by design): a manager, a counter staff member and an administrator, made at startup when missing and never changed afterwards. No other environment has the section, so nothing is seeded there. An entry the domain refuses stops the API at startup.
 - **Schema:** table `Accounts` (`Id`, `Email` unique `NOCASE`, `Name`, `PasswordHash`, `Role` as a number), migration `Accounts` created by M1.
 - **Not in B1:** roles on the other routes (B2: until then they stay open), the sign-in pages (B3), the administrator's extra sign-in data and staff account management (B4).
+
+## Roles on every route (step B2, 24 Nov 2026, chosen by M1)
+
+- **Every route needs a signed-in account** except registering, signing in and out, and `GET /api/v1/canteen/settings` (the canteen's clock, which a sign-in page may show). It is required on the `/api/v1` route group and on the brief's `/api` alias, not as a fallback policy, so an unknown route stays a 404 `Request.UnknownRoute` instead of turning into a 401.
+- **Three role policies** (`Api/Common/Auth/Policies.cs`), each slice adding its own in its `Map`: **Student** (place an order, cancel their own, read their own), **Manager** (dishes and menus written, the day report, the forecast on both routes), **CounterStaff** (pickup, no-show). A route with no role policy (reading dishes and menus, `GET /auth/me`) is open to every signed-in role. The full matrix is README §7 *Who may call it* and R16.
+- **Pickups and no-shows are counter staff only** (confirmed by M1). This narrows the Decision above, which said "counter staff (or the manager)".
+- **The administrator runs no canteen work:** only what every signed-in role may do, until B4 adds account management. Least privilege: the administrator's account is the one worth stealing.
+- **The student is the signed-in account.** `PlaceOrder`'s body has no `studentId` (one sent anyway is ignored), and the student's orders moved from `GET /api/v1/students/{studentId}/orders` to **`GET /api/v1/me/orders`**. A student cancelling another student's order gets **404 `Order.NotFound`**, not 403, so order ids cannot be probed.
+- **Expiry follows the canteen's clock:** the cookie handler reads the same `TimeProvider` as the rules, so 14 days without a request on the test clock is an expired sign-in (a test proves it).
+- **The frontend until B3:** it sends no `studentId` and reads `/me/orders`; `StudentIdentity` is gone. With no sign-in page yet, the UI works only in a browser that holds a cookie: the end-to-end tests sign in through the API first (the browser as a new student or the manager). Using the UI by hand waits for B3.

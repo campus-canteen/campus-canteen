@@ -15,7 +15,7 @@ public static class GetMeEndpoint
     public const string Name = "GetMe";
 
     public static void Map(RouteGroupBuilder group) =>
-        group.MapGet("/me", HandleAsync).WithName(Name).RequireAuthorization();
+        group.MapGet("/me", HandleAsync).WithName(Name);
 
     private static async Task<Results<Ok<AccountResponse>, ProblemHttpResult>> HandleAsync(
         ClaimsPrincipal user,

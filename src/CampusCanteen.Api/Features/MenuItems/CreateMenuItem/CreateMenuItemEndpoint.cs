@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.MenuItems.GetMenuItemById;
 
@@ -12,7 +13,7 @@ public static class CreateMenuItemEndpoint
     public const string Name = "CreateMenuItem";
 
     public static void Map(RouteGroupBuilder group) =>
-        group.MapPost("/", HandleAsync).WithName(Name);
+        group.MapPost("/", HandleAsync).WithName(Name).RequireAuthorization(Policies.Manager);
 
     private static async Task<Results<CreatedAtRoute<CreateMenuItemResponse>, ProblemHttpResult>> HandleAsync(
         CreateMenuItemRequest request,

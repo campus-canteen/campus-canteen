@@ -143,12 +143,99 @@
     {
       "key": "authAccountId",
       "value": ""
+    },
+    {
+      "key": "managerEmail",
+      "value": "manager@canteen.example"
+    },
+    {
+      "key": "managerPassword",
+      "value": "dev-manager-2026"
+    },
+    {
+      "key": "counterEmail",
+      "value": "counter@canteen.example"
+    },
+    {
+      "key": "counterPassword",
+      "value": "dev-counter-2026"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@canteen.example"
+    },
+    {
+      "key": "adminPassword",
+      "value": "dev-admin-2026"
+    },
+    {
+      "key": "dailyStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "orderStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "orderOtherEmail",
+      "value": ""
+    },
+    {
+      "key": "orderOtherId",
+      "value": ""
+    },
+    {
+      "key": "reportStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "authzStudentEmail",
+      "value": ""
     }
   ],
   "item": [
     {
       "name": "MenuItems",
       "item": [
+        {
+          "name": "Setup",
+          "item": [
+            {
+              "name": "Setup - sign in as the manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
         {
           "name": "CreateMenuItem",
           "item": [
@@ -915,6 +1002,45 @@
     {
       "name": "DailyMenus",
       "item": [
+        {
+          "name": "Setup",
+          "item": [
+            {
+              "name": "Setup - sign in as the manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
         {
           "name": "PublishDailyMenu",
           "item": [
@@ -2058,23 +2184,126 @@
               }
             },
             {
-              "name": "Update - total below what is ordered -> 422",
+              "name": "Setup - sign in as a student",
               "event": [
                 {
                   "listen": "prerequest",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// R14 needs reservations: order 5 portions of the menu's dish (also used by Delete - menu with orders).",
-                      "const baseUrl = pm.variables.replaceIn('{{baseUrl}}');",
-                      "const order = { studentId: pm.variables.replaceIn('{{$guid}}'), menuDate: pm.collectionVariables.get('menuDate'), pickupStart: '12:00:00', lines: [{ menuItemId: pm.collectionVariables.get('menuItemId'), quantity: 5 }] };",
-                      "pm.sendRequest({ url: baseUrl + '/api/v1/orders', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(order) } }, (err, res) => {",
+                      "// A new student every run: registering does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "pm.collectionVariables.set('dailyStudentEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
                       "    if (err) { throw err; }",
-                      "    if (res.code !== 201) { throw new Error('placing the order for R14 returned ' + res.code); }",
+                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
                       "});"
                     ]
                   }
                 },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{dailyStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - order 5 portions of the menu's dish",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{menuDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{menuItemId}}\",\n      \"quantity\": 5\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "description": "R14 needs reservations (also used by Delete - menu with orders)."
+            },
+            {
+              "name": "Setup - sign in as the manager again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - total below what is ordered -> 422",
+              "event": [
                 {
                   "listen": "test",
                   "script": {
@@ -2207,6 +2436,40 @@
           "name": "Setup",
           "description": "Creates this folder's own data: three dishes (one left off the menu, one deactivated) and a menu on the first free day 30+ days ahead.",
           "item": [
+            {
+              "name": "Setup - sign in as the manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
             {
               "name": "Setup - create the dish to order",
               "event": [
@@ -2390,7 +2653,6 @@
                       "    pm.collectionVariables.set('orderDate', date);",
                       "    pm.collectionVariables.set('orderNoMenuDate', day(date, 1));",
                       "    pm.collectionVariables.set('orderPastDate', day(today, -2));",
-                      "    pm.collectionVariables.set('orderStudentId', pm.variables.replaceIn('{{$guid}}'));",
                       "});"
                     ]
                   }
@@ -2433,6 +2695,57 @@
           "name": "PlaceOrder",
           "item": [
             {
+              "name": "Setup - sign in as the order student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run: registering does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "pm.collectionVariables.set('orderStudentEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });",
+                      "pm.collectionVariables.set('orderStudentId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{orderStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "Place - happy path",
               "event": [
                 {
@@ -2461,7 +2774,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{orderStudentId}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2495,7 +2808,58 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{orderStudentId}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - sign in as a second student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run: registering does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "pm.collectionVariables.set('orderOtherEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });",
+                      "pm.collectionVariables.set('orderOtherId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{orderOtherEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2529,74 +2893,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 99\n    }\n  ]\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Place - last place in the 12:15 slot -> 201",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/orders",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Place - 12:15 slot full -> 409",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
-                      "pm.test('error code is PickupSlot.Full', function () { pm.expect(pm.response.json().code).to.eql('PickupSlot.Full'); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/orders",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 99\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2630,7 +2927,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"13:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"13:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2664,7 +2961,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{offMenuDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{offMenuDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2698,7 +2995,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{inactiveDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{inactiveDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2732,7 +3029,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"01a10000-0000-7000-8000-00000000dead\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"01a10000-0000-7000-8000-00000000dead\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2740,6 +3037,159 @@
                   }
                 }
               }
+            },
+            {
+              "name": "Place - last place in the 12:15 slot -> 201",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - sign in as a third student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run: registering does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "pm.collectionVariables.set('orderOtherEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });",
+                      "pm.collectionVariables.set('orderOtherId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{orderOtherEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Place - 12:15 slot full -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is PickupSlot.Full', function () { pm.expect(pm.response.json().code).to.eql('PickupSlot.Full'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Place - a studentId in the body is ignored -> 201",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.test('the order is the signed-in student\\'s', function () { pm.expect(pm.response.json().studentId).to.eql(pm.collectionVariables.get('orderOtherId')); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "description": "D42: the student is the signed-in account; a studentId in the body is not read."
             },
             {
               "name": "Place - no menu that day -> 404",
@@ -2766,7 +3216,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderNoMenuDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderNoMenuDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2800,7 +3250,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderPastDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderPastDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2834,7 +3284,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": []\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": []\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2868,7 +3318,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 0\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 0\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2902,41 +3352,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    },\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Place - no student -> 400",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
-                      "pm.test('error code is Order.StudentRequired', function () { pm.expect(pm.response.json().code).to.eql('Order.StudentRequired'); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/orders",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"00000000-0000-0000-0000-000000000000\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    },\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2970,7 +3386,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"0001-01-01\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"0001-01-01\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3004,7 +3420,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"00000000-0000-0000-0000-000000000000\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"00000000-0000-0000-0000-000000000000\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3019,6 +3435,39 @@
         {
           "name": "CancelOrder",
           "item": [
+            {
+              "name": "Setup - sign in as the order student again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{orderStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
             {
               "name": "Cancel - happy path",
               "event": [
@@ -3103,7 +3552,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{orderStudentId}}\",\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3112,6 +3561,77 @@
                 },
                 "description": "R11 counts only active orders: the cancelled one no longer blocks the student."
               }
+            },
+            {
+              "name": "Setup - sign in as another student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run: registering does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "pm.collectionVariables.set('orderOtherEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{orderOtherEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Cancel - another student's order -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Order.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Order.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders/{{orderId2}}/cancel"
+              },
+              "description": "D42: a student cancels only their own order; another's answers as if it did not exist."
             }
           ],
           "description": "Not here: `Order.CancelWindowClosed` needs the clock past the cutoff and `Concurrency.Conflict` parallel requests; the integration and handler tests cover them."
@@ -3119,6 +3639,40 @@
         {
           "name": "MarkPickedUp",
           "item": [
+            {
+              "name": "Setup - sign in as counter staff",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is CounterStaff', function () { pm.expect(pm.response.json().role).to.eql('CounterStaff'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{counterEmail}}\",\n  \"password\": \"{{counterPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
             {
               "name": "Pickup - before its menu date -> 422",
               "event": [
@@ -3253,6 +3807,39 @@
           "description": "Reads the orders the folder's student made above: `orderId` (cancelled) and `orderId2` (placed), both on `orderDate`.",
           "item": [
             {
+              "name": "Setup - sign in as the order student again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{orderStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "List - happy path",
               "event": [
                 {
@@ -3273,7 +3860,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/students/{{orderStudentId}}/orders"
+                "url": "{{baseUrl}}/api/v1/me/orders"
               }
             },
             {
@@ -3293,7 +3880,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/students/{{orderStudentId}}/orders?from={{orderNoMenuDate}}&to={{orderNoMenuDate}}"
+                "url": "{{baseUrl}}/api/v1/me/orders?from={{orderNoMenuDate}}&to={{orderNoMenuDate}}"
               }
             },
             {
@@ -3314,7 +3901,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/students/{{orderStudentId}}/orders?page=2"
+                "url": "{{baseUrl}}/api/v1/me/orders?page=2"
               }
             },
             {
@@ -3334,7 +3921,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/students/{{orderStudentId}}/orders?from={{orderNoMenuDate}}&to={{orderDate}}"
+                "url": "{{baseUrl}}/api/v1/me/orders?from={{orderNoMenuDate}}&to={{orderDate}}"
               }
             },
             {
@@ -3354,27 +3941,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/students/{{orderStudentId}}/orders?page=0"
-              }
-            },
-            {
-              "name": "List - empty student id -> 400",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
-                      "pm.test('error code is Order.StudentRequired', function () { pm.expect(pm.response.json().code).to.eql('Order.StudentRequired'); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": "{{baseUrl}}/api/v1/students/00000000-0000-0000-0000-000000000000/orders"
+                "url": "{{baseUrl}}/api/v1/me/orders?page=0"
               }
             }
           ]
@@ -3389,6 +3956,40 @@
           "name": "Setup",
           "description": "Creates this folder's own data: a dish, a menu on the first free day 30+ days ahead, and two orders, one of them cancelled.",
           "item": [
+            {
+              "name": "Setup - sign in as the manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
             {
               "name": "Setup - create the report dish",
               "event": [
@@ -3485,6 +4086,56 @@
               }
             },
             {
+              "name": "Setup - sign in as a student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run: registering does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "pm.collectionVariables.set('reportStudentEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{reportStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "Setup - place an order",
               "event": [
                 {
@@ -3508,7 +4159,57 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{reportDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{reportDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{reportDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{reportDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - sign in as a second student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run: registering does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "pm.collectionVariables.set('reportStudentEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{reportStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3542,7 +4243,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{$guid}}\",\n  \"menuDate\": \"{{reportDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{reportDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{reportDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{reportDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3568,6 +4269,40 @@
                 "method": "POST",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/orders/{{reportCancelledOrderId}}/cancel"
+              }
+            },
+            {
+              "name": "Setup - sign in as the manager again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               }
             }
           ]
@@ -3748,6 +4483,45 @@
       "name": "Forecast",
       "description": "GetDemandForecast (UC-10, README §10, D36): GET /api/v1/menu/forecast and the brief's own route /api/menu/forecast. Read-only, needs no setup. Its answer depends on the database's finished working days with orders and on the real clock: on a fresh database (CI) there is no history, so the first request accepts 200 (and checks the forecast) or 422 Forecast.NotEnoughHistory; the exact numbers are tested in the integration tests (GetDemandForecastEndpointTests). Every request writes one ForecastLogs row (D37).",
       "item": [
+        {
+          "name": "Setup",
+          "item": [
+            {
+              "name": "Setup - sign in as the manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
         {
           "name": "GetDemandForecast",
           "item": [
@@ -4538,6 +5312,575 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Authorization",
+      "description": "D42 on the routes, one request per role and kind of route: signed out every protected route is 401 Auth.SignInRequired, a role the route is not for is 403 Auth.Forbidden, and every role may read dishes and menus. Every route against every role is RouteAuthorizationTests (integration tests). Staff sign in with the SYNTHETIC development accounts of appsettings.Development.json (collection variables), so the API must run in Development.",
+      "item": [
+        {
+          "name": "Setup - sign out first",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/sign-out"
+          }
+        },
+        {
+          "name": "Signed out - a manager route -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('error code is Auth.SignInRequired', function () { pm.expect(pm.response.json().code).to.eql('Auth.SignInRequired'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reports/daily?date=2000-01-01"
+          }
+        },
+        {
+          "name": "Signed out - a student route -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('error code is Auth.SignInRequired', function () { pm.expect(pm.response.json().code).to.eql('Auth.SignInRequired'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/orders"
+          }
+        },
+        {
+          "name": "Signed out - a counter staff route -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('error code is Auth.SignInRequired', function () { pm.expect(pm.response.json().code).to.eql('Auth.SignInRequired'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/orders/00000000-0000-0000-0000-000000000099/pickup"
+          }
+        },
+        {
+          "name": "Signed out - the menus -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('error code is Auth.SignInRequired', function () { pm.expect(pm.response.json().code).to.eql('Auth.SignInRequired'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/daily-menus"
+          }
+        },
+        {
+          "name": "Signed out - the canteen settings stay open -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/canteen/settings"
+          }
+        },
+        {
+          "name": "Setup - sign in as a student",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A new student every run: registering does not sign in, the request itself does.",
+                  "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                  "pm.collectionVariables.set('authzStudentEmail', email);",
+                  "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                  "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                  "    if (err) { throw err; }",
+                  "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/sign-in",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{authzStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "As a student - publish a menu -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/daily-menus",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "As a student - mark a pickup -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/orders/00000000-0000-0000-0000-000000000099/pickup"
+          }
+        },
+        {
+          "name": "As a student - read the dishes -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/menu-items"
+          }
+        },
+        {
+          "name": "Setup - sign in as counter staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('role is CounterStaff', function () { pm.expect(pm.response.json().role).to.eql('CounterStaff'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/sign-in",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{counterEmail}}\",\n  \"password\": \"{{counterPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "As counter staff - create a dish -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/menu-items",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "As counter staff - place an order -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "As counter staff - read the menus -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/daily-menus?from=2000-01-01&to=2000-01-31"
+          }
+        },
+        {
+          "name": "Setup - sign in as the manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/sign-in",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "As the manager - place an order -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "As the manager - mark a no-show -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/orders/00000000-0000-0000-0000-000000000099/no-show"
+          }
+        },
+        {
+          "name": "As the manager - read my orders -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/orders"
+          }
+        },
+        {
+          "name": "Setup - sign in as the administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('role is Administrator', function () { pm.expect(pm.response.json().role).to.eql('Administrator'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/sign-in",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "As the administrator - the day report -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reports/daily?date=2000-01-01"
+          }
+        },
+        {
+          "name": "As the administrator - cancel an order -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/orders/00000000-0000-0000-0000-000000000099/cancel"
+          }
+        },
+        {
+          "name": "As the administrator - read the dishes -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/menu-items"
+          }
         }
       ]
     }

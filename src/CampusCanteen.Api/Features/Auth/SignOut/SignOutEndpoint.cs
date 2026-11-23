@@ -15,7 +15,7 @@ public static class SignOutEndpoint
     // Cast to Delegate: a method taking only HttpContext would otherwise bind as a RequestDelegate, and the 204 it
     // returns would be dropped (ASP0016).
     public static void Map(RouteGroupBuilder group) =>
-        group.MapPost("/sign-out", (Delegate)HandleAsync).WithName(Name);
+        group.MapPost("/sign-out", (Delegate)HandleAsync).WithName(Name).AllowAnonymous();
 
     private static async Task<NoContent> HandleAsync(HttpContext httpContext)
     {
