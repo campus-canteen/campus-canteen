@@ -42,8 +42,8 @@ builder.Services.AddForecastHandlers();
 
 var app = builder.Build();
 
-// SQLite schema from the EF Core model (D23: EnsureCreated this sprint, migrations later).
-app.Services.EnsureDatabaseCreated();
+// SQLite schema from the EF Core migrations, applied at startup (D23).
+app.Services.MigrateDatabase();
 
 // A request that cannot be bound (malformed JSON, "2026-13-45" as a date) is the client's fault: keep its 400
 // instead of turning it into a 500.

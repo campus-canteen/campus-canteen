@@ -479,8 +479,8 @@ campus-canteen/
 │   │   ├── DailyMenus/                 # DailyMenu, DailyMenuEntry, PickupSlot, PickupWindow, IDailyMenuRepository
 │   │   └── Orders/                     # Order, OrderLine, OrderStatus, IOrderRepository, IStudentOrdersReader (Sprint 3)
 │   ├── CampusCanteen.Infrastructure/
-│   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), EnsureDatabaseCreated()
-│   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6) and EfDemandSeriesSource, EfUnitOfWork, EfForecastLog (D37)
+│   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), MigrateDatabase()
+│   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Migrations/ (M1's, D23), Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6) and EfDemandSeriesSource, EfUnitOfWork, EfForecastLog (D37)
 │   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, WorkingDayCalendar, ForecastPlan, SsaDemandForecaster (ML.NET), baseline and fake forecasters, ForecastErrors, IForecastLog, HostInfo
 ├── tools/
 │   ├── CampusCanteen.Seed/             # SYNTHETIC order history through the domain (Program, SeedOptions, SeedCalendar, SyntheticDemand, Seeder)
@@ -623,6 +623,14 @@ sequenceDiagram
 - The database enforces the rules a race could slip past: a unique index on `DailyMenus.Date` (R9), a unique `NOCASE` index on `MenuItems.Name` (R12), `DailyMenuEntries.MenuItemId` → `MenuItems` with `Restrict` (R13), and a unique index on `Orders (StudentId, MenuDate)` filtered to orders that are not `Cancelled` (R11; `OrderStatus` is stored as a number, so its values are fixed in the enum). A menu's entries and slots use a **required** foreign key with cascade delete, so a child removed from the menu is deleted, never left behind with an empty key.
 - Every key is `ValueGeneratedNever()` (D21): ids come from the domain, and a new child added to a loaded menu is inserted, not sent as an `UPDATE`. `DateTime` values are read back as UTC.
 - `DailyMenu.Update` changes every dish and slot that stays **in place** (same instance, same id, same reservations), adds new ones and drops the ones left out. EF Core therefore keeps tracking the instances it loaded: it sees modified rows, inserts and orphans to delete, never a second instance with the same key. The update validates everything first (`CanChangeTotal`, `CanChange`) and only then applies it, so it stays all-or-nothing.
+- **Schema migrations (D23, since Sprint 5):** `Persistence/Migrations` in `CampusCanteen.Infrastructure` holds the EF Core migrations; `MigrateDatabase()` applies them at startup. A model change ships with its migration, which only M1 creates:
+
+  ```bash
+  dotnet tool restore
+  dotnet ef migrations add <Name> --project src/CampusCanteen.Infrastructure --startup-project src/CampusCanteen.Api --output-dir Persistence/Migrations
+  ```
+
+  Without it, `Migrate()` refuses the pending model change, so the API and every integration test fail. A migration that alters a column is checked for SQLite's limits (a table rebuild) before it is merged.
 - SQLite serialises writers. The running API uses a file database (`canteen.db` in the API project folder, gitignored) in SQLite's default journal mode, with **connection pooling off** (D29): every `DbContext` gets its own connection, opened and closed for real. A write that finds the database locked is retried by Microsoft.Data.Sqlite for up to 30 s (the command timeout), so parallel requests wait instead of failing. WAL mode was tried and dropped (D29). Integration tests use in-memory SQLite; the load test uses one connection per request (§9.3).
 
 ### 9.3 How we prove it
@@ -811,7 +819,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
 - **Current (Sprint 4): 112 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 68 for the 19 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state.
-- `CanteenApiFactory` (derived, like `ParallelCanteenApiFactory`, from `CanteenApiFactoryBase : WebApplicationFactory<Program>`, which holds the clock swap, `Clock` and `InDatabaseAsync`; a derived factory only picks its database) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself with `EnsureDatabaseCreated()`.
+- `CanteenApiFactory` (derived, like `ParallelCanteenApiFactory`, from `CanteenApiFactoryBase : WebApplicationFactory<Program>`, which holds the clock swap, `Clock` and `InDatabaseAsync`; a derived factory only picks its database) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself by applying the migrations (`MigrateDatabase()`, D23), so every test also proves the migrations build the schema the model expects.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`, `PlaceOrderAsync`). The `DbContext` is used to arrange only what the API refuses: a second active order for one student, to prove the R11 index on its own.
 
 ### Frontend tests (Sprint 4)
@@ -1075,7 +1083,7 @@ Items 1 and 2 are built step by step, one PR each, from [`docs/plans/sprint-5-ui
 - [ ] Accounts and roles (D42): register, sign-in by role, roles on every route, with tests, Postman requests and the ADR completed
 - [ ] SSA's rank and window tunable; runs in §10.6 on two seeds; `Ai:Provider` set by the result, with an ADR
 - [ ] A per-dish forecast, its design recorded as a decision, display only (R10), with tests
-- [ ] EF Core migrations instead of `EnsureCreated` (D23 updated)
+- [x] EF Core migrations instead of `EnsureCreated` (D23 updated)
 - [ ] Sold-out refusals counted per dish and day, in the day report, with tests and Postman requests
 - [ ] The hard-rule Postman demo
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
@@ -1131,7 +1139,7 @@ flowchart LR
 | `tests/.editorconfig` | Test-only analyzer exceptions, each with its reason (CA1707 off: the `Given_When_Then` names need underscores) |
 | `tests/coverage.runsettings` | Coverage scope: the domain and the handlers (§11) |
 | `tests/Shared/TestClock.cs` | The one `TestClock`, linked into the test projects with `<Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />` |
-| `.config/dotnet-tools.json` | Local tools: ReportGenerator 5.5.12 (`dotnet tool restore`) |
+| `.config/dotnet-tools.json` | Local tools: ReportGenerator 5.5.12 and `dotnet-ef` 10.0.12 (`dotnet tool restore`) |
 | `frontend/package.json`, `frontend/package-lock.json` | The frontend's scripts (`npm start`: dev server with the `/api` proxy; `npm run build`: production build; `npm test`, `npm run e2e`) and its dependencies (Angular 22, D32), pinned by the lock file (`npm ci`) |
 | `frontend/tsconfig*.json` | TypeScript strict, and Angular's `strictTemplates`: every template binding is type-checked at build time |
 | `src/CampusCanteen.Api/Properties/launchSettings.json` | Run profiles: `http` (the default: what `dotnet run` and CI use, the real 10:00 cutoff) and `http-late-cutoff` (cutoff 23:59, to order for today while testing, §17) |
@@ -1250,7 +1258,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D20](docs/adr/020-code-after-sprint-2.md) | How do we write code after Sprint 2? | **Superseded by D26.** Was: by hand or with a skill, whichever fits the task. The skills-only rule and `PROMPTS.md` were a Sprint 2 requirement; from Sprint 3 the teacher no longer requires them |
 | [D21](docs/adr/021-entities-create-their-own-ids.md) | Who creates an entity's id, and how? | **Decided (Sprint 2, teacher feedback):** the entity's own factory, with `Guid.CreateVersion7()` (time-ordered, index-friendly). No id is accepted from outside the domain. EF Core maps every key with `ValueGeneratedNever()` |
 | [D22](docs/adr/022-cyclomatic-complexity-at-most-10.md) | How complex may a method be? | **Decided (Sprint 2, teacher feedback):** cyclomatic complexity of at most 10 per method, enforced by CA1502 through `CodeMetricsConfig.txt` as a build error |
-| [D23](docs/adr/023-ensurecreated-before-migrations.md) | How is the SQLite database created in Sprint 2? | **Decided:** `EnsureCreated` at startup; the integration tests create a fresh in-memory database the same way. Migrations (owned by M1) start when the schema has to evolve with real data, from Sprint 3. Until then a schema change needs the local `canteen.db` deleted once (`EnsureCreated` never alters an existing database) |
+| [D23](docs/adr/023-ensurecreated-before-migrations.md) | How is the SQLite database created? | **Decided:** Sprints 2–4: `EnsureCreated` at startup, and a schema change meant deleting the local `canteen.db`. **Since Sprint 5:** EF Core migrations in `CampusCanteen.Infrastructure/Persistence/Migrations`, applied at startup by `MigrateDatabase()` (API, Seed tool, integration tests, end-to-end runs). Only M1 creates them (`dotnet ef`, denied to Claude); a model change without its migration fails at startup. A `canteen.db` made by `EnsureCreated` is deleted once |
 | [D24](docs/adr/024-place-order-201-without-location.md) | Where does `PlaceOrder`'s 201 point? | **Decided (Sprint 3):** nowhere: the 201 carries the order in its body and has no `Location` header. The brief has no endpoint that reads one order back, and a link to a route that does not exist would be a dead link; a student's orders are read with `GetMyOrders` (backlog) |
 | [D25](docs/adr/025-m1-may-merge-own-prs.md) | Who may merge a PR without an approval? | **Decided (Sprint 3, until M1 changes it):** M1, the only repository admin, may merge their own PRs without waiting for a review (`main`'s protection no longer applies to admins). Every other PR still needs 1 approval. M1 still opens a PR with the template for every change |
 | [D26](docs/adr/026-how-we-use-the-skills.md) | How do we use the skills from Sprint 3 on? | **Decided (Sprint 3, our choice):** skills for the important, repeated work (slices, persistence, tests, reviews); small or one-off tasks need no skill, and code may be edited by hand. When a skill gives wrong output, the skill is fixed too. `PROMPTS.md` is the general log of skill changes and of lessons from runs, so later runs learn from earlier mistakes. `REVIEW.md` gets one `code-review` entry at every sprint end. Every skill starts with a *Context* section (the teacher's advice), kept true in the same PR as the code. Replaces D20 |
@@ -1307,7 +1315,7 @@ The project brief says plainly that nothing was compiled or checked. Status of e
 
 ### Run the API and import the Postman collection
 
-1. Run the API: `dotnet run --project src/CampusCanteen.Api` (it listens on `http://localhost:5080`).
+1. Run the API: `dotnet run --project src/CampusCanteen.Api` (it listens on `http://localhost:5080`). At startup it creates `canteen.db`, or applies the migrations it has not had yet (D23). A `canteen.db` from before Sprint 5 (made without migrations) stops the start with "table already exists": delete it once.
 2. In Postman, **Import** `postman/CampusCanteen.postman_collection.json` and `postman/local.postman_environment.json`.
 3. Select the `CampusCanteen local` environment (`baseUrl` = `http://localhost:5080`) and run the whole collection, or any one top-level folder, in order. It creates its own data and asks the API for the next free dates, so it can be re-run against the same API as often as you like.
 
@@ -1335,7 +1343,7 @@ newman run postman/CampusCanteen.postman_collection.json -e postman/local.postma
 
 1. Run all tests: `dotnet test`
 2. Collect coverage of the domain and handlers: `dotnet test --collect:"XPlat Code Coverage" --settings tests/coverage.runsettings --results-directory coverage/raw`
-3. Restore ReportGenerator (local tool, once per clone): `dotnet tool restore`
+3. Restore ReportGenerator and `dotnet-ef` (local tools, once per clone): `dotnet tool restore`
 4. Build the report: `dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:"Html;TextSummary"`
 5. Open `coverage/report/index.html` (or read `coverage/report/Summary.txt`). Delete `coverage/raw/` first for a clean report.
 

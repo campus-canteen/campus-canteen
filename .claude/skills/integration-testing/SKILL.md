@@ -39,7 +39,7 @@ Run after `efcore-sqlite-repositories` (the API must run on EF Core + SQLite).
    - `UseEnvironment("Testing")`;
    - remove the app's `DbContextOptions<CampusCanteenDbContext>` registration and add it back through `ConfigureDatabase`;
    - replace `TimeProvider` with the **shared** `TestClock` (`tests/Shared/TestClock.cs`, linked into the project as the `unit-testing` skill describes; never a second copy in `Infrastructure/`) fixed at **Monday 2 Nov 2026, 09:30 Europe/Bucharest**, so "today", the cutoff and past/future dates are deterministic.
-3. The database is created by the app's own `EnsureDatabaseCreated()` at startup.
+3. The database is created by the app's own `MigrateDatabase()` at startup (the migrations, D23), never by `EnsureCreated` in a test.
 4. `Dispose` disposes the factory, then the connection.
 
 **A fresh database per test:** every test class takes no fixture. It creates its own factory in its constructor (`IDisposable`), and xUnit creates a new instance per test, so every test gets a new connection and an empty database. No `IClassFixture`, no `ICollectionFixture`, no static state.
