@@ -20,7 +20,7 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
 ## When to use
 
 - A domain class or a handler is added or changed: write or update its tests in the same change.
-- The coverage report must be regenerated (it is committed in `coverage/report/`).
+- The coverage numbers must be checked (the report is built locally in `coverage/report/`, never committed, D46).
 
 ## Projects and packages
 
@@ -76,7 +76,7 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
   - After every run, check that the report lists **both** assemblies and every `*Handler` class (26 today) and `CampusCanteen.Forecasting` before trusting the percentages.
 - **Report:** ReportGenerator, as a local tool in `.config/dotnet-tools.json` (`dotnet-reportgenerator-globaltool` 5.5.12):
   `dotnet tool restore` then `dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:"Html;TextSummary"`.
-  `coverage/report/` is committed (deliverable); `coverage/raw/` is gitignored.
+  The whole `coverage/` folder is gitignored (D46): never commit the report. CI builds its own and uploads it as `coverage-report`.
 - **Target:** 100% **line and branch** coverage of every included class. A missed branch means a missing test, not an exclusion.
 - **Exclusions:** only what cannot be unit-tested, each listed in README §11's exclusion table with a one-line reason. The table starts with `Program.cs` (host wiring, covered by integration tests) and EF Core generated code.
   - A constructor that only EF Core calls (by reflection, marked `// For EF Core materialisation only.`) gets `[ExcludeFromCodeCoverage(Justification = "...")]` and a row in that table. It is exercised by the integration tests.
@@ -149,7 +149,7 @@ public class DeleteMenuItemHandlerTests
 
 - [ ] `dotnet test` passes, and every test name matches `Given_*_When_*_Then_*`.
 - [ ] The coverage summary shows 100% line and branch for the domain and handlers.
-- [ ] `coverage/report/` is regenerated, and README §11's exclusion table is complete.
+- [ ] The report was built and read (100 %, both assemblies and every handler listed), README §11's numbers and exclusion table are current, and nothing under `coverage/` is staged.
 - [ ] No test uses a mocking library, the real clock, `if`, a loop, or shared state.
 - [ ] If the change made anything in *Context* untrue (a new fake, builder or test project), *Context* is updated in the same change.
 - [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
