@@ -644,7 +644,7 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Result:** #82: on `/ticket` below 1024 px the chosen window, the total and *Place pre-order* are pinned in a bar above the bottom bar (`CartPanelComponent`'s `pinned`). Then `main`'s CI failed in the manager's flow on desktop: Reports showed today's report, not the date the test had typed. The page set its date to the API's today when the settings answer arrived, overwriting a date picked before it; it now keeps a picked date. A spec that fails without the fix; 433 specs.
 - **Skill change:** `angular-frontend` rule 8: a default filled in from a late answer never overwrites what the user already typed. **Before:** the rule only said a page loads its data in its constructor, so Reports wrote `this.date.set(settings.today)` unguarded (Menus had the guard). **After:** the rule names the guard and this failure.
 
-### 49 · 2026-11-24 · The live hard-rule Postman demo (Sprint 5 B1-B3)
+### 49 · 2026-11-24 · The live hard-rule Postman demo (Sprint 5 item 7, by M5)
 
 - **Asked:** "alright ive switched back to the main branch. please now do all changes necessary for option B: The Hard-Rule Postman Demo. create the new branch necessary, do all it asks, at the end do the tests as mentioned in step B3, write the commit description and commit and publish"
 - **Skill:** `postman-newman`
@@ -652,6 +652,7 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **What the run taught:** starting both processes together did not always overlap their orders because sign-in latency varied, so the runner now gates them at the loopback barrier. The runner reads setup values and race results from Newman JSON reports because `--export-collection` does not persist runtime collection variables; it invokes Newman through Node directly so the Windows process exit status is available.
 - **Checks:** `dotnet build` (0 warnings), `dotnet test` (711 passed), coverage (100% line and branch: 1328/1328 lines, 486/486 branches), the demo twice in a row on one database (both exact 201/409, overlap and zero-stock checks passed), and the unchanged main collection (216 requests, 541 assertions, 0 failures).
 - **Skill change:** updated *Context* to distinguish the slice suite from the separate live concurrency demo, document its runner and barrier, and retain the expected result.
+- **Integrated (M1, 2026-11-24):** M5's branch started six merges behind `main`; its commit was moved onto `main` without the local plan `docs/plans/sprint-5-parallel-work.md`, and this entry renumbered after 48. Re-checked on top of #85: 0 warnings, 725 tests, Newman 216 requests / 541 assertions twice on a fresh database, then the demo twice on that live API. **Skill change:** README §17 and *Context* now run the demo as `powershell -NoProfile -ExecutionPolicy Bypass -File postman/run-hard-rule-demo.ps1`. **Before:** they gave `.\postman\run-hard-rule-demo.ps1`, which Windows' default execution policy refuses (it stopped the run on M1's machine). **After:** the command works on a default Windows install.
 
 <!--
 Template for the next entries:

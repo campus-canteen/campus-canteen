@@ -1385,10 +1385,10 @@ From the command line, with Newman instead of Postman:
 newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json
 ```
 
-For the live hard-rule demo, with the Development API running and Newman installed:
+For the live hard-rule demo, with the Development API running and Newman installed, from the repository root (`-ExecutionPolicy Bypass` because Windows' default policy does not run a local script; it applies to this run only):
 
 ```powershell
-.\postman\run-hard-rule-demo.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File postman/run-hard-rule-demo.ps1
 ```
 
 The runner creates uniquely named SYNTHETIC demo data, waits until both signed-in students are ready at a local rendezvous, then releases their orders together. Expect one `201`, one `409 DailyMenu.SoldOut` or `409 Concurrency.Conflict`, and `portionsLeft: 0`; the runner fails if the requests did not overlap or if either outcome differs.
