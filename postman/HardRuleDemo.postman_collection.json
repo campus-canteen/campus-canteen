@@ -1,0 +1,470 @@
+{
+  "info": {
+    "_postman_id": "4a6df73e-8e17-4ca3-bb70-21c44b3030ef",
+    "name": "CampusCanteen Hard-Rule Demo",
+    "description": "A live R4/R5 demonstration. The runner starts two Newman processes, each with a separate student cookie jar, and verifies that their last-portion requests overlap.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Setup - sign in as the manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/sign-in",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Setup - create 1-portion demo dish",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);",
+                  "pm.collectionVariables.set('runId', runId);",
+                  "pm.collectionVariables.set('studentAEmail', 'hard-rule-a.' + runId + '@student.example');",
+                  "pm.collectionVariables.set('studentBEmail', 'hard-rule-b.' + runId + '@student.example');",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('dish name is unique and labelled SYNTHETIC', function () { pm.expect(json.name).to.eql('Demo last portion ' + pm.collectionVariables.get('runId') + ' (SYNTHETIC)'); });",
+                  "pm.test('dish is active', function () { pm.expect(json.isActive).to.eql(true); });",
+                  "pm.collectionVariables.set('demoDishId', json.id);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/menu-items",
+            "description": "Creates one uniquely named SYNTHETIC dish for this run.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo last portion {{runId}} (SYNTHETIC)\",\n  \"category\": \"Main\",\n  \"price\": 1.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Setup - publish 1-portion menu",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const baseUrl = pm.variables.replaceIn('{{baseUrl}}');",
+                  "const shiftDay = function (iso, amount) { const date = new Date(iso + 'T12:00:00Z'); date.setUTCDate(date.getUTCDate() + amount); return date.toISOString().slice(0, 10); };",
+                  "pm.sendRequest(baseUrl + '/api/v1/canteen/settings', function (settingsError, settingsResponse) {",
+                  "    if (settingsError) { throw settingsError; }",
+                  "    if (settingsResponse.code !== 200) { throw new Error('reading canteen settings returned ' + settingsResponse.code); }",
+                  "    const today = settingsResponse.json().today;",
+                  "    const from = shiftDay(today, 30);",
+                  "    const to = shiftDay(today, 120);",
+                  "    pm.sendRequest(baseUrl + '/api/v1/daily-menus?from=' + from + '&to=' + to, function (menusError, menusResponse) {",
+                  "        if (menusError) { throw menusError; }",
+                  "        if (menusResponse.code !== 200) { throw new Error('listing future menus returned ' + menusResponse.code); }",
+                  "        const occupied = new Set(menusResponse.json().items.map(function (menu) { return menu.date; }));",
+                  "        let freeDate = null;",
+                  "        for (let offset = 30; offset <= 120; offset += 1) {",
+                  "            const candidate = shiftDay(today, offset);",
+                  "            if (!occupied.has(candidate)) { freeDate = candidate; break; }",
+                  "        }",
+                  "        if (!freeDate) { throw new Error('no free menu date found within 30 to 120 days'); }",
+                  "        pm.collectionVariables.set('demoDate', freeDate);",
+                  "    });",
+                  "});",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('menu date is the selected free date', function () { pm.expect(json.date).to.eql(pm.collectionVariables.get('demoDate')); });",
+                  "pm.test('menu has one portion left for the demo dish', function () { pm.expect(json.entries).to.have.lengthOf(1); pm.expect(json.entries[0].menuItemId).to.eql(pm.collectionVariables.get('demoDishId')); pm.expect(json.entries[0].portionsLeft).to.eql(1); });",
+                  "pm.test('pickup slot has room for both students', function () { pm.expect(json.slots).to.have.lengthOf(1); pm.expect(json.slots[0].capacity).to.eql(5); pm.expect(json.slots[0].booked).to.eql(0); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/daily-menus",
+            "description": "Picks the first free date 30 to 120 days ahead using the API's canteen-local date. The five-place slot cannot block either order before the one portion does.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"{{demoDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{demoDishId}}\",\n      \"portionsTotal\": 1\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Setup - register Student A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('account is Student A', function () { pm.expect(json.email).to.eql(pm.collectionVariables.get('studentAEmail')); pm.expect(json.role).to.eql('Student'); pm.expect(json.name).to.eql('Hard-rule demo student A (SYNTHETIC)'); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/accounts/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{studentAEmail}}\",\n  \"name\": \"Hard-rule demo student A (SYNTHETIC)\",\n  \"password\": \"{{studentPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Setup - register Student B",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test('account is Student B', function () { pm.expect(json.email).to.eql(pm.collectionVariables.get('studentBEmail')); pm.expect(json.role).to.eql('Student'); pm.expect(json.name).to.eql('Hard-rule demo student B (SYNTHETIC)'); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/accounts/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{studentBEmail}}\",\n  \"name\": \"Hard-rule demo student B (SYNTHETIC)\",\n  \"password\": \"{{studentPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Race",
+      "description": "Run this folder in two separate Newman processes, each with a different raceStudentEmail collection variable. Separate processes have separate auth cookies; the runner verifies that the two order requests overlapped in flight.",
+      "item": [
+        {
+          "name": "Race - sign in as assigned student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/sign-in",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{raceStudentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Race - place for the last portion",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "const barrierUrl = pm.variables.replaceIn('{{raceBarrierUrl}}');",
+                  "pm.sendRequest({ url: barrierUrl, method: 'GET' }, function (err, response) {",
+                  "    if (err) { throw err; }",
+                  "    if (response.code !== 200) { throw new Error('race barrier returned ' + response.code); }",
+                  "    console.log('HARDRULE_START:' + Date.now());",
+                  "});",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('status is 201 or 409', function () { pm.expect([201, 409]).to.include(pm.response.code); });",
+                  "const status = pm.response.code;",
+                  "let errorCode = '';",
+                  "if (status === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.test('the response confirms one portion was ordered', function () { pm.expect(json.lines).to.eql([{ menuItemId: pm.collectionVariables.get('demoDishId'), quantity: 1 }]); });",
+                  "} else if (status === 409) {",
+                  "    errorCode = pm.response.json().code;",
+                  "    pm.test('409 is SoldOut or a concurrency conflict, never AlreadyExists', function () { pm.expect(['DailyMenu.SoldOut', 'Concurrency.Conflict']).to.include(errorCode); });",
+                  "}",
+                  "console.log('HARDRULE_END:' + Date.now());",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/orders",
+            "description": "The two separate Newman runs submit this request concurrently for the same final portion.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"menuDate\": \"{{demoDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{demoDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify",
+      "item": [
+        {
+          "name": "Verify - sign in as the manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/sign-in",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Verify - menu stock is 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('the demo dish has exactly zero portions left', function () { const entry = json.entries.find(function (item) { return item.menuItemId === pm.collectionVariables.get('demoDishId'); }); pm.expect(entry).to.exist; pm.expect(entry.portionsLeft).to.eql(0); pm.expect(entry.portionsLeft).to.be.at.least(0); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/daily-menus/by-date/{{demoDate}}"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "runId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoDishId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "studentAEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "studentBEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "studentPassword",
+      "value": "student-pass-2026",
+      "type": "string"
+    },
+    {
+      "key": "managerEmail",
+      "value": "manager@canteen.example",
+      "type": "string"
+    },
+    {
+      "key": "managerPassword",
+      "value": "dev-manager-2026",
+      "type": "string"
+    },
+    {
+      "key": "raceStudentEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "raceBarrierUrl",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
