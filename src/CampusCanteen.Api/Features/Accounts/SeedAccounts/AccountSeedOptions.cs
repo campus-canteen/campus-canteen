@@ -23,4 +23,7 @@ public sealed class SeedAccount
     public string? Password { get; init; }
 
     public AccountRole Role { get; init; }
+
+    /// <summary>The administrator's TOTP secret in base32 (R17); only an administrator has one.</summary>
+    public string? TotpSecret { get; init; }
 }

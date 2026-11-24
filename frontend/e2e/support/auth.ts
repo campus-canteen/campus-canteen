@@ -30,10 +30,11 @@ export async function registerNewStudent(page: Page): Promise<{ email: string; n
   return student;
 }
 
-/** Fills the sign-in page that is open and signs in. */
-export async function fillSignIn(page: Page, account: { email: string; password: string }): Promise<void> {
+/** Fills the sign-in page that is open and signs in; `code` is the administrator's (`totpCode`, R17). */
+export async function fillSignIn(page: Page, account: { email: string; password: string; code?: string }): Promise<void> {
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Password').fill(account.password);
+  if (account.code) await page.getByLabel('Authenticator code').fill(account.code);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 

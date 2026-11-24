@@ -51,4 +51,14 @@ public class AccountErrorsTests
         error.Code.Should().Be("Account.InvalidCredentials");
         error.Type.Should().Be(ErrorType.Unauthorized);
     }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public void Given_RightPasswordButNoCode_When_CreatingCodeRequired_Then_IsUnauthorized()
+    {
+        var error = AccountErrors.CodeRequired;
+
+        error.Code.Should().Be("Account.CodeRequired");
+        error.Type.Should().Be(ErrorType.Unauthorized);
+    }
 }

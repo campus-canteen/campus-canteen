@@ -22,6 +22,11 @@ public static class ApiClientExtensions
     public const string SignOut = "/api/v1/auth/sign-out";
     public const string Me = "/api/v1/auth/me";
 
+    /// <summary>The administrator's staff accounts (R18): list and create; <see cref="StaffAccount"/> updates one.</summary>
+    public const string Staff = "/api/v1/accounts/staff";
+
+    public static string StaffAccount(Guid id) => $"{Staff}/{id}";
+
     /// <summary><c>GetMyOrders</c>: the signed-in student's orders.</summary>
     public const string MyOrders = "/api/v1/me/orders";
 
@@ -80,6 +85,7 @@ public static class ApiClientExtensions
         (await client.GetFromJsonAsync<AccountResponse>(Me))!.Id;
 
     /// <summary>Signs in; the client keeps the cookie for its next requests.</summary>
-    public static Task<HttpResponseMessage> SignInAsync(this HttpClient client, string email, string password = "correct-horse") =>
-        client.PostAsJsonAsync(SignIn, new SignInRequest(email, password));
+    public static Task<HttpResponseMessage> SignInAsync(
+        this HttpClient client, string email, string password = "correct-horse", string? code = null) =>
+        client.PostAsJsonAsync(SignIn, new SignInRequest(email, password, code));
 }

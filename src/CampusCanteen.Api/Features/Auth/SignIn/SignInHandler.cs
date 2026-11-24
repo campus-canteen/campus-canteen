@@ -1,3 +1,4 @@
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Accounts.Shared;
 using CampusCanteen.Domain.Accounts;
@@ -8,9 +9,11 @@ namespace CampusCanteen.Api.Features.Auth.SignIn;
 /// <summary>
 /// Checks an email and a password and returns the account they belong to (D42). It changes nothing stored, so it has
 /// no unit of work; the endpoint issues the cookie. An unknown email, an empty field and a wrong password all give the
-/// same <c>Account.InvalidCredentials</c> (401).
+/// same <c>Account.InvalidCredentials</c> (401), and so does a deactivated account (R18). An administrator also gives
+/// the code of its authenticator app; with the right password and a missing or wrong code the answer is
+/// <c>Account.CodeRequired</c> (401, R17), so the sign-in page knows to ask for it.
 /// </summary>
-public sealed class SignInHandler(IAccountRepository accounts, IPasswordHasher hasher)
+public sealed class SignInHandler(IAccountRepository accounts, IPasswordHasher hasher, TotpCodes totp)
     : ICommandHandler<SignInCommand, AccountResponse>
 {
     public async Task<Result<AccountResponse>> HandleAsync(SignInCommand command, CancellationToken cancellationToken)
@@ -23,9 +26,15 @@ public sealed class SignInHandler(IAccountRepository accounts, IPasswordHasher h
         }
 
         var account = await accounts.GetByEmailAsync(command.Email, cancellationToken);
-        if (account.IsFailure || !hasher.Verify(account.Value.PasswordHash, command.Password))
+        if (account.IsFailure || !account.Value.IsActive || !hasher.Verify(account.Value.PasswordHash, command.Password))
         {
             return AccountErrors.InvalidCredentials;
+        }
+
+        // By role, not by "has a secret": an administrator without one (a row older than R17) never matches a code.
+        if (account.Value.Role == AccountRole.Administrator && !totp.Verify(account.Value.TotpSecret, command.Code))
+        {
+            return AccountErrors.CodeRequired;
         }
 
         return AccountResponse.From(account.Value);

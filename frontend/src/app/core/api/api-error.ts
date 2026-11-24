@@ -28,6 +28,7 @@ const messages: Record<string, string> = {
   'Account.EmailInvalid': 'Enter an email like name@example.com.',
   'Account.NameRequired': 'Enter your name.',
   'Account.NotFound': 'This account no longer exists. Sign in with another one.',
+  'Account.CodeRequired': 'Enter the 6-digit code your authenticator app shows now. Each code works for about 30 seconds.',
   'Auth.SignInRequired':'Your sign-in has ended. Sign in again to continue.',
   'Auth.Forbidden': 'Your account cannot do this. Sign in with an account that can.',
   'Concurrency.Conflict': 'Someone else changed this at the same moment. Please try again.',

@@ -26,9 +26,11 @@ describe('SignInPageComponent', () => {
     input(label).value = value;
     input(label).dispatchEvent(new Event('input'));
   };
-  const fillAndSubmit = async (email = '  ana.pop@student.example ', password = 'correct horse') => {
+  /** `code` only on the administrator's page, the one page with that field. */
+  const fillAndSubmit = async (email = '  ana.pop@student.example ', password = 'correct horse', code?: string) => {
     type('Email', email);
     type('Password', password);
+    if (code !== undefined) type('Authenticator code', code);
     harness.detectChanges();
     submit().click();
     await harness.fixture.whenStable();
@@ -138,27 +140,82 @@ describe('SignInPageComponent', () => {
     expect(url()).toBe('/manage/menus');
   });
 
-  it('given the administrator page, when the administrator signs in, then the administration opens', async () => {
+  it('given the administrator page, when the administrator signs in with the code, then the API gets it and the administration opens', async () => {
     harness = await RouterTestingHarness.create('/admin/sign-in');
 
-    await fillAndSubmit('admin@canteen.example', 'admin password');
-    http.expectOne('/api/v1/auth/sign-in').flush(account({ role: 'Administrator' }));
+    await fillAndSubmit('admin@canteen.example', 'admin password', ' 287082 ');
+    const request = http.expectOne('/api/v1/auth/sign-in');
+    request.flush(account({ role: 'Administrator' }));
     await harness.fixture.whenStable();
 
+    expect(request.request.body).toEqual({ email: 'admin@canteen.example', password: 'admin password', code: '287082' });
     expect(url()).toBe('/admin');
   });
 
-  const wrongPages: [string, AccountRole, string, string][] = [
-    ['/sign-in', 'Manager', 'students', '/staff/sign-in'],
-    ['/staff/sign-in', 'Student', 'the canteen manager and counter staff', '/sign-in'],
-    ['/staff/sign-in', 'Administrator', 'the canteen manager and counter staff', '/admin/sign-in'],
-    ['/admin/sign-in', 'CounterStaff', 'the administrator', '/staff/sign-in']
+  it('given the administrator page without a code, when shown, then Sign in is disabled and the field says what to type', async () => {
+    harness = await RouterTestingHarness.create('/admin/sign-in');
+
+    type('Email', 'admin@canteen.example');
+    type('Password', 'admin password');
+    harness.detectChanges();
+
+    expect(submit().disabled).toBe(true);
+    expect(input('Authenticator code').getAttribute('autocomplete')).toBe('one-time-code');
+    expect(input('Authenticator code').getAttribute('inputmode')).toBe('numeric');
+  });
+
+  it.each(['/sign-in', '/staff/sign-in'])('given %s, when shown, then it has no code field and sends no code', async path => {
+    harness = await RouterTestingHarness.create(path);
+
+    await fillAndSubmit('ana@student.example', 'correct horse');
+    const request = http.expectOne('/api/v1/auth/sign-in');
+    request.flush(account({ role: path === '/sign-in' ? 'Student' : 'Manager' }));
+    await harness.fixture.whenStable();
+
+    expect(doc().querySelector('input[name="code"]')).toBeNull();
+    expect(request.request.body).toEqual({ email: 'ana@student.example', password: 'correct horse' });
+  });
+
+  it('given the administrator page, when the code is wrong, then the message asks for the code of now and both secrets are cleared', async () => {
+    harness = await RouterTestingHarness.create('/admin/sign-in');
+
+    await fillAndSubmit('admin@canteen.example', 'admin password', '000000');
+    http.expectOne('/api/v1/auth/sign-in').flush(problem('Account.CodeRequired', 401).body, problem('Account.CodeRequired', 401).init);
+    await harness.fixture.whenStable();
+
+    expect(alert()!.textContent).toContain('Enter the 6-digit code your authenticator app shows now.');
+    expect(alert()!.querySelector('a')).toBeNull();
+    expect(input('Password').value).toBe('');
+    expect(input('Authenticator code').value).toBe('');
+    expect(url()).toBe('/admin/sign-in');
+  });
+
+  it.each([
+    ['/sign-in', 'students'],
+    ['/staff/sign-in', 'the canteen manager and counter staff']
+  ])('given %s, when the administrator signs in (the API asks for its code), then it is pointed to the administrator page', async (path, who) => {
+    harness = await RouterTestingHarness.create(path);
+
+    await fillAndSubmit('admin@canteen.example', 'admin password');
+    http.expectOne('/api/v1/auth/sign-in').flush(problem('Account.CodeRequired', 401).body, problem('Account.CodeRequired', 401).init);
+    await harness.fixture.whenStable();
+
+    expect(alert()!.textContent).toContain(`This page is for ${who}.`);
+    expect(alert()!.querySelector('a')!.getAttribute('href')).toBe('/admin/sign-in');
+    expect(url()).toBe(path);
+  });
+
+  // The administrator never reaches this on another page: the API asks for its code first (tested above).
+  const wrongPages: [string, AccountRole, string, string, string | undefined][] = [
+    ['/sign-in', 'Manager', 'students', '/staff/sign-in', undefined],
+    ['/staff/sign-in', 'Student', 'the canteen manager and counter staff', '/sign-in', undefined],
+    ['/admin/sign-in', 'CounterStaff', 'the administrator', '/staff/sign-in', '123456']
   ];
-  for (const [path, role, who, own] of wrongPages) {
+  for (const [path, role, who, own, code] of wrongPages) {
     it(`given ${path}, when a ${role} signs in, then they are signed out again and pointed to ${own}`, async () => {
       harness = await RouterTestingHarness.create(path);
 
-      await fillAndSubmit();
+      await fillAndSubmit(undefined, undefined, code);
       http.expectOne('/api/v1/auth/sign-in').flush(account({ role }));
       const signOut = http.expectOne('/api/v1/auth/sign-out');
       signOut.flush(null, { status: 204, statusText: 'No Content' });

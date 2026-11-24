@@ -18,6 +18,9 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
     /// <summary>The password of every account <see cref="CreateClientAsAsync"/> makes.</summary>
     public const string TestPassword = "correct-horse";
 
+    /// <summary>Every administrator's TOTP secret (R17): the RFC 6238 SHA-1 test key in base32.</summary>
+    public const string TestTotpSecret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+
     // Hashing costs ~100 ms (PBKDF2, D42): once per test run, not once per account. Read-only after the first use.
     private static readonly Lazy<string> TestPasswordHash = new(() => new IdentityPasswordHasher().Hash(TestPassword));
 
@@ -35,18 +38,33 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
     public async Task<HttpClient> CreateClientAsAsync(AccountRole role)
     {
         var email = $"{role}-{Guid.CreateVersion7():N}@test.example".ToLowerInvariant();
-        var account = Account.Create(email, $"{role} (SYNTHETIC)", TestPasswordHash.Value, role).Value;
+        await AddAccountAsync(email, role);
+
+        var client = CreateClient();
+        _clients.Add(client);
+        var code = role == AccountRole.Administrator ? CurrentCode() : null;
+        (await client.SignInAsync(email, TestPassword, code)).EnsureSuccessStatusCode();
+        return client;
+    }
+
+    /// <summary>
+    /// Puts an account with <see cref="TestPassword"/> straight in the database, without signing in; an administrator gets
+    /// <see cref="TestTotpSecret"/>.
+    /// </summary>
+    public async Task<Account> AddAccountAsync(string email, AccountRole role)
+    {
+        var secret = role == AccountRole.Administrator ? TestTotpSecret : null;
+        var account = Account.Create(email, $"{role} (SYNTHETIC)", TestPasswordHash.Value, role, secret).Value;
         await InDatabaseAsync(db =>
         {
             db.Accounts.Add(account);
             return db.SaveChangesAsync();
         });
-
-        var client = CreateClient();
-        _clients.Add(client);
-        (await client.SignInAsync(email, TestPassword)).EnsureSuccessStatusCode();
-        return client;
+        return account;
     }
+
+    /// <summary>The code an authenticator app with <see cref="TestTotpSecret"/> shows at <see cref="Clock"/>'s time (R17).</summary>
+    public string CurrentCode() => new TotpCodes(Clock).Current(TestTotpSecret);
 
     /// <summary>A client signed in as a new student (<see cref="CreateClientAsAsync"/>).</summary>
     public Task<HttpClient> CreateStudentAsync() => CreateClientAsAsync(AccountRole.Student);

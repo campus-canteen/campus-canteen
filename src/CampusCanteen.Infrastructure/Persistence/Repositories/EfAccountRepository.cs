@@ -39,4 +39,30 @@ public sealed class EfAccountRepository(CampusCanteenDbContext context) : IAccou
         var normalized = Account.NormalizeEmail(email);
         return context.Accounts.AnyAsync(a => a.Email == normalized, cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Account>> GetStaffAsync(CancellationToken cancellationToken = default) =>
+        await context.Accounts.AsNoTracking()
+            .Where(a => a.Role == AccountRole.Manager || a.Role == AccountRole.CounterStaff)
+            .OrderBy(a => a.Name)
+            .ThenBy(a => a.Email)
+            .ToListAsync(cancellationToken);
+
+    public async Task<Result<Account>> UpdateAsync(Account account, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        // Accounts are read untracked (GetByIdAsync), so this attaches the changed one; a tracked one is saved as it is.
+        if (context.Entry(account).State != EntityState.Detached)
+        {
+            return account;
+        }
+
+        if (!await context.Accounts.AnyAsync(a => a.Id == account.Id, cancellationToken))
+        {
+            return AccountErrors.NotFound(account.Id);
+        }
+
+        context.Accounts.Update(account);
+        return account;
+    }
 }

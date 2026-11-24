@@ -10,13 +10,25 @@ public class SeedAccountsHandlerTests
 
     private SeedAccountsHandler Handler => new(_accounts, new FakePasswordHasher(), _unitOfWork);
 
-    private static SeedAccount Seed(string email, AccountRole role, string password = "dev-password") =>
-        new() { Email = email, Name = $"{role} (SYNTHETIC)", Password = password, Role = role };
+    private static SeedAccount Seed(string email, AccountRole role, string password = "dev-password", string? totpSecret = null) =>
+        new() { Email = email, Name = $"{role} (SYNTHETIC)", Password = password, Role = role, TotpSecret = totpSecret };
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public async Task Given_AnAdministratorWithoutATotpSecret_When_Seeding_Then_ReturnsTotpSecretInvalidAndSavesNothing()
+    {
+        var command = new SeedAccountsCommand([Seed("manager@canteen.example", AccountRole.Manager), Seed("admin@canteen.example", AccountRole.Administrator)]);
+
+        var result = await Handler.HandleAsync(command, CancellationToken.None);
+
+        result.Error.Code.Should().Be("Account.TotpSecretInvalid");
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
 
     [Fact]
     public async Task Given_TwoNewStaffAccounts_When_Seeding_Then_MakesBothWithTheirRolesAndSavesOnce()
     {
-        var command = new SeedAccountsCommand([Seed("manager@canteen.example", AccountRole.Manager), Seed("admin@canteen.example", AccountRole.Administrator)]);
+        var command = new SeedAccountsCommand([Seed("manager@canteen.example", AccountRole.Manager), Seed("admin@canteen.example", AccountRole.Administrator, totpSecret: AccountBuilder.TotpSecret)]);
 
         var result = await Handler.HandleAsync(command, CancellationToken.None);
 
@@ -25,6 +37,7 @@ public class SeedAccountsHandlerTests
             ("manager@canteen.example", AccountRole.Manager),
             ("admin@canteen.example", AccountRole.Administrator));
         _accounts.Accounts[0].PasswordHash.Should().Be("hashed:dev-password");
+        _accounts.Accounts[1].TotpSecret.Should().Be(AccountBuilder.TotpSecret);
         _unitOfWork.SaveCount.Should().Be(1);
     }
 

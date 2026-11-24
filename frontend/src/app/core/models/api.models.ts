@@ -144,5 +144,6 @@ export interface Account {
   role: AccountRole;
 }
 
-export interface SignInRequest { email: string; password: string; }
+/** `code`: the administrator's 6-digit authenticator code (R17); the API ignores it for every other role. */
+export interface SignInRequest { email: string; password: string; code?: string; }
 export interface RegisterStudentRequest { email: string; name: string; password: string; }
