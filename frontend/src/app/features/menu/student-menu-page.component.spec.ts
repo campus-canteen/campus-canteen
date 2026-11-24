@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter, Router } from '@angular/router';
 import { StudentMenuPageComponent } from './student-menu-page.component';
-import { CanteenSettings, DailyMenu, PlaceOrderResponse, Product } from '../../core/models/api.models';
+import { CanteenSettings, DailyMenu, Product } from '../../core/models/api.models';
+import { CartStore } from '../../core/state/cart.store';
 import { entry, menu, placedOrder, problem, product, settings, slot } from '../../../testing/api-fakes';
 
 describe('StudentMenuPageComponent', () => {
@@ -26,7 +28,7 @@ describe('StudentMenuPageComponent', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(StudentMenuPageComponent);
     fixture.detectChanges();
@@ -82,10 +84,9 @@ describe('StudentMenuPageComponent', () => {
     expect(text()).toContain('Something broke on the server.');
   });
 
-  it('given dishes in the cart, when placing the order, then it sends the day, the first free window and the lines', () => {
+  it('given dishes in the cart, when placing the order, then it sends the day, the first free window and the lines and opens the order', () => {
     answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, pasta]);
-    let placed: PlaceOrderResponse | undefined;
-    fixture.componentInstance.placed.subscribe(order => placed = order);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     buttons().filter(b => b.textContent!.includes('Add to cart'))[0].click();
     fixture.detectChanges();
 
@@ -99,7 +100,32 @@ describe('StudentMenuPageComponent', () => {
     });
     const order = placedOrder();
     request.flush(order);
-    expect(placed).toEqual(order);
+    expect(navigate).toHaveBeenCalledWith(['/orders', order.id]);
+    expect(TestBed.inject(CartStore).count()).toBe(0);
+  });
+
+  it('given dishes in the cart for a later day, when the page is shown again, then that day and its dishes are kept', () => {
+    answerLoad(settings(), [today, tomorrow], [soup, pasta]);
+    buttonWith('Tue 3 Nov').click();
+    fixture.detectChanges();
+    buttons().filter(b => b.textContent!.includes('Add to cart'))[0].click();
+
+    fixture = TestBed.createComponent(StudentMenuPageComponent);
+    fixture.detectChanges();
+    answerLoad(settings(), [today, tomorrow], [soup, pasta]);
+
+    expect(text()).toContain('Menu for Tue 3 Nov');
+    expect(TestBed.inject(CartStore).count()).toBe(1);
+  });
+
+  it('given a search, when typing a dish name, then only the matching dishes show', () => {
+    answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, pasta]);
+
+    fixture.componentInstance.search.set('pas');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('cc-product-card').length).toBe(1);
+    expect(text()).toContain('Pasta');
   });
 
   it('given the API refuses the order, when placing it, then its message shows and the menus reload', () => {

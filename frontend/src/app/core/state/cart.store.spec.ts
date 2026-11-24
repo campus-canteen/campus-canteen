@@ -55,4 +55,24 @@ describe('CartStore', () => {
 
     expect(cart.count()).toBe(0);
   });
+
+  it('given a cart for a day, when made the cart of the same day, then it keeps its dishes', () => {
+    cart.forDate('2026-11-03');
+    cart.add(dish());
+
+    cart.forDate('2026-11-03');
+
+    expect(cart.count()).toBe(1);
+    expect(cart.date()).toBe('2026-11-03');
+  });
+
+  it('given a cart for a day, when made the cart of another day, then it is empty and for that day', () => {
+    cart.forDate('2026-11-03');
+    cart.add(dish());
+
+    cart.forDate('2026-11-04');
+
+    expect(cart.count()).toBe(0);
+    expect(cart.date()).toBe('2026-11-04');
+  });
 });

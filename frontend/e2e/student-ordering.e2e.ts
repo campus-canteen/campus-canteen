@@ -1,10 +1,11 @@
 import { expect, Page, test } from '@playwright/test';
 import { createDish, freeMenuDates, publishMenu, runId, settings, signInAsManager, signInAsNewStudent, todaysMenu } from './support/api';
+import { goTo } from './support/nav';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
 // The student's whole order lifecycle through the real UI and API (README §8.5): a day picked, the cart capped at the
 // portions left, a pickup window chosen, the order placed, the stock and window used up, a second order refused (R11),
-// the order cancelled and its portions back (R8).
+// the order cancelled and its portions back (R8). It runs on a desktop and on a phone (playwright.config.ts).
 test.describe('student ordering', () => {
   const dishCard = (page: Page, name: string) => page.locator('cc-product-card', { hasText: name });
   const chooseDay = async (page: Page, date: string) => page.getByRole('button', { name: formatMenuDate(date) }).click();
@@ -30,8 +31,9 @@ test.describe('student ordering', () => {
     await expect(page.getByText('Lunch is on its way.')).toBeVisible();
     await expect(page.getByText(`Pick it up ${formatMenuDate(date)}`)).toBeVisible();
     await expect(page.getByText('12:15', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
 
-    await page.getByRole('button', { name: 'Back to menu' }).click();
+    await page.getByRole('link', { name: 'Back to menu' }).click();
     await chooseDay(page, date);
     await expect(dishCard(page, soup.name)).toContainText('Sold out');
     await dishCard(page, pasta.name).getByRole('button', { name: 'Add to cart' }).click();
@@ -39,7 +41,8 @@ test.describe('student ordering', () => {
     await page.getByRole('button', { name: /Place pre-order/ }).click();
     await expect(page.getByText('You already have an order for this day.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'My orders' }).click();
+    await goTo(page, 'My orders');
+    await expect(page).toHaveURL(/\/orders$/);
     const order = page.locator('article', { hasText: formatMenuDate(date) });
     await expect(order).toContainText(soup.name);
     await order.getByRole('button', { name: 'Cancel order' }).click();
@@ -47,7 +50,7 @@ test.describe('student ordering', () => {
     await expect(order).toContainText('Cancelled');
     await expect(order.getByRole('button', { name: 'Cancel order' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Back to menu' }).click();
+    await page.getByRole('link', { name: 'Back to menu' }).click();
     await chooseDay(page, date);
     await expect(dishCard(page, soup.name)).toContainText('2 left');
   });

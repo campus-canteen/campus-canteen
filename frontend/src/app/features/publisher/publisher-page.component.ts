@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { catchError, of } from 'rxjs';
@@ -24,19 +24,20 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
   selector: 'cc-publisher-page',
   imports: [FormsModule, DecimalPipe, DemandForecastComponent, ButtonComponent, FieldComponent, InputDirective],
   template: `
-    <main class="mx-auto max-w-[1500px] px-12 py-10">
-      <h1 class="font-display text-5xl font-bold text-fg">Plan a day</h1>
+    <main class="mx-auto max-w-[1500px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
+      <h1 class="font-display text-3xl font-bold text-fg md:text-5xl">Plan a day</h1>
       <p class="mt-3 max-w-prose text-base text-fg-muted">Choose the dishes, set the portions and publish the menu. @if (cutoff()) {Students can order until {{ cutoff() }} on the day.}</p>
       @if (message()) { <div class="mt-6 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</div> }
       @if (error()) { <div class="mt-6 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
 
-      <div class="mt-8 grid grid-cols-[minmax(0,1fr)_460px] items-start gap-8">
-        <section class="rounded-lg border border-rim bg-surface p-6" aria-labelledby="dishes-title">
-          <div class="flex items-center justify-between">
+      <div class="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_460px]">
+        <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="dishes-title">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="dishes-title" class="font-display text-2xl font-bold text-fg">Dishes</h2>
             <span class="rounded bg-action px-3 py-0.5 font-display text-sm font-bold text-on-action">{{ selected().size }} selected</span>
+            <cc-field label="Search dishes" class="w-full sm:ml-auto sm:w-64"><input ccInput type="search" [(ngModel)]="searchText" placeholder="Name"></cc-field>
           </div>
-          <div class="mt-5 grid grid-cols-3 gap-3">
+          <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             @for (product of filteredProducts(); track product.id) {
               <button (click)="toggle(product.id)" [attr.aria-pressed]="selected().has(product.id)"
                 [class]="selected().has(product.id) ? 'border-action bg-sunken ring-1 ring-action' : 'border-rim-strong bg-surface hover:bg-sunken'"
@@ -47,12 +48,12 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
                   <span class="block text-sm text-fg-muted">{{ product.category }}, {{ product.price | number:'1.2-2' }} RON</span>
                 </span>
               </button>
-            } @empty { <div class="col-span-3 rounded border border-dashed border-rim-strong p-10 text-center text-sm text-fg-muted">No active dishes yet. Create the first one below.</div> }
+            } @empty { <div class="col-span-full rounded border border-dashed border-rim-strong p-10 text-center text-sm text-fg-muted">No active dishes yet. Create the first one below.</div> }
           </div>
 
           <div class="mt-7 border-t border-dashed border-rim-strong pt-6">
             <h3 class="font-display text-lg font-bold text-fg">Create dish</h3>
-            <div class="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_140px_auto] items-end gap-3">
+            <div class="mt-3 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_140px_auto]">
               <cc-field label="Dish name"><input ccInput [(ngModel)]="newName" placeholder="e.g. Chicken schnitzel"></cc-field>
               <cc-field label="Category"><input ccInput [(ngModel)]="newCategory" placeholder="Main, Soup, Dessert..."></cc-field>
               <cc-field label="Price (RON)"><input ccInput [(ngModel)]="newPrice" type="number" min="0.01" step="0.01" placeholder="0.00"></cc-field>
@@ -61,7 +62,7 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
           </div>
         </section>
 
-        <section class="sticky top-8 rounded-lg border border-rim bg-surface p-6 shadow-lift" aria-labelledby="publish-title">
+        <section class="rounded-lg border border-rim bg-surface p-4 shadow-lift md:p-6 xl:sticky xl:top-8" aria-labelledby="publish-title">
           <h2 id="publish-title" class="font-display text-2xl font-bold text-fg">Publish a menu</h2>
           <div class="mt-5 flex items-end gap-3">
             <cc-field label="Menu date" class="w-48"><input ccInput [(ngModel)]="menuDate" type="date" [min]="today()"></cc-field>
@@ -82,13 +83,13 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
         </section>
       </div>
 
-      <section class="mt-8 rounded-lg border border-rim bg-surface p-6" aria-labelledby="report-title">
-        <div class="flex items-end justify-between gap-6">
+      <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-title">
+        <div class="flex flex-wrap items-end justify-between gap-6">
           <div>
             <h2 id="report-title" class="font-display text-2xl font-bold text-fg">Day report</h2>
             <p class="mt-1 text-sm text-fg-muted">Portions ordered, collected and not collected on any day with a menu.</p>
           </div>
-          <div class="flex items-end gap-3">
+          <div class="flex flex-wrap items-end gap-3">
             <cc-field label="Report date"><input ccInput [(ngModel)]="reportDate" (ngModelChange)="report.set(null)" type="date"></cc-field>
             @if (report()) { <button ccButton variant="secondary" (click)="reportVisible.set(!reportVisible())">{{ reportVisible() ? 'Hide report' : 'Show report' }}</button> }
             <button ccButton (click)="loadReport()" [disabled]="reportLoading() || !reportDate()">{{ reportLoading() ? 'Loading...' : 'Generate report' }}</button>
@@ -97,14 +98,14 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
         @if (reportError()) { <p class="mt-5 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ reportError() }}</p> }
         @if (reportVisible() && report(); as dailyReport) {
           <p class="mt-6 font-display text-xl font-bold text-fg">{{ format(dailyReport.date) }}</p>
-          <dl class="mt-3 grid grid-cols-5 gap-3">
+          <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <div class="rounded border border-rim bg-canvas p-4"><dt class="text-sm text-fg-muted">Total portions</dt><dd class="mt-1 font-display text-3xl font-bold text-fg">{{ dailyReport.portionsTotal }}</dd></div>
             <div class="rounded border border-rim bg-canvas p-4"><dt class="text-sm text-fg-muted">Ordered</dt><dd class="mt-1 font-display text-3xl font-bold text-fg">{{ dailyReport.portionsOrdered }}</dd></div>
             <div class="rounded border border-rim bg-canvas p-4"><dt class="text-sm text-fg-muted">To collect</dt><dd class="mt-1 font-display text-3xl font-bold text-fg">{{ dailyReport.toCollect }}</dd></div>
             <div class="rounded border border-ok/40 bg-ok-soft p-4"><dt class="text-sm text-fg-muted">Picked up</dt><dd class="mt-1 font-display text-3xl font-bold text-fg">{{ dailyReport.pickedUp }}</dd></div>
             <div class="rounded border border-danger/40 bg-danger-soft p-4"><dt class="text-sm text-fg-muted">No-show</dt><dd class="mt-1 font-display text-3xl font-bold text-fg">{{ dailyReport.noShow }}</dd></div>
           </dl>
-          <div class="mt-5 overflow-hidden rounded border border-rim">
+          <div class="mt-5 overflow-x-auto rounded border border-rim">
             <table class="w-full text-left text-sm"><thead class="bg-canvas text-sm font-semibold text-fg-muted"><tr><th class="px-4 py-3">Dish</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Left</th><th class="px-4 py-3">Ordered</th><th class="px-4 py-3">To collect</th><th class="px-4 py-3">Picked up</th><th class="px-4 py-3">No-show</th></tr></thead><tbody class="divide-y divide-rim font-display">@for (dish of dailyReport.dishes; track dish.menuItemId) {<tr><td class="px-4 py-3 font-sans font-semibold text-fg">{{ dish.name || 'Unnamed dish' }}</td><td class="px-4 py-3">{{ dish.portionsTotal }}</td><td class="px-4 py-3">{{ dish.portionsLeft }}</td><td class="px-4 py-3">{{ dish.portionsOrdered }}</td><td class="px-4 py-3">{{ dish.toCollect }}</td><td class="px-4 py-3">{{ dish.pickedUp }}</td><td class="px-4 py-3">{{ dish.noShow }}</td></tr>}</tbody></table>
           </div>
         }
@@ -117,7 +118,8 @@ export class PublisherPageComponent {
   private readonly menusApi = inject(DailyMenusApiService);
   private readonly reportsApi = inject(ReportsApiService);
   readonly products = signal<Product[]>([]);
-  readonly searchText = input('');
+  /** The dish search, bound with [(ngModel)]. */
+  readonly searchText = signal('');
   /** The dishes picked for the next menu; replaced, never mutated, so the view sees every change. */
   readonly selected = signal<ReadonlySet<string>>(new Set());
   /** The canteen's today from the API (D31): the default and the earliest menu date, and the default report date. */

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { MyOrdersPageComponent } from './my-orders-page.component';
 import { CanteenSettings, StudentOrder } from '../../core/models/api.models';
 import { problem, settings, studentOrder } from '../../../testing/api-fakes';
@@ -19,7 +20,7 @@ describe('MyOrdersPageComponent', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(MyOrdersPageComponent);
     fixture.detectChanges();

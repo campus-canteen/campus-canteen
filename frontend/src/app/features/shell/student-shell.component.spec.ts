@@ -1,0 +1,72 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { StudentShellComponent } from './student-shell.component';
+import { CartStore } from '../../core/state/cart.store';
+import { dish, problem, settings } from '../../../testing/api-fakes';
+
+describe('StudentShellComponent', () => {
+  let fixture: ComponentFixture<StudentShellComponent>;
+  let http: HttpTestingController;
+  const text = () => fixture.nativeElement.textContent as string;
+  const links = (label: string) =>
+    (Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[]).filter(a => a.textContent!.includes(label));
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(StudentShellComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => http.verify());
+
+  it('given today open, when the settings load, then the bar names the day and the API\'s cutoff', () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02', orderCutoffLocal: '11:30:00' }));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Today, Mon 2 Nov');
+    expect(text()).toContain('Order today by 11:30');
+  });
+
+  it('given today closed, when the settings load, then the bar says today closed', () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ todayOrdersClosed: true }));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Today closed at 10:00');
+  });
+
+  it('given the settings fail, when loaded, then the bar shows no day', () => {
+    const error = problem('Server.Unexpected', 500);
+    http.expectOne('/api/v1/canteen/settings').flush(error.body, error.init);
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('Today');
+  });
+
+  it('given a phone and a desktop, when shown, then the bottom bar has four places and the top bar adds My orders', () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings());
+    const navs = fixture.nativeElement.querySelectorAll('nav[aria-label="Student"]') as NodeListOf<HTMLElement>;
+
+    expect(navs.length).toBe(2);
+    expect(Array.from(navs[0].querySelectorAll('a')).map(a => a.textContent!.trim())).toEqual(['Menu', 'Week', 'Ticket', 'My orders', 'Me']);
+    expect(Array.from(navs[1].querySelectorAll('a')).map(a => a.textContent!.trim())).toEqual(['Menu', 'Week', 'Ticket', 'Me']);
+  });
+
+  it('given dishes in the cart, when shown, then Ticket carries the count', () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings());
+    const cart = TestBed.inject(CartStore);
+    cart.forDate('2026-11-03');
+    cart.add(dish());
+    cart.add(dish());
+
+    fixture.detectChanges();
+
+    expect(links('Ticket').length).toBe(2);
+    for (const link of links('Ticket')) {
+      expect(link.querySelector('[aria-hidden="true"]:not(cc-icon)')!.textContent).toBe('2');
+      expect(link.querySelector('.sr-only')!.textContent).toBe(', 2 dishes');
+    }
+  });
+});

@@ -74,7 +74,7 @@ Rules of thumb:
 - Unit, handler and integration tests with coverage reports; a Postman collection covering happy paths and every rule violation.
 - Five Claude skills, `PROMPTS.md` and `REVIEW.md` (Sprint 2).
 - Accounts and sign-in for four roles (student, canteen manager, counter staff, administrator); only students register, the other accounts are seeded (Sprint 5, D42).
-- A web UI (`frontend/`, Angular, from Sprint 4, D30), for phones from 360 px and desktops from Sprint 5 (D43), over the same API: a student workspace (menus, cart, pickup window, my orders, cancel) and a publisher workspace (dishes, publish a menu, the demand forecast, daily report). It adds no rule of its own: every rule stays in the API ([§8.5](#85-frontend-sprint-4-d30)).
+- A web UI (`frontend/`, Angular, from Sprint 4, D30), for phones from 360 px and desktops from Sprint 5 (D43), over the same API: a student area (menus, cart, pickup window, my orders, cancel) and a manager area (dishes, publish a menu, the demand forecast, daily report), with room for the counter staff and the administrator. It adds no rule of its own: every rule stays in the API ([§8.5](#85-frontend-sprint-4-d30)).
 
 ### Out of scope (explicitly, to protect the deadline)
 
@@ -444,16 +444,18 @@ flowchart LR
 
 ```text
 campus-canteen/
-├── frontend/                           # Angular 22 + Tailwind desktop UI, zoneless (D30, D32, D33, §8.5)
+├── frontend/                           # Angular 22 + Tailwind UI for phones and desktops, zoneless, routed (D30, D32, D33, D43, §8.5)
 │   ├── src/app/core/api/               # one HTTP service per API resource; api-error.ts maps error codes to messages
 │   ├── src/app/core/models/            # TypeScript shapes of the API's requests and responses (§7)
-│   ├── src/app/core/state/             # CartStore (one menu day), ThemeStore (light, dark or the device, D43)
+│   ├── src/app/app.routes.ts           # the page map: one area per role, lazy pages (§8.5); app.config.ts: router, HTTP, view transitions
+│   ├── src/app/core/state/             # CartStore (one menu day, kept across pages), ThemeStore (light, dark or the device, D43)
 │   ├── src/app/core/time/              # canteen-time.ts: the canteen's day from the API (D31), date helpers
-│   ├── src/app/features/               # header, student menu, cart (the ticket), confirmation, my orders, publisher pages
+│   ├── src/app/features/               # shell (student and staff shells, area and theme switches, placeholder page), menu, cart (the ticket),
+│   │                                   #   confirmation (the order page), orders, me, publisher
 │   ├── src/app/shared/                 # icon; ui/: the D43 base components (button, field, chip, pan, window slot) and food colours
 │   ├── src/app/**/*.spec.ts            # Vitest specs next to the code (frontend-testing skill); src/styles.contrast.spec.ts checks the tokens
 │   ├── src/testing/api-fakes.ts        # builders for API records, shared by the specs
-│   ├── e2e/                            # Playwright end-to-end flows (student-ordering, publisher), support/api.ts, global-teardown.ts
+│   ├── e2e/                            # Playwright end-to-end flows (navigation, student-ordering, publisher), support/api.ts and nav.ts, global-teardown.ts
 │   ├── src/styles.css                  # Tailwind entry, the two bundled fonts, the focus ring, the ticket's perforation, reduced motion
 │   ├── tailwind.config.js              # the D43 tokens: every colour a CSS variable of src/styles.css, radii, the lift shadow, fonts (§8.5)
 │   ├── proxy.conf.json                 # dev server: /api → http://localhost:5080
@@ -565,14 +567,30 @@ flowchart TB
 
 ### 8.5 Frontend (Sprint 4, D30)
 
-A desktop-only Angular application (wide screens, 1080p and above) in `frontend/`, served in development by `ng serve` with a proxy that sends `/api` to the API on `http://localhost:5080`. It calls only the `/api/v1` routes of §7 and adds **no rule of its own**: the cutoff and the portions left are shown as hints, but the API decides, and every refusal is shown from its error `code` (`core/api/api-error.ts`, falling back to the `detail` of the `ProblemDetails`).
+An Angular application for phones (from 360 px), tablets and desktops in `frontend/`, served in development by `ng serve` with a proxy that sends `/api` to the API on `http://localhost:5080`. It calls only the `/api/v1` routes of §7 and adds **no rule of its own**: the cutoff and the portions left are shown as hints, but the API decides, and every refusal is shown from its error `code` (`core/api/api-error.ts`, falling back to the `detail` of the `ProblemDetails`).
 
-The header's profile menu switches between two workspaces (a temporary switch: the role areas and sign-in pages replace it in steps A2 and B3 of the Sprint 5 plan):
+**Pages and areas (Sprint 5 step A2).** The router (`app.routes.ts`, every page lazy) gives each role of D42 an area. Until the sign-in pages (B3) the areas are not guarded: a temporary **area switch** (in Me, and at the foot of the staff rail) chooses one, and the API still refuses what the signed-in account may not do. Pages marked *later* are placeholders that say where that work happens today.
 
-| Workspace | What it does | Slices it calls |
+| URL | Page | Area |
 | --- | --- | --- |
-| **Student** | Lists the published menus from the canteen's today to 14 days ahead (D11), today marked *closed* after the cutoff; the chosen day's dishes with the portions left, by category and search; the cart as the **ticket** that never holds more than the portions left, with the pickup window chosen from the menu's slots in a timetable column with the places left, full ones disabled (R3); the order confirmation as the ticket's stub; **My orders** with a *Cancel* button until the cutoff (R2) | `GetCanteenSettings`, `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
-| **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and the pickup windows the API's settings describe (D3: by default 12 of 15 minutes from 12:00 to 15:00), with one capacity that starts at the API's `maxOrdersPerWindow` (20); the publish panel shows the **demand forecast** of the next 5 working days as bars (the day's total portions, the range when there is one, which forecaster answered and the history it read; the menu date being built is marked, with a hint of what the total means per selected dish), a suggestion that fills in nothing (R10), or the API's reason when there is too little history; the **day report** of any date, with its own date input, apart from the menu being built | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDemandForecast`, `GetDailyReport` |
+| `/` | the menu: published days, dishes, the ticket with the pickup window | Student |
+| `/week` | *later (A3)*: the next published menus; for now a day is chosen on the menu | Student |
+| `/ticket` | the cart (kept by `CartStore` across pages) and its day; placing it stays on the menu until A3 | Student |
+| `/orders`, `/orders/:id` | My orders; one order as the ticket's stub, where placing an order lands (found among the student's orders, since the API has no route for one order, D24) | Student |
+| `/me` | My orders link, theme, area switch (the account and sign-out come in B3) | Student |
+| `/manage`, `/manage/menus`, `/manage/dishes`, `/manage/forecast`, `/manage/reports` | Today *later*; Menus is today's publisher page; Dishes, Forecast, Reports *later (A4)* | Manager |
+| `/counter`, `/admin` | *later*: pickups and no-shows (backlog), staff accounts (B4) | Counter staff, administrator |
+| `/sign-in`, `/register` | *later (B3)*, outside the shells | – |
+| anything else | goes to `/` | – |
+
+- **Student shell:** a top bar with the mark, today's date and today's cutoff (*Order today by 10:00* or *Today closed at 10:00*, from the API; the API returns no current time, so there is no countdown); on a phone a bottom bar of four places (Menu, Week, Ticket, Me; My orders is in Me), on a tablet or desktop the same places plus My orders in the top bar. The ticket's count shows on Ticket.
+- **Staff shell** (manager, counter staff, administrator): a side rail from 1024 px; narrower, a top bar whose *Menu* button opens the rail over the page (closed by a navigation, Escape or a tap beside it). The rail's foot holds the area switch and the theme.
+- **Wayfinding:** the current place is marked (`aria-current="page"`) in every navigation, each page sets the document title (*Menu | CampusCanteen*), back and forward work, a skip link leads to the content, and the bars never cover what is focused (`scroll-padding`). Pages cross-fade with the View Transitions API, skipped under reduced motion.
+
+| Area | What it does | Slices it calls |
+| --- | --- | --- |
+| **Student** (`/`, `/ticket`, `/orders`) | Lists the published menus from the canteen's today to 14 days ahead (D11), today marked *closed* after the cutoff; the chosen day's dishes with the portions left, by category and search; the cart as the **ticket** that never holds more than the portions left, with the pickup window chosen from the menu's slots in a timetable column with the places left, full ones disabled (R3); the order confirmation as the ticket's stub; **My orders** with a *Cancel* button until the cutoff (R2) | `GetCanteenSettings`, `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
+| **Manager** (`/manage/menus`, today's publisher page) | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and the pickup windows the API's settings describe (D3: by default 12 of 15 minutes from 12:00 to 15:00), with one capacity that starts at the API's `maxOrdersPerWindow` (20); the publish panel shows the **demand forecast** of the next 5 working days as bars (the day's total portions, the range when there is one, which forecaster answered and the history it read; the menu date being built is marked, with a hint of what the total means per selected dish), a suggestion that fills in nothing (R10), or the API's reason when there is too little history; the **day report** of any date, with its own date input, apart from the menu being built | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDemandForecast`, `GetDailyReport` |
 
 - **The canteen's clock comes from the API (D31):** "today", the cutoff and whether today is closed come from `GET /api/v1/canteen/settings`, never from the browser's clock or a hardcoded 10:00. Changing `Canteen:OrderCutoffLocal` (for example to test after 10:00, §17) changes what the UI shows too. A new menu's pickup windows and their default capacity come from the same response (D3), never from constants in the UI; until it loads, *Publish* stays disabled.
 - **Sign-in (D42):** the API needs a signed-in account on every route but the canteen settings (R16), and takes the student from the sign-in cookie. The sign-in pages come with step B3 of the Sprint 5 plan; until then the UI works only in a browser that already holds a cookie, which is how the end-to-end tests run it (they sign in through the API first). Using the UI by hand waits for B3.
@@ -580,11 +598,11 @@ The header's profile menu switches between two workspaces (a temporary switch: t
 - **Not in the UI yet:** the counter staff's `MarkPickedUp` / `MarkNoShow`, and editing or deleting menus and dishes. They are used through Postman.
 - **Tests:** specs and end-to-end flows, [§11](#frontend-tests-sprint-4); conventions in the `angular-frontend` and `frontend-testing` skills.
 
-> **Being replaced in Sprint 5:** D43 (*the serving line*) supersedes D41 and the desktop-only limit, and D42 adds sign-in. Step A1 of the Sprint 5 plan put the pages below into the D43 tokens and base components; the routes, the phone layouts and the new pages follow in steps A2 to A4, and `DESIGN.md` in A5.
+> **Being replaced in Sprint 5:** D43 (*the serving line*) supersedes D41 and the desktop-only limit, and D42 adds sign-in. Step A1 of the Sprint 5 plan put the pages into the D43 tokens and base components, and A2 into routes, role areas and phone layouts (above); the new pages follow in A3 and A4, and `DESIGN.md` in A5.
 
 **Design (D43, made with the `impeccable` and `ux-designer` skills).** *The serving line*: brushed steel and lamp-warm food. Every dish is a **pan** whose fill bar is the portions left out of those cooked (R4 made visible); food colours are the only saturated colour and always mean food; states have colours of their own. Hairline steel rims instead of outlines, tight radii (4 px for pans and controls, 8 px for panels), one soft lift (`shadow-lift`) for what floats, no hard offset shadow; sentence case (no all-caps labels, no `→`, no `·` meta strings).
 
-The colours are CSS variables in `src/styles.css`, mapped in `tailwind.config.js`, which **replaces** Tailwind's palette, radii and shadows, so no raw colour can be used. The theme follows the device (`prefers-color-scheme`) unless the user picks *Light* or *Dark* in the profile menu (`ThemeStore`, stored in `localStorage`).
+The colours are CSS variables in `src/styles.css`, mapped in `tailwind.config.js`, which **replaces** Tailwind's palette, radii and shadows, so no raw colour can be used. The theme follows the device (`prefers-color-scheme`) unless the user picks *Light* or *Dark* in Me or the staff rail (`ThemeStore`, stored in `localStorage`).
 
 | Token | Light | Dark | Role |
 | --- | --- | --- | --- |
@@ -599,7 +617,7 @@ The colours are CSS variables in `src/styles.css`, mapped in `tailwind.config.js
 - **Type:** Archivo, set semi-condensed (`font-display`), for headings and every number (prices, counts, times); Public Sans for the rest. Both are bundled from `@fontsource-variable` (OFL, no CDN), have tabular figures, and cover Romanian (ș ț ă î â) between their latin and latin-ext files.
 - **Base components** (`shared/ui/`): `button[ccButton]` (primary, secondary, quiet, danger), `cc-field` with `input[ccInput]` (label, hint or error, wired with `aria-describedby` and `aria-invalid`), `button[ccChip]` (`aria-pressed`, an optional food mark), `cc-pan` (name, price, a `meter` of the portions left, "N left", "Only N left" at 20 % or less, "Sold out" with hatching: every state reads without colour) and `button[ccWindowSlot]` (a pickup window with one mark per place, "N left" or "Full", disabled when full).
 - **Motion and focus:** `duration-quick` (120 ms) and `duration-base` (200 ms) with one ease-out curve, all off under reduced motion; a 2 px focus ring in the text colour on every control; touch targets at least 44 px (`min-h-tap`).
-- **Still desktop only** until A2 (`body { min-width: 1080px }`); the D41 illustrations (`cc-hero-art`, `cc-dish-art`) are gone.
+- **From 360 px** since A2: the pages' grids stack on a phone; the D41 illustrations (`cc-hero-art`, `cc-dish-art`) are gone.
 
 ## 9. The hard rule: stock never goes negative
 
@@ -848,8 +866,8 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 
 | Kind | Where | What it proves | Today |
 | --- | --- | --- | --- |
-| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 173 specs in 18 files (55 of them the colour tokens' contrast in both themes, read from `styles.css`), about 5 s; statements 98 %, branches 89 % (reported, no gate) |
-| **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle and the publisher's flow through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API) | 3 tests, green twice in a row on one database |
+| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 207 specs in 21 files (55 of them the colour tokens' contrast in both themes, read from `styles.css`; 21 the page map in `app.routes.spec.ts`), about 7 s; statements 98 %, branches 87 % (reported, no gate) |
+| **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle, the publisher's flow and the page map (every URL, links, back and forward, the areas, the cart kept across pages) through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API). Two Playwright projects: **desktop** (1600 × 1000) runs all, **phone** (360 × 800, touch) all but the publisher's (a tablet joins in A4) | 6 tests, 11 runs, green twice in a row on one database |
 
 `npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server. After the run, `e2e/global-teardown.ts` deletes that database, so runs leave nothing in the temp folder.
 
@@ -1352,7 +1370,7 @@ newman run postman/CampusCanteen.postman_collection.json -e postman/local.postma
 
 1. Start the API (above); it must listen on `http://localhost:5080`.
 2. `cd frontend`, then `npm ci` (once per clone, and after `package-lock.json` changes).
-3. `npm start`, then open `http://localhost:4200`. Switch to the *Publisher* workspace in the profile menu to create dishes and publish a menu; switch back to *Student* to order. `npm run build` makes the production build in `frontend/dist/`.
+3. `npm start`, then open `http://localhost:4200`. Open *Me* and choose the *Manager* area (or go to `/manage/menus`) to create dishes and publish a menu; choose *Student* to order. Until the sign-in pages (B3) the API answers only a browser that already holds a sign-in cookie (§8.5). `npm run build` makes the production build in `frontend/dist/`.
 
 - **After 10:00:** today is closed (R1), but a student can order for any later day with a published menu. To order for *today* while testing, run the API with the late-cutoff profile instead of editing `appsettings.json` (so a test value is never committed): `dotnet run --project src/CampusCanteen.Api --launch-profile http-late-cutoff` (cutoff 23:59; in Visual Studio or Rider, pick `http-late-cutoff` from the run menu). Any other cutoff: set `Canteen__OrderCutoffLocal` in the environment. The UI reads the cutoff from the API (D31).
 - `npm ci` prints no deprecation warning and `npm audit` reports 0 vulnerabilities (D32, D33).
