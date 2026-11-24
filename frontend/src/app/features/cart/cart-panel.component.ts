@@ -11,7 +11,8 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
  * The cart as the student's ticket (D43): the dishes for the chosen menu day, the cutoff (a countdown on the day itself),
  * the pickup windows as a timetable column (R3, full ones disabled from the API's numbers), and the chosen pickup time
  * set large. The dishes and the window live in `CartStore`; the page that shows the ticket places the order on
- * `checkout`. On a desktop it is the menu's side panel; on a phone or tablet it is the ticket page.
+ * `checkout`. On a desktop it is the menu's side panel; on a phone or tablet it is the ticket page, where `pinned` puts
+ * the chosen window, the total and Place pre-order in a bar above the bottom bar.
  */
 @Component({
   selector: 'cc-cart-panel',
@@ -62,16 +63,21 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
           }
         </div>
 
-        <div class="mt-6 flex items-end justify-between">
-          @if (chosen(); as slot) {
-            <p class="font-display text-6xl font-bold leading-none">{{ slot.start.slice(0, 5) }}</p>
-            <p class="pb-1 text-right text-sm text-fg-muted">until {{ slot.end.slice(0, 5) }}<br><span class="font-display text-base font-bold text-fg">{{ cart.total() | currency:'RON ':'symbol':'1.2-2' }}</span></p>
-          } @else {
-            <p class="text-sm font-semibold">Every pickup window is full</p>
-          }
-        </div>
+        <div [class]="pinned() ? pinnedBar : ''" [attr.data-ticket-bar]="pinned() ? '' : null">
+          <div [class]="pinned() ? 'mx-auto flex max-w-lg items-center gap-4 lg:block' : ''">
+            <div [class]="pinned() ? 'flex min-w-0 flex-1 items-end justify-between gap-3 lg:mt-6' : 'mt-6 flex items-end justify-between'">
+              @if (chosen(); as slot) {
+                <p class="font-display font-bold leading-none" [class]="pinned() ? 'text-2xl sm:text-4xl lg:text-6xl' : 'text-6xl'">{{ slot.start.slice(0, 5) }}</p>
+                <p class="text-right text-sm text-fg-muted" [class.pb-1]="!pinned()">until {{ slot.end.slice(0, 5) }}<br><span class="font-display text-base font-bold text-fg">{{ cart.total() | currency:'RON ':'symbol':'1.2-2' }}</span></p>
+              } @else {
+                <p class="text-sm font-semibold">Every pickup window is full</p>
+              }
+            </div>
 
-        <button ccButton size="lg" (click)="checkout.emit()" [disabled]="closed() || placing() || !chosen()" class="mt-6 w-full">{{ placing() ? 'Placing…' : 'Place pre-order' }}</button>
+            <button ccButton [size]="pinned() ? 'md' : 'lg'" (click)="checkout.emit()" [disabled]="closed() || placing() || !chosen()"
+              [class]="pinned() ? 'shrink-0 sm:h-14 sm:px-6 sm:font-display sm:text-base sm:font-bold lg:mt-6 lg:w-full' : 'mt-6 w-full'">{{ placing() ? 'Placing…' : 'Place pre-order' }}</button>
+          </div>
+        </div>
       }
     </section>
   `,
@@ -94,6 +100,14 @@ export class CartPanelComponent {
   readonly deadline = input('');
   readonly closed = input(false);
   readonly placing = input(false);
+  /**
+   * True on the ticket page: below 1024 px the chosen window, the total and Place pre-order are pinned in a bar above the
+   * bottom bar, so the primary action stays in thumb reach however many windows the list holds; from 1024 px the bar
+   * sits in the ticket as usual.
+   */
+  readonly pinned = input(false);
+  readonly pinnedBar = 'fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-rim bg-surface px-4 py-3 shadow-lift ' +
+    'md:bottom-0 md:px-8 lg:static lg:border-0 lg:p-0 lg:shadow-none';
   readonly checkout = output<void>();
   readonly chosen = computed(() => this.slots().find(slot => slot.start === this.cart.pickupStart()) ?? null);
 
