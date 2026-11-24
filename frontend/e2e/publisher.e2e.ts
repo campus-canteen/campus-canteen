@@ -74,7 +74,9 @@ test.describe('publisher', () => {
     await expect(page.getByText(/No menu is published for today\.|Portions left/).first()).toBeVisible();
 
     await goToStaffPage(page, 'Manager', 'Forecast');
-    await expect(page.getByText(/Not enough order history for a forecast yet|working days, /)).toBeVisible();
+    // Only the API's answer: the alert when there is too little history, else the history the forecast read. A
+    // pattern on page text also matched the intro ("the next working days, from past orders").
+    await expect(page.getByRole('alert').filter({ hasText: 'Not enough order history' }).or(page.getByText('History read', { exact: true }))).toBeVisible();
 
     await goToStaffPage(page, 'Manager', 'Dishes');
     await addDish(page, stew, 'Main', '19');
