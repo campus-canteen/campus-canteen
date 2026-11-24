@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\CampusCanteen.Evaluate\CampusCanteen.Evaluate.csproj" />
+    <ProjectReference Include="..\..\tools\CampusCanteen.Seed\CampusCanteen.Seed.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="coverlet.collector" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
+    <Using Include="CampusCanteen.Evaluate" />
+    <Using Include="CampusCanteen.Seed" />
+    <Using Include="CampusCanteen.Forecasting" />
+  </ItemGroup>
+
+</Project>

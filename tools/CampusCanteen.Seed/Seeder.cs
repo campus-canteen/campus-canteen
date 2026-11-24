@@ -13,7 +13,7 @@ namespace CampusCanteen.Seed;
 /// that day's instants. Every rule the API enforces (stock never negative, slot capacity, one order per student and day)
 /// therefore holds in the seeded data too. One <c>DbContext</c> scope and one save per day.
 /// </summary>
-internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, Random random)
+internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, Random random, IReadOnlyList<int>? examWeeks)
 {
     private const double CancelledShare = 0.03;
     private const double NoShowShare = 0.05;
@@ -29,7 +29,7 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
         ("Apple pie (SYNTHETIC)", "Dessert", 7m, 0.15),
     ];
 
-    private readonly SyntheticDemand _demand = new(random);
+    private readonly SyntheticDemand _demand = new(random, examWeeks);
 
     public async Task<SeedSummary> RunAsync(IReadOnlyList<DateOnly> days, CancellationToken cancellationToken)
     {

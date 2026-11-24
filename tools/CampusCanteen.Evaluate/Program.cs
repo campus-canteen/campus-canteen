@@ -51,7 +51,11 @@ var synthetic = (await scope.ServiceProvider.GetRequiredService<IMenuItemReposit
     .Any(item => item.Name.Contains("SYNTHETIC", StringComparison.Ordinal));
 var label = synthetic ? "SYNTHETIC data" : "real data";
 
-IDemandForecaster[] forecasters = [new SsaDemandForecaster(), new SeasonalNaiveForecaster()];
+IDemandForecaster[] forecasters =
+[
+    .. options.Variants.Select(variant => new SsaDemandForecaster(variant)),
+    new SeasonalNaiveForecaster(),
+];
 var results = forecasters.Select(forecaster => Backtest.Run(dates, series.Values, options.Weeks, forecaster)).ToArray();
 
 Console.WriteLine($"Demand forecast evaluation (README §10.6), {label}: {Path.GetFullPath(options.DatabasePath)}");

@@ -36,7 +36,7 @@ await using var services = new ServiceCollection().AddInfrastructure(database).B
 services.MigrateDatabase();
 
 var days = calendar.WorkingDaysBefore(calendar.Today(TimeProvider.System), options.Weeks);
-var seeder = new Seeder(services, calendar, new Random(options.Seed));
+var seeder = new Seeder(services, calendar, new Random(options.Seed), options.ExamWeeks);
 var existing = await seeder.CountMenusAsync(days[0], days[^1], CancellationToken.None);
 if (existing > 0)
 {
@@ -46,6 +46,8 @@ if (existing > 0)
 }
 
 Console.WriteLine($"Seeding SYNTHETIC history: {options.Weeks} weeks, seed {options.Seed}, into {Path.GetFullPath(options.DatabasePath)} ...");
+var activeExamWeeks = options.ExamWeeks is null ? "5, 6 (default)" : string.Join(", ", options.ExamWeeks);
+Console.WriteLine($"Demand regime: exam dip factor {SyntheticDemand.ExamDipFactor.ToString("0.00", CultureInfo.InvariantCulture)} in weeks {activeExamWeeks} (1-based from the range start).");
 var summary = await seeder.RunAsync(days, CancellationToken.None);
 
 Console.WriteLine($"""
