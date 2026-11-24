@@ -683,7 +683,7 @@ sequenceDiagram
 2. **Load test** (`Features/Orders/PlaceOrder/PlaceOrderLoadTests.cs`, done): 5 portions, 20 students order at once through `WebApplicationFactory<Program>`, each request on its own connection (`ParallelCanteenApiFactory`). Every response is a 201 or a 409 (`DailyMenu.SoldOut` or `Concurrency.Conflict`), and the database holds exactly one order, one reserved portion and one slot booking per 201. It runs 20 times on a file database in SQLite's default journal mode, as `canteen.db` runs, and 20 times on a shared-cache in-memory database.
    - **What it asserts, and why not "exactly *k* × 201":** with one retry (D1), a burst can leave a student with `409 Concurrency.Conflict` after losing twice, so "every portion is sold" is not guaranteed by design. The test asserts what *is* guaranteed: never more than *k* sold, `PortionsLeft = k − sold`, never negative. In practice every one of over 300 runs sold exactly 5; up to 5 students per run lost twice.
    - **What it found:** under parallel load the API now and then answered with a **500** (3 of 13 full test runs failed this way, a handful of requests among thousands): `SQLite Error 5` (`unable to delete/modify collation sequence due to active statements`, or `database is locked`) while Microsoft.Data.Sqlite reset a **pooled** connection on its way back to the pool. The data was never wrong (the 500 came before any save), but a 500 is not an acceptable answer. Fix: connection pooling is off for every SQLite connection (`UseCanteenSqlite`, D29). After it, 15 full test runs (600 load runs) had no 500.
-3. **Postman demo:** a Postman runner script with two parallel requests, used in the final presentation (to do).
+3. **Live Postman demo** (done): [`postman/HardRuleDemo.postman_collection.json`](postman/HardRuleDemo.postman_collection.json), run by [`postman/run-hard-rule-demo.ps1`](postman/run-hard-rule-demo.ps1). Its setup creates a SYNTHETIC dish, a one-portion menu and two students. The runner starts two Newman processes with separate student sign-ins and cookie jars; a temporary loopback barrier waits until both signed-in clients are ready to send their order before releasing them. It verifies their request intervals overlap, exactly one returns 201 and the other 409 (`DailyMenu.SoldOut` or `Concurrency.Conflict`), and the menu has `portionsLeft: 0`.
 
 ---
 
@@ -1143,7 +1143,7 @@ Items 1 and 2 are built step by step, one PR each, from [`docs/plans/sprint-5-ui
 - [x] A per-dish forecast, its design recorded as a decision, display only (R10), with tests: D45, a share of the day's total by dish weights, in the API (#84) and on the Forecast and Menus pages
 - [x] EF Core migrations instead of `EnsureCreated` (D23 updated)
 - [ ] Sold-out refusals counted per dish and day, in the day report, with tests and Postman requests
-- [ ] The hard-rule Postman demo
+- [x] The hard-rule Postman demo: separate Newman cookie jars, overlapping last-portion requests, one 201 and one allowed 409, verified at zero stock
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
 ### Brief backlog not yet assigned to a sprint
@@ -1384,6 +1384,14 @@ From the command line, with Newman instead of Postman:
 ```bash
 newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json
 ```
+
+For the live hard-rule demo, with the Development API running and Newman installed, from the repository root (`-ExecutionPolicy Bypass` because Windows' default policy does not run a local script; it applies to this run only):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File postman/run-hard-rule-demo.ps1
+```
+
+The runner creates uniquely named SYNTHETIC demo data, waits until both signed-in students are ready at a local rendezvous, then releases their orders together. Expect one `201`, one `409 DailyMenu.SoldOut` or `409 Concurrency.Conflict`, and `portionsLeft: 0`; the runner fails if the requests did not overlap or if either outcome differs.
 
 ### Run the frontend
 
