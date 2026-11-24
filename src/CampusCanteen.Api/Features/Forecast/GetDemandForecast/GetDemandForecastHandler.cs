@@ -10,10 +10,12 @@ namespace CampusCanteen.Api.Features.Forecast.GetDemandForecast;
 /// <summary>
 /// UC-10: the portions for the next working days (README §10, ml-forecasting skill). Reads the daily series up to the
 /// last finished working day, asks the configured forecaster, falls back to the seasonal-naive baseline when it cannot
-/// answer (§8.3), and writes one telemetry row to the forecast log (D37). It changes no menu, stock or order (R10).
+/// answer (§8.3), splits each target day over its published menu by the dishes' weights (D45), and writes one telemetry
+/// row to the forecast log (D37). It changes no menu, stock or order (R10).
 /// </summary>
 public sealed class GetDemandForecastHandler(
     IDemandSeriesSource seriesSource,
+    IDishDemandSource dishSource,
     IDemandForecaster forecaster,
     SeasonalNaiveForecaster baseline,
     WorkingDayCalendar calendar,
@@ -50,10 +52,23 @@ public sealed class GetDemandForecastHandler(
         var (used, steps, fallbackReason) = Forecast(series.Values, plan.Steps(series, calendar));
         var modelTime = clock.ElapsedSince(modelStarted);
 
-        Result<GetDemandForecastResponse> result = steps.IsSuccess
-            ? GetDemandForecastResponse.From(used, clock.UtcNow, plan, series, steps.Value)
-            : steps.Error;
-        return new ForecastRun(result, series, used, fallbackReason, modelTime);
+        if (steps.IsFailure)
+        {
+            return new ForecastRun(steps.Error, series, used, fallbackReason, modelTime);
+        }
+
+        var dishes = await ReadDishesAsync(plan, cancellationToken);
+        var response = GetDemandForecastResponse.From(used, clock.UtcNow, plan, series, steps.Value, dishes);
+        return new ForecastRun(response, series, used, fallbackReason, modelTime);
+    }
+
+    /// <summary>The per-dish part (D45): weights from the history's menus, the target days' published menus, the dishes.</summary>
+    private async Task<ForecastDishes> ReadDishesAsync(ForecastPlan plan, CancellationToken cancellationToken)
+    {
+        var history = await dishSource.GetMenuDishesAsync(plan.HistoryFrom, plan.HistoryTo, cancellationToken);
+        var targetMenus = await dishSource.GetMenuDishesAsync(plan.Targets[0], plan.Targets[^1], cancellationToken);
+        var dishes = await dishSource.GetDishesAsync(cancellationToken);
+        return new ForecastDishes(DishShares.From(history), targetMenus, dishes);
     }
 
     /// <summary>The configured forecaster, or the baseline when it cannot answer; the first failure is the fallback reason.</summary>

@@ -62,12 +62,13 @@ export function forecast(overrides: Partial<DemandForecast> = {}): DemandForecas
     mode: 'baseline', model: 'seasonal-naive', generatedAtUtc: '2026-11-02T07:30:00Z',
     historyFrom: '2026-10-05', historyTo: '2026-10-30', historyDays: 20,
     days: [
-      { date: '2026-11-03', portions: 412, lower: 412, upper: 412 },
-      { date: '2026-11-04', portions: 398, lower: 398, upper: 398 },
-      { date: '2026-11-05', portions: 377, lower: 377, upper: 377 },
-      { date: '2026-11-06', portions: 318, lower: 318, upper: 318 },
-      { date: '2026-11-09', portions: 455, lower: 455, upper: 455 }
+      { date: '2026-11-03', portions: 412, lower: 412, upper: 412, dishes: [] },
+      { date: '2026-11-04', portions: 398, lower: 398, upper: 398, dishes: [] },
+      { date: '2026-11-05', portions: 377, lower: 377, upper: 377, dishes: [] },
+      { date: '2026-11-06', portions: 318, lower: 318, upper: 318, dishes: [] },
+      { date: '2026-11-09', portions: 455, lower: 455, upper: 455, dishes: [] }
     ],
+    dishWeights: [],
     note: 'Suggestion only. Stock is never changed automatically.', ...overrides
   };
 }

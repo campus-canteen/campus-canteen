@@ -1,23 +1,23 @@
 Summary
-  Generated on: 11/24/2026 - 6:18:58 PM
-  Coverage date: 11/24/2026 - 6:17:01 PM - 11/24/2026 - 6:18:55 PM
+  Generated on: 11/24/2026 - 10:01:22 PM
+  Coverage date: 11/24/2026 - 9:59:18 PM - 11/24/2026 - 10:01:18 PM
   Parser: MultiReport (4x Cobertura)
   Assemblies: 3
-  Classes: 66
-  Files: 60
+  Classes: 71
+  Files: 63
   Line coverage: 100%
-  Covered lines: 1328
+  Covered lines: 1408
   Uncovered lines: 0
-  Coverable lines: 1328
-  Total lines: 2974
-  Branch coverage: 100% (486 of 486)
-  Covered branches: 486
-  Total branches: 486
-  Method coverage: 100% (253 of 253)
-  Full method coverage: 100% (253 of 253)
-  Covered methods: 253
-  Fully covered methods: 253
-  Total methods: 253
+  Coverable lines: 1408
+  Total lines: 3149
+  Branch coverage: 100% (496 of 496)
+  Covered branches: 496
+  Total branches: 496
+  Method coverage: 100% (265 of 265)
+  Full method coverage: 100% (265 of 265)
+  Covered methods: 265
+  Fully covered methods: 265
+  Total methods: 265
 
 CampusCanteen.Api                                                                     100%
   CampusCanteen.Api.Features.Accounts.CreateStaffAccount.CreateStaffAccountHandler    100%
@@ -36,6 +36,7 @@ CampusCanteen.Api                                                               
   CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu.PublishDailyMenuHandler      100%
   CampusCanteen.Api.Features.DailyMenus.Shared.DishAvailability                       100%
   CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu.UpdateDailyMenuHandler        100%
+  CampusCanteen.Api.Features.Forecast.GetDemandForecast.ForecastDishes                100%
   CampusCanteen.Api.Features.Forecast.GetDemandForecast.GetDemandForecastHandler      100%
   CampusCanteen.Api.Features.MenuItems.CreateMenuItem.CreateMenuItemHandler           100%
   CampusCanteen.Api.Features.MenuItems.DeleteMenuItem.DeleteMenuItemHandler           100%
@@ -81,11 +82,15 @@ CampusCanteen.Domain                                                            
 CampusCanteen.Forecasting                                                             100%
   CampusCanteen.Forecasting.DemandDay                                                 100%
   CampusCanteen.Forecasting.DemandSeries                                              100%
+  CampusCanteen.Forecasting.DishInfo                                                  100%
+  CampusCanteen.Forecasting.DishShares                                                100%
+  CampusCanteen.Forecasting.DishWeight                                                100%
   CampusCanteen.Forecasting.FakeDemandForecaster                                      100%
   CampusCanteen.Forecasting.ForecastErrors                                            100%
   CampusCanteen.Forecasting.ForecastLogEntry                                          100%
   CampusCanteen.Forecasting.ForecastPlan                                              100%
   CampusCanteen.Forecasting.HostInfo                                                  100%
+  CampusCanteen.Forecasting.MenuDish                                                  100%
   CampusCanteen.Forecasting.SeasonalNaiveForecaster                                   100%
   CampusCanteen.Forecasting.SsaDemandForecaster                                       100%
   CampusCanteen.Forecasting.StepForecast                                              100%

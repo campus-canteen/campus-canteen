@@ -46,7 +46,7 @@ describe('ForecastPageComponent', () => {
   });
 
   it('given an SSA forecast with intervals, when loaded, then the table gives each likely range', async () => {
-    await answer(forecast({ mode: 'ml', model: 'ssa-w10', days: [{ date: '2026-11-03', portions: 400, lower: 350, upper: 460 }] }));
+    await answer(forecast({ mode: 'ml', model: 'ssa-w10', days: [{ date: '2026-11-03', portions: 400, lower: 350, upper: 460, dishes: [] }] }));
 
     expect(rows()).toEqual([['Tue 3 Nov', '400', '350 to 460']]);
     expect(text()).toContain('SSA model (ML.NET)');

@@ -4524,7 +4524,7 @@
     },
     {
       "name": "Forecast",
-      "description": "GetDemandForecast (UC-10, README §10, D36): GET /api/v1/menu/forecast and the brief's own route /api/menu/forecast. Read-only, needs no setup. Its answer depends on the database's finished working days with orders and on the real clock: on a fresh database (CI) there is no history, so the first request accepts 200 (and checks the forecast) or 422 Forecast.NotEnoughHistory; the exact numbers are tested in the integration tests (GetDemandForecastEndpointTests). Every request writes one ForecastLogs row (D37).",
+      "description": "GetDemandForecast (UC-10, README §10, D36): GET /api/v1/menu/forecast and the brief's own route /api/menu/forecast. Read-only, needs no setup. Its answer depends on the database's finished working days with orders and on the real clock: on a fresh database (CI) there is no history, so the first request accepts 200 (and checks the forecast) or 422 Forecast.NotEnoughHistory; the exact numbers are tested in the integration tests (GetDemandForecastEndpointTests). With history, each day's published menu is checked to split the day (D45). Every request writes one ForecastLogs row (D37).",
       "item": [
         {
           "name": "Setup",
@@ -4584,6 +4584,8 @@
                       "  pm.test('5 working days, never on a weekend', function () { pm.expect(body.days).to.have.lengthOf(5); body.days.forEach(function (day) { pm.expect([0, 6]).to.not.include(new Date(day.date + 'T12:00:00Z').getUTCDay()); }); });",
                       "  pm.test('0 <= lower <= portions <= upper', function () { body.days.forEach(function (day) { pm.expect(day.lower).to.be.at.least(0); pm.expect(day.lower).to.be.at.most(day.portions); pm.expect(day.upper).to.be.at.least(day.portions); }); });",
                       "  pm.test('the note says it is a suggestion', function () { pm.expect(body.note).to.include('Suggestion only'); });",
+                      "  pm.test('each published menu splits its day: dishes add up to the portions, 0 <= lower <= portions <= upper (D45)', function () { body.days.forEach(function (day) { pm.expect(day.dishes).to.be.an('array'); if (day.dishes.length > 0) { pm.expect(day.dishes.reduce(function (sum, dish) { return sum + dish.portions; }, 0)).to.eql(day.portions); } day.dishes.forEach(function (dish) { pm.expect(dish.name).to.be.a('string').and.not.empty; pm.expect(dish.lower).to.be.at.least(0); pm.expect(dish.lower).to.be.at.most(dish.portions); pm.expect(dish.upper).to.be.at.least(dish.portions); }); }); });",
+                      "  pm.test('every active dish has a weight >= 0 and its days served (D45)', function () { pm.expect(body.dishWeights).to.be.an('array'); body.dishWeights.forEach(function (dish) { pm.expect(dish.weight).to.be.at.least(0); pm.expect(dish.daysServed).to.be.at.least(0); }); });",
                       "} else {",
                       "  pm.test('no history yet: error code is Forecast.NotEnoughHistory', function () { pm.expect(body.code).to.eql('Forecast.NotEnoughHistory'); });",
                       "}"
@@ -4612,6 +4614,8 @@
                       "  pm.test('5 working days, never on a weekend', function () { pm.expect(body.days).to.have.lengthOf(5); body.days.forEach(function (day) { pm.expect([0, 6]).to.not.include(new Date(day.date + 'T12:00:00Z').getUTCDay()); }); });",
                       "  pm.test('0 <= lower <= portions <= upper', function () { body.days.forEach(function (day) { pm.expect(day.lower).to.be.at.least(0); pm.expect(day.lower).to.be.at.most(day.portions); pm.expect(day.upper).to.be.at.least(day.portions); }); });",
                       "  pm.test('the note says it is a suggestion', function () { pm.expect(body.note).to.include('Suggestion only'); });",
+                      "  pm.test('each published menu splits its day: dishes add up to the portions, 0 <= lower <= portions <= upper (D45)', function () { body.days.forEach(function (day) { pm.expect(day.dishes).to.be.an('array'); if (day.dishes.length > 0) { pm.expect(day.dishes.reduce(function (sum, dish) { return sum + dish.portions; }, 0)).to.eql(day.portions); } day.dishes.forEach(function (dish) { pm.expect(dish.name).to.be.a('string').and.not.empty; pm.expect(dish.lower).to.be.at.least(0); pm.expect(dish.lower).to.be.at.most(dish.portions); pm.expect(dish.upper).to.be.at.least(dish.portions); }); }); });",
+                      "  pm.test('every active dish has a weight >= 0 and its days served (D45)', function () { pm.expect(body.dishWeights).to.be.an('array'); body.dishWeights.forEach(function (dish) { pm.expect(dish.weight).to.be.at.least(0); pm.expect(dish.daysServed).to.be.at.least(0); }); });",
                       "} else {",
                       "  pm.test('no history yet: error code is Forecast.NotEnoughHistory', function () { pm.expect(body.code).to.eql('Forecast.NotEnoughHistory'); });",
                       "}"

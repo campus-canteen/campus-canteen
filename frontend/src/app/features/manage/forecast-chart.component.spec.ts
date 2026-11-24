@@ -35,14 +35,14 @@ describe('ForecastChartComponent', () => {
   });
 
   it('given an interval, when shown, then a whisker spans it and the tooltip names it', () => {
-    show([{ date: '2026-11-03', portions: 400, lower: 350, upper: 460 }]);
+    show([{ date: '2026-11-03', portions: 400, lower: 350, upper: 460, dishes: [] }]);
 
     expect(columns()[0].children.length).toBe(3);
     expect(columns()[0].title).toBe('Tue 3 Nov: about 400 portions, likely 350 to 460');
   });
 
   it('given a day of zero portions, when shown, then its bar keeps a sliver', () => {
-    show([{ date: '2026-11-03', portions: 0, lower: 0, upper: 0 }]);
+    show([{ date: '2026-11-03', portions: 0, lower: 0, upper: 0, dishes: [] }]);
 
     expect(parseFloat((columns()[0].firstElementChild as HTMLElement).style.height)).toBe(1);
   });
