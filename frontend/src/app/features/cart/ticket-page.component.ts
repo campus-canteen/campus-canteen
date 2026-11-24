@@ -14,13 +14,15 @@ import { CartPanelComponent } from './cart-panel.component';
 /**
  * The ticket as a page (`/ticket`, the bottom bar's Ticket and the menu's ticket bar on a phone or tablet): the cart from
  * `CartStore`, the cutoff with its countdown, the cart day's pickup windows with the API's live numbers, and placing the
- * order. On a desktop the same ticket is also the menu's side panel.
+ * order. Below 1024 px the chosen window, the total and Place pre-order are pinned in a bar above the bottom bar (the
+ * panel's `pinned`), so the primary action stays in thumb reach below a long list of windows. On a desktop the same
+ * ticket is also the menu's side panel.
  */
 @Component({
   selector: 'cc-ticket-page',
   imports: [RouterLink, ButtonComponent, CartPanelComponent],
   template: `
-    <main class="mx-auto max-w-xl px-4 py-6 md:px-8 md:py-10">
+    <main class="mx-auto max-w-xl px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:pb-10">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Your ticket</h1>
       @if (cart.items().length === 0) {
         <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-6">
@@ -32,7 +34,7 @@ import { CartPanelComponent } from './cart-panel.component';
         <div class="mt-6 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status">Loading the pickup windows…</div>
       } @else if (menu(); as dayMenu) {
         @if (error()) { <div class="mt-6 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger" role="alert">{{ error() }}</div> }
-        <cc-cart-panel class="mt-6" [titled]="false" [slots]="dayMenu.slots" [dateLabel]="label()" [deadline]="deadline()" [closed]="closed()" [placing]="placing()" (checkout)="placeOrder()" />
+        <cc-cart-panel class="mt-6" [titled]="false" [pinned]="true" [slots]="dayMenu.slots" [dateLabel]="label()" [deadline]="deadline()" [closed]="closed()" [placing]="placing()" (checkout)="placeOrder()" />
         <a ccButton variant="quiet" [routerLink]="['/']" [queryParams]="{ day: dayMenu.date }" class="mt-4 w-full no-underline">Add more from the menu</a>
       } @else {
         <div class="mt-6 rounded-lg border border-rim bg-surface p-6">

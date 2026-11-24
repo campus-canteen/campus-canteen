@@ -70,6 +70,16 @@ describe('TicketPageComponent', () => {
     expect(fixture.nativeElement.querySelector('a[href="/?day=2026-11-03"]').textContent).toContain('Add more from the menu');
   });
 
+  it('given dishes in the cart, when loaded, then Place pre-order is in the ticket bar pinned above the bottom bar', () => {
+    openWithSoup();
+
+    answerLoad(settings(), [tomorrow]);
+
+    const bar = fixture.nativeElement.querySelector('[data-ticket-bar]') as HTMLElement;
+    expect(bar.textContent).toContain('12:15');
+    expect(bar.querySelector('button')!.textContent!.trim()).toBe('Place pre-order');
+  });
+
   it('given the cart day is today and open, when loaded, then the cutoff counts down from the API\'s time', () => {
     openWithSoup();
 

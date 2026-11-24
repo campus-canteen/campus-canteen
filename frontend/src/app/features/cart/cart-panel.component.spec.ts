@@ -96,6 +96,30 @@ describe('CartPanelComponent', () => {
     expect(text()).toContain('12:15until 12:30RON 12.50');
   });
 
+  it('given pinned (the ticket page) and a window picked, when shown, then the window, the total and Place pre-order are in the ticket bar', () => {
+    cart.add(dish());
+    cart.choosePickup('12:15:00');
+    fixture.componentRef.setInput('pinned', true);
+
+    fixture.detectChanges();
+
+    const bar = fixture.nativeElement.querySelector('[data-ticket-bar]') as HTMLElement;
+    expect(bar.classList).toContain('fixed');
+    expect(bar.classList).toContain('lg:static');
+    expect(bar.textContent!.replace(/\s+/g, ' ')).toContain('12:15until 12:30RON 12.50');
+    expect(bar.querySelector('button')!.textContent!.trim()).toBe('Place pre-order');
+  });
+
+  it('given not pinned (the menu\'s side panel), when shown, then there is no ticket bar', () => {
+    cart.add(dish());
+    cart.choosePickup('12:15:00');
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-ticket-bar]')).toBeNull();
+    expect(buttonWith('Place pre-order')).toBeDefined();
+  });
+
   it('given every window full, when shown, then the ticket says so instead of a pickup time', () => {
     cart.add(dish());
     fixture.componentRef.setInput('slots', [slot('12:00', { capacity: 2, booked: 2 })]);

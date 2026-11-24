@@ -180,7 +180,7 @@ Two faces, bundled from `@fontsource-variable` (OFL, no CDN), both with tabular 
 ## Layout
 
 - **Phones first, from 360 px.** Tailwind's breakpoints: `sm` 640, `md` 768, `lg` 1024, `xl` 1280.
-- **Student shell:** a sticky top bar (the mark, today and the cutoff countdown); below 768 px a bottom bar of four (Menu, Week, Ticket, Me); from 768 px the same places plus My orders in the top bar. On the menu page the ticket is a side panel from 1024 px; below, a ticket bar above the bottom bar opens the `/ticket` page.
+- **Student shell:** a sticky top bar (the mark, today and the cutoff countdown); below 768 px a bottom bar of four (Menu, Week, Ticket, Me); from 768 px the same places plus My orders in the top bar. On the menu page the ticket is a side panel from 1024 px; below, a ticket bar above the bottom bar opens the `/ticket` page, where the same place holds the chosen window, the total and *Place pre-order* (the ticket's foot, pinned below 1024 px, so the primary action stays in thumb reach however many windows the list holds).
 - **Staff shell:** a side rail from 1024 px (the role's pages, then the account, *Sign out* and the theme at its foot); narrower, a top bar whose *Menu* button opens the rail over the page.
 - **Pages** start with an `h1` and one short intro, then their panels. Pans sit in a grid by category (one column on a phone, more as the width allows); the pickup windows are one strict column, like a timetable. Tables appear only from 1024 px (1280 px for the staff accounts); below that each row is a card.
 - **Never covered:** `scroll-padding` keeps the sticky and fixed bars off what is focused or scrolled to.
