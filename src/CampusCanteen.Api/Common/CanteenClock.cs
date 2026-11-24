@@ -31,6 +31,16 @@ public sealed class CanteenClock
 
     public DateOnly Today => DateOnly.FromDateTime(LocalNow);
 
+    /// <summary>The canteen-local time of day now, to the whole second (what a client counts down from to the cutoff, D31).</summary>
+    public TimeOnly NowLocal
+    {
+        get
+        {
+            var now = TimeOnly.FromDateTime(LocalNow);
+            return new TimeOnly(now.Hour, now.Minute, now.Second);
+        }
+    }
+
     /// <summary>Now, as a UTC instant for the <c>Order</c> methods (they reject any other kind).</summary>
     public DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 

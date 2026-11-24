@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { createDish, freeMenuDates, publishMenu, runId, settings, signInAsManager, todaysMenu } from './support/api';
 import { registerNewStudent } from './support/auth';
-import { goTo } from './support/nav';
+import { goTo, openTicket } from './support/nav';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
 // The student's whole order lifecycle through the real UI and API (README §8.5): a new student registered on the page,
@@ -18,6 +18,7 @@ test.describe('student ordering', () => {
     const soup = await createDish(request, `Tomato soup ${runId}`);
     const pasta = await createDish(request, `Pasta ${runId}`, 'Main', 20);
     await publishMenu(request, date, [soup.id, pasta.id], { portions: 2, capacity: 1 });
+    const canteen = { cutoff: (await settings(request)).orderCutoffLocal.slice(0, 5) };
 
     await registerNewStudent(page);
     await chooseDay(page, date);
@@ -26,6 +27,8 @@ test.describe('student ordering', () => {
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
     await expect(dishCard(page, soup.name).getByRole('button')).toHaveText(/All portions in your cart/);
     await expect(dishCard(page, soup.name).getByRole('button')).toBeDisabled();
+    await openTicket(page);
+    await expect(page.locator('cc-cart-panel').getByText(`Orders close at ${canteen.cutoff} on ${formatMenuDate(date)}.`)).toBeVisible();
     await page.locator('cc-cart-panel').getByRole('button', { name: /^12:15/ }).click();
     await page.getByRole('button', { name: /Place pre-order/ }).click();
 
@@ -38,6 +41,7 @@ test.describe('student ordering', () => {
     await chooseDay(page, date);
     await expect(dishCard(page, soup.name)).toContainText('Sold out');
     await dishCard(page, pasta.name).getByRole('button', { name: 'Add to cart' }).click();
+    await openTicket(page);
     await expect(page.locator('cc-cart-panel').getByRole('button', { name: /^12:15/ })).toBeDisabled();
     await page.getByRole('button', { name: /Place pre-order/ }).click();
     await expect(page.getByText('You already have an order for this day.')).toBeVisible();
@@ -56,6 +60,23 @@ test.describe('student ordering', () => {
     await expect(dishCard(page, soup.name)).toContainText('2 left');
   });
 
+  test('week page → a day with its dishes, then its order link opens the menu on that day', async ({ page, request }) => {
+    await signInAsManager(request);
+    const [date] = await freeMenuDates(request, 1);
+    const soup = await createDish(request, `Week soup ${runId}`);
+    await publishMenu(request, date, [soup.id], { portions: 3, capacity: 5 });
+
+    await registerNewStudent(page);
+    await goTo(page, 'Week');
+    const day = page.getByRole('article', { name: formatMenuDate(date) });
+    await expect(day).toContainText(soup.name);
+    await expect(day).toContainText('3 left');
+    await day.getByRole('link', { name: `Order for ${formatMenuDate(date)}` }).click();
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Menu for ${formatMenuDate(date)}`);
+    await expect(dishCard(page, soup.name)).toContainText('3 left');
+  });
+
   test('today after the cutoff → marked closed, read-only', async ({ page, request }) => {
     await signInAsManager(request);
     const canteen = await settings(request);
@@ -66,7 +87,7 @@ test.describe('student ordering', () => {
     await registerNewStudent(page);
     await page.getByRole('button', { name: `Today, ${formatMenuDate(canteen.today)}` }).click();
 
-    await expect(page.getByText(/Ordering for Today, .* closed at/)).toBeVisible();
+    await expect(page.getByText(`Ordering closed at ${canteen.orderCutoffLocal.slice(0, 5)}.`).first()).toBeVisible();
     await expect(page.locator('cc-product-card').first().getByRole('button')).toBeDisabled();
   });
 });

@@ -2,10 +2,10 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { StudentOrder } from '../../core/models/api.models';
-import { CanteenApiService } from '../../core/api/canteen-api.service';
+import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
-import { CanteenDay, canteenDay, formatMenuDate } from '../../core/time/canteen-time';
+import { formatMenuDate } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
 
@@ -55,12 +55,12 @@ import { ButtonComponent } from '../../shared/ui/button.component';
   `
 })
 export class OrderPageComponent {
-  private readonly canteenApi = inject(CanteenApiService);
+  private readonly clock = inject(CanteenClockStore);
   private readonly ordersApi = inject(OrdersApiService);
   /** From the URL (`withComponentInputBinding`). */
   readonly id = input('');
   readonly order = signal<StudentOrder | null>(null);
-  readonly canteen = signal<CanteenDay | null>(null);
+  readonly canteen = this.clock.day;
   readonly loading = signal(true);
   readonly error = signal('');
   readonly day = computed(() => {
@@ -82,9 +82,8 @@ export class OrderPageComponent {
   private load(id: string): void {
     this.loading.set(true);
     this.error.set('');
-    forkJoin({ settings: this.canteenApi.getSettings(), orders: this.ordersApi.getMyOrders() }).subscribe({
-      next: ({ settings, orders }) => {
-        this.canteen.set(canteenDay(settings));
+    forkJoin({ settings: this.clock.load(), orders: this.ordersApi.getMyOrders() }).subscribe({
+      next: ({ orders }) => {
         this.order.set(orders.items.find(order => order.id === id) ?? null);
         this.loading.set(false);
       },

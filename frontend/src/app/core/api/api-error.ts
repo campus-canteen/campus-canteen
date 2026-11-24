@@ -2,9 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 /** Messages for the API's error codes (README §7); any other code falls back to the API's own detail. */
 const messages: Record<string, string> = {
-  'Order.OrdersClosed': 'Ordering for this day closed at 10:00. Pick a later day.',
+  'Order.OrdersClosed': 'Ordering for this day has closed. Pick a later day.',
   'Order.AlreadyExists': 'You already have an order for this day. Cancel it in My orders to order again.',
-  'Order.CancelWindowClosed': 'This order can no longer be cancelled: cancelling closes at 10:00 on the menu day.',
+  'Order.CancelWindowClosed': 'This order can no longer be cancelled: cancelling closed at the cutoff on its menu day.',
   'Order.InvalidTransition': 'This order is no longer open, so it cannot be changed.',
   'DailyMenu.SoldOut': 'One of the dishes sold out in the meantime. Check the portions left and try again.',
   'DailyMenu.ItemNotOnMenu': 'One of the dishes is not on this day’s menu any more.',

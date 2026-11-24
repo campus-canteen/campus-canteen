@@ -8,49 +8,57 @@ import { WindowSlotComponent } from '../../shared/ui/window-slot.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 
 /**
- * The cart as the student's ticket (D43): the dishes for the chosen menu day, the pickup windows as a timetable column
- * (R3, full ones disabled from the API's numbers), and the chosen pickup time set large.
+ * The cart as the student's ticket (D43): the dishes for the chosen menu day, the cutoff (a countdown on the day itself),
+ * the pickup windows as a timetable column (R3, full ones disabled from the API's numbers), and the chosen pickup time
+ * set large. The dishes and the window live in `CartStore`; the page that shows the ticket places the order on
+ * `checkout`. On a desktop it is the menu's side panel; on a phone or tablet it is the ticket page.
  */
 @Component({
   selector: 'cc-cart-panel',
   imports: [CurrencyPipe, IconComponent, ButtonComponent, WindowSlotComponent],
   template: `
-    <aside class="rounded-lg border border-rim bg-surface p-4 text-fg shadow-lift md:p-6 lg:sticky lg:top-24">
-      <div class="flex items-start justify-between">
+    <section class="rounded-lg border border-rim bg-surface p-4 text-fg shadow-lift md:p-6" aria-labelledby="ticket-title">
+      <div class="flex items-start justify-between gap-4">
         <div>
-          <h2 class="font-display text-2xl font-bold leading-none">Your ticket</h2>
-          <p class="mt-2 text-sm text-fg-muted">{{ dateLabel() ? 'Lunch on ' + dateLabel() : 'Choose a day' }}</p>
+          <h2 id="ticket-title" class="font-display text-2xl font-bold leading-none" [class.sr-only]="!titled()">Your ticket</h2>
+          <p class="text-sm text-fg-muted" [class.mt-2]="titled()">{{ dateLabel() ? 'Lunch on ' + dateLabel() : 'Choose a day' }}</p>
         </div>
-        <span class="grid h-9 min-w-9 place-items-center rounded bg-action px-2 font-display font-bold text-on-action" aria-label="Items in the ticket">{{ cart.count() }}</span>
+        <span class="grid h-9 min-w-9 place-items-center rounded bg-action px-2 font-display font-bold text-on-action" aria-hidden="true">{{ cart.count() }}</span>
       </div>
+      @if (deadline()) {
+        <p class="mt-4 flex items-center gap-2 rounded border px-3 py-2 text-sm font-semibold"
+          [class]="closed() ? 'border-closed/40 bg-closed-soft text-closed' : 'border-rim bg-sunken text-fg'">
+          <cc-icon name="clock" class="shrink-0" />{{ deadline() }}
+        </p>
+      }
       @if (cart.items().length === 0) {
         <div class="my-10 text-center">
           <div class="mx-auto grid h-12 w-12 place-items-center rounded border border-rim bg-sunken text-fg-muted"><cc-icon name="bag"></cc-icon></div>
-          <p class="mt-4 font-semibold">Your cart is empty</p>
-          <p class="mt-1 text-sm text-fg-muted">Add a dish from the menu to start your ticket.</p>
+          <p class="mt-4 font-semibold">Your ticket is empty</p>
+          <p class="mt-1 text-sm text-fg-muted">Add a dish from the menu to start it.</p>
         </div>
       } @else {
-        <ul class="mt-6 space-y-3">
+        <ul class="mt-6 space-y-3" aria-label="Dishes on the ticket">
           @for (item of cart.items(); track item.product.id) {
             <li class="flex items-center gap-3">
               <span class="h-8 w-1.5 shrink-0 rounded-sm" [class]="fill(item.product.category)" aria-hidden="true"></span>
-              <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold">{{ item.product.name }}</p><p class="text-sm text-fg-muted">{{ item.product.price | currency:'RON ':'symbol':'1.2-2' }}</p></div>
+              <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ item.product.price | currency:'RON ':'symbol':'1.2-2' }}</p></div>
               <div class="flex items-center gap-1 rounded border border-rim-strong">
-                <button (click)="cart.decrement(item.product.id)" aria-label="One less" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
+                <button (click)="cart.decrement(item.product.id)" [attr.aria-label]="'One less ' + item.product.name" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
                 <span class="w-5 text-center font-display font-bold">{{ item.quantity }}</span>
-                <button (click)="cart.add(item.product)" [disabled]="!cart.canAdd(item.product)" aria-label="One more" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken disabled:text-rim-strong"><cc-icon name="plus"></cc-icon></button>
+                <button (click)="cart.add(item.product)" [disabled]="!cart.canAdd(item.product)" [attr.aria-label]="'One more ' + item.product.name" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken disabled:text-rim-strong"><cc-icon name="plus"></cc-icon></button>
               </div>
             </li>
           }
         </ul>
 
-        <div class="perforation -mx-6 mb-6 mt-6" aria-hidden="true"></div>
+        <div class="perforation -mx-4 mb-6 mt-6 md:-mx-6" aria-hidden="true"></div>
 
         <p class="text-sm font-semibold" id="pickup-title">Pickup window</p>
         <div class="mt-3 flex max-h-80 flex-col gap-1.5 overflow-y-auto pr-1" role="group" aria-labelledby="pickup-title">
           @for (slot of slots(); track slot.id) {
             <button ccWindowSlot [start]="slot.start" [end]="slot.end" [capacity]="slot.capacity" [booked]="slot.booked"
-              [selected]="slot.start === selectedSlot()" (click)="slotChange.emit(slot.start)"></button>
+              [selected]="slot.start === cart.pickupStart()" (click)="cart.choosePickup(slot.start)"></button>
           }
         </div>
 
@@ -63,21 +71,24 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
           }
         </div>
 
-        <button ccButton size="lg" (click)="checkout.emit()" [disabled]="disabled() || !selectedSlot()" class="mt-6 w-full">Place pre-order</button>
+        <button ccButton size="lg" (click)="checkout.emit()" [disabled]="closed() || placing() || !chosen()" class="mt-6 w-full">{{ placing() ? 'Placing…' : 'Place pre-order' }}</button>
       }
-    </aside>
+    </section>
   `,
   styles: `:host { display:block; }`
 })
 export class CartPanelComponent {
   readonly cart = inject(CartStore);
   readonly slots = input<PickupSlot[]>([]);
-  readonly selectedSlot = input('');
+  /** False on the ticket page, whose own heading already says "Your ticket" (the panel keeps it for screen readers). */
+  readonly titled = input(true);
   readonly dateLabel = input('');
-  readonly disabled = input(false);
-  readonly slotChange = output<string>();
+  /** The cutoff line (`orderDeadline`), empty before the canteen's clock loads. */
+  readonly deadline = input('');
+  readonly closed = input(false);
+  readonly placing = input(false);
   readonly checkout = output<void>();
-  readonly chosen = computed(() => this.slots().find(slot => slot.start === this.selectedSlot()) ?? null);
+  readonly chosen = computed(() => this.slots().find(slot => slot.start === this.cart.pickupStart()) ?? null);
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];

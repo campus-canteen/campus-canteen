@@ -1,38 +1,136 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter, Router } from '@angular/router';
 import { TicketPageComponent } from './ticket-page.component';
 import { CartStore } from '../../core/state/cart.store';
-import { dish } from '../../../testing/api-fakes';
+import { CanteenSettings, DailyMenu } from '../../core/models/api.models';
+import { dish, entry, menu, placedOrder, problem, settings, slot } from '../../../testing/api-fakes';
 
 describe('TicketPageComponent', () => {
   let fixture: ComponentFixture<TicketPageComponent>;
+  let http: HttpTestingController;
+  let cart: CartStore;
+  const soup = dish({ name: 'Tomato soup', price: 12.5 });
+  const tomorrow = menu('2026-11-03', [entry(soup.id)], [slot('12:00', { capacity: 1, booked: 1 }), slot('12:15')]);
   const text = () => (fixture.nativeElement.textContent as string).replace(/\s+/g, ' ');
+  const buttonWith = (label: string) => (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.trim().startsWith(label))!;
+
+  /** Answers the page's loads: the canteen's clock, then the cart day's menu. */
+  function answerLoad(canteen: CanteenSettings, menus: DailyMenu[]): void {
+    http.expectOne('/api/v1/canteen/settings').flush(canteen);
+    const range = http.expectOne(r => r.url === '/api/v1/daily-menus');
+    expect(range.request.params.get('from')).toBe('2026-11-03');
+    expect(range.request.params.get('to')).toBe('2026-11-03');
+    range.flush({ items: menus });
+    fixture.detectChanges();
+  }
+
+  function openWithSoup(): void {
+    cart.forDate('2026-11-03');
+    cart.add(soup);
+    fixture = TestBed.createComponent(TicketPageComponent);
+    fixture.detectChanges();
+  }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
-    fixture = TestBed.createComponent(TicketPageComponent);
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    cart = TestBed.inject(CartStore);
   });
 
-  it('given an empty cart, when shown, then it says so and links to the menu', () => {
+  afterEach(() => http.verify());
+
+  it('given an empty cart, when shown, then it says so, links to the menu and asks the API nothing', () => {
+    fixture = TestBed.createComponent(TicketPageComponent);
+
     fixture.detectChanges();
 
     expect(text()).toContain('Your ticket is empty');
     expect(fixture.nativeElement.querySelector('a[href="/"]').textContent).toContain('Go to the menu');
   });
 
-  it('given dishes in the cart, when shown, then it lists them with the day and the total', () => {
-    const cart = TestBed.inject(CartStore);
-    cart.forDate('2026-11-03');
-    const soup = dish({ name: 'Tomato soup', price: 12.5 });
-    cart.add(soup);
-    cart.add(soup);
+  it('given dishes in the cart, while the windows load, then it says so', () => {
+    openWithSoup();
 
-    fixture.detectChanges();
+    expect(text()).toContain('Loading the pickup windows…');
+
+    answerLoad(settings(), [tomorrow]);
+  });
+
+  it('given dishes for a later day, when loaded, then it shows the day, its cutoff, the dishes and the first free window', () => {
+    openWithSoup();
+
+    answerLoad(settings(), [tomorrow]);
 
     expect(text()).toContain('Lunch on Tue 3 Nov');
-    const line = Array.from(fixture.nativeElement.querySelectorAll('li span') as NodeListOf<HTMLElement>).map(span => span.textContent!.trim());
-    expect(line).toEqual(['', 'Tomato soup', '2 ×', 'RON 12.50']);
-    expect(text()).toContain('RON 25.00');
-    expect(fixture.nativeElement.querySelector('a[href="/"]').textContent).toContain('Choose a pickup window on the menu');
+    expect(text()).toContain('Orders close at 10:00 on Tue 3 Nov.');
+    expect(text()).toContain('Tomato soup');
+    expect(cart.pickupStart()).toBe('12:15:00');
+    expect(fixture.nativeElement.querySelector('a[href="/?day=2026-11-03"]').textContent).toContain('Add more from the menu');
+  });
+
+  it('given the cart day is today and open, when loaded, then the cutoff counts down from the API\'s time', () => {
+    openWithSoup();
+
+    answerLoad(settings({ today: '2026-11-03', nowLocal: '09:48:00' }), [tomorrow]);
+
+    expect(text()).toContain('Lunch on Today, Tue 3 Nov');
+    expect(text()).toContain('Orders close in 12 min, at 10:00.');
+  });
+
+  it('given the cart day closed, when loaded, then it says ordering closed and Place pre-order is disabled', () => {
+    openWithSoup();
+
+    answerLoad(settings({ today: '2026-11-03', todayOrdersClosed: true }), [tomorrow]);
+
+    expect(text()).toContain('Ordering closed at 10:00.');
+    expect(buttonWith('Place pre-order').disabled).toBe(true);
+  });
+
+  it('given the cart day\'s menu is gone, when loaded, then it says so', () => {
+    openWithSoup();
+
+    answerLoad(settings(), []);
+
+    expect(text()).toContain('The menu for Tue 3 Nov is no longer published.');
+  });
+
+  it('given the API fails, when loading, then its message shows', () => {
+    openWithSoup();
+    const error = problem('Server.Unexpected', 500, 'Something broke on the server.');
+
+    http.expectOne('/api/v1/canteen/settings').flush(error.body, error.init);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Something broke on the server.');
+  });
+
+  it('given a window, when placing the order, then it sends the cart and opens the order', () => {
+    openWithSoup();
+    answerLoad(settings(), [tomorrow]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    buttonWith('Place pre-order').click();
+
+    const request = http.expectOne('/api/v1/orders');
+    expect(request.request.body).toEqual({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, quantity: 1 }] });
+    const order = placedOrder();
+    request.flush(order);
+    expect(navigate).toHaveBeenCalledWith(['/orders', order.id]);
+    expect(cart.count()).toBe(0);
+  });
+
+  it('given the API refuses the order, when placing it, then its message shows and the windows reload', () => {
+    openWithSoup();
+    answerLoad(settings(), [tomorrow]);
+    const refusal = problem('PickupSlot.Full', 409);
+
+    buttonWith('Place pre-order').click();
+    http.expectOne('/api/v1/orders').flush(refusal.body, refusal.init);
+    answerLoad(settings(), [tomorrow]);
+
+    expect(text()).toContain('That pickup window just filled up. Choose another one.');
+    expect(cart.count()).toBe(1);
   });
 });

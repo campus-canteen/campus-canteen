@@ -8,6 +8,8 @@ export interface CanteenSettings {
   orderCutoffLocal: IsoTime;
   today: IsoDate;
   todayOrdersClosed: boolean;
+  /** The canteen-local time when the API answered, to the second: what the cutoff countdown starts from (D31). */
+  nowLocal: IsoTime;
   /** The default pickup hours, window length and window capacity for a new menu (D3). */
   pickupStartLocal: IsoTime;
   pickupEndLocal: IsoTime;

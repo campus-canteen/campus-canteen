@@ -1,6 +1,6 @@
 Summary
-  Generated on: 11/24/2026 - 4:16:15 PM
-  Coverage date: 11/24/2026 - 4:14:32 PM - 11/24/2026 - 4:16:11 PM
+  Generated on: 11/24/2026 - 6:18:58 PM
+  Coverage date: 11/24/2026 - 6:17:01 PM - 11/24/2026 - 6:18:55 PM
   Parser: MultiReport (4x Cobertura)
   Assemblies: 3
   Classes: 66

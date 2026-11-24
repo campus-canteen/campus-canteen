@@ -49,3 +49,33 @@ export function formatMenuDate(date: IsoDate): string {
   const [year, month, day] = date.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 }
+
+/** Seconds since midnight of an API time (`"09:41:12"`, or `"10:00"`). */
+export function secondsOfDay(time: IsoTime | string): number {
+  const [hours, minutes, seconds = 0] = time.split(':').map(Number);
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+/**
+ * The time left to the cutoff in words: "1 h 5 min", "12 min", "45 s". Minutes are rounded up, so the countdown
+ * never shows less time than is left; the last minute counts seconds.
+ */
+export function formatCountdown(seconds: number): string {
+  if (seconds < 60) return `${Math.max(0, seconds)} s`;
+  const minutes = Math.ceil(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return `${minutes} min`;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}
+
+/**
+ * What the ticket says about a menu day's cutoff (R1): closed, the countdown when the day is today, or the cutoff of a
+ * later day. `countdown` is `CanteenClockStore.countdown()` (empty when not counting).
+ */
+export function orderDeadline(menuDate: IsoDate, day: CanteenDay, countdown: string): string {
+  if (isClosed(menuDate, day)) return `Ordering closed at ${day.cutoff}.`;
+  if (menuDate === day.today && countdown) return `Orders close in ${countdown}, at ${day.cutoff}.`;
+  if (menuDate === day.today) return `Orders close today at ${day.cutoff}.`;
+  return `Orders close at ${day.cutoff} on ${formatMenuDate(menuDate)}.`;
+}

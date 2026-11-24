@@ -1,5 +1,5 @@
 import { CartStore } from './cart.store';
-import { dish } from '../../../testing/api-fakes';
+import { dish, slot } from '../../../testing/api-fakes';
 
 describe('CartStore', () => {
   let cart: CartStore;
@@ -74,5 +74,60 @@ describe('CartStore', () => {
 
     expect(cart.count()).toBe(0);
     expect(cart.date()).toBe('2026-11-04');
+  });
+
+  it('given a window chosen, when made the cart of another day, then no window is chosen', () => {
+    cart.forDate('2026-11-03');
+    cart.choosePickup('12:15:00');
+
+    cart.forDate('2026-11-04');
+
+    expect(cart.pickupStart()).toBe('');
+  });
+
+  it('given a window chosen, when clearing, then no window is chosen', () => {
+    cart.choosePickup('12:15:00');
+
+    cart.clear();
+
+    expect(cart.pickupStart()).toBe('');
+  });
+
+  it('given the chosen window still has places, when keeping it in the menu\'s windows, then it stays', () => {
+    cart.choosePickup('12:15:00');
+
+    cart.keepPickupIn([slot('12:00'), slot('12:15')]);
+
+    expect(cart.pickupStart()).toBe('12:15:00');
+  });
+
+  it('given the chosen window filled up, when keeping it in the menu\'s windows, then the first free one is chosen', () => {
+    cart.choosePickup('12:00:00');
+
+    cart.keepPickupIn([slot('12:00', { capacity: 1, booked: 1 }), slot('12:15', { capacity: 1, booked: 1 }), slot('12:30')]);
+
+    expect(cart.pickupStart()).toBe('12:30:00');
+  });
+
+  it('given every window full, when keeping the window, then none is chosen', () => {
+    cart.choosePickup('12:00:00');
+
+    cart.keepPickupIn([slot('12:00', { capacity: 1, booked: 1 })]);
+
+    expect(cart.pickupStart()).toBe('');
+  });
+
+  it('given dishes and a window, when making the order, then it carries the day, the window and one line per dish', () => {
+    const soup = dish({ id: 'soup' });
+    const pasta = dish({ id: 'pasta' });
+    cart.forDate('2026-11-03');
+    cart.add(soup);
+    cart.add(soup);
+    cart.add(pasta);
+    cart.choosePickup('12:15:00');
+
+    const order = cart.toOrder();
+
+    expect(order).toEqual({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', quantity: 2 }, { menuItemId: 'pasta', quantity: 1 }] });
   });
 });

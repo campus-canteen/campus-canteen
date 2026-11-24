@@ -1,4 +1,4 @@
-import { addDays, canteenDay, formatMenuDate, isClosed, pickupWindows } from './canteen-time';
+import { addDays, canteenDay, formatCountdown, formatMenuDate, isClosed, orderDeadline, pickupWindows, secondsOfDay } from './canteen-time';
 import { settings } from '../../../testing/api-fakes';
 
 describe('canteen-time', () => {
@@ -55,5 +55,33 @@ describe('canteen-time', () => {
     const label = formatMenuDate('2026-11-11');
 
     expect(label).toBe('Wed 11 Nov');
+  });
+
+  it('given API times with and without seconds, when counting seconds since midnight, then both read right', () => {
+    expect(secondsOfDay('09:41:12')).toBe(34872);
+    expect(secondsOfDay('10:00')).toBe(36000);
+  });
+
+  const countdowns: [number, string][] = [[0, '0 s'], [45, '45 s'], [60, '1 min'], [61, '2 min'], [720, '12 min'], [3600, '1 h'], [3900, '1 h 5 min'], [3601, '1 h 1 min']];
+  for (const [seconds, words] of countdowns) {
+    it(`given ${seconds} s left, when formatting the countdown, then it reads "${words}"`, () => {
+      expect(formatCountdown(seconds)).toBe(words);
+    });
+  }
+
+  it('given a closed menu day, when writing its deadline, then it says ordering closed at the cutoff', () => {
+    expect(orderDeadline('2026-11-02', closedDay, '')).toBe('Ordering closed at 10:00.');
+  });
+
+  it('given today open with a countdown, when writing its deadline, then it counts down to the cutoff', () => {
+    expect(orderDeadline('2026-11-02', openDay, '12 min')).toBe('Orders close in 12 min, at 10:00.');
+  });
+
+  it('given today open before the countdown starts, when writing its deadline, then it names today\'s cutoff', () => {
+    expect(orderDeadline('2026-11-02', openDay, '')).toBe('Orders close today at 10:00.');
+  });
+
+  it('given a later day, when writing its deadline, then it names that day\'s cutoff', () => {
+    expect(orderDeadline('2026-11-04', openDay, '12 min')).toBe('Orders close at 10:00 on Wed 4 Nov.');
   });
 });

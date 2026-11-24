@@ -1,10 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { CanteenApiService } from '../../core/api/canteen-api.service';
+import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
-import { CanteenDay, canteenDay, formatMenuDate, isClosed } from '../../core/time/canteen-time';
+import { formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { StudentOrder } from '../../core/models/api.models';
 import { ButtonComponent } from '../../shared/ui/button.component';
 
@@ -60,14 +60,14 @@ import { ButtonComponent } from '../../shared/ui/button.component';
   `
 })
 export class MyOrdersPageComponent {
-  private readonly canteen = inject(CanteenApiService);
+  private readonly clock = inject(CanteenClockStore);
   private readonly ordersApi = inject(OrdersApiService);
   readonly orders = signal<StudentOrder[]>([]);
   readonly loading = signal(false);
   readonly cancelling = signal('');
   readonly message = signal('');
   readonly error = signal('');
-  readonly day = signal<CanteenDay | null>(null);
+  readonly day = this.clock.day;
 
   constructor() { this.loadOrders(); }
 
@@ -75,8 +75,8 @@ export class MyOrdersPageComponent {
   loadOrders(clearMessages = true): void {
     this.loading.set(true);
     if (clearMessages) this.error.set('');
-    forkJoin({ settings: this.canteen.getSettings(), orders: this.ordersApi.getMyOrders() }).subscribe({
-      next: ({ settings, orders }) => { this.day.set(canteenDay(settings)); this.orders.set(orders.items); this.loading.set(false); },
+    forkJoin({ settings: this.clock.load(), orders: this.ordersApi.getMyOrders() }).subscribe({
+      next: ({ orders }) => { this.orders.set(orders.items); this.loading.set(false); },
       error: (error: unknown) => { this.error.set(problemMessage(error, 'Orders could not be loaded. Please try again.')); this.loading.set(false); }
     });
   }
