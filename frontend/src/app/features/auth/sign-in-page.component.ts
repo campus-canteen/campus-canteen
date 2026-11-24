@@ -51,7 +51,8 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
         </cc-field>
         @if (page() === 'admin') {
           <cc-field label="Authenticator code" hint="The 6 digits your authenticator app shows now.">
-            <input ccInput type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false" [(ngModel)]="code">
+            <!-- A number, so the display face with tabular figures (rule 13), spaced for reading six digits off a phone. -->
+            <input ccInput class="font-display text-lg tracking-[0.2em]" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false" [(ngModel)]="code">
           </cc-field>
         }
         <button ccButton size="lg" type="submit" [disabled]="busy() || !complete()">{{ busy() ? 'Signing in' : 'Sign in' }}</button>

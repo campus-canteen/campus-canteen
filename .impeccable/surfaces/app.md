@@ -4,7 +4,7 @@ Scope: every screen of `frontend/` (student, canteen manager, counter staff, adm
 
 Audience and job: students order lunch on phones from 360 px before 10:00 and collect it in a pickup window; the manager plans menus at a desk; counter staff serve on a tablet; the administrator manages accounts. Constraints: every rule lives in the API; light and dark themes; WCAG 2.2 AA; data shown is SYNTHETIC and says so.
 
-Unresolved: the administrator's extra sign-in data (D42, B4). Decided in B3: three sign-in pages, students, staff (manager and counter staff together), administrator.
+Decided in B3: three sign-in pages, students, staff (manager and counter staff together), administrator. Decided in B4a: the administrator also gives a 6-digit authenticator code (TOTP, R17); B4b: one administrator page, the staff accounts (R18).
 
 ## Direction contract
 

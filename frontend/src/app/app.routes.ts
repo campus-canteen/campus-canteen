@@ -53,7 +53,7 @@ export const routes: Routes = [
   {
     path: 'admin', canActivate: [areaGuard('Administrator')], loadComponent: staffShell, data: { area: 'admin' },
     children: [
-      { path: '', title: title('Administration'), loadComponent: placeholder, data: { heading: 'Administration', note: 'Staff accounts will be managed here.' } }
+      { path: '', title: title('Staff accounts'), loadComponent: () => import('./features/admin/staff-accounts-page.component').then(m => m.StaffAccountsPageComponent) }
     ]
   },
   {

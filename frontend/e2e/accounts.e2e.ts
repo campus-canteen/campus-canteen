@@ -61,7 +61,7 @@ test.describe('accounts', () => {
     await expect(heading(page)).toHaveText('Administrator sign-in');
     await fillSignIn(page, { ...staff.admin, code: totpCode(staff.admin.totpSecret) });
     await expect(page).toHaveURL(/\/admin$/);
-    await expect(heading(page)).toHaveText('Administration');
+    await expect(heading(page)).toHaveText('Staff accounts');
     await signOut(page, 'staff');
     await expect(page).toHaveURL(/\/admin\/sign-in$/);
   });
