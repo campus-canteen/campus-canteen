@@ -627,6 +627,7 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Skill change:** both skills' *Context*; `frontend-testing` from two lessons:
   1. With the tablet project a run took 8 of the 14 menu days `freeMenuDates` looks at, so the second run on the same database failed with "free menu days in the next 14". **After:** *Context* says free days are a budget of 7 per run, and a test that publishes gives its day back (`deleteMenu` in an `afterEach`) or shares one.
   2. `goToStaffPage` clicked `getByRole('button', { name: 'Menu' })`, which on the tablet also matched *Publish daily menu*. **After:** matched with `exact: true`, and *Context* says why.
+  3. CI failed on the Forecast check `getByText(/Not enough order history for a forecast yet|working days, /)`: the page's intro ("the next working days, from past orders") matched too. Locally it passed only because the intro was alone on screen when it checked. **After:** the test waits on the alert or *History read*, which only the API's answer renders, and *Context* says so.
 - **Also found by the screenshots:** on Today, a heading per category left one pan alone on a wide row (each pan already names its category), so the pans are one grid in serving-line order; the phone wrapped the countdown inside "4 h 34 min"; Menus cut long dish names off; the forecast's bars were heavier than the chart guidance allows.
 
 <!--
