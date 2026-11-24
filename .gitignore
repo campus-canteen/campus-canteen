@@ -494,10 +494,8 @@ frontend/dist/
 *.db-shm
 *.db-wal
 
-# Raw coverage output; the HTML report in coverage/report/ is a deliverable and IS committed
-coverage/raw/
-# The report CI builds and uploads as an artifact
-coverage/ci/
+# Coverage output, all of it built (D46): raw data, the local HTML report, and the report CI uploads
+coverage/
 
 # Personal Claude Code files (shared config lives in CLAUDE.md and .claude/settings.json)
 CLAUDE.local.md

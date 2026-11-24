@@ -654,6 +654,13 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Skill change:** updated *Context* to distinguish the slice suite from the separate live concurrency demo, document its runner and barrier, and retain the expected result.
 - **Integrated (M1, 2026-11-24):** M5's branch started six merges behind `main`; its commit was moved onto `main` without the local plan `docs/plans/sprint-5-parallel-work.md`, and this entry renumbered after 48. Re-checked on top of #85: 0 warnings, 725 tests, Newman 216 requests / 541 assertions twice on a fresh database, then the demo twice on that live API. **Skill change:** README §17 and *Context* now run the demo as `powershell -NoProfile -ExecutionPolicy Bypass -File postman/run-hard-rule-demo.ps1`. **Before:** they gave `.\postman\run-hard-rule-demo.ps1`, which Windows' default execution policy refuses (it stopped the run on M1's machine). **After:** the command works on a default Windows install.
 
+### 50 · 2026-11-24 · The coverage report is no longer committed (D46)
+
+- **Asked:** "integrate M5's branches", and to the open question whether to stop committing `coverage/report/` first: "Yes, D46 first".
+- **Skill:** none ran (a one-off change, D26); the `unit-testing` skill was changed by hand.
+- **Result:** D46 and ADR-046; `coverage/report/` (102 files) removed from the repository and the whole `coverage/` folder gitignored; README §8.2, §11, §12 (Sprint 2's deliverable notes the change), §13, §15 and §17.
+- **Skill change:** `unit-testing`. **Before:** *When to use* and *Done when* said to regenerate the committed report, so every test change rewrote dozens of generated files and made branches conflict (71 of them in M5's `feat/ssa-tuning`). **After:** the report is built and read to check the numbers, never committed; *Done when* checks that nothing under `coverage/` is staged.
+
 <!--
 Template for the next entries:
 

@@ -524,7 +524,7 @@ campus-canteen/
 │                                       #   and three vendor copies: frontend-design (Anthropic's, Apache 2.0),
 │                                       #   impeccable (Apache 2.0, without its scripts/) and ux-designer (MIT)
 ├── postman/                            # collection + environment
-├── coverage/                           # generated coverage report (Sprint 2 deliverable)
+├── coverage/                           # local coverage output, gitignored (D46): raw/, report/ (§17), ci/
 ├── docs/adr/                           # one architecture decision record per decision in §15 (NNN-title.md, NNN = the D number)
 ├── docs/plans/                         # step-by-step plans for work larger than one PR (one step = one PR)
 ├── PRODUCT.md                          # the product record design work reads (impeccable skill, D43)
@@ -850,7 +850,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 
 ### Coverage
 
-- Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
+- Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and shown as a ReportGenerator HTML report. CI builds it on every run, fails below 100 % and uploads it as `coverage-report` (§13); locally it goes to `coverage/report/` (§17). The report is not committed (D46): the whole `coverage/` folder is gitignored.
 - **Current (Sprint 5, with accounts, roles and the administrator): 100 %**: 1408/1408 lines, 496/496 branches, 265/265 methods, from 447 tests (198 domain, 44 forecasting with SSA on real ML.NET and the dish shares, 205 handler, API options and the TOTP codes against RFC 6238's vectors); with the 278 integration tests the suite has 725.
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 26 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share) and `SeedAccountsStartup` (the seed at startup, covered by the integration tests). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
@@ -1047,7 +1047,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 - [x] `.claude/skills/` with the 5 skills
 - [x] Generated CQRS code, EF Core repositories, unit and integration tests, all green (Sprint 2 baseline: 225 tests)
-- [x] Coverage report: 100 % domain and handlers, exclusions listed in §11
+- [x] Coverage report: 100 % domain and handlers, exclusions listed in §11 (committed in `coverage/report/` until Sprint 5; since D46 built locally and in CI)
 - [x] `PROMPTS.md` with at least one before/after skill improvement (5)
 - [x] `REVIEW.md`: the `code-review` table and how each finding was resolved
 - [x] 5 README lines: run the tests, get the coverage report
@@ -1243,7 +1243,7 @@ Runs on every pull request to `main` and on every push to `main` (and by hand, *
 2. `dotnet build` (warnings are errors, so code style and complexity above 10 fail it too)
 3. `dotnet format --verify-no-changes`
 4. **Forbidden-API check:** fails if `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` appears under `src/` (the pattern of `.claude/hooks/forbid-system-clock.sh`)
-5. `dotnet test` (domain, handler and integration tests, the load test included) with coverlet; ReportGenerator builds the report, uploaded as the `coverage-report` artifact; the run fails unless domain and handler coverage is **100 %** of lines and branches
+5. `dotnet test` (domain, handler and integration tests, the load test included) with coverlet; ReportGenerator builds the report, uploaded as the `coverage-report` artifact (the only shared copy: the report is not committed, D46); the run fails unless domain and handler coverage is **100 %** of lines and branches
 6. Starts the API on a temporary SQLite file and runs the Postman collection with Newman 6.2.3, **twice on the same database** (the collection must be re-runnable, `postman-newman` skill); the API log is printed when a step fails
 
 **Frontend build, specs, end to end** (D30, `frontend-testing` skill), in `frontend/`, inside the container `mcr.microsoft.com/playwright:v1.64.1-resolute` (D39: Chromium and its libraries come with the image; its tag equals `@playwright/test` in `package.json`):
@@ -1338,6 +1338,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D42](docs/adr/042-accounts-and-roles.md) | Who signs in, and how are roles enforced? | **Decided (Sprint 5), supersedes D10:** everyone signs in, in four roles: student, canteen manager, counter staff, administrator. Only students register; the other accounts are seeded (SYNTHETIC) and the administrator manages them. Sign-in pages are separate by role where that makes sense, and the administrator gives more than a password. The API enforces the roles (a student only on their own orders, the manager on menus, dishes, forecast and reports, counter staff on pickups and no-shows), and the signed-in student replaces the `studentId` in requests. **Mechanism (B1):** an HTTP-only, `SameSite=Strict` cookie (`CampusCanteen.Auth`, 14 days, sliding), passwords hashed with ASP.NET Core Identity's hasher (PBKDF2), one sign-in route for every role; students register with email, name and password (any valid email); staff accounts are seeded from `Accounts:Seed` in `appsettings.Development.json` (SYNTHETIC, development passwords). **Roles on every route (B2):** every route needs a signed-in account except register, sign-in, sign-out and the canteen settings; policies Student, Manager and CounterStaff per slice (pickups and no-shows counter staff only); the administrator only read like every role until B4a; the student's orders are `GET /api/v1/me/orders`, another student's order is a 404 (R16, §7 *Who may call it*). **Sign-in pages (B3, chosen by M1):** three, one for students (with register), one shared by the manager and counter staff, one for the administrator; an account on another kind's page is signed out again and pointed to its own; the UI's areas are guarded by role. **Administrator (B4a, chosen by M1):** a TOTP second factor (authenticator app, RFC 6238, hand-written on `TimeProvider`, R17); the administrator manages only the canteen staff (create, change between manager and counter staff, deactivate, reactivate; R18); a deactivated or re-roled account's session ends at its next request (the cookie checked against the database on every request). |
 | [D43](docs/adr/043-the-ui-design-the-serving-line.md) | What should the UI look like, now on phones and for every role? | **Decided (Sprint 5), supersedes D41 and D30's desktop-only limit:** *the serving line*, chosen with the `impeccable` skill: each dish is a pan on the canteen's counter whose fill level shows the portions left (R4 made visible), dishes grouped by category, pickup windows in a strict timetable column; brushed steel neutrals with food colours by category as the only saturated colour; light and dark themes following the device; students phone first from 360 px with a bottom bar, the manager desktop first, counter staff tablet first; standard layouts and controls; WCAG 2.2 AA. Built in steps A1 to A4, reviewed in A5; the design's record is `DESIGN.md` (tokens, type pair Archivo and Public Sans, base components), summarised in §8.5; product facts in `PRODUCT.md` |
 | [D45](docs/adr/045-per-dish-forecast-as-a-share-of-the-day.md) | How is the forecast given per dish? | **Decided (Sprint 5, extends D5):** as a share of the day's total, not a model per dish (a dish's own series has gaps). A dish's weight = the mean, over the history days it was on a menu with orders, of its share of the day's portions × the menu's size (1.0 = an average dish; never served: 1.0). Each target day with a published menu is split over its dishes by weight, largest remainder, so they add up to the day; every active dish's weight is returned too, for a menu not yet published. Display only (R10); no new table; the log keeps the totals. Sold-out days lower a weight (§10.7) |
+| [D46](docs/adr/046-coverage-report-not-committed.md) | Is the coverage report committed? | **Decided (Sprint 5), ends the practice since Sprint 2:** no. Every test change rewrote dozens of its generated files and made merge conflicts. The whole `coverage/` folder is gitignored; the report is built locally (§17) or taken from CI's `coverage-report` artifact (D34), and CI still fails below 100 % (§13). The Sprint 2 deliverable stays in that sprint's history; §18 asks for coverage in CI, not a committed report |
 
 ---
 
@@ -1413,7 +1414,7 @@ The runner creates uniquely named SYNTHETIC demo data, waits until both signed-i
 2. Collect coverage of the domain and handlers: `dotnet test --collect:"XPlat Code Coverage" --settings tests/coverage.runsettings --results-directory coverage/raw`
 3. Restore ReportGenerator and `dotnet-ef` (local tools, once per clone): `dotnet tool restore`
 4. Build the report: `dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:"Html;TextSummary"`
-5. Open `coverage/report/index.html` (or read `coverage/report/Summary.txt`). Delete `coverage/raw/` first for a clean report.
+5. Open `coverage/report/index.html` (or read `coverage/report/Summary.txt`). Delete `coverage/raw/` first for a clean report. The report stays local (D46); a CI run's copy is its `coverage-report` artifact.
 
 ### Full setup
 
