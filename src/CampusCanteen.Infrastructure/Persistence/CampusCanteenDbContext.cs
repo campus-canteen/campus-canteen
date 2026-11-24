@@ -33,6 +33,9 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
     /// <summary>The forecast log (README §10.8, D37): telemetry, written by <c>EfForecastLog</c> only.</summary>
     public DbSet<ForecastLogEntry> ForecastLogs => Set<ForecastLogEntry>();
 
+    /// <summary>Demand a sold-out dish turned away (R19, D47): written by <c>EfSoldOutLog</c> only.</summary>
+    public DbSet<SoldOutRefusal> SoldOutRefusals => Set<SoldOutRefusal>();
+
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         StampVersions();

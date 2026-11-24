@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.Forecast.GetDemandForecast;
+using CampusCanteen.Api.Features.Orders.PlaceOrder;
 using CampusCanteen.Domain.DailyMenus;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.Forecast.GetDemandForecast;
@@ -110,6 +111,30 @@ public sealed class GetDemandForecastEndpointTests : IAsyncLifetime, IDisposable
             },
             options => options.WithStrictOrdering());
         (await PortionsLeftAsync()).Should().Be(stockBefore);
+    }
+
+    [Fact]
+    [Trait("Rule", "R19")]
+    public async Task Given_ASoldOutDishThatTurnedPortionsAway_When_Forecasting_Then_ItsWeightCountsThemAsDemand()
+    {
+        var (soup, stew, _) = await ArrangeAWeekOfSoupAndStewAsync();
+        // Still Mon 2 Nov 09:30: a fifth student asks for 11 stews of the 9 left and is turned away (R19).
+        var refused = await (await _factory.CreateStudentAsync()).PostAsJsonAsync(
+            ApiClientExtensions.Orders,
+            new PlaceOrderRequest(Monday, new TimeOnly(12, 0), [new PlaceOrderLineRequest(stew, 11)]));
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        _factory.Clock.Advance(TimeSpan.FromDays(5) - TimeSpan.FromMinutes(30));
+
+        var body = await (await _manager.GetAsync($"{Route}?days=5")).Content.ReadFromJsonAsync<GetDemandForecastResponse>();
+
+        // Monday: soup 3 and stew 1 + 11 of 15 on a menu of 2 → 0.4 and 1.6; the other days 1.5 and 0.5. Means 1.28, 0.72.
+        body!.DishWeights.Where(weight => weight.DaysServed > 0).Should().BeEquivalentTo(
+            new[]
+            {
+                new GetDemandForecastDishWeightResponse(stew, "Beef stew", 0.72, 5),
+                new GetDemandForecastDishWeightResponse(soup, "Tomato soup", 1.28, 5),
+            },
+            options => options.WithStrictOrdering());
     }
 
     [Fact]

@@ -4314,6 +4314,40 @@
               }
             },
             {
+              "name": "Setup - be turned away sold out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is DailyMenu.SoldOut', function () { pm.expect(pm.response.json().code).to.eql('DailyMenu.SoldOut'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{reportDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{reportDishId}}\",\n      \"quantity\": 99\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "Setup - sign in as the manager again",
               "event": [
                 {
@@ -4367,6 +4401,7 @@
                       "pm.test('one dish, named', function () { pm.expect([json.dishes.length, dish.name]).to.eql([1, 'Report soup ' + pm.collectionVariables.get('runId')]); });",
                       "pm.test('the cancelled order does not count', function () { pm.expect([dish.portionsTotal, dish.portionsLeft, dish.portionsOrdered, dish.toCollect]).to.eql([10, 9, 1, 1]); });",
                       "pm.test('day totals', function () { pm.expect([json.portionsTotal, json.portionsOrdered, json.pickedUp, json.noShow]).to.eql([10, 1, 0, 0]); });",
+                      "pm.test('the sold-out refusal is turned-away demand (R19)', function () { pm.expect([dish.turnedAway, json.turnedAway]).to.eql([99, 99]); });",
                       "pm.test('the slot has one booking', function () { pm.expect([json.slots.length, json.slots[0].booked]).to.eql([1, 1]); });"
                     ]
                   }

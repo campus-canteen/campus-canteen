@@ -8,8 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CampusCanteen.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// <see cref="IDailyReportReader"/> as two read-only projections: the day's menu (stock and slots) and the demand
-/// summed per dish and status in SQLite (<see cref="DemandQueries"/>). No aggregate is tracked or materialised.
+/// <see cref="IDailyReportReader"/> as read-only projections: the day's menu (stock and slots), the demand summed per
+/// dish and status, and the portions turned away sold out per dish (R19), in SQLite (<see cref="DemandQueries"/>). No aggregate is tracked or materialised.
 /// </summary>
 public sealed class EfDailyReportReader(CampusCanteenDbContext context) : IDailyReportReader
 {
@@ -46,6 +46,12 @@ public sealed class EfDailyReportReader(CampusCanteenDbContext context) : IDaily
             .Select(group => new { group.Key.MenuItemId, group.Key.Status, Portions = group.Sum(line => line.Quantity) })
             .ToListAsync(cancellationToken);
 
+        var turnedAway = await DemandQueries.TurnedAway(context)
+            .Where(refusal => refusal.MenuDate == date)
+            .GroupBy(refusal => refusal.MenuItemId)
+            .Select(group => new { MenuItemId = group.Key, Portions = group.Sum(refusal => refusal.Portions) })
+            .ToDictionaryAsync(row => row.MenuItemId, row => row.Portions, cancellationToken);
+
         int Portions(Guid menuItemId, OrderStatus status) =>
             demand.Where(row => row.MenuItemId == menuItemId && row.Status == status).Sum(row => row.Portions);
 
@@ -57,7 +63,8 @@ public sealed class EfDailyReportReader(CampusCanteenDbContext context) : IDaily
                 entry.PortionsLeft,
                 Portions(entry.MenuItemId, OrderStatus.Placed),
                 Portions(entry.MenuItemId, OrderStatus.PickedUp),
-                Portions(entry.MenuItemId, OrderStatus.NoShow)))
+                Portions(entry.MenuItemId, OrderStatus.NoShow),
+                turnedAway.GetValueOrDefault(entry.MenuItemId)))
             .OrderBy(dish => dish.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

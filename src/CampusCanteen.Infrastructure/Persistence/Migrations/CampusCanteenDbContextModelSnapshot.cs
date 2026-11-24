@@ -30,7 +30,6 @@ namespace CampusCanteen.Infrastructure.Persistence.Migrations
                         .UseCollation("NOCASE");
 
                     b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(true);
 
@@ -139,6 +138,28 @@ namespace CampusCanteen.Infrastructure.Persistence.Migrations
                     b.HasIndex("DailyMenuId");
 
                     b.ToTable("PickupSlots", (string)null);
+                });
+
+            modelBuilder.Entity("CampusCanteen.Domain.DailyMenus.SoldOutRefusal", b =>
+                {
+                    b.Property<DateOnly>("MenuDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("MenuItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Portions")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("MenuDate", "MenuItemId", "StudentId");
+
+                    b.ToTable("SoldOutRefusals", (string)null);
                 });
 
             modelBuilder.Entity("CampusCanteen.Domain.MenuItems.MenuItem", b =>

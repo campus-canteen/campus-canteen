@@ -32,7 +32,10 @@ public static class DailyMenuErrors
     public static Error AlreadyPublished(DateOnly date) =>
         Error.Conflict("DailyMenu.AlreadyPublished", $"A daily menu is already published for {date:yyyy-MM-dd}.");
 
-    public static Error SoldOut(Guid menuItemId) => Error.Conflict("DailyMenu.SoldOut", $"Dish '{menuItemId}' does not have enough portions.");
+    /// <summary>The code of <see cref="SoldOut"/>, for a handler that records the refusal (R19).</summary>
+    public const string SoldOutCode = "DailyMenu.SoldOut";
+
+    public static Error SoldOut(Guid menuItemId) => Error.Conflict(SoldOutCode, $"Dish '{menuItemId}' does not have enough portions.");
 
     public static Error InUse(Guid id) => Error.Conflict("DailyMenu.InUse", $"Daily menu '{id}' already has orders for what is being removed.");
 

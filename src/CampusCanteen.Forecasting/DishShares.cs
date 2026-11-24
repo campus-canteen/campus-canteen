@@ -2,8 +2,9 @@ namespace CampusCanteen.Forecasting;
 
 /// <summary>
 /// The per-dish forecast as a share of the day's total (D45, README §10.3). A dish's <b>weight</b> is the mean, over the
-/// history days it was on the menu, of its share of that day's portions times the number of dishes on that menu: 1.0
-/// is an average dish, 2.0 sells twice as much as one. A day's forecast is split over its menu's dishes in proportion
+/// history days it was on the menu, of its share of that day's demand times the number of dishes on that menu: 1.0
+/// is an average dish, 2.0 sells twice as much as one. Demand is the portions counted plus the portions turned away sold
+/// out (D47), so a dish that sold out is not weighed by what was left of it to sell. A day's forecast is split over its menu's dishes in proportion
 /// to their weights. Pure: no clock, no database.
 /// </summary>
 public sealed class DishShares
@@ -19,8 +20,8 @@ public sealed class DishShares
     }
 
     /// <summary>
-    /// The weights from the history's menus. A menu nobody ordered from says nothing about shares and is skipped; on
-    /// any other menu a dish nobody ordered counts, with a share of 0.
+    /// The weights from the history's menus. A menu nobody wanted anything from says nothing about shares and is
+    /// skipped; on any other menu a dish nobody wanted counts, with a share of 0.
     /// </summary>
     public static DishShares From(IEnumerable<MenuDish> history)
     {
@@ -30,7 +31,7 @@ public sealed class DishShares
         foreach (var menu in history.GroupBy(dish => dish.Date))
         {
             var dishes = menu.ToList();
-            var total = dishes.Sum(dish => dish.Portions);
+            var total = dishes.Sum(dish => dish.Demand);
             if (total == 0)
             {
                 continue;
@@ -39,7 +40,7 @@ public sealed class DishShares
             foreach (var dish in dishes)
             {
                 var (sum, days) = sums.GetValueOrDefault(dish.MenuItemId);
-                sums[dish.MenuItemId] = (sum + ((double)dish.Portions * dishes.Count / total), days + 1);
+                sums[dish.MenuItemId] = (sum + ((double)dish.Demand * dishes.Count / total), days + 1);
             }
         }
 
