@@ -619,6 +619,17 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   3. The retaken tablet ticket shot showed "Loading the pickup windows…": the wait `getByText('Pickup window')` matched it as a substring. **After:** waits on content use `exact: true`.
 - **Also found by the screenshots:** at 768 px the long countdown ("Order today by 23:59, 5 h 45 min left") pushed the top bar past the viewport, as the date did in A2 (entry 41); the long form now starts at 1280 px.
 
+### 46 · 2026-11-24 · Manager pages (Sprint 5 A4)
+
+- **Asked:** "start A4".
+- **Skills:** `angular-frontend`, `frontend-testing`; `impeccable` (`craft-floor.md`, `operate.md`, `layout.md`), `ux-designer` and `dataviz` (the forecast chart) as guidance.
+- **Result:** `features/manage/` (Today, Menus, Dishes, Forecast, Reports) replaces the one publisher page; `MenuItemsApiService.getAll`, `update`, `delete`; no backend change. 428 specs in 35 files (statements 98 %, branches 91 %); end to end 12 tests = 24 runs on desktop, phone and a new tablet project, twice on one database.
+- **Skill change:** both skills' *Context*; `frontend-testing` from two lessons:
+  1. With the tablet project a run took 8 of the 14 menu days `freeMenuDates` looks at, so the second run on the same database failed with "free menu days in the next 14". **After:** *Context* says free days are a budget of 7 per run, and a test that publishes gives its day back (`deleteMenu` in an `afterEach`) or shares one.
+  2. `goToStaffPage` clicked `getByRole('button', { name: 'Menu' })`, which on the tablet also matched *Publish daily menu*. **After:** matched with `exact: true`, and *Context* says why.
+  3. CI failed on the Forecast check `getByText(/Not enough order history for a forecast yet|working days, /)`: the page's intro ("the next working days, from past orders") matched too. Locally it passed only because the intro was alone on screen when it checked. **After:** the test waits on the alert or *History read*, which only the API's answer renders, and *Context* says so.
+- **Also found by the screenshots:** on Today, a heading per category left one pan alone on a wide row (each pan already names its category), so the pans are one grid in serving-line order; the phone wrapped the countdown inside "4 h 34 min"; Menus cut long dish names off; the forecast's bars were heavier than the chart guidance allows.
+
 <!--
 Template for the next entries:
 

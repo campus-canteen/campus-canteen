@@ -20,6 +20,8 @@ const messages: Record<string, string> = {
   'MenuItem.NameRequired': 'Enter a dish name.',
   'MenuItem.InvalidPrice': 'Enter a price greater than zero.',
   'MenuItem.Inactive': 'One of the selected dishes is inactive.',
+  'MenuItem.InUse': 'This dish is on a published menu, so it cannot be deleted. Deactivate it instead.',
+  'MenuItem.NotFound': 'This dish no longer exists. The list is up to date again.',
   // The length codes (Account.NameTooLong, Account.PasswordTooShort, Account.PasswordTooLong) keep the API's detail:
   // it names the limit, which is the API's to set (R15).
   'Account.InvalidCredentials': 'That email and password do not match an account. Check both and try again.',

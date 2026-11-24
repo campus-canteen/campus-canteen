@@ -26,6 +26,8 @@ export interface Product {
 }
 
 export interface MenuItemsResponse { items: Product[]; }
+/** `PUT /api/v1/menu-items/{id}`: name, category and price are always sent; `isActive` omitted keeps the state. */
+export interface UpdateMenuItemRequest { name: string; category: string; price: number; isActive?: boolean; }
 export interface MenuEntry {
   id: Guid;
   menuItemId: Guid;

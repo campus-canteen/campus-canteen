@@ -91,6 +91,26 @@ describe('API services', () => {
     expect(http.expectOne(r => r.url === '/api/v1/menu-items').request.params.get('isActive')).toBe('true');
   });
 
+  it('given MenuItemsApiService, when listing every dish, then it sends no active filter', () => {
+    TestBed.inject(MenuItemsApiService).getAll().subscribe();
+
+    expect(http.expectOne('/api/v1/menu-items').request.params.keys()).toEqual([]);
+  });
+
+  it('given MenuItemsApiService, when updating, then it PUTs the values to the dish', () => {
+    TestBed.inject(MenuItemsApiService).update('0195d000-0000-7000-8000-000000000001', { name: 'Pasta', category: 'Main', price: 22, isActive: false }).subscribe();
+
+    const request = http.expectOne('/api/v1/menu-items/0195d000-0000-7000-8000-000000000001');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 22, isActive: false });
+  });
+
+  it('given MenuItemsApiService, when deleting, then it DELETEs the dish', () => {
+    TestBed.inject(MenuItemsApiService).delete('0195d000-0000-7000-8000-000000000001').subscribe();
+
+    expect(http.expectOne('/api/v1/menu-items/0195d000-0000-7000-8000-000000000001').request.method).toBe('DELETE');
+  });
+
   it('given OrdersApiService, when cancelling, then it POSTs to the order\'s cancel route', () => {
     TestBed.inject(OrdersApiService).cancelOrder('0195b000-0000-7000-8000-000000000001').subscribe();
 

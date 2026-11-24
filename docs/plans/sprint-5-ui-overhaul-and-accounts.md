@@ -16,8 +16,8 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 | --- | --- | --- | --- | --- |
 | A1 | Design tokens, themes and base components | – | FE | Done (#74) |
 | A2 | Routed shell, role areas and navigation | A1 | FE | Done (#75) |
-| A3 | Student pages on the serving line | A2 | FE (+ `nowLocal` in the settings) | Done (this PR) |
-| A4 | Manager pages | A2 | FE | Planned |
+| A3 | Student pages on the serving line | A2 | FE (+ `nowLocal` in the settings) | Done (#79) |
+| A4 | Manager pages | A2 | FE | Done (this PR) |
 | B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Done (#71) |
 | B1 | Accounts: register, sign in, sign out, me | B0 | BE | Done (#72) |
 | B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE (+ the frontend's calls) | Done (#73) |
@@ -73,6 +73,7 @@ A1–A4 and B0–B2 can run in parallel. Since B3 everyone signs in through the 
 - **Skills:** `impeccable` (`operate.md`, `layout.md`), `ux-designer` (`18-data-visualization.md`, `21-data-tables.md`), `angular-frontend`, `frontend-testing`, `dataviz` for the forecast chart.
 - **Read first:** `features/publisher/`, `core/api/`.
 - **Done when:** the publisher end-to-end flow passes on desktop and on a tablet viewport; specs per page.
+- **As built:** `features/manage/` replaces `features/publisher/`: **Today** (`/manage`, `TodayPageComponent`) reads today's report (`GetDailyReport` for the API's today) with the dishes (`getAll()`, for category and price): the totals, one grid of pans in serving-line order (a heading per category left single pans alone on wide rows, and each pan already names its category), the sold-out dishes named, the windows as `WindowLoadComponent` rows (*12 of 20*, *Full, 20*), the time left from `CanteenClockStore`, *Refresh*; no menu today (`DailyMenu.NotFound`) is an empty state linking to Menus. **Menus** (`MenusPageComponent`): publishing only, the active dishes grouped by category, the forecast as one hint line linking to Forecast (no forecast is said, never an error). **Dishes** (`DishesPageComponent`): every dish, add, edit in the row, deactivate or reactivate, delete after a second click (*Delete for good?*); `MenuItemsApiService` gained `getAll()`, `update()`, `delete()`; `MenuItem.InUse` and `MenuItem.NotFound` got messages. **Forecast** (`ForecastPageComponent` with `ForecastChartComponent`): bars in HTML, not SVG, so labels keep their size; one series, so no legend, a number on each bar, the range as a whisker, the same values as a table. **Reports** (`ReportsPageComponent` with `DayReportComponent`): today's on open, any date after; tables from 1024 px, cards below. No backend change. End to end: the publisher flow across the pages and a second test (Today, Forecast, a dish deactivated, reactivated, deleted), on **desktop** and a new **tablet** project (768 × 1024). Found on the way: with the tablet the run needed 8 of the 14 free menu days, so a second run on one database failed; the publisher test now deletes the menu it published (`deleteMenu` in `e2e/support/api.ts`). The `Menu` button of the staff top bar is matched with `exact: true` (it also matched *Publish daily menu*).
 
 ## B0 · Schema migrations (Sprint 5 item 5)
 

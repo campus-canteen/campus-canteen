@@ -1,0 +1,173 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
+import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
+import { ForecastApiService } from '../../core/api/forecast-api.service';
+import { problemMessage } from '../../core/api/api-error';
+import { DemandForecast, Product } from '../../core/models/api.models';
+import { CanteenClockStore } from '../../core/state/canteen-clock.store';
+import { formatMenuDate, PickupWindow, pickupWindows } from '../../core/time/canteen-time';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
+import { FOOD_FILL, foodTone } from '../../shared/ui/food';
+import { servingLine } from '../menu/serving-line';
+
+/**
+ * Publish a daily menu (UC-6): a date from the canteen's today on (D31), the active dishes picked by category, one
+ * portion count per dish and the places per pickup window, whose times come from the API's settings (D3). The forecast
+ * of the day's total sits next to the portions as a suggestion only (R10). Dishes are added and changed in Dishes.
+ */
+@Component({
+  selector: 'cc-menus-page',
+  imports: [FormsModule, DecimalPipe, RouterLink, ButtonComponent, FieldComponent, InputDirective],
+  template: `
+    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
+      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Menus</h1>
+      <p class="mt-3 max-w-[65ch] text-base text-fg-muted">Choose a day and its dishes, set the portions and publish. @if (cutoff()) {Students can order until {{ cutoff() }} on the day.}</p>
+
+      <div aria-live="polite">
+        @if (message()) { <p role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</p> }
+        @if (error()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
+      </div>
+
+      <div class="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="dishes-title">
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <h2 id="dishes-title" class="font-display text-2xl font-bold text-fg">Dishes <span class="font-normal text-fg-muted">({{ selected().size }} chosen)</span></h2>
+            <cc-field label="Search dishes" class="w-full sm:w-64"><input ccInput type="search" [(ngModel)]="search" placeholder="Name or category"></cc-field>
+          </div>
+          @for (group of groups(); track group.category) {
+            <h3 class="mt-6 text-sm font-semibold text-fg-muted">{{ group.category }}</h3>
+            <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+              @for (product of group.dishes; track product.id) {
+                <button type="button" (click)="toggle(product.id)" [attr.aria-pressed]="selected().has(product.id)"
+                  [class]="selected().has(product.id) ? 'border-action bg-sunken ring-1 ring-action' : 'border-rim-strong bg-surface hover:bg-sunken'"
+                  class="flex min-h-tap items-center gap-3 rounded border px-3 py-2 text-left transition-colors duration-quick ease-out">
+                  <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(product.category)" aria-hidden="true"></span>
+                  <span class="min-w-0 flex-1 break-words text-sm font-semibold text-fg">{{ product.name }}</span>
+                  <span class="font-display text-sm text-fg-muted">{{ product.price | number:'1.2-2' }}</span>
+                </button>
+              }
+            </div>
+          } @empty {
+            @if (products().length) {
+              <p class="mt-5 text-sm text-fg-muted">No dish matches “{{ search() }}”.</p>
+            } @else if (!loading()) {
+              <div class="mt-5 rounded border border-dashed border-rim-strong p-8 text-center">
+                <p class="font-display text-lg font-bold text-fg">No active dishes yet.</p>
+                <a ccButton variant="secondary" routerLink="/manage/dishes" class="mt-4 no-underline">Add dishes in Dishes</a>
+              </div>
+            }
+          }
+        </section>
+
+        <section class="rounded-lg border border-rim bg-surface p-4 shadow-lift md:p-6 xl:sticky xl:top-8" aria-labelledby="publish-title">
+          <h2 id="publish-title" class="font-display text-2xl font-bold text-fg">Publish</h2>
+          <cc-field label="Menu date" class="mt-5 w-52" [hint]="menuDate() ? format(menuDate()) : ''"><input ccInput [(ngModel)]="menuDate" type="date" [min]="today()"></cc-field>
+
+          <div class="mt-5 grid grid-cols-2 gap-3">
+            <cc-field label="Portions per dish"><input ccInput class="font-display" [(ngModel)]="portions" type="number" min="1"></cc-field>
+            <cc-field label="Places per window"><input ccInput class="font-display" [(ngModel)]="capacity" type="number" min="1"></cc-field>
+          </div>
+          <p class="mt-4 rounded border border-rim bg-canvas p-3 text-sm text-fg">
+            @if (forecastHint()) { {{ forecastHint() }} } @else { No forecast for this date. }
+            <a routerLink="/manage/forecast" class="font-semibold text-fg underline underline-offset-2">See the forecast</a>
+          </p>
+          <p class="mt-4 text-sm text-fg-muted">{{ pickupSummary() || 'The pickup windows load with the canteen settings.' }}</p>
+          <button ccButton size="lg" (click)="publish()" [disabled]="saving() || selected().size === 0 || windows().length === 0 || !menuDate()" class="mt-5 w-full">Publish daily menu</button>
+        </section>
+      </div>
+    </main>
+  `
+})
+export class MenusPageComponent {
+  private readonly menusApi = inject(DailyMenusApiService);
+  protected readonly format = formatMenuDate;
+
+  readonly products = signal<Product[]>([]);
+  readonly loading = signal(true);
+  readonly search = signal('');
+  /** The dishes picked for the menu; replaced, never mutated, so the view sees every change. */
+  readonly selected = signal<ReadonlySet<string>>(new Set());
+  readonly today = signal('');
+  readonly cutoff = signal('');
+  /** The menu's pickup windows from the API's settings (D3); empty until they load, so nothing publishes without them. */
+  readonly windows = signal<PickupWindow[]>([]);
+  readonly menuDate = signal('');
+  readonly portions = signal(20);
+  readonly capacity = signal(20);
+  readonly saving = signal(false);
+  readonly message = signal('');
+  readonly error = signal('');
+  readonly forecast = signal<DemandForecast | null>(null);
+
+  readonly groups = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    const matching = this.products().filter(product => !query || product.name.toLowerCase().includes(query) || product.category.toLowerCase().includes(query));
+    return servingLine(matching.map(product => ({ ...product, portionsLeft: 0, portionsTotal: 0 })));
+  });
+  readonly pickupSummary = computed(() => {
+    const windows = this.windows();
+    if (!windows.length) return '';
+    return `Students pick one of ${windows.length} pickup windows from ${windows[0].start.slice(0, 5)} to ${windows[windows.length - 1].end.slice(0, 5)}.`;
+  });
+  /** The forecast's total for the menu date, and per chosen dish as a plain division: a guide only, never applied (R10). */
+  readonly forecastHint = computed(() => {
+    const day = this.forecast()?.days.find(item => item.date === this.menuDate());
+    if (!day) return '';
+    const dishes = this.selected().size;
+    return dishes > 0
+      ? `Forecast: about ${day.portions} portions in total, roughly ${Math.ceil(day.portions / dishes)} per dish across the ${dishes} chosen.`
+      : `Forecast: about ${day.portions} portions in total. Choose dishes to see it per dish.`;
+  });
+
+  constructor() {
+    inject(CanteenClockStore).load().subscribe({
+      next: settings => {
+        this.today.set(settings.today);
+        this.cutoff.set(settings.orderCutoffLocal.slice(0, 5));
+        if (!this.menuDate()) this.menuDate.set(settings.today);
+        this.windows.set(pickupWindows(settings));
+        this.capacity.set(settings.maxOrdersPerWindow);
+      },
+      error: (error: unknown) => this.notify('', problemMessage(error, 'The canteen settings could not be loaded.'))
+    });
+    inject(MenuItemsApiService).getProducts().subscribe({
+      next: response => { this.products.set(response.items); this.loading.set(false); },
+      error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, 'The dishes could not be loaded.')); }
+    });
+    // Without a forecast the page still publishes: the hint says there is none.
+    inject(ForecastApiService).getForecast().subscribe({ next: forecast => this.forecast.set(forecast), error: () => this.forecast.set(null) });
+  }
+
+  fill(category: string): string {
+    return FOOD_FILL[foodTone(category)];
+  }
+
+  toggle(id: string): void {
+    this.selected.update(ids => {
+      const next = new Set(ids);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  publish(): void {
+    this.saving.set(true);
+    const date = this.menuDate();
+    const entries = this.products().filter(product => this.selected().has(product.id)).map(product => ({ menuItemId: product.id, portionsTotal: Number(this.portions()) }));
+    const slots = this.windows().map(window => ({ ...window, capacity: Number(this.capacity()) }));
+    this.menusApi.publish({ date, entries, slots }).subscribe({
+      next: () => { this.notify(`Daily menu for ${formatMenuDate(date)} published with ${entries.length} dish(es).`); this.saving.set(false); },
+      error: (error: unknown) => { this.notify('', problemMessage(error, 'The menu could not be published.')); this.saving.set(false); }
+    });
+  }
+
+  /** One banner at a time: a success clears the last error, and an error clears the last success. */
+  private notify(message: string, error = ''): void {
+    this.message.set(message);
+    this.error.set(error);
+  }
+}

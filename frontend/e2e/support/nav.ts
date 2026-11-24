@@ -16,7 +16,7 @@ export async function goTo(page: Page, place: 'Menu' | 'Week' | 'Ticket' | 'Me' 
 
 /** A page of a staff area by its link in the rail, opening the rail first on a narrow screen. */
 export async function goToStaffPage(page: Page, area: 'Manager' | 'Counter staff' | 'Administrator', link: string): Promise<void> {
-  if (isPhone(page) || (page.viewportSize()?.width ?? 1600) < 1024) await page.getByRole('button', { name: 'Menu' }).click();
+  if (isPhone(page) || (page.viewportSize()?.width ?? 1600) < 1024) await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('navigation', { name: area }).getByRole('link', { name: link }).click();
 }
 

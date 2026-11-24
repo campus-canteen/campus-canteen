@@ -3,8 +3,8 @@ import { areaGuard, signedOutGuard } from './core/auth/access';
 
 /**
  * The page map (README §8.5, Sprint 5 step A2): one area per role of D42, every page lazy. The student's area is the
- * root; the staff areas share one shell with a side rail. Pages that later steps fill (A4, the counter and the
- * administrator) are placeholders that say where the work happens today. Each area is guarded for its role (B3): nobody
+ * root; the staff areas share one shell with a side rail. The counter's page, which
+ * the backlog fills, is a placeholder. Each area is guarded for its role (B3): nobody
  * signed in goes to that area's sign-in page (students, staff, administrator), another role to its own area. The API
  * still refuses what the account may not do (R16).
  */
@@ -25,23 +25,11 @@ export const routes: Routes = [
   {
     path: 'manage', canActivate: [areaGuard('Manager')], loadComponent: staffShell, data: { area: 'manage' },
     children: [
-      {
-        path: '', pathMatch: 'full', title: title('Today'), loadComponent: placeholder,
-        data: { heading: 'Today', note: 'Orders per pickup window and the portions left will show here. Plan and publish menus in Menus.', link: '/manage/menus', linkLabel: 'Go to Menus' }
-      },
-      { path: 'menus', title: title('Menus'), loadComponent: () => import('./features/publisher/publisher-page.component').then(m => m.PublisherPageComponent) },
-      {
-        path: 'dishes', title: title('Dishes'), loadComponent: placeholder,
-        data: { heading: 'Dishes', note: 'The dish list gets its own page here. For now, create and pick dishes in Menus.', link: '/manage/menus', linkLabel: 'Go to Menus' }
-      },
-      {
-        path: 'forecast', title: title('Forecast'), loadComponent: placeholder,
-        data: { heading: 'Forecast', note: 'The demand forecast gets its own page here. For now, it shows next to the menu you publish in Menus.', link: '/manage/menus', linkLabel: 'Go to Menus' }
-      },
-      {
-        path: 'reports', title: title('Reports'), loadComponent: placeholder,
-        data: { heading: 'Reports', note: 'Day reports get their own page here. For now, read them at the bottom of Menus.', link: '/manage/menus', linkLabel: 'Go to Menus' }
-      }
+      { path: '', pathMatch: 'full', title: title('Today'), loadComponent: () => import('./features/manage/today-page.component').then(m => m.TodayPageComponent) },
+      { path: 'menus', title: title('Menus'), loadComponent: () => import('./features/manage/menus-page.component').then(m => m.MenusPageComponent) },
+      { path: 'dishes', title: title('Dishes'), loadComponent: () => import('./features/manage/dishes-page.component').then(m => m.DishesPageComponent) },
+      { path: 'forecast', title: title('Forecast'), loadComponent: () => import('./features/manage/forecast-page.component').then(m => m.ForecastPageComponent) },
+      { path: 'reports', title: title('Reports'), loadComponent: () => import('./features/manage/reports-page.component').then(m => m.ReportsPageComponent) }
     ]
   },
   {

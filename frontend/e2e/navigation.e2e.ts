@@ -68,7 +68,7 @@ test.describe('navigation', () => {
     await signInThroughPage(page, 'staff', staff.manager);
     await expect(page).toHaveURL(/\/manage$/);
     const places: [string, string][] = [
-      ['/manage', 'Today'], ['/manage/menus', 'Plan a day'], ['/manage/dishes', 'Dishes'], ['/manage/forecast', 'Forecast'], ['/manage/reports', 'Reports']
+      ['/manage', 'Today'], ['/manage/menus', 'Menus'], ['/manage/dishes', 'Dishes'], ['/manage/forecast', 'Forecast'], ['/manage/reports', 'Reports']
     ];
     for (const [url, title] of places) {
       await page.goto(url);
@@ -78,8 +78,8 @@ test.describe('navigation', () => {
     await goToStaffPage(page, 'Manager', 'Reports');
     await expect(page).toHaveURL(/\/manage\/reports$/);
     if (!isPhone(page)) await expect(current(page, 'Manager')).toHaveText('Reports');
-    await page.getByRole('main').getByRole('link', { name: 'Go to Menus' }).click();
-    await expect(heading(page)).toHaveText('Plan a day');
+    await goToStaffPage(page, 'Manager', 'Menus');
+    await expect(heading(page)).toHaveText('Menus');
     await page.goBack();
     await expect(heading(page)).toHaveText('Reports');
   });
