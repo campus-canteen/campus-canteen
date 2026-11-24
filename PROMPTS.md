@@ -689,6 +689,13 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Result:** R19, D47 and ADR-047. `PlaceOrder` records a `DailyMenu.SoldOut` line through the new `ISoldOutLog` (`EfSoldOutLog`: own scope and save, as `EfForecastLog`, so the refusal never touches the menu's stock or `Version`); table `SoldOutRefusals` keyed by date, dish and student (M1's migration `SoldOutRefusals`); `DemandQueries.TurnedAway` leaves out a student who got the dish later; `GetDailyReport` gains `turnedAway` per dish and day; a D45 weight counts a dish's portions plus those it turned away; Evaluate prints the portions turned away in its weeks. 763 tests (282 integration), 100 % (1449/1449 lines, 508/508 branches), 0 warnings, `dotnet format` clean, Newman 217 / 545 twice on one database.
 - **Skill change:** *Context* only, because the code made it untrue (`cqrs`: the port and the R19 row; `efcore-sqlite-repositories`: the table, `EfSoldOutLog`, `TurnedAway`; `ml-forecasting`: `MenuDish.TurnedAway`, Evaluate's line; `postman-newman`: the counts). No wrong output.
 
+### 55 · 2026-11-25 · Turned-away portions on Reports and Today (Sprint 5 item 6, frontend)
+
+- **Asked:** "merged" (#89), the second PR of item 6 as planned.
+- **Skills:** `angular-frontend`, `frontend-testing` (D26: written directly).
+- **Result:** `DailyReport` and its dishes mirror `turnedAway`; Reports adds a *Turned away* total (six tiles: two columns on a phone, three from 640 px, one row from 1024 px) and column (eight columns at 1024 px, the numeric headers kept on one line, after a shot showed "No-show" breaking at its hyphen); Today names the portions turned away and each dish that turned them away, only when there are any. Shots at 390, 820, 1024 and 1440 px in both themes on SYNTHETIC data arranged through the API (10 portions turned away); the first wording nested "(SYNTHETIC)" inside parentheses and was changed. 446 specs, build clean, end-to-end 24/24 (one phone accounts test failed once in the first run and passed alone and in the full second run).
+- **Skill change:** none (*Context* counts only).
+
 <!--
 Template for the next entries:
 

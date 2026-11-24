@@ -58,7 +58,7 @@ test.describe('publisher', () => {
     await page.getByRole('button', { name: 'Show report' }).click();
     await expect(page.getByRole('heading', { name: formatMenuDate(date), level: 2 })).toBeVisible();
     const row = page.locator('cc-day-report tbody tr', { hasText: soup });
-    await expect(row.locator('td')).toHaveText(['Cooked3', 'Left3', 'Ordered0', 'To collect0', 'Picked up0', 'No-show0']);
+    await expect(row.locator('td')).toHaveText(['Cooked3', 'Left3', 'Ordered0', 'To collect0', 'Picked up0', 'No-show0', 'Turned away0']);
 
     await signOut(page, 'staff');
     await registerNewStudent(page);

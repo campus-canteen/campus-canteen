@@ -93,6 +93,8 @@ export interface DailyReport {
   toCollect: number;
   pickedUp: number;
   noShow: number;
+  /** Portions sold-out refusals asked for (R19, D47): demand the day could not serve. */
+  turnedAway: number;
   dishes: DailyReportDish[];
   slots: DailyReportSlot[];
 }
@@ -106,6 +108,7 @@ export interface DailyReportDish {
   toCollect: number;
   pickedUp: number;
   noShow: number;
+  turnedAway: number;
 }
 
 export interface DailyReportSlot {
