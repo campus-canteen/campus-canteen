@@ -90,7 +90,7 @@ internal sealed record EvaluateOptions(
 
     private static bool AreValidVariants(int[] windows, int[] seriesLengths, int?[] ranks) =>
         windows.All(window => window >= 2 && seriesLengths.All(seriesLength => seriesLength > window)
-            && ranks.All(rank => rank is null || rank is >= 1 && rank <= window));
+            && ranks.All(rank => rank is null || rank is >= 1 && rank < window));
 
     private static int[]? Integers(Dictionary<string, string> values, string single, string multiple, int fallback)
     {

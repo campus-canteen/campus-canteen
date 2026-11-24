@@ -14,7 +14,7 @@ public sealed class ForecastHandlersOptionsTests
     [InlineData("Ai:WindowSize", "1")]
     [InlineData("Ai:SeriesLength", "10")]
     [InlineData("Ai:Rank", "0")]
-    [InlineData("Ai:Rank", "11")]
+    [InlineData("Ai:Rank", "10")]
     [InlineData("Ai:HistoryWorkingDays", "20")]
     public void Given_InvalidSsaSettings_When_ReadingOptions_Then_ThrowsValidationError(string key, string value)
     {

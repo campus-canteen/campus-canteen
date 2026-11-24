@@ -731,7 +731,7 @@ Parameters, as Spike A ([§16](#16-verify-before-building)) settled them:
 | `horizon` | 5 | the brief asks for the next 5 working days |
 | `confidenceLevel` | 0.95 | interval returned to the manager |
 
-`Ai:WindowSize`, `Ai:SeriesLength` and `Ai:Rank` configure the API's SSA variant (defaults: `10`, `60` and `null`, meaning automatic rank). The window must be at least 2, the series length must exceed the window, and a specified rank must be between 1 and the window size. `Ai:HistoryWorkingDays` must provide at least `2 × windowSize + 1` working days. The model name includes all three variant parameters, for example `ssa-w10-s60-rauto` or `ssa-w7-s28-r3`. The Sprint 5 sweep left these defaults unchanged and kept `Ai:Provider = Baseline` (D44; §10.6).
+`Ai:WindowSize`, `Ai:SeriesLength` and `Ai:Rank` configure the API's SSA variant (defaults: `10`, `60` and `null`, meaning automatic rank). The window must be at least 2, the series length must exceed the window, and a specified rank must be from 1 to the window minus 1 (ML.NET's own limit; with a rank the forecaster asks ML.NET for its `Fixed` rank selection, which alone honours it). `Ai:HistoryWorkingDays` must provide at least `2 × windowSize + 1` working days. The model name includes all three variant parameters, for example `ssa-w10-s60-rauto` or `ssa-w7-s28-r3`. The series length has no effect on our forecasts, since nothing is fed to the model after training (D36). The Sprint 5 sweep left these defaults unchanged and kept `Ai:Provider = Baseline` (D44; §10.6).
 
 **Check the real history, not the parameter.** ML.NET validates only the `trainSize` it is given, not the rows it receives: with `trainSize` 130 and only 5–20 real days it trains without an error and then forecasts **0 portions with a zero-width interval**. The forecaster therefore counts the real series itself and serves the baseline when it has fewer than 2 × `windowSize` + 1 days (D35).
 
@@ -777,105 +777,40 @@ Parameters, as Spike A ([§16](#16-verify-before-building)) settled them:
 
 | Run | Data | Model MAE | Baseline MAE | Winner | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 1 · 11 Nov 2026, `ssa-w10` (window 10, series 60, ML.NET's automatic rank) | SYNTHETIC, seed 42: 129 working days (13 May to 10 Nov 2026); the last 6 weeks, 27 forecast days | **39.5** | **17.4** | Baseline | SSA forecast an almost flat line (about 424 a day): it smoothed the weekday pattern away. The API kept `Ai:Provider = Baseline`; the 80-variant follow-up sweep is recorded below |
+| 1 · 11 Nov 2026, `ssa-w10` (window 10, series 60, ML.NET's automatic rank) | SYNTHETIC, seed 42: 129 working days (13 May to 10 Nov 2026); the last 6 weeks, 27 forecast days | **39.5** | **17.4** | Baseline | SSA forecast an almost flat line (about 424 a day): it smoothed the weekday pattern away. The API kept `Ai:Provider = Baseline`; the Sprint 5 sweep is below |
 
-**Tuning sweep (24 Nov 2026, SYNTHETIC).** Both databases contain 129 working days (26 May–23 Nov 2026), and each backtest covers the last six calendar weeks (26 forecast days). Seed 42 used the default dip in weeks 5 and 6; seed 99 used seed 99 with the regime dip (factor 0.65) moved to weeks 22 and 23. For seed 42 the seasonal-naive weekday MAEs (Mon–Fri) were **12.8, 20.0, 24.0, 21.2, 19.8**; for seed 99 they were **71.3, 69.8, 63.8, 64.4, 49.4**. Each variant row gives its own weekday MAEs in Monday-to-Friday order. Results were identical across ranks and series lengths for each window in these runs.
+**Tuning sweep (24 Nov 2026, SYNTHETIC; item 3, by M5, rank re-run by M1).** Two databases of 129 working days each (26 May to 23 Nov 2026); each backtest covers the last six weeks (26 forecast days). Seed 42 keeps the default exam dip in weeks 5 and 6; seed 99 moves the dip (factor 0.65) to weeks 22 and 23, a regime change inside the evaluated range. Each variant is fitted with windows 5, 7, 10 and 14, series lengths 28 and 60, and ML.NET's automatic rank or ranks 1 to 4.
 
-| Run | Seed / SSA variant | Model MAE | Baseline MAE | Model weekday MAE (Mon, Tue, Wed, Thu, Fri) | Winner |
-| ---: | --- | ---: | ---: | --- | --- |
-| 2 | 42 / `ssa-w5-s28-rauto` | 48.6 | 19.3 | 78.3, 28.6, 29.8, 42.4, 57.8 | Baseline |
-| 3 | 42 / `ssa-w5-s28-r2` | 48.6 | 19.3 | 78.3, 28.6, 29.8, 42.4, 57.8 | Baseline |
-| 4 | 42 / `ssa-w5-s28-r3` | 48.6 | 19.3 | 78.3, 28.6, 29.8, 42.4, 57.8 | Baseline |
-| 5 | 42 / `ssa-w5-s28-r4` | 48.6 | 19.3 | 78.3, 28.6, 29.8, 42.4, 57.8 | Baseline |
-| 6 | 42 / `ssa-w5-s28-r5` | 48.6 | 19.3 | 78.3, 28.6, 29.8, 42.4, 57.8 | Baseline |
-| 7 | 42 / `ssa-w5-s60-rauto` | 48.6 | 19.3 | 78.3, 28.6, 29.8, 42.4, 57.8 | Baseline |
-| 8 | 42 / `ssa-w5-s60-r2` | 48.6 | 19.3 | 78.3, 28.6, 29.8, 42.4, 57.8 | Baseline |
-| 9 | 42 / `ssa-w5-s60-r3` | 48.6 | 19.3 | 78.3, 28.6, 29.8, 42.4, 57.8 | Baseline |
-| 10 | 42 / `ssa-w5-s60-r4` | 48.6 | 19.3 | 78.3, 28.6, 29.8, 42.4, 57.8 | Baseline |
-| 11 | 42 / `ssa-w5-s60-r5` | 48.6 | 19.3 | 78.3, 28.6, 29.8, 42.4, 57.8 | Baseline |
-| 12 | 42 / `ssa-w7-s28-rauto` | 36.3 | 19.3 | 68.8, 31.6, 19.2, 24.0, 31.2 | Baseline |
-| 13 | 42 / `ssa-w7-s28-r2` | 36.3 | 19.3 | 68.8, 31.6, 19.2, 24.0, 31.2 | Baseline |
-| 14 | 42 / `ssa-w7-s28-r3` | 36.3 | 19.3 | 68.8, 31.6, 19.2, 24.0, 31.2 | Baseline |
-| 15 | 42 / `ssa-w7-s28-r4` | 36.3 | 19.3 | 68.8, 31.6, 19.2, 24.0, 31.2 | Baseline |
-| 16 | 42 / `ssa-w7-s28-r5` | 36.3 | 19.3 | 68.8, 31.6, 19.2, 24.0, 31.2 | Baseline |
-| 17 | 42 / `ssa-w7-s60-rauto` | 36.3 | 19.3 | 68.8, 31.6, 19.2, 24.0, 31.2 | Baseline |
-| 18 | 42 / `ssa-w7-s60-r2` | 36.3 | 19.3 | 68.8, 31.6, 19.2, 24.0, 31.2 | Baseline |
-| 19 | 42 / `ssa-w7-s60-r3` | 36.3 | 19.3 | 68.8, 31.6, 19.2, 24.0, 31.2 | Baseline |
-| 20 | 42 / `ssa-w7-s60-r4` | 36.3 | 19.3 | 68.8, 31.6, 19.2, 24.0, 31.2 | Baseline |
-| 21 | 42 / `ssa-w7-s60-r5` | 36.3 | 19.3 | 68.8, 31.6, 19.2, 24.0, 31.2 | Baseline |
-| 22 | 42 / `ssa-w10-s28-rauto` | 20.6 | 19.3 | 27.8, 14.4, 18.6, 22.0, 18.6 | Baseline |
-| 23 | 42 / `ssa-w10-s28-r2` | 20.6 | 19.3 | 27.8, 14.4, 18.6, 22.0, 18.6 | Baseline |
-| 24 | 42 / `ssa-w10-s28-r3` | 20.6 | 19.3 | 27.8, 14.4, 18.6, 22.0, 18.6 | Baseline |
-| 25 | 42 / `ssa-w10-s28-r4` | 20.6 | 19.3 | 27.8, 14.4, 18.6, 22.0, 18.6 | Baseline |
-| 26 | 42 / `ssa-w10-s28-r5` | 20.6 | 19.3 | 27.8, 14.4, 18.6, 22.0, 18.6 | Baseline |
-| 27 | 42 / `ssa-w10-s60-rauto` | 20.6 | 19.3 | 27.8, 14.4, 18.6, 22.0, 18.6 | Baseline |
-| 28 | 42 / `ssa-w10-s60-r2` | 20.6 | 19.3 | 27.8, 14.4, 18.6, 22.0, 18.6 | Baseline |
-| 29 | 42 / `ssa-w10-s60-r3` | 20.6 | 19.3 | 27.8, 14.4, 18.6, 22.0, 18.6 | Baseline |
-| 30 | 42 / `ssa-w10-s60-r4` | 20.6 | 19.3 | 27.8, 14.4, 18.6, 22.0, 18.6 | Baseline |
-| 31 | 42 / `ssa-w10-s60-r5` | 20.6 | 19.3 | 27.8, 14.4, 18.6, 22.0, 18.6 | Baseline |
-| 32 | 42 / `ssa-w14-s28-rauto` | 21.6 | 19.3 | 25.3, 17.6, 19.4, 22.6, 22.2 | Baseline |
-| 33 | 42 / `ssa-w14-s28-r2` | 21.6 | 19.3 | 25.3, 17.6, 19.4, 22.6, 22.2 | Baseline |
-| 34 | 42 / `ssa-w14-s28-r3` | 21.6 | 19.3 | 25.3, 17.6, 19.4, 22.6, 22.2 | Baseline |
-| 35 | 42 / `ssa-w14-s28-r4` | 21.6 | 19.3 | 25.3, 17.6, 19.4, 22.6, 22.2 | Baseline |
-| 36 | 42 / `ssa-w14-s28-r5` | 21.6 | 19.3 | 25.3, 17.6, 19.4, 22.6, 22.2 | Baseline |
-| 37 | 42 / `ssa-w14-s60-rauto` | 21.6 | 19.3 | 25.3, 17.6, 19.4, 22.6, 22.2 | Baseline |
-| 38 | 42 / `ssa-w14-s60-r2` | 21.6 | 19.3 | 25.3, 17.6, 19.4, 22.6, 22.2 | Baseline |
-| 39 | 42 / `ssa-w14-s60-r3` | 21.6 | 19.3 | 25.3, 17.6, 19.4, 22.6, 22.2 | Baseline |
-| 40 | 42 / `ssa-w14-s60-r4` | 21.6 | 19.3 | 25.3, 17.6, 19.4, 22.6, 22.2 | Baseline |
-| 41 | 42 / `ssa-w14-s60-r5` | 21.6 | 19.3 | 25.3, 17.6, 19.4, 22.6, 22.2 | Baseline |
-| 42 | 99 / `ssa-w5-s28-rauto` | 116.4 | 64.0 | 97.5, 140.6, 132.2, 109.8, 105.6 | Baseline |
-| 43 | 99 / `ssa-w5-s28-r2` | 116.4 | 64.0 | 97.5, 140.6, 132.2, 109.8, 105.6 | Baseline |
-| 44 | 99 / `ssa-w5-s28-r3` | 116.4 | 64.0 | 97.5, 140.6, 132.2, 109.8, 105.6 | Baseline |
-| 45 | 99 / `ssa-w5-s28-r4` | 116.4 | 64.0 | 97.5, 140.6, 132.2, 109.8, 105.6 | Baseline |
-| 46 | 99 / `ssa-w5-s28-r5` | 116.4 | 64.0 | 97.5, 140.6, 132.2, 109.8, 105.6 | Baseline |
-| 47 | 99 / `ssa-w5-s60-rauto` | 116.4 | 64.0 | 97.5, 140.6, 132.2, 109.8, 105.6 | Baseline |
-| 48 | 99 / `ssa-w5-s60-r2` | 116.4 | 64.0 | 97.5, 140.6, 132.2, 109.8, 105.6 | Baseline |
-| 49 | 99 / `ssa-w5-s60-r3` | 116.4 | 64.0 | 97.5, 140.6, 132.2, 109.8, 105.6 | Baseline |
-| 50 | 99 / `ssa-w5-s60-r4` | 116.4 | 64.0 | 97.5, 140.6, 132.2, 109.8, 105.6 | Baseline |
-| 51 | 99 / `ssa-w5-s60-r5` | 116.4 | 64.0 | 97.5, 140.6, 132.2, 109.8, 105.6 | Baseline |
-| 52 | 99 / `ssa-w7-s28-rauto` | 78.8 | 64.0 | 54.2, 96.2, 96.0, 86.2, 66.6 | Baseline |
-| 53 | 99 / `ssa-w7-s28-r2` | 78.8 | 64.0 | 54.2, 96.2, 96.0, 86.2, 66.6 | Baseline |
-| 54 | 99 / `ssa-w7-s28-r3` | 78.8 | 64.0 | 54.2, 96.2, 96.0, 86.2, 66.6 | Baseline |
-| 55 | 99 / `ssa-w7-s28-r4` | 78.8 | 64.0 | 54.2, 96.2, 96.0, 86.2, 66.6 | Baseline |
-| 56 | 99 / `ssa-w7-s28-r5` | 78.8 | 64.0 | 54.2, 96.2, 96.0, 86.2, 66.6 | Baseline |
-| 57 | 99 / `ssa-w7-s60-rauto` | 78.8 | 64.0 | 54.2, 96.2, 96.0, 86.2, 66.6 | Baseline |
-| 58 | 99 / `ssa-w7-s60-r2` | 78.8 | 64.0 | 54.2, 96.2, 96.0, 86.2, 66.6 | Baseline |
-| 59 | 99 / `ssa-w7-s60-r3` | 78.8 | 64.0 | 54.2, 96.2, 96.0, 86.2, 66.6 | Baseline |
-| 60 | 99 / `ssa-w7-s60-r4` | 78.8 | 64.0 | 54.2, 96.2, 96.0, 86.2, 66.6 | Baseline |
-| 61 | 99 / `ssa-w7-s60-r5` | 78.8 | 64.0 | 54.2, 96.2, 96.0, 86.2, 66.6 | Baseline |
-| 62 | 99 / `ssa-w10-s28-rauto` | 93.3 | 64.0 | 63.2, 106.4, 110.4, 100.4, 92.0 | Baseline |
-| 63 | 99 / `ssa-w10-s28-r2` | 93.3 | 64.0 | 63.2, 106.4, 110.4, 100.4, 92.0 | Baseline |
-| 64 | 99 / `ssa-w10-s28-r3` | 93.3 | 64.0 | 63.2, 106.4, 110.4, 100.4, 92.0 | Baseline |
-| 65 | 99 / `ssa-w10-s28-r4` | 93.3 | 64.0 | 63.2, 106.4, 110.4, 100.4, 92.0 | Baseline |
-| 66 | 99 / `ssa-w10-s28-r5` | 93.3 | 64.0 | 63.2, 106.4, 110.4, 100.4, 92.0 | Baseline |
-| 67 | 99 / `ssa-w10-s60-rauto` | 93.3 | 64.0 | 63.2, 106.4, 110.4, 100.4, 92.0 | Baseline |
-| 68 | 99 / `ssa-w10-s60-r2` | 93.3 | 64.0 | 63.2, 106.4, 110.4, 100.4, 92.0 | Baseline |
-| 69 | 99 / `ssa-w10-s60-r3` | 93.3 | 64.0 | 63.2, 106.4, 110.4, 100.4, 92.0 | Baseline |
-| 70 | 99 / `ssa-w10-s60-r4` | 93.3 | 64.0 | 63.2, 106.4, 110.4, 100.4, 92.0 | Baseline |
-| 71 | 99 / `ssa-w10-s60-r5` | 93.3 | 64.0 | 63.2, 106.4, 110.4, 100.4, 92.0 | Baseline |
-| 72 | 99 / `ssa-w14-s28-rauto` | 88.1 | 64.0 | 54.0, 91.4, 111.8, 100.2, 90.0 | Baseline |
-| 73 | 99 / `ssa-w14-s28-r2` | 88.1 | 64.0 | 54.0, 91.4, 111.8, 100.2, 90.0 | Baseline |
-| 74 | 99 / `ssa-w14-s28-r3` | 88.1 | 64.0 | 54.0, 91.4, 111.8, 100.2, 90.0 | Baseline |
-| 75 | 99 / `ssa-w14-s28-r4` | 88.1 | 64.0 | 54.0, 91.4, 111.8, 100.2, 90.0 | Baseline |
-| 76 | 99 / `ssa-w14-s28-r5` | 88.1 | 64.0 | 54.0, 91.4, 111.8, 100.2, 90.0 | Baseline |
-| 77 | 99 / `ssa-w14-s60-rauto` | 88.1 | 64.0 | 54.0, 91.4, 111.8, 100.2, 90.0 | Baseline |
-| 78 | 99 / `ssa-w14-s60-r2` | 88.1 | 64.0 | 54.0, 91.4, 111.8, 100.2, 90.0 | Baseline |
-| 79 | 99 / `ssa-w14-s60-r3` | 88.1 | 64.0 | 54.0, 91.4, 111.8, 100.2, 90.0 | Baseline |
-| 80 | 99 / `ssa-w14-s60-r4` | 88.1 | 64.0 | 54.0, 91.4, 111.8, 100.2, 90.0 | Baseline |
-| 81 | 99 / `ssa-w14-s60-r5` | 88.1 | 64.0 | 54.0, 91.4, 111.8, 100.2, 90.0 | Baseline |
+- **Series length changes nothing here:** both lengths gave the same MAE for every window and rank. ML.NET uses it as the buffer for observations fed in after training, and we never feed any: SSA is fitted on the whole history at every request (D36).
+- **The rank needs ML.NET's `Fixed` selection:** with its default (`Exact`) ML.NET ignores the given rank, so M5's first sweep gave ranks 2 to 5 the automatic rank's numbers. `SsaDemandForecaster` now passes `Fixed` with a rank (a test proves a rank changes the forecast), and a rank must be below the window, as ML.NET requires. The table below is the re-run.
 
-**Reproduce the two SYNTHETIC runs and sweep (PowerShell from the repository root):**
+| Seed (SYNTHETIC) | Window | Automatic rank | Rank 1 | Rank 2 | Rank 3 | Rank 4 | Baseline |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42, dip in weeks 5–6 | 5 | 48.6 | 41.7 | 86.5 | 95.3 | 114.2 | **19.3** |
+| | 7 | 36.3 | 44.7 | 35.7 | 25.1 | 24.3 | **19.3** |
+| | 10 | 20.6 | 41.2 | 45.2 | 33.8 | 39.0 | **19.3** |
+| | 14 | 21.6 | 41.8 | 37.8 | 33.9 | 33.0 | **19.3** |
+| 99, dip in weeks 22–23 | 5 | 116.4 | 74.6 | 93.1 | 82.5 | 237.6 | **64.0** |
+| | 7 | 78.8 | 83.2 | 78.5 | 73.5 | 73.4 | **64.0** |
+| | 10 | 93.3 | 88.5 | 95.7 | 87.9 | 85.2 | **64.0** |
+| | 14 | 88.1 | 92.5 | 95.2 | 92.8 | 92.8 | **64.0** |
+
+MAE in portions a day, lower is better. By weekday (Monday to Friday), the best variant of each seed against the baseline: seed 42, `ssa-w10-s60-rauto` 27.8, 14.4, 18.6, 22.0, 18.6 vs 12.8, 20.0, 24.0, 21.2, 19.8 (SSA wins Tuesday and Wednesday, loses Monday by most); seed 99, `ssa-w7-s60-r4` 70.8, 87.4, 74.8, 76.2, 58.4 vs 71.3, 69.8, 63.8, 64.4, 49.4.
+
+**Reproduce (PowerShell from the repository root; each seed about 3 minutes, each sweep under a minute):**
 
 ```powershell
 dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 42 --db "$env:TEMP\campus-canteen-ssa-seed42.db"
 dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 99 --exam-weeks 22,23 --db "$env:TEMP\campus-canteen-ssa-seed99-exam22-23.db"
-dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6 --windows 5,7,10,14 --series-lengths 28,60 --ranks auto,2,3,4,5 --db "$env:TEMP\campus-canteen-ssa-seed42.db"
-dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6 --windows 5,7,10,14 --series-lengths 28,60 --ranks auto,2,3,4,5 --db "$env:TEMP\campus-canteen-ssa-seed99-exam22-23.db"
+dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6 --windows 5,7,10,14 --series-lengths 28,60 --ranks auto,1,2,3,4 --db "$env:TEMP\campus-canteen-ssa-seed42.db"
+dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6 --windows 5,7,10,14 --series-lengths 28,60 --ranks auto,1,2,3,4 --db "$env:TEMP\campus-canteen-ssa-seed99-exam22-23.db"
 ```
 
-**Decision from the sweep:** no tested SSA variant beats seasonal-naive on either seed. The best on seed 42 is `ssa-w10-s28-rauto` at MAE **20.6** vs **19.3**; the best on seed 99 is `ssa-w7-s28-rauto` at **78.8** vs **64.0**. Keep `Ai:Provider = Baseline`; neither the configured window/series nor rank changes the acceptance outcome. The 80 rows are SYNTHETIC evidence, not a claim about real canteen demand.
+The history ends the working day before the seed runs, so another day gives other dates and slightly other numbers.
 
-How to read it: MAE is the average number of portions a forecast was off by, per day; lower is better. Each week is forecast from every working day before it, as the API would have answered the weekend before. The Evaluate tool accepts one variant (`--window 7 --series 28 --rank 3`) or a Cartesian sweep (`--windows 5,7,10,14 --series-lengths 28,60 --ranks auto,2,3,4,5`). It always compares variants with the seasonal-naive baseline on the same forecast weeks; its table reports overall and weekday MAE, then a verdict for every SSA variant.
+**Decision from the sweep (D44):** no variant beats the seasonal-naive baseline on either seed. The closest are `ssa-w10-s60-rauto` on seed 42 (20.6 vs 19.3) and `ssa-w7-s60-r4` on seed 99 (73.4 vs 64.0). The API keeps `Ai:Provider = Baseline` and the defaults (window 10, series 60, automatic rank). These are SYNTHETIC results, not a claim about real canteen demand: the generator's demand is a weekly shape times noise, which "the same weekday last week" captures by construction.
+
+How to read it: MAE is the average number of portions a forecast was off by, per day; lower is better. Each week is forecast from every working day before it, as the API would have answered the weekend before. The Evaluate tool accepts one variant (`--window 7 --series 28 --rank 3`) or a Cartesian sweep (`--windows 5,7,10,14 --series-lengths 28,60 --ranks auto,1,2,3,4`; a rank must be below every window swept). It always compares variants with the seasonal-naive baseline on the same forecast weeks; its table reports overall and weekday MAE, then a verdict for every SSA variant.
 
 ### 10.7 Pitfalls we have already identified
 
@@ -950,7 +885,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and shown as a ReportGenerator HTML report. CI builds it on every run, fails below 100 % and uploads it as `coverage-report` (§13); locally it goes to `coverage/report/` (§17). The report is not committed (D46): the whole `coverage/` folder is gitignored.
-- **Current (Sprint 5, with accounts, roles and the administrator): 100 %**: 1408/1408 lines, 496/496 branches, 265/265 methods, from 447 tests (198 domain, 44 forecasting with SSA on real ML.NET and the dish shares, 205 handler, API options and the TOTP codes against RFC 6238's vectors); with the 278 integration tests the suite has 725.
+- **Current (Sprint 5, with accounts, the per-dish forecast and the SSA settings): 100 %**: 1433/1433 lines, 504/504 branches, 268/268 methods, from 477 tests (198 domain, 48 forecasting with SSA on real ML.NET and the dish shares, 211 handler, API options and the TOTP codes against RFC 6238's vectors, 20 for the Seed and Evaluate tools' options and SYNTHETIC regimes, outside the coverage scope); with the 278 integration tests the suite has 755.
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 26 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share) and `SeedAccountsStartup` (the seed at startup, covered by the integration tests). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
@@ -1238,7 +1173,7 @@ Items 1 and 2 are built step by step, one PR each, from [`docs/plans/sprint-5-ui
 - [x] Two design skills installed, `impeccable` and `ux-designer` (#69); `PRODUCT.md`, the direction, D42, D43 and the step plan (this re-plan)
 - [x] The UI overhaul in the D43 design: light and dark, every role's page map, students on phones (360 px and up), the manager on tablets; `DESIGN.md`; specs and end-to-end tests on a phone viewport too (A1 #74, A2 #75, A3 #79, A4 #80, A5 the finish review and `DESIGN.md`)
 - [x] Accounts and roles (D42): register, sign-in by role, roles on every route, with tests, Postman requests and the ADR completed (B1 #72, B2 #73, B3 #76, B4a #77, B4b #78)
-- [x] SSA's rank, window and series length tunable; 80 variant runs in §10.6 across two SYNTHETIC seeds; `Ai:Provider = Baseline` retained by the result, with D44 / ADR-044
+- [x] SSA's rank and window tunable (and the series length, which has no effect, D36); 40 variants in §10.6 on two SYNTHETIC seeds, one with a regime change; `Ai:Provider = Baseline` kept by the result, D44 / ADR-044 (M5; the rank re-run by M1 after ML.NET was found ignoring it)
 - [x] A per-dish forecast, its design recorded as a decision, display only (R10), with tests: D45, a share of the day's total by dish weights, in the API (#84) and on the Forecast and Menus pages
 - [x] EF Core migrations instead of `EnsureCreated` (D23 updated)
 - [ ] Sold-out refusals counted per dish and day, in the day report, with tests and Postman requests
@@ -1436,7 +1371,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D41](docs/adr/041-the-ui-design-memphis-on-a-tray.md) | What should the UI look like? | **Superseded by D43.** Was (Sprint 4): *Corporate Memphis served on a canteen tray*, made with the `frontend-design` skill after its critique found the first UI close to generated-design defaults (an orange near the flagged terracotta, identical shadowed cards, all-caps eyebrows, an unloaded font): six named colours (`tile`, `ink`, `tray`, `mint`, `mustard`, `tomato`), Bricolage Grotesque and Instrument Sans bundled from `@fontsource-variable` (OFL, no CDN), ink outlines instead of shadows, the cart as a **meal ticket** (the one bold element), one flat illustration, a picture per dish, sentence case, visible keyboard focus. Desktop only still (D30). The tokens live in `tailwind.config.js` and README §8.5 |
 | [D42](docs/adr/042-accounts-and-roles.md) | Who signs in, and how are roles enforced? | **Decided (Sprint 5), supersedes D10:** everyone signs in, in four roles: student, canteen manager, counter staff, administrator. Only students register; the other accounts are seeded (SYNTHETIC) and the administrator manages them. Sign-in pages are separate by role where that makes sense, and the administrator gives more than a password. The API enforces the roles (a student only on their own orders, the manager on menus, dishes, forecast and reports, counter staff on pickups and no-shows), and the signed-in student replaces the `studentId` in requests. **Mechanism (B1):** an HTTP-only, `SameSite=Strict` cookie (`CampusCanteen.Auth`, 14 days, sliding), passwords hashed with ASP.NET Core Identity's hasher (PBKDF2), one sign-in route for every role; students register with email, name and password (any valid email); staff accounts are seeded from `Accounts:Seed` in `appsettings.Development.json` (SYNTHETIC, development passwords). **Roles on every route (B2):** every route needs a signed-in account except register, sign-in, sign-out and the canteen settings; policies Student, Manager and CounterStaff per slice (pickups and no-shows counter staff only); the administrator only read like every role until B4a; the student's orders are `GET /api/v1/me/orders`, another student's order is a 404 (R16, §7 *Who may call it*). **Sign-in pages (B3, chosen by M1):** three, one for students (with register), one shared by the manager and counter staff, one for the administrator; an account on another kind's page is signed out again and pointed to its own; the UI's areas are guarded by role. **Administrator (B4a, chosen by M1):** a TOTP second factor (authenticator app, RFC 6238, hand-written on `TimeProvider`, R17); the administrator manages only the canteen staff (create, change between manager and counter staff, deactivate, reactivate; R18); a deactivated or re-roled account's session ends at its next request (the cookie checked against the database on every request). |
 | [D43](docs/adr/043-the-ui-design-the-serving-line.md) | What should the UI look like, now on phones and for every role? | **Decided (Sprint 5), supersedes D41 and D30's desktop-only limit:** *the serving line*, chosen with the `impeccable` skill: each dish is a pan on the canteen's counter whose fill level shows the portions left (R4 made visible), dishes grouped by category, pickup windows in a strict timetable column; brushed steel neutrals with food colours by category as the only saturated colour; light and dark themes following the device; students phone first from 360 px with a bottom bar, the manager desktop first, counter staff tablet first; standard layouts and controls; WCAG 2.2 AA. Built in steps A1 to A4, reviewed in A5; the design's record is `DESIGN.md` (tokens, type pair Archivo and Public Sans, base components), summarised in §8.5; product facts in `PRODUCT.md` |
-| [D44](docs/adr/044-ssa-tuning-and-provider-choice.md) | Which SSA settings should be served after the Sprint 5 tuning sweep? | **Decided (Sprint 5 Option A):** expose window, series length and rank as validated API settings and sweepable Evaluate variants. Keep the defaults at window 10, series length 60 and automatic rank, and keep `Ai:Provider = Baseline`: none of the 40 variants beat seasonal-naive on either of the two SYNTHETIC seeds (§10.6). |
+| [D44](docs/adr/044-ssa-tuning-and-provider-choice.md) | Which SSA settings should be served after the Sprint 5 tuning sweep? | **Decided (Sprint 5):** window, series length and rank are API settings (`Ai:WindowSize`, `Ai:SeriesLength`, `Ai:Rank`, validated at startup; a rank below the window, passed to ML.NET with its `Fixed` rank selection, without which ML.NET ignores it) and Evaluate sweeps them. On two SYNTHETIC seeds (one with the exam dip moved into the evaluated weeks) none of windows 5, 7, 10, 14 with automatic rank or ranks 1–4 beat the seasonal-naive baseline (§10.6), so the defaults stay (window 10, series 60, automatic rank) and so does `Ai:Provider = Baseline` |
 | [D45](docs/adr/045-per-dish-forecast-as-a-share-of-the-day.md) | How is the forecast given per dish? | **Decided (Sprint 5, extends D5):** as a share of the day's total, not a model per dish (a dish's own series has gaps). A dish's weight = the mean, over the history days it was on a menu with orders, of its share of the day's portions × the menu's size (1.0 = an average dish; never served: 1.0). Each target day with a published menu is split over its dishes by weight, largest remainder, so they add up to the day; every active dish's weight is returned too, for a menu not yet published. Display only (R10); no new table; the log keeps the totals. Sold-out days lower a weight (§10.7) |
 | [D46](docs/adr/046-coverage-report-not-committed.md) | Is the coverage report committed? | **Decided (Sprint 5), ends the practice since Sprint 2:** no. Every test change rewrote dozens of its generated files and made merge conflicts. The whole `coverage/` folder is gitignored; the report is built locally (§17) or taken from CI's `coverage-report` artifact (D34), and CI still fails below 100 % (§13). The Sprint 2 deliverable stays in that sprint's history; §18 asks for coverage in CI, not a committed report |
 
@@ -1577,7 +1512,7 @@ dotnet run --project src/CampusCanteen.Api
 - [ ] Postman collection with ≥ 3 requests per slice and every error code, run by Newman in CI
 - [ ] `.claude/skills/` (9 skills), `PROMPTS.md`, `REVIEW.md`
 - [ ] Seed and Evaluate tools working from a clean clone
-- [x] Evaluation table in §10.6 filled in, with an honest comparison against the baseline and the data marked SYNTHETIC (run 1 and the 80-variant Sprint 5 sweep)
+- [x] Evaluation table in §10.6 filled in, with an honest comparison against the baseline and the data marked SYNTHETIC (run 1 and the Sprint 5 sweep of window and rank on two seeds)
 - [x] ADRs for every decision in §15 (kept up to date with each new decision)
 - [ ] `v1.0.0` tag and release notes
 - [x] Frontend: the student and publisher flows work against the API, with specs and end-to-end tests, built and tested in CI

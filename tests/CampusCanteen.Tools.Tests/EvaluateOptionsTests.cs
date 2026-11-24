@@ -63,7 +63,7 @@ public sealed class EvaluateOptionsTests
     [InlineData("--window", "1")]
     [InlineData("--series", "10")]
     [InlineData("--rank", "0")]
-    [InlineData("--windows", "5,7", "--rank", "6")]
+    [InlineData("--windows", "5,7", "--rank", "5")]
     [InlineData("--series-lengths", "5")]
     [InlineData("--ranks", "auto,invalid")]
     public void Given_InvalidVariantFlags_When_Parsing_Then_ReturnsNull(params string[] args)

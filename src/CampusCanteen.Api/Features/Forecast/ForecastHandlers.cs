@@ -22,8 +22,8 @@ public static class ForecastHandlers
                 options => options.SeriesLength > options.WindowSize,
                 $"{AiOptions.SectionName}:{nameof(AiOptions.SeriesLength)} must be greater than {nameof(AiOptions.WindowSize)}.")
             .Validate(
-                options => options.Rank is null || options.Rank <= options.WindowSize,
-                $"{AiOptions.SectionName}:{nameof(AiOptions.Rank)} must be null or between 1 and {nameof(AiOptions.WindowSize)}.")
+                options => options.Rank is null || options.Rank < options.WindowSize,
+                $"{AiOptions.SectionName}:{nameof(AiOptions.Rank)} must be null or from 1 to {nameof(AiOptions.WindowSize)} - 1.")
             .Validate(
                 options => options.HistoryWorkingDays >= (2L * options.WindowSize) + 1,
                 $"{AiOptions.SectionName}:{nameof(AiOptions.HistoryWorkingDays)} must be at least twice {nameof(AiOptions.WindowSize)} plus one.")

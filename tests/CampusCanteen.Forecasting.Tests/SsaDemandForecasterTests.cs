@@ -68,6 +68,16 @@ public sealed class SsaDemandForecasterTests
     }
 
     [Fact]
+    public void Given_AFixedRank_When_Forecasting_Then_TheRankChangesTheForecast()
+    {
+        var automatic = _forecaster.Forecast(TwelveWeeks, 5);
+
+        var rankOne = new SsaDemandForecaster(new SsaOptions(Rank: 1)).Forecast(TwelveWeeks, 5);
+
+        rankOne.Value.Should().NotEqual(automatic.Value);
+    }
+
+    [Fact]
     public void Given_CustomWindow_When_ForecastingAtItsMinimumHistory_Then_UsesTheConfiguredHistoryBoundary()
     {
         var options = new SsaOptions(WindowSize: 7, SeriesLength: 28, Rank: 3);

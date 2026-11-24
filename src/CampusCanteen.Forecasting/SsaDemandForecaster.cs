@@ -94,6 +94,10 @@ public sealed class SsaDemandForecaster : IDemandForecaster
                 confidenceLevel: options.ConfidenceLevel,
                 confidenceLowerBoundColumn: nameof(SsaPrediction.Lower),
                 confidenceUpperBoundColumn: nameof(SsaPrediction.Upper),
+
+                // ML.NET ignores `rank` unless the selection method is Fixed: with its default (Exact) every rank
+                // forecast the same as the automatic one. Exact is that default, so the automatic rank is unchanged.
+                rankSelectionMethod: options.Rank is null ? RankSelectionMethod.Exact : RankSelectionMethod.Fixed,
                 rank: options.Rank)
             .Fit(data);
         using var engine = model.CreateTimeSeriesEngine<SeriesPoint, SsaPrediction>(ml);
