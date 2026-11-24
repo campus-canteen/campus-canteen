@@ -23,7 +23,7 @@ public sealed class GetCanteenSettingsEndpointTests : IDisposable
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadFromJsonAsync<GetCanteenSettingsResponse>()).Should().Be(new GetCanteenSettingsResponse(
-            "Europe/Bucharest", new TimeOnly(10, 0), new DateOnly(2026, 11, 2), false, new TimeOnly(12, 0), new TimeOnly(15, 0), 15, 20));
+            "Europe/Bucharest", new TimeOnly(10, 0), new DateOnly(2026, 11, 2), false, new TimeOnly(9, 30), new TimeOnly(12, 0), new TimeOnly(15, 0), 15, 20));
         (await _factory.InDatabaseAsync(db => db.DailyMenus.CountAsync())).Should().Be(0);
     }
 

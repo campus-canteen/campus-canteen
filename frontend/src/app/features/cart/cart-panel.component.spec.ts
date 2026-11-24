@@ -6,22 +6,45 @@ import { dish, slot } from '../../../testing/api-fakes';
 describe('CartPanelComponent', () => {
   let fixture: ComponentFixture<CartPanelComponent>;
   let cart: CartStore;
+  const text = () => (fixture.nativeElement.textContent as string).replace(/\s+/g, ' ');
   const buttons = () => Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-  const buttonWith = (text: string) => buttons().find(b => b.textContent!.trim().startsWith(text))!;
+  const buttonWith = (label: string) => buttons().find(b => b.textContent!.trim().startsWith(label))!;
 
   beforeEach(() => {
     fixture = TestBed.createComponent(CartPanelComponent);
     cart = TestBed.inject(CartStore);
-    cart.clear();
+    cart.forDate('2026-11-03');
     fixture.componentRef.setInput('slots', [slot('12:00', { capacity: 2, booked: 2 }), slot('12:15', { capacity: 2, booked: 1 })]);
     fixture.componentRef.setInput('dateLabel', 'Tue 3 Nov');
   });
 
-  it('given an empty cart, when shown, then it says the cart is empty and offers no checkout', () => {
+  it('given an empty cart, when shown, then it says the ticket is empty and offers no checkout', () => {
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Your cart is empty');
+    expect(text()).toContain('Your ticket is empty');
     expect(buttons().length).toBe(0);
+  });
+
+  it('given a deadline, when shown, then the cutoff line shows it', () => {
+    fixture.componentRef.setInput('deadline', 'Orders close in 12 min, at 10:00.');
+
+    fixture.detectChanges();
+
+    expect(text()).toContain('Orders close in 12 min, at 10:00.');
+  });
+
+  it('given titled false (the ticket page), when shown, then its heading is kept for screen readers only', () => {
+    fixture.componentRef.setInput('titled', false);
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('h2').classList).toContain('sr-only');
+  });
+
+  it('given no deadline yet, when shown, then no cutoff line shows', () => {
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('Orders close');
   });
 
   it('given a dish in the cart, when shown, then a full window is disabled and shows the places left of the others', () => {
@@ -34,15 +57,26 @@ describe('CartPanelComponent', () => {
     expect(buttonWith('12:15').textContent).toContain('1 left');
   });
 
-  it('given a dish in the cart, when picking a window, then it emits the window start', () => {
+  it('given a dish in the cart, when picking a window, then the cart keeps that window and it is pressed', () => {
     cart.add(dish());
-    let picked = '';
-    fixture.componentInstance.slotChange.subscribe(start => picked = start);
     fixture.detectChanges();
 
     buttonWith('12:15').click();
+    fixture.detectChanges();
 
-    expect(picked).toBe('12:15:00');
+    expect(cart.pickupStart()).toBe('12:15:00');
+    expect(buttonWith('12:15').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('given a dish in the cart, when using one more and one less, then the quantity follows', () => {
+    cart.add(dish({ name: 'Tomato soup', portionsLeft: 5 }));
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[aria-label="One more Tomato soup"]') as HTMLButtonElement).click();
+    expect(cart.count()).toBe(2);
+    (fixture.nativeElement.querySelector('[aria-label="One less Tomato soup"]') as HTMLButtonElement).click();
+
+    expect(cart.count()).toBe(1);
   });
 
   it('given no window picked, when shown, then Place pre-order is disabled', () => {
@@ -55,11 +89,11 @@ describe('CartPanelComponent', () => {
 
   it('given a window picked, when shown, then the ticket sets its start large with its end and the total', () => {
     cart.add(dish());
-    fixture.componentRef.setInput('selectedSlot', '12:15:00');
+    cart.choosePickup('12:15:00');
 
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('12:15until 12:30RON 12.50');
+    expect(text()).toContain('12:15until 12:30RON 12.50');
   });
 
   it('given every window full, when shown, then the ticket says so instead of a pickup time', () => {
@@ -68,13 +102,33 @@ describe('CartPanelComponent', () => {
 
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Every pickup window is full');
-    expect(fixture.nativeElement.textContent).not.toContain('until');
+    expect(text()).toContain('Every pickup window is full');
+    expect(text()).not.toContain('until');
+  });
+
+  it('given a closed day, when shown, then Place pre-order is disabled even with a window picked', () => {
+    cart.add(dish());
+    cart.choosePickup('12:15:00');
+    fixture.componentRef.setInput('closed', true);
+
+    fixture.detectChanges();
+
+    expect(buttonWith('Place pre-order').disabled).toBe(true);
+  });
+
+  it('given an order being placed, when shown, then the button says so and is disabled', () => {
+    cart.add(dish());
+    cart.choosePickup('12:15:00');
+    fixture.componentRef.setInput('placing', true);
+
+    fixture.detectChanges();
+
+    expect(buttonWith('Placing…').disabled).toBe(true);
   });
 
   it('given a window picked, when clicking Place pre-order, then it emits checkout', () => {
     cart.add(dish());
-    fixture.componentRef.setInput('selectedSlot', '12:15:00');
+    cart.choosePickup('12:15:00');
     let checkouts = 0;
     fixture.componentInstance.checkout.subscribe(() => checkouts++);
     fixture.detectChanges();

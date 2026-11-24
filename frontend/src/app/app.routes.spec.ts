@@ -28,7 +28,7 @@ describe('app routes', () => {
 
   it.each([
     ['/', 'Student', 'cc-student-shell', 'cc-student-menu-page'],
-    ['/week', 'Student', 'cc-student-shell', 'cc-placeholder-page'],
+    ['/week', 'Student', 'cc-student-shell', 'cc-week-page'],
     ['/ticket', 'Student', 'cc-student-shell', 'cc-ticket-page'],
     ['/orders', 'Student', 'cc-student-shell', 'cc-my-orders-page'],
     ['/orders/0195b000-0000-7000-8000-000000000001', 'Student', 'cc-student-shell', 'cc-order-page'],

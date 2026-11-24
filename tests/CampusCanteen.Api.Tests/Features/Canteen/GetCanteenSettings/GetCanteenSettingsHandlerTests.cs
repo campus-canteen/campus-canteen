@@ -16,7 +16,7 @@ public sealed class GetCanteenSettingsHandlerTests
         var result = await handler.HandleAsync(new GetCanteenSettingsQuery(), CancellationToken.None);
 
         result.Value.Should().Be(new GetCanteenSettingsResponse(
-            "Europe/Bucharest", new TimeOnly(10, 0), new DateOnly(2026, 11, 2), false, new TimeOnly(12, 0), new TimeOnly(15, 0), 15, 20));
+            "Europe/Bucharest", new TimeOnly(10, 0), new DateOnly(2026, 11, 2), false, new TimeOnly(9, 30), new TimeOnly(12, 0), new TimeOnly(15, 0), 15, 20));
     }
 
     [Fact]
@@ -28,6 +28,18 @@ public sealed class GetCanteenSettingsHandlerTests
         var result = await handler.HandleAsync(new GetCanteenSettingsQuery(), CancellationToken.None);
 
         result.Value.TodayOrdersClosed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Given_ClockBetweenSeconds_When_GettingSettings_Then_NowLocalIsTheCanteenTimeToTheWholeSecond()
+    {
+        var clock = TestClock.AtLocal(2026, 11, 2, 9, 41);
+        clock.Advance(TimeSpan.FromMilliseconds(12_750));
+        var handler = CreateHandler(clock, new CanteenOptions());
+
+        var result = await handler.HandleAsync(new GetCanteenSettingsQuery(), CancellationToken.None);
+
+        result.Value.NowLocal.Should().Be(new TimeOnly(9, 41, 12));
     }
 
     [Fact]

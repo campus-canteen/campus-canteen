@@ -3,7 +3,7 @@ import { areaGuard, signedOutGuard } from './core/auth/access';
 
 /**
  * The page map (README §8.5, Sprint 5 step A2): one area per role of D42, every page lazy. The student's area is the
- * root; the staff areas share one shell with a side rail. Pages that later steps fill (A3, A4, the counter and the
+ * root; the staff areas share one shell with a side rail. Pages that later steps fill (A4, the counter and the
  * administrator) are placeholders that say where the work happens today. Each area is guarded for its role (B3): nobody
  * signed in goes to that area's sign-in page (students, staff, administrator), another role to its own area. The API
  * still refuses what the account may not do (R16).
@@ -60,10 +60,7 @@ export const routes: Routes = [
     path: '', canActivate: [areaGuard('Student')], loadComponent: () => import('./features/shell/student-shell.component').then(m => m.StudentShellComponent),
     children: [
       { path: '', pathMatch: 'full', title: title('Menu'), loadComponent: () => import('./features/menu/student-menu-page.component').then(m => m.StudentMenuPageComponent) },
-      {
-        path: 'week', title: title('Week'), loadComponent: placeholder,
-        data: { heading: 'This week', note: 'The menus of the next days get their own page here. For now, choose a day on the menu.', link: '/', linkLabel: 'Go to the menu' }
-      },
+      { path: 'week', title: title('Week'), loadComponent: () => import('./features/week/week-page.component').then(m => m.WeekPageComponent) },
       { path: 'ticket', title: title('Ticket'), loadComponent: () => import('./features/cart/ticket-page.component').then(m => m.TicketPageComponent) },
       { path: 'orders', title: title('My orders'), loadComponent: () => import('./features/orders/my-orders-page.component').then(m => m.MyOrdersPageComponent) },
       { path: 'orders/:id', title: title('Order'), loadComponent: () => import('./features/confirmation/order-page.component').then(m => m.OrderPageComponent) },

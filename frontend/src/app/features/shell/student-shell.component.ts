@@ -1,16 +1,16 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { CanteenApiService } from '../../core/api/canteen-api.service';
 import { CartStore } from '../../core/state/cart.store';
-import { CanteenDay, canteenDay, formatMenuDate } from '../../core/time/canteen-time';
+import { CanteenClockStore } from '../../core/state/canteen-clock.store';
+import { formatMenuDate } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
 import { BrandComponent } from './brand.component';
 import { NavItem, STUDENT_NAV } from './areas';
 
 /**
- * The student's area (README §8.5): a top bar with the canteen's day and today's cutoff, the places as top navigation on
- * a desktop and as a bottom bar of four on a phone (My orders is reached from Me there). The day comes from the API
- * (D31); the API returns no current time, so the bar names the cutoff rather than counting down to it.
+ * The student's area (README §8.5): a top bar with the canteen's day and the countdown to today's cutoff, the places as
+ * top navigation on a desktop and as a bottom bar of four on a phone (My orders is reached from Me there). The day, the
+ * cutoff and the time left come from the API (D31, `CanteenClockStore`).
  */
 @Component({
   selector: 'cc-student-shell',
@@ -35,12 +35,16 @@ import { NavItem, STUDENT_NAV } from './areas';
             }
           </ul>
         </nav>
-        @if (day(); as canteen) {
+        @if (clock.day(); as canteen) {
           <p class="ml-auto flex items-center gap-2 text-sm text-fg-muted">
             <span class="hidden whitespace-nowrap font-display font-bold text-fg xl:inline">{{ todayLabel() }}</span>
-            <span class="whitespace-nowrap rounded border px-2 py-0.5 font-semibold" [class]="canteen.todayClosed ? 'border-closed/40 bg-closed-soft text-closed' : 'border-ok/40 bg-ok-soft text-ok'">
-              {{ canteen.todayClosed ? 'Today closed at ' + canteen.cutoff : 'Order today by ' + canteen.cutoff }}
-            </span>
+            @if (canteen.todayClosed || !clock.countdown()) {
+              <span class="whitespace-nowrap rounded border border-closed/40 bg-closed-soft px-2 py-0.5 font-semibold text-closed">Today closed at {{ canteen.cutoff }}</span>
+            } @else {
+              <span role="timer" class="whitespace-nowrap rounded border border-ok/40 bg-ok-soft px-2 py-0.5 font-semibold text-ok">
+                <span class="hidden xl:inline">Order today by {{ canteen.cutoff }}, </span><span class="font-display">{{ clock.countdown() }}</span> left
+              </span>
+            }
           </p>
         }
       </div>
@@ -73,13 +77,13 @@ export class StudentShellComponent {
   readonly cart = inject(CartStore);
   readonly phoneNav = STUDENT_NAV;
   readonly desktopNav: readonly NavItem[] = [...STUDENT_NAV.slice(0, 3), { path: '/orders', label: 'My orders', icon: 'list' }, STUDENT_NAV[3]];
-  readonly day = signal<CanteenDay | null>(null);
+  readonly clock = inject(CanteenClockStore);
   /** Read after "Ticket" by a screen reader; the badge itself is hidden from it. */
   readonly ticketCount = computed(() => `, ${this.cart.count()} ${this.cart.count() === 1 ? 'dish' : 'dishes'}`);
-  readonly todayLabel = computed(() => this.day() ? `Today, ${formatMenuDate(this.day()!.today)}` : '');
+  readonly todayLabel = computed(() => this.clock.day() ? `Today, ${formatMenuDate(this.clock.day()!.today)}` : '');
 
   constructor() {
     // Only for the bar: when the settings fail, the pages show the error and the bar shows no day.
-    inject(CanteenApiService).getSettings().subscribe({ next: settings => this.day.set(canteenDay(settings)), error: () => undefined });
+    this.clock.load().subscribe({ error: () => undefined });
   }
 }

@@ -16,14 +16,14 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 | --- | --- | --- | --- | --- |
 | A1 | Design tokens, themes and base components | – | FE | Done (#74) |
 | A2 | Routed shell, role areas and navigation | A1 | FE | Done (#75) |
-| A3 | Student pages on the serving line | A2 | FE | Planned |
+| A3 | Student pages on the serving line | A2 | FE (+ `nowLocal` in the settings) | Done (this PR) |
 | A4 | Manager pages | A2 | FE | Planned |
 | B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Done (#71) |
 | B1 | Accounts: register, sign in, sign out, me | B0 | BE | Done (#72) |
 | B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE (+ the frontend's calls) | Done (#73) |
 | B3 | Sign-in and register pages, guards | A2, B2 | FE | Done (#76) |
 | B4a | Administrator: the TOTP second factor and staff accounts (API) | B3 | BE (M1 runs `dotnet ef`) | Done (#77) |
-| B4b | Administrator: the staff accounts page | B4a | FE | Done (this PR) |
+| B4b | Administrator: the staff accounts page | B4a | FE | Done (#78) |
 | A5 | Finish: `DESIGN.md`, finish review, README §8.5, skills | A3, A4, B3 | FE + docs | Planned |
 
 A1–A4 and B0–B2 can run in parallel. Since B3 everyone signs in through the pages and each area is guarded for its role; the temporary area switch is gone.
@@ -64,6 +64,7 @@ A1–A4 and B0–B2 can run in parallel. Since B3 everyone signs in through the 
 - **Skills:** `impeccable` (`craft-floor.md`, `clarify.md`, `harden.md`), `ux-designer` (`07-forms-and-inputs.md`, `09-ux-writing.md`), `angular-frontend`, `frontend-testing`.
 - **Read first:** `features/menu/`, `features/cart/`, `features/confirmation/`, `features/orders/`, `core/state/cart.store.ts`, `core/time/canteen-time.ts`.
 - **Done when:** the student end-to-end flow passes on phone and desktop; empty, loading, error, sold-out and closed states each have a spec; screenshots checked at the three sizes in both themes.
+- **As built:** M1 chose to add the API's time (24 Nov): `GetCanteenSettings` returns `nowLocal` (`CanteenClock.NowLocal`, to the second; README §7 row 19, ADR-031 *Addendum*), and `CanteenClockStore` counts down to today's cutoff from it with elapsed time only (`ELAPSED_MS`, `performance.now()`), asking the API again at zero; the top bar shows it as a `timer`, the ticket as its cutoff line (`orderDeadline`); a later day names its cutoff. The menu is the serving line: day chips, the cutoff line, search, pans grouped by category (`serving-line.ts`: soup, main, side, dessert, then any other; by name), sold-out and closed states; `?day=` chooses the day. **The ticket:** on a desktop the menu's side panel; on a phone or tablet a ticket bar above the bottom bar opens `/ticket`, now a full ticket page (the cart day's live windows, *Place pre-order*) instead of a bottom sheet: the bottom bar's Ticket is already in thumb reach, and a sheet would have duplicated the page and needed its own focus trap. The window chosen lives in `CartStore`, so it survives moving between the menu and the ticket. `/week` is `WeekPageComponent` (every published day with its state, dishes by category with *N left* or *Sold out*, a link to order it). My orders and the order page read the shared clock. Found on the way: `Order.OrdersClosed` and `Order.CancelWindowClosed` messages hardcoded *10:00* (now without the time); the 768 px top bar overflowed with the long countdown (long form from 1280 px); the ticket page showed *Your ticket* twice (the panel's heading is screen-reader only there). End to end: the order flow places the order from the ticket page on a phone (`openTicket`), and a new week-page test.
 
 ## A4 · Manager pages
 

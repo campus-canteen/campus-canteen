@@ -22,12 +22,13 @@ describe('StudentShellComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('given today open, when the settings load, then the bar names the day and the API\'s cutoff', () => {
-    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02', orderCutoffLocal: '11:30:00' }));
+  it('given today open, when the settings load, then the bar names the day, the API\'s cutoff and the time left as a timer', () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02', orderCutoffLocal: '11:30:00', nowLocal: '10:25:00' }));
     fixture.detectChanges();
 
     expect(text()).toContain('Today, Mon 2 Nov');
-    expect(text()).toContain('Order today by 11:30');
+    const timer: HTMLElement = fixture.nativeElement.querySelector('[role="timer"]');
+    expect(timer.textContent!.replace(/\s+/g, ' ').trim()).toBe('Order today by 11:30, 1 h 5 min left');
   });
 
   it('given today closed, when the settings load, then the bar says today closed', () => {

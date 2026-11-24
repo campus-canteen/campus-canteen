@@ -65,7 +65,7 @@ describe('StudentMenuPageComponent', () => {
     buttonWith('Today, Mon 2 Nov').click();
     fixture.detectChanges();
 
-    expect(text()).toContain('Ordering for Today, Mon 2 Nov closed at 10:00');
+    expect(text()).toContain('Ordering closed at 10:00. You can still look, or pick a later day.');
     expect(buttonWith('Ordering closed').disabled).toBe(true);
   });
 
@@ -116,6 +116,70 @@ describe('StudentMenuPageComponent', () => {
 
     expect(text()).toContain('Menu for Tue 3 Nov');
     expect(TestBed.inject(CartStore).count()).toBe(1);
+  });
+
+  it('given a menu with dishes of several categories, when loaded, then they show as the serving line: soup, main, side, dessert, each by name', () => {
+    const dessert = product({ id: 'd', name: 'Papanasi', category: 'Dessert' });
+    const side = product({ id: 's', name: 'Rice', category: 'Side' });
+    const beans = product({ id: 'b', name: 'Beans', category: 'Main' });
+    answerLoad(settings(), [menu('2026-11-02', [entry(dessert.id), entry(pasta.id), entry(side.id), entry(soup.id), entry(beans.id)])], [soup, pasta, side, dessert, beans]);
+
+    const headings = Array.from(fixture.nativeElement.querySelectorAll('h2') as NodeListOf<HTMLElement>).map(h => h.textContent!.replace(/\s+/g, ' ').trim());
+    const names = Array.from(fixture.nativeElement.querySelectorAll('cc-product-card h3') as NodeListOf<HTMLElement>).map(h => h.textContent!.trim());
+    expect(headings.filter(h => h !== 'Your ticket')).toEqual(['Soup 1', 'Main 2', 'Side 1', 'Dessert 1']);
+    expect(names).toEqual(['Tomato soup', 'Beans', 'Pasta', 'Rice', 'Papanasi']);
+  });
+
+  it('given today open, when loaded, then the cutoff line counts down from the API\'s time', () => {
+    answerLoad(settings({ nowLocal: '08:55:00' }), [today], [soup]);
+
+    expect(text()).toContain('Orders close in 1 h 5 min, at 10:00.');
+  });
+
+  it('given a later day chosen, when shown, then the cutoff line names that day\'s cutoff', () => {
+    answerLoad(settings(), [today, tomorrow], [soup, pasta]);
+
+    buttonWith('Tue 3 Nov').click();
+    fixture.detectChanges();
+
+    expect(text()).toContain('Orders close at 10:00 on Tue 3 Nov.');
+  });
+
+  it('given ?day= from the week page, when loaded, then that day is chosen even though an earlier one is open', () => {
+    answerLoad(settings(), [today, tomorrow], [soup, pasta]);
+    fixture = TestBed.createComponent(StudentMenuPageComponent);
+
+    fixture.componentRef.setInput('day', '2026-11-03');
+    fixture.detectChanges();
+    answerLoad(settings(), [today, tomorrow], [soup, pasta]);
+
+    expect(text()).toContain('Menu for Tue 3 Nov');
+  });
+
+  it('given the menus still loading, when shown, then it says so', () => {
+    expect(text()).toContain('Loading the menus…');
+
+    answerLoad(settings(), [today], [soup]);
+  });
+
+  it('given an empty cart, when loaded, then no ticket bar shows; given a dish added, then the bar links to the ticket with the count and total', () => {
+    answerLoad(settings(), [today], [soup]);
+    expect(fixture.nativeElement.querySelector('a[href="/ticket"]')).toBeNull();
+
+    buttonWith('Add to cart').click();
+    fixture.detectChanges();
+
+    const bar: HTMLAnchorElement = fixture.nativeElement.querySelector('a[href="/ticket"]');
+    expect(bar.textContent!.replace(/\s+/g, ' ')).toContain('Ticket, 1 dishRON 12.50');
+  });
+
+  it('given a search that matches nothing, when typing, then it says no dish matches', () => {
+    answerLoad(settings(), [today], [soup]);
+
+    fixture.componentInstance.search.set('zzz');
+    fixture.detectChanges();
+
+    expect(text()).toContain('No dish on this menu matches “zzz”.');
   });
 
   it('given a search, when typing a dish name, then only the matching dishes show', () => {

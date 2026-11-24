@@ -608,6 +608,17 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   2. A five-column table at 768 px broke every email mid-word, and at 1440 px the two row actions wrapped onto two lines. **After:** name and email share one cell, role, status and actions do not wrap, and the table starts at `xl`; below it each account is a card, two per row from 768 px. Rule 13 now says a table is a table only where its columns fit.
   3. The authenticator code field (B4a) rendered in the browser's monospace, though the rule says every number uses the display face. **After:** the field has `font-display` (computed font checked: Archivo), and rule 13 names numbers typed into a field.
 
+### 45 · 2026-11-24 · Student pages on the serving line (Sprint 5 A3)
+
+- **Asked:** "start A3". M1 chose, when asked how the countdown gets the time: "Add `now` to settings" (ADR-031 *Addendum*).
+- **Skills:** `cqrs`, `unit-testing`, `integration-testing`, `postman-newman` (the `nowLocal` field), `angular-frontend`, `frontend-testing`; `impeccable` (`craft-floor.md`) and `ux-designer` as guidance.
+- **Result:** `nowLocal` in `GET /api/v1/canteen/settings`; `CanteenClockStore` and the countdown in the top bar and the ticket; the menu as the serving line (pans grouped by category, `?day=`), the ticket as the desktop side panel and the `/ticket` page below 1024 px, the week page. Backend 711 tests, Newman 216 requests / 541 assertions twice; 380 specs in 30 files; end to end 11 tests = 21 runs, twice on one database.
+- **Skill change:** every touched skill's *Context*; `angular-frontend` rules 2 and 3 and `frontend-testing` *Context* (screenshots), from three lessons:
+  1. Two of the UI's error messages named the cutoff (`Order.OrdersClosed`: "Ordering for this day closed at 10:00."), though D31 makes it configurable; no spec could catch it, since the messages are constants. **After:** rule 3 says a message never names a value the API configures.
+  2. The first screenshot run timed out on an empty ticket: it opened `/ticket` with `page.goto`, which loads the app again and empties the in-memory cart. **After:** screenshots move by links (`goTo`).
+  3. The retaken tablet ticket shot showed "Loading the pickup windows…": the wait `getByText('Pickup window')` matched it as a substring. **After:** waits on content use `exact: true`.
+- **Also found by the screenshots:** at 768 px the long countdown ("Order today by 23:59, 5 h 45 min left") pushed the top bar past the viewport, as the date did in A2 (entry 41); the long form now starts at 1280 px.
+
 <!--
 Template for the next entries:
 
