@@ -53,6 +53,12 @@ describe('StudentMenuPageComponent', () => {
     expect(text()).toContain('2 left');
   });
 
+  it('given today open, when loaded, then the heading names today\'s menu', () => {
+    answerLoad(settings(), [today, tomorrow], [soup, pasta]);
+
+    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Today’s menu, Mon 2 Nov');
+  });
+
   it('given the API\'s cutoff, when loaded, then it shows that cutoff', () => {
     answerLoad(settings({ orderCutoffLocal: '23:59:00' }), [today], [soup]);
 

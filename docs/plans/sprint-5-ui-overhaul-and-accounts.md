@@ -17,14 +17,14 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 | A1 | Design tokens, themes and base components | – | FE | Done (#74) |
 | A2 | Routed shell, role areas and navigation | A1 | FE | Done (#75) |
 | A3 | Student pages on the serving line | A2 | FE (+ `nowLocal` in the settings) | Done (#79) |
-| A4 | Manager pages | A2 | FE | Done (this PR) |
+| A4 | Manager pages | A2 | FE | Done (#80) |
 | B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Done (#71) |
 | B1 | Accounts: register, sign in, sign out, me | B0 | BE | Done (#72) |
 | B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE (+ the frontend's calls) | Done (#73) |
 | B3 | Sign-in and register pages, guards | A2, B2 | FE | Done (#76) |
 | B4a | Administrator: the TOTP second factor and staff accounts (API) | B3 | BE (M1 runs `dotnet ef`) | Done (#77) |
 | B4b | Administrator: the staff accounts page | B4a | FE | Done (#78) |
-| A5 | Finish: `DESIGN.md`, finish review, README §8.5, skills | A3, A4, B3 | FE + docs | Planned |
+| A5 | Finish: `DESIGN.md`, finish review, README §8.5, skills | A3, A4, B3 | FE + docs | Done (this PR) |
 
 A1–A4 and B0–B2 can run in parallel. Since B3 everyone signs in through the pages and each area is guarded for its role; the temporary area switch is gone.
 
@@ -135,3 +135,4 @@ Split in two by M1 (24 Nov 2026): B4a the API (with the sign-in pages' part, so 
 - **Goal:** close the overhaul the way impeccable asks.
 - **Scope:** `DESIGN.md` written from the built design (impeccable `document.md`, run without its engine); a finish review against `.impeccable/surfaces/app.md` from fresh screenshots (a fresh session, not the build session); its fixes; README §8.5 rewritten (and the D41 note removed); `angular-frontend` and `frontend-testing` *Context* sections true; `PROMPTS.md` entry.
 - **Done when:** the review's verdict is *ship*, and `DESIGN.md` and README §8.5 describe what is built.
+- **As built:** the review ran on 110 screenshots (every page, 360, 768 and 1440 px, light and dark; a fresh session). Six findings, all fixed: the staff rail's current page lost its text under the pointer (hover now applies only to the other links); "Menu for Today", "Lunch on Today" and "until 23:59 on today" became "Today’s menu, …", "Lunch today, …" and "until 23:59 today"; on My orders the status is a label, not a button lookalike, and *Cancel order* no longer wraps; dish names wrap on the ticket instead of being cut (the cut hid "(SYNTHETIC)"); the sign-in pages name CampusCanteen on a phone too (`BrandComponent` `compact`); the window slot's marks stay on one row at 360 px. Verdict **ship**. Left as they are: full-page shots draw the sticky bars mid-page (the shot, not the page); a long email breaks mid-word on Me (real addresses are shorter); `/counter` is still a placeholder (backlog). `DESIGN.md` written from the code with `document.md` (no `.impeccable/design.json` sidecar: nothing reads it here); README §8.5's design part summarises it and the D41 note is gone; ADR-043, D43 and `PRODUCT.md` (the administrator's code is decided) updated.

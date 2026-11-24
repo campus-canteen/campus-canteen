@@ -630,6 +630,13 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   3. CI failed on the Forecast check `getByText(/Not enough order history for a forecast yet|working days, /)`: the page's intro ("the next working days, from past orders") matched too. Locally it passed only because the intro was alone on screen when it checked. **After:** the test waits on the alert or *History read*, which only the API's answer renders, and *Context* says so.
 - **Also found by the screenshots:** on Today, a heading per category left one pan alone on a wide row (each pan already names its category), so the pans are one grid in serving-line order; the phone wrapped the countdown inside "4 h 34 min"; Menus cut long dish names off; the forecast's bars were heavier than the chart guidance allows.
 
+### 47 · 2026-11-24 · Finish: the review, `DESIGN.md` (Sprint 5 A5)
+
+- **Asked:** "start A5".
+- **Skills:** `impeccable` as guidance without its engine ("Context loading did not run"; `critique.md` against `.impeccable/surfaces/app.md`, `craft-floor.md` before the fixes, `document.md` for `DESIGN.md`, no sidecar: nothing reads it), `angular-frontend`, `frontend-testing`.
+- **Result:** the finish review from 110 fresh screenshots (every page, 360, 768 and 1440 px, light and dark), in a session that built none of it; six findings fixed by hand (D26): the staff rail's current page unreadable under the pointer (two `hover:bg-*` classes, the later one in the stylesheet won), "Menu for Today" / "Lunch on Today" / "until 23:59 on today", the order status *Placed* drawn like a button and *Cancel order* wrapping at 360 px, dish names cut off on the phone's ticket (hiding "(SYNTHETIC)"), the phone's sign-in pages never naming CampusCanteen, the window slot's marks breaking onto two uneven rows on a phone. Verdict *ship*. `DESIGN.md` written from the code; README §8.5's design part points to it and the D41 note is gone. 429 specs in 35 files.
+- **Skill change:** both skills' *Context*; `angular-frontend` rule 13 gained three lessons from the review (hover never repaints the current or chosen item, a status is not a button lookalike, "today" in a sentence), rule 16 names `DESIGN.md`; `frontend-testing` *Context* says how long the full set of shots takes and how to read them (sticky bars drawn mid-page; the pointer's hover shows, which is how the rail bug was found).
+
 <!--
 Template for the next entries:
 

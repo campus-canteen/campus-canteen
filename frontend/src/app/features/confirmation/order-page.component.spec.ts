@@ -44,6 +44,8 @@ describe('OrderPageComponent', () => {
     show(order.id, settings({ today: '2026-11-02' }), [order]);
 
     expect(text()).toContain('Pick it up today');
+    expect(text()).toContain('until 10:00 today.');
+    expect(text()).not.toContain('on today');
   });
 
   it('given a cancelled order, when shown, then it names its status and offers no cancel hint', () => {

@@ -32,7 +32,7 @@ import { DAYS_AHEAD, dishesOf, servingLine } from './serving-line';
   template: `
     <main class="mx-auto grid max-w-[1560px] grid-cols-1 gap-8 px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-12 xl:px-12">
       <section aria-labelledby="menu-title">
-        <h1 id="menu-title" class="font-display text-3xl font-bold leading-[1.05] text-fg md:text-5xl">{{ menuDate() ? 'Menu for ' + label(menuDate()) : 'Lunch menus' }}</h1>
+        <h1 id="menu-title" class="font-display text-3xl font-bold leading-[1.05] text-fg md:text-5xl">{{ menuDate() ? heading(menuDate()) : 'Lunch menus' }}</h1>
         @if (clock.day(); as canteen) {
           <p class="mt-3 max-w-prose text-base text-fg-muted">One order per day. You can cancel it in My orders until {{ canteen.cutoff }} on its day.</p>
         }
@@ -148,6 +148,11 @@ export class StudentMenuPageComponent {
       const day = this.day();
       untracked(() => this.load(day || undefined));
     });
+  }
+
+  /** "Today's menu, Tue 24 Nov" or "Menu for Wed 25 Nov". */
+  heading(date: IsoDate): string {
+    return date === this.clock.day()?.today ? `Today’s menu, ${formatMenuDate(date)}` : `Menu for ${formatMenuDate(date)}`;
   }
 
   label(date: IsoDate): string {
