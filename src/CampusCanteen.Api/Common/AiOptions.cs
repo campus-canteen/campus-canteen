@@ -26,6 +26,18 @@ public sealed class AiOptions
     [Range(5, 520)]
     public int HistoryWorkingDays { get; init; } = 130;
 
+    /// <summary>The SSA trajectory window in working days.</summary>
+    [Range(2, int.MaxValue)]
+    public int WindowSize { get; init; } = 10;
+
+    /// <summary>The number of working days retained by SSA; must exceed <see cref="WindowSize"/>.</summary>
+    [Range(3, int.MaxValue)]
+    public int SeriesLength { get; init; } = 60;
+
+    /// <summary>The SSA subspace rank, or null to let ML.NET select it automatically.</summary>
+    [Range(1, int.MaxValue)]
+    public int? Rank { get; init; }
+
     /// <summary>A name we choose for this machine in the forecast log; never the computer's own name.</summary>
     public string HostLabel { get; init; } = "unnamed";
 }

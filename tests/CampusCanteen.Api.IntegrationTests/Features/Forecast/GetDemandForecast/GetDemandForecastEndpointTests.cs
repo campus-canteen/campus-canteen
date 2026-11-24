@@ -143,7 +143,7 @@ public sealed class GetDemandForecastEndpointTests : IAsyncLifetime, IDisposable
         body.Should().BeEquivalentTo(new
         {
             Mode = "ml",
-            Model = "ssa-w10",
+            Model = "ssa-w10-s60-rauto",
             HistoryFrom = Monday,
             HistoryTo = new DateOnly(2026, 12, 3),
             HistoryDays = 22,
@@ -155,7 +155,7 @@ public sealed class GetDemandForecastEndpointTests : IAsyncLifetime, IDisposable
         (await factory.InDatabaseAsync(db => db.ForecastLogs.AsNoTracking().SingleAsync())).Should().BeEquivalentTo(new
         {
             Provider = "MlNet",
-            Model = "ssa-w10",
+            Model = "ssa-w10-s60-rauto",
             Mode = "ml",
             FallbackReason = (string?)null,
             Outcome = "ok",

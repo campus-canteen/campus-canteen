@@ -57,6 +57,63 @@ public sealed class SsaDemandForecasterTests
     }
 
     [Fact]
+    public void Given_CustomWindowSeriesLengthAndRank_When_Forecasting_Then_UsesTheConfiguredVariant()
+    {
+        var forecaster = new SsaDemandForecaster(new SsaOptions(WindowSize: 7, SeriesLength: 28, Rank: 3));
+
+        var forecast = forecaster.Forecast(TwelveWeeks, 5);
+
+        forecast.Value.Should().HaveCount(5);
+        forecaster.Name.Should().Be("ssa-w7-s28-r3");
+    }
+
+    [Fact]
+    public void Given_AFixedRank_When_Forecasting_Then_TheRankChangesTheForecast()
+    {
+        var automatic = _forecaster.Forecast(TwelveWeeks, 5);
+
+        var rankOne = new SsaDemandForecaster(new SsaOptions(Rank: 1)).Forecast(TwelveWeeks, 5);
+
+        rankOne.Value.Should().NotEqual(automatic.Value);
+    }
+
+    [Fact]
+    public void Given_CustomWindow_When_ForecastingAtItsMinimumHistory_Then_UsesTheConfiguredHistoryBoundary()
+    {
+        var options = new SsaOptions(WindowSize: 7, SeriesLength: 28, Rank: 3);
+        SsaOptions? usedOptions = null;
+        var forecaster = new SsaDemandForecaster(options, (configured, _, steps) =>
+        {
+            usedOptions = configured;
+            return new SsaPrediction
+            {
+                Portions = new float[steps],
+                Lower = new float[steps],
+                Upper = new float[steps],
+            };
+        });
+
+        var forecast = forecaster.Forecast(Enumerable.Repeat(100, options.MinimumHistory).ToArray(), 2);
+
+        forecast.Value.Should().HaveCount(2);
+        usedOptions.Should().Be(options);
+    }
+
+    [Fact]
+    public void Given_CustomWindowAndTooLittleHistory_When_Forecasting_Then_DoesNotCallMlNet()
+    {
+        var options = new SsaOptions(WindowSize: 7, SeriesLength: 28, Rank: 3);
+        var forecaster = new SsaDemandForecaster(
+            options,
+            (_, _, _) => throw new InvalidOperationException("ML.NET must not run below the configured minimum."));
+
+        var forecast = forecaster.Forecast(Enumerable.Repeat(100, options.MinimumHistory - 1).ToArray(), 2);
+
+        forecast.Error.Code.Should().Be("Forecast.NotEnoughHistory");
+        forecast.Error.Message.Should().Contain("at least 15").And.Contain("there are 14");
+    }
+
+    [Fact]
     public void Given_TwentyDays_When_Forecasting_Then_ReturnsNotEnoughHistoryWithoutCallingMlNet()
     {
         var forecaster = new SsaDemandForecaster((_, _) => throw new InvalidOperationException("ML.NET must not run on 20 days."));
@@ -79,8 +136,8 @@ public sealed class SsaDemandForecasterTests
     }
 
     [Fact]
-    public void Given_TheSsaForecaster_When_AskingItsNames_Then_ItIsSsaWithAWindowOf10InMlMode()
+    public void Given_TheSsaForecaster_When_AskingItsNameAndMode_Then_ItIsTheDefaultSsaVariantInMlMode()
     {
-        (_forecaster.Name, _forecaster.Mode).Should().Be(("ssa-w10", "ml"));
+        (_forecaster.Name, _forecaster.Mode).Should().Be(("ssa-w10-s60-rauto", "ml"));
     }
 }

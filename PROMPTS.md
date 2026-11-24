@@ -661,6 +661,27 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Result:** D46 and ADR-046; `coverage/report/` (102 files) removed from the repository and the whole `coverage/` folder gitignored; README §8.2, §11, §12 (Sprint 2's deliverable notes the change), §13, §15 and §17.
 - **Skill change:** `unit-testing`. **Before:** *When to use* and *Done when* said to regenerate the committed report, so every test change rewrote dozens of generated files and made branches conflict (71 of them in M5's `feat/ssa-tuning`). **After:** the report is built and read to check the numbers, never committed; *Done when* checks that nothing under `coverage/` is staged.
 
+### 51 · 2026-11-24 · SSA configuration (Sprint 5 item 3, by M5; their plan's step A1)
+
+- **Asked:** "reanalyze the entire project, understand the current project structure, code, objectives, then analyze the Sprint 5 parallel-work plan and begin option A with step A1."
+- **Skill:** `ml-forecasting`.
+- **Result:** immutable `SsaOptions` with the existing defaults; configurable SSA window, series length and rank in `AiOptions`, validated at startup with the history minimum tied to the configured window; variant names identify window, series length and rank. The Evaluate tool's no-argument forecaster remains compatible. Added option-validation, custom-rank ML.NET, and configured history-boundary tests; updated the affected integration expectations, appsettings and README §10.4–§10.5. `dotnet test CampusCanteen.slnx --filter "FullyQualifiedName~SsaDemandForecasterTests|FullyQualifiedName~ForecastHandlersOptionsTests|FullyQualifiedName~GetDemandForecastEndpointTests"`: 23 passed across forecasting, API and integration test projects. `dotnet build --no-restore`: 0 warnings, 0 errors. `dotnet format --verify-no-changes --no-restore`: clean.
+- **Skill change:** *Context* only, to document the new settings type, API binding and constraints, per-window history minimum, and variant model names. No incorrect skill output; updated because the previous context described only fixed SSA parameters.
+
+### 52 · 2026-11-24 · SSA sweeps and provider decision (Sprint 5 item 3, by M5; their plan's steps A2–A6)
+
+- **Asked:** "ok, add the rest of option A. dont PR, i will manually do it, but do every other step for option A for the sprint"
+- **Skills:** `ml-forecasting`, `unit-testing`.
+- **Result:** Evaluate accepts one SSA variant or a Cartesian sweep; Seed supports an optional exam-week regime change. Ran 40 variants on each of two SYNTHETIC seeds and recorded all overall and weekday MAEs and exact reproduction commands in README §10.6. No tested variant beat the seasonal-naive baseline on either seed, so `Ai:Provider = Baseline` and the defaults remain unchanged; documented D44 in README §15 and ADR-044. Full verification: `dotnet test --collect:"XPlat Code Coverage" --settings tests/coverage.runsettings --results-directory coverage/raw` passed 740 tests; ReportGenerator shows 100% (1349/1349 lines, 492/492 branches, 256/256 methods) across the domain, API handlers and forecasting. `dotnet build` succeeded with 0 warnings/errors; `dotnet format --verify-no-changes` was clean; both documented 40-variant Evaluate commands exited 0.
+- **Skill change:** `ml-forecasting` Context now lists the Seed regime and Evaluate sweep options, the tool test project, D44 and full SSA variant names. `unit-testing` Context now states the shared TestClock is linked only to test projects that need time; the new tools tests do not use it.
+
+### 53 · 2026-11-24 · Integrating the SSA tuning: ML.NET ignored the rank
+
+- **Asked:** "integrate M5's branches" (after D46, #87).
+- **Skills:** `ml-forecasting`, `unit-testing` (D26: the fix and its test by hand).
+- **Result:** M5's commit moved onto `main` without its 71 report files (D46); conflicts kept both sides (D44 and D45 in §15 and the skill's *Context*, M5's entries renumbered 51 and 52). Checking the sweep found its 80 rows were only 8 results: every rank and both series lengths gave the same MAE per window. A probe outside the repository showed why. **ML.NET ignores `rank` unless `rankSelectionMethod` is `Fixed`** (the default `Exact` chooses its own), and the series length only buffers observations fed after training, which D36 never feeds. Fix: `Fixed` with a rank, `Exact` (the default, so the automatic rank is unchanged) without; a test that a rank changes the forecast (it fails without the fix); a rank now must be below the window, as ML.NET then requires (`AiOptions` and Evaluate; `w5-r5` threw). Re-ran the sweep with ranks auto, 1–4 on both seeds: the automatic rank matched M5's numbers exactly, the fixed ranks now differ, none beats the baseline, so D44's decision stands (`Ai:Provider = Baseline`). §10.6's 80 rows became one table of seed × window × rank; §10.4, D44, ADR-044, §11, §12 and §18 corrected. 755 tests, 100 % (1433/1433 lines, 504/504 branches), 0 warnings, `dotnet format` clean, Newman 216 / 541 twice.
+- **Skill change:** `ml-forecasting` *Context*. **Before:** it said `ForecastBySsa` takes a nullable rank "in `[1, windowSize]`", so the generated code passed `rank` alone and a test only checked the variant's name. **After:** it names the `Fixed` rule and the `[1, windowSize)` bound, says the series length has no effect here, and asks for a test that any new SSA setting changes the forecast, since ML.NET accepts settings it then ignores.
+
 <!--
 Template for the next entries:
 

@@ -15,14 +15,33 @@ public static class ForecastHandlers
     /// </summary>
     public static IServiceCollection AddForecastHandlers(this IServiceCollection services)
     {
-        services.AddOptions<AiOptions>().BindConfiguration(AiOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<AiOptions>()
+            .BindConfiguration(AiOptions.SectionName)
+            .ValidateDataAnnotations()
+            .Validate(
+                options => options.SeriesLength > options.WindowSize,
+                $"{AiOptions.SectionName}:{nameof(AiOptions.SeriesLength)} must be greater than {nameof(AiOptions.WindowSize)}.")
+            .Validate(
+                options => options.Rank is null || options.Rank < options.WindowSize,
+                $"{AiOptions.SectionName}:{nameof(AiOptions.Rank)} must be null or from 1 to {nameof(AiOptions.WindowSize)} - 1.")
+            .Validate(
+                options => options.HistoryWorkingDays >= (2L * options.WindowSize) + 1,
+                $"{AiOptions.SectionName}:{nameof(AiOptions.HistoryWorkingDays)} must be at least twice {nameof(AiOptions.WindowSize)} plus one.")
+            .ValidateOnStart();
 
         services.AddSingleton<SeasonalNaiveForecaster>();
-        services.AddSingleton<IDemandForecaster>(provider => provider.GetRequiredService<IOptions<AiOptions>>().Value.Provider switch
+        services.AddSingleton<IDemandForecaster>(provider =>
         {
-            AiProvider.Fake => new FakeDemandForecaster(),
-            AiProvider.MlNet => new SsaDemandForecaster(),
-            _ => provider.GetRequiredService<SeasonalNaiveForecaster>(),
+            var aiOptions = provider.GetRequiredService<IOptions<AiOptions>>().Value;
+            return aiOptions.Provider switch
+            {
+                AiProvider.Fake => new FakeDemandForecaster(),
+                AiProvider.MlNet => new SsaDemandForecaster(new SsaOptions(
+                    aiOptions.WindowSize,
+                    aiOptions.SeriesLength,
+                    aiOptions.Rank)),
+                _ => provider.GetRequiredService<SeasonalNaiveForecaster>(),
+            };
         });
         services.AddSingleton(provider => new WorkingDayCalendar(provider.GetRequiredService<IOptions<CanteenOptions>>().Value.Holidays));
         services.AddSingleton(provider => HostInfo.Capture(provider.GetRequiredService<IOptions<AiOptions>>().Value.HostLabel));
