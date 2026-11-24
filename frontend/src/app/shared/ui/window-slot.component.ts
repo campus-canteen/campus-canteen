@@ -14,11 +14,12 @@ export const MAX_MARKS = 24;
   selector: 'button[ccWindowSlot]',
   template: `
     <span class="font-display text-base font-bold leading-none">{{ start().slice(0, 5) }}<span class="font-normal"> to {{ end().slice(0, 5) }}</span></span>
-    <span class="flex flex-1 items-center justify-end gap-3">
+    <span class="flex min-w-0 flex-1 items-center justify-end gap-3">
       @if (capacity() <= maxMarks) {
-        <span class="flex flex-wrap justify-end gap-0.5" aria-hidden="true">
+        <!-- One row whatever the width: each mark narrows (down to 2 px) instead of the row wrapping. -->
+        <span class="grid min-w-0 justify-end gap-px sm:gap-0.5" [style.grid-template-columns]="'repeat(' + capacity() + ', minmax(2px, 4px))'" aria-hidden="true">
           @for (mark of marks(); track $index) {
-            <span class="h-2.5 w-1 rounded-sm" [class]="mark ? markBooked() : markFree()"></span>
+            <span class="h-2.5 rounded-sm" [class]="mark ? markBooked() : markFree()"></span>
           }
         </span>
       }

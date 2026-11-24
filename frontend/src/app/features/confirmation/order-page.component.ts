@@ -37,7 +37,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
           <p class="text-sm font-semibold">Pick it up {{ day() }}</p>
           <p class="mt-1 font-display text-6xl font-bold leading-none md:text-7xl">{{ placed.pickupStart.slice(0, 5) }}</p>
           @if (placed.status === 'Placed') {
-            <p class="mt-6 max-w-sm text-sm leading-6 text-fg-muted">Changed your mind? Cancel it in My orders{{ canteen() ? ' until ' + canteen()!.cutoff : '' }} on {{ day() }}.</p>
+            <p class="mt-6 max-w-sm text-sm leading-6 text-fg-muted">Changed your mind? Cancel it in My orders{{ canteen() ? ' until ' + canteen()!.cutoff : '' }} {{ day() === 'today' ? 'today' : 'on ' + day() }}.</p>
           }
           <div class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <a ccButton variant="secondary" routerLink="/orders" class="no-underline">My orders</a>

@@ -21,7 +21,7 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
       <div class="flex items-start justify-between gap-4">
         <div>
           <h2 id="ticket-title" class="font-display text-2xl font-bold leading-none" [class.sr-only]="!titled()">Your ticket</h2>
-          <p class="text-sm text-fg-muted" [class.mt-2]="titled()">{{ dateLabel() ? 'Lunch on ' + dateLabel() : 'Choose a day' }}</p>
+          <p class="text-sm text-fg-muted" [class.mt-2]="titled()">{{ lunchLine() }}</p>
         </div>
         <span class="grid h-9 min-w-9 place-items-center rounded bg-action px-2 font-display font-bold text-on-action" aria-hidden="true">{{ cart.count() }}</span>
       </div>
@@ -42,7 +42,7 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
           @for (item of cart.items(); track item.product.id) {
             <li class="flex items-center gap-3">
               <span class="h-8 w-1.5 shrink-0 rounded-sm" [class]="fill(item.product.category)" aria-hidden="true"></span>
-              <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ item.product.price | currency:'RON ':'symbol':'1.2-2' }}</p></div>
+              <div class="min-w-0 flex-1"><p class="text-sm font-semibold leading-5">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ item.product.price | currency:'RON ':'symbol':'1.2-2' }}</p></div>
               <div class="flex items-center gap-1 rounded border border-rim-strong">
                 <button (click)="cart.decrement(item.product.id)" [attr.aria-label]="'One less ' + item.product.name" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
                 <span class="w-5 text-center font-display font-bold">{{ item.quantity }}</span>
@@ -82,7 +82,14 @@ export class CartPanelComponent {
   readonly slots = input<PickupSlot[]>([]);
   /** False on the ticket page, whose own heading already says "Your ticket" (the panel keeps it for screen readers). */
   readonly titled = input(true);
+  /** The day as the menu's chips name it: "Today, Tue 24 Nov" or "Wed 25 Nov". */
   readonly dateLabel = input('');
+  /** "Lunch today, Tue 24 Nov" or "Lunch on Wed 25 Nov", never "on Today". */
+  readonly lunchLine = computed(() => {
+    const label = this.dateLabel();
+    if (!label) return 'Choose a day';
+    return label.startsWith('Today, ') ? `Lunch today, ${label.slice('Today, '.length)}` : `Lunch on ${label}`;
+  });
   /** The cutoff line (`orderDeadline`), empty before the canteen's clock loads. */
   readonly deadline = input('');
   readonly closed = input(false);

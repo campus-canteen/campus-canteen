@@ -11,7 +11,7 @@ import { BrandComponent } from '../shell/brand.component';
   template: `
     <div class="min-h-screen bg-canvas">
       <header class="mx-auto flex h-14 max-w-md items-center px-4 md:h-16">
-        <cc-brand />
+        <cc-brand [compact]="false" />
       </header>
       <main id="content" class="mx-auto max-w-md px-4 pb-12 pt-6 md:pt-12">
         <ng-content />

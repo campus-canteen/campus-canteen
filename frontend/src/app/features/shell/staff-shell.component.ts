@@ -41,8 +41,8 @@ import { STAFF_AREAS, StaffArea } from './areas';
           <ul class="grid gap-1">
             @for (item of config().nav; track item.path) {
               <li>
-                <a [routerLink]="item.path" (click)="open.set(false)" routerLinkActive="bg-action text-on-action hover:bg-action" [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page"
-                  class="flex min-h-tap items-center gap-3 rounded px-3 text-sm font-semibold text-fg no-underline transition-colors duration-quick ease-out hover:bg-sunken">
+                <a [routerLink]="item.path" (click)="open.set(false)" routerLinkActive="bg-action text-on-action" [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page"
+                  class="flex min-h-tap items-center gap-3 rounded px-3 text-sm font-semibold text-fg no-underline transition-colors duration-quick ease-out [&:not([aria-current=page]):hover]:bg-sunken">
                   <cc-icon [name]="item.icon" />{{ item.label }}
                 </a>
               </li>

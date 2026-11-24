@@ -1,6 +1,6 @@
 # ADR-043: The UI's design: the serving line
 
-- **Status:** Accepted (the direction; the tokens are in README §8.5 since step A1, and go to `DESIGN.md` in A5)
+- **Status:** Accepted and built (Sprint 5 steps A1 to A4; A5's finish review gave *ship*; the design's record is `DESIGN.md`, summarised in README §8.5)
 - **Date:** 2026-11-23 (Sprint 5)
 - **README:** §15 D43 · §8.5 · §12 Sprint 5
 - **Supersedes:** [ADR-041](041-the-ui-design-memphis-on-a-tray.md); replaces the "desktop browsers only" part of [ADR-030](030-the-frontend-is-in-scope.md)

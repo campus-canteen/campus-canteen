@@ -1,7 +1,10 @@
 import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-/** The mark and the name, linking to the area's home. On a phone only the mark shows; the name stays for screen readers. */
+/**
+ * The mark and the name, linking to the area's home. In a shell on a phone only the mark shows (the bar needs the room)
+ * and the name stays for screen readers; the sign-in pages show the name at every width (`compact` false).
+ */
 @Component({
   selector: 'cc-brand',
   imports: [RouterLink],
@@ -13,10 +16,11 @@ import { RouterLink } from '@angular/router';
         <rect x="7" y="11" width="8" height="10" rx="1" fill="currentColor" />
         <rect x="17" y="11" width="8" height="10" rx="1" fill="currentColor" opacity=".45" />
       </svg>
-      <span class="sr-only font-display text-lg font-bold leading-none sm:not-sr-only">CampusCanteen</span>
+      <span class="font-display text-lg font-bold leading-none" [class]="compact() ? 'sr-only sm:not-sr-only' : ''">CampusCanteen</span>
     </a>
   `
 })
 export class BrandComponent {
   readonly home = input('/');
+  readonly compact = input(true);
 }

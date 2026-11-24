@@ -1,0 +1,243 @@
+---
+name: CampusCanteen
+description: A campus canteen's pre-order app, designed as the canteen's serving line (D43).
+colors:
+  steel-counter: "#E4E8EC"
+  steel-pan: "#F7F8F9"
+  steel-well: "#D9DEE3"
+  hairline-rim: "#B4BCC5"
+  control-rim: "#69737E"
+  graphite: "#1B2026"
+  graphite-muted: "#4A535D"
+  action: "#1B2026"
+  on-action: "#F7F8F9"
+  saffron-soup: "#9E6812"
+  paprika-main: "#C0461C"
+  herb-side: "#3E7B35"
+  beet-dessert: "#A23B6B"
+  danger: "#B42318"
+  danger-soft: "#FBE3E0"
+  ok: "#17694F"
+  ok-soft: "#DCF0E7"
+  closed: "#3D4A63"
+  closed-soft: "#DFE4EE"
+  soldout: "#4A535D"
+  soldout-soft: "#E9ECEF"
+typography:
+  display:
+    fontFamily: "Archivo Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "3rem"
+    fontWeight: 700
+    lineHeight: 1
+    fontVariation: "'wdth' 87.5"
+    fontFeature: "'tnum'"
+  headline:
+    fontFamily: "Archivo Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 700
+    lineHeight: 1.2
+    fontVariation: "'wdth' 87.5"
+  title:
+    fontFamily: "Archivo Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 700
+    lineHeight: 1.375
+    fontVariation: "'wdth' 87.5"
+  body:
+    fontFamily: "Public Sans Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.5
+    fontFeature: "'tnum'"
+  label:
+    fontFamily: "Public Sans Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 600
+    lineHeight: 1.25
+rounded:
+  sm: "2px"
+  DEFAULT: "4px"
+  md: "6px"
+  lg: "8px"
+spacing:
+  tap: "44px"
+  control-x: "16px"
+  pan: "16px"
+  panel: "24px"
+components:
+  button-primary:
+    backgroundColor: "{colors.action}"
+    textColor: "{colors.on-action}"
+    rounded: "{rounded.DEFAULT}"
+    padding: "0 16px"
+    height: "44px"
+  button-secondary:
+    backgroundColor: "{colors.steel-pan}"
+    textColor: "{colors.graphite}"
+    rounded: "{rounded.DEFAULT}"
+    padding: "0 16px"
+    height: "44px"
+  button-secondary-hover:
+    backgroundColor: "{colors.steel-well}"
+  button-danger:
+    backgroundColor: "{colors.steel-pan}"
+    textColor: "{colors.danger}"
+    rounded: "{rounded.DEFAULT}"
+  button-danger-hover:
+    backgroundColor: "{colors.danger-soft}"
+  button-disabled:
+    backgroundColor: "{colors.steel-well}"
+    textColor: "{colors.graphite-muted}"
+  chip:
+    backgroundColor: "{colors.steel-pan}"
+    textColor: "{colors.graphite}"
+    rounded: "{rounded.DEFAULT}"
+    padding: "0 16px"
+    height: "44px"
+  chip-pressed:
+    backgroundColor: "{colors.action}"
+    textColor: "{colors.on-action}"
+  input:
+    backgroundColor: "{colors.steel-pan}"
+    textColor: "{colors.graphite}"
+    rounded: "{rounded.DEFAULT}"
+    padding: "0 12px"
+    height: "44px"
+  pan:
+    backgroundColor: "{colors.steel-pan}"
+    textColor: "{colors.graphite}"
+    rounded: "{rounded.DEFAULT}"
+    padding: "{spacing.pan}"
+  panel:
+    backgroundColor: "{colors.steel-pan}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.panel}"
+  window-slot:
+    backgroundColor: "{colors.steel-pan}"
+    textColor: "{colors.graphite}"
+    rounded: "{rounded.DEFAULT}"
+    height: "44px"
+  window-slot-chosen:
+    backgroundColor: "{colors.action}"
+    textColor: "{colors.on-action}"
+---
+
+# Design System: CampusCanteen
+
+The design of the web app in `frontend/`, as built in Sprint 5 (steps A1 to A4 of `docs/plans/sprint-5-ui-overhaul-and-accounts.md`) and reviewed in A5. The decision is D43 (README §15, `docs/adr/043-the-ui-design-the-serving-line.md`); the product facts are in `PRODUCT.md` and the direction contract in `.impeccable/surfaces/app.md`. The tokens live in code: `frontend/src/styles.css` (both themes) and `frontend/tailwind.config.js`; where this file and the code disagree, the code is right and this file is fixed. The frontmatter holds the light theme; the dark values are under *Colors*.
+
+## Overview
+
+**Creative north star: the serving line.** The app is the canteen's own counter: every dish is a pan on it, and the pan's fill is the portions left out of those cooked, so the hard rule that stock never goes below zero (R4) is something a student sees, not reads. Brushed steel and lamp-warm food: cool steel ground, graphite text and hairline rims in light; steel-black under warm counter light in dark. Calm and dense for the staff, quick to read on a phone for the students.
+
+It refuses the food-delivery default (white photo cards, star ratings, one orange accent) and the look it replaced (D41: too playful for working screens, dated, not recognisably a canteen). There is no photography of the dishes, so food is carried by colour and by the pan, never by a stock picture.
+
+Mode: Operate everywhere. People come to get a job done: order lunch before the cutoff, publish a menu, read a report, manage an account.
+
+## Colors
+
+Every colour is a CSS variable stored as RGB channels (Tailwind's opacity modifiers work on them); `tailwind.config.js` **replaces** Tailwind's palette, so no raw colour can be used. The theme follows the device unless the user picks *Light* or *Dark* (`ThemeStore`, `data-theme` on `<html>`). Contrast is checked by `src/styles.contrast.spec.ts` in both themes: text pairs at 4.5:1 or more, fills, control rims and the focus ring at 3:1 or more.
+
+### Primary
+- **Graphite action** (`action`, light `#1B2026`, dark `#EEECE7`): the primary button and every chosen thing (a chip, a pickup window, the current page in the staff rail). It is the text colour used as a fill, so the one strong mark on a screen is always "this is the action" or "this is chosen", never decoration. Text on it is `on-action` (`#F7F8F9` / `#15181B`).
+
+### Secondary: food, by category
+- **Saffron** (`soup`, `#9E6812` / `#E8B04A`), **paprika** (`main`, `#C0461C` / `#EE7C4B`), **herb** (`side`, `#3E7B35` / `#82BC63`), **beet** (`dessert`, `#A23B6B` / `#E07AA6`): a pan's fill bar, a category's square mark, the strip beside a dish on the ticket. `shared/ui/food.ts` matches a category by name; any other category is steel.
+
+### Tertiary: state
+- **Danger** (`#B42318` / `#FF9585`), **ok** (`#17694F` / `#6FD4B4`), **closed** (`#3D4A63` / `#AEBBD3`), **sold out** (`#4A535D` / `#AAB1B9`), each with a `-soft` ground: errors, success and *Active*, a closed day, a sold-out dish. Each `DEFAULT` is readable text on its own soft ground and on `surface`.
+
+### Neutral: steel
+- **Steel counter** (`canvas`, `#E4E8EC` / `#121518`): the page.
+- **Steel pan** (`surface`, `#F7F8F9` / `#1C2025`): a raised pan, panel, card or control.
+- **Steel well** (`sunken`, `#D9DEE3` / `#0C0E10`): what is pressed in: a fill track, the pickup stub, a hover, a disabled control.
+- **Hairline rim** (`rim`, `#B4BCC5` / `#353C44`): separators and the edge of a pan or panel.
+- **Control rim** (`rim-strong`, `#69737E` / `#7F8994`): the border of anything you can press or type in (3:1).
+- **Graphite text** (`fg`, `#1B2026` / `#EEECE7`) and **muted text** (`fg-muted`, `#4A535D` / `#AAB1B9`).
+
+### Named rules
+- **Food means food.** The four food colours are the only saturated colours and appear only where a dish or its category is shown. A state is never shown in a food colour, and a food colour never shows a state.
+- **One strong fill per decision.** `action` marks the primary action or the chosen option; nothing else uses it.
+
+## Typography
+
+Two faces, bundled from `@fontsource-variable` (OFL, no CDN), both with tabular figures and the Romanian letters ș ț ă î â:
+
+- **Archivo**, set semi-condensed (`font-display`: `font-stretch: 87.5%`, tabular numbers): headings and **every number** (prices, counts, times, the order number), like the stamped plate on a steel counter.
+- **Public Sans**: everything else. The whole page uses tabular numbers (`font-variant-numeric: tabular-nums` on `:root`).
+
+### Hierarchy
+- **Display** (Archivo 700, 2.25rem, 3rem from 768 px, line-height 1): the page's `h1`; the chosen pickup time on the ticket and the stub (3.75rem; 4.5rem on the stub from 768 px).
+- **Headline** (Archivo 700, 1.5rem): section headings (`Portions left`, `Pickup windows`, `Add a dish`).
+- **Title** (Archivo 700, 1.125rem): a dish's name in a pan, a day in the week page.
+- **Body** (Public Sans 400, 1rem, line-height 1.5; 0.875rem for secondary text): intros are held to `max-w-prose`.
+- **Label** (Public Sans 600, 0.875rem): field labels, buttons, chips.
+
+### Named rules
+- **Sentence case.** No all-caps labels, no eyebrows above headings, no `→`, no `·` meta strings.
+- **Headings balance, paragraphs are pretty** (`text-wrap: balance` / `pretty`).
+
+## Layout
+
+- **Phones first, from 360 px.** Tailwind's breakpoints: `sm` 640, `md` 768, `lg` 1024, `xl` 1280.
+- **Student shell:** a sticky top bar (the mark, today and the cutoff countdown); below 768 px a bottom bar of four (Menu, Week, Ticket, Me); from 768 px the same places plus My orders in the top bar. On the menu page the ticket is a side panel from 1024 px; below, a ticket bar above the bottom bar opens the `/ticket` page.
+- **Staff shell:** a side rail from 1024 px (the role's pages, then the account, *Sign out* and the theme at its foot); narrower, a top bar whose *Menu* button opens the rail over the page.
+- **Pages** start with an `h1` and one short intro, then their panels. Pans sit in a grid by category (one column on a phone, more as the width allows); the pickup windows are one strict column, like a timetable. Tables appear only from 1024 px (1280 px for the staff accounts); below that each row is a card.
+- **Never covered:** `scroll-padding` keeps the sticky and fixed bars off what is focused or scrolled to.
+
+## Elevation & Depth
+
+Flat steel with one lift. Panels and pans are separated by a hairline rim and a step in tone (counter, pan, well), not by shadow.
+
+### Shadow vocabulary
+- **Lift** (`shadow-lift`; light `0 1px 2px rgb(27 32 38 / .08), 0 8px 24px -8px rgb(27 32 38 / .18)`, dark `0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6)`): only what floats over the counter: the ticket, an open rail or menu.
+
+## Shapes
+
+Tight radii, as on a gastronorm pan: 4 px (`rounded`) for pans, chips, controls and window slots; 8 px (`rounded-lg`) for panels and the ticket; 2 px for marks and fill bars. Tailwind's radii are replaced, so a soft round card cannot creep in. The ticket has a perforation: a dashed rule with a half-circle notch cut into each edge, and the stub on My orders is set off by a dashed rim.
+
+## Components
+
+All in `frontend/src/app/shared/ui/`; every interactive one is at least 44 px tall (`min-h-tap`) and keeps its native element.
+
+### Buttons
+- **Shape:** 4 px radius, 44 px tall, 16 px side padding, Public Sans 600 at 0.875rem; `size="lg"` is 56 px with the display face.
+- **Primary:** `action` fill, `on-action` text; hover lightens the fill to 85 %.
+- **Secondary:** steel pan with the control rim; hover sinks to the well. **Quiet:** no rim until hovered. **Danger:** danger text and rim on steel; hover tints danger-soft.
+- **Disabled:** the well, muted text, a hairline rim, `not-allowed` cursor.
+
+### Chips
+- `button[ccChip]` with `aria-pressed`: steel with the control rim; pressed is the `action` fill. An optional food square before the text (`tone`). Used for the menu's days, the role switch and the theme switch.
+
+### Inputs / Fields
+- `cc-field` wraps `input[ccInput]`: the label above (0.875rem, 600), the input 44 px on steel with the control rim, the hint or the error below, joined with `aria-describedby`; an error turns the rim and its text `danger` and sets `aria-invalid`. Hover darkens the rim to the text colour.
+
+### Navigation
+- **Student:** top links and the bottom bar; the current place is a steel-well tab with `aria-current="page"`; the Ticket item carries the cart's count.
+- **Staff rail:** each page a 44 px row with its icon; the current page is the `action` fill, and only the other rows react to hover.
+
+### The pan (signature)
+`cc-pan`: a rectangular steel pan with a header strip (the category's food square and its name), the dish's name and price, a `meter` of the portions left out of those cooked filled in the food colour, then "N left" and "of M". At 20 % or less it says "Only N left"; at zero the track is **hatched** and it says "Sold out". Every state reads without colour.
+
+### The window slot
+`button[ccWindowSlot]`: a pickup window in the timetable column: start in bold, "to" end, one 2–4 px mark per place (filled when booked, on one row at every width), then "N left" or "Full". Chosen is the `action` fill with `aria-pressed`; a full window is disabled.
+
+### The ticket
+`cc-cart-panel`: the cart as a ticket on a lifted panel: the day ("Lunch today, Tue 24 Nov"), the cutoff line, the dishes with a food strip and a − / + stepper, the perforation, the pickup windows, the chosen time large, the total and *Place pre-order*. The order page is the ticket's stub.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** take every colour from a token; add a token (with both themes and a contrast pair in `styles.contrast.spec.ts`) before using a new colour.
+- **Do** put every number in the display face, with tabular figures.
+- **Do** show a state in words as well as colour (sold out is hatched and says so; a full window says *Full*).
+- **Do** keep controls at 44 px or more and the 2 px focus ring in the text colour, offset 2 px.
+- **Do** label SYNTHETIC data as SYNTHETIC.
+- **Do** keep motion to `duration-quick` (120 ms) and `duration-base` (200 ms) with the one ease-out curve; reduced motion turns all of it off, the page cross-fade too.
+
+### Don't:
+- **Don't** use a food colour for a state, or a state colour for food.
+- **Don't** use a hard offset shadow, a radius above 8 px, gradient text, glass, or a coloured bar down one side of a box.
+- **Don't** put an eyebrow above a heading, set labels in capitals, or use emoji or Unicode arrows as icons (the icons are drawn SVG, `cc-icon`).
+- **Don't** read the browser's clock: today, the cutoff and the countdown come from the API (D31).
+- **Don't** let a hover state repaint the current or chosen item (the staff rail's current page lost its text to hover before A5).

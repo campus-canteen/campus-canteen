@@ -75,7 +75,7 @@ describe('TicketPageComponent', () => {
 
     answerLoad(settings({ today: '2026-11-03', nowLocal: '09:48:00' }), [tomorrow]);
 
-    expect(text()).toContain('Lunch on Today, Tue 3 Nov');
+    expect(text()).toContain('Lunch today, Tue 3 Nov');
     expect(text()).toContain('Orders close in 12 min, at 10:00.');
   });
 

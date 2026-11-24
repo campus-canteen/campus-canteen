@@ -39,11 +39,11 @@ import { ButtonComponent } from '../../shared/ui/button.component';
                   @for (line of order.lines; track line.menuItemId) { <li class="rounded border border-rim bg-canvas px-3 py-1 text-sm text-fg">{{ line.quantity }} × {{ line.name || 'Menu item' }}</li> }
                 </ul>
               </div>
-              <div class="flex shrink-0 items-center gap-3">
+              <div class="flex shrink-0 flex-wrap items-center gap-3">
+                <span class="rounded border px-2 py-0.5 text-sm font-semibold" [class]="statusClass(order.status)">{{ statusText(order.status) }}</span>
                 @if (canCancel(order)) {
-                  <button (click)="cancel(order)" [disabled]="cancelling() === order.id" ccButton variant="danger">{{ cancelling() === order.id ? 'Cancelling...' : 'Cancel order' }}</button>
+                  <button (click)="cancel(order)" [disabled]="cancelling() === order.id" ccButton variant="danger" class="whitespace-nowrap">{{ cancelling() === order.id ? 'Cancelling…' : 'Cancel order' }}</button>
                 }
-                <span class="rounded border px-3 py-1 text-sm font-semibold" [class]="statusClass(order.status)">{{ statusText(order.status) }}</span>
               </div>
             </div>
           </article>
@@ -106,7 +106,7 @@ export class MyOrdersPageComponent {
   }
 
   statusClass(status: string): string {
-    return status === 'Placed' ? 'border-rim-strong bg-surface text-fg' : status === 'PickedUp' ? 'border-ok/40 bg-ok-soft text-ok'
+    return status === 'Placed' ? 'border-rim bg-sunken text-fg' : status === 'PickedUp' ? 'border-ok/40 bg-ok-soft text-ok'
       : status === 'NoShow' ? 'border-danger/40 bg-danger-soft text-danger' : 'border-rim bg-canvas text-fg-muted';
   }
 }
