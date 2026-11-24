@@ -1,8 +1,8 @@
 # ADR-042: Accounts and roles: everyone signs in
 
-- **Status:** Accepted (the scope; the mechanism decided in step B1, the roles on every route in step B2 and the sign-in pages in step B3, all 24 Nov 2026, below; the administrator's extra sign-in data is still open, step B4)
+- **Status:** Accepted (the scope; the mechanism decided in step B1, the roles on every route in step B2 the sign-in pages in step B3 and the administrator in step B4a, all 24 Nov 2026, below; the administrator's pages follow in B4b)
 - **Date:** 2026-11-23 (Sprint 5)
-- **README:** §15 D42 · §3 · §5 R16 · §7 · §8.5 · §12 Sprint 5
+- **README:** §15 D42 · §3 · §5 R16, R17, R18 · §7 · §8.5 · §12 Sprint 5
 - **Supersedes:** [ADR-010](010-student-identity-without-authentication.md)
 
 ## Context
@@ -55,3 +55,17 @@ Since Sprint 0 authentication was out of scope (§3) to protect the deadline: a 
 - **A 401 on any other route** ends the session in the UI and opens the area's sign-in page with *Your sign-in has ended*, returning to the same page afterwards.
 - **Registering** still does not sign in on the API; the register page signs in right after with the same details, so a new student lands on the menu.
 - **The temporary area switch is gone**; Me and the staff rail show the account and *Sign out*, which also empties the cart. The end-to-end tests sign in through these pages.
+
+## Administrator (step B4a, 24 Nov 2026, chosen by M1)
+
+- **The extra sign-in data is a TOTP code** (R17): the 6 digits of an authenticator app, RFC 6238 with its defaults (HMAC-SHA1, 30-second steps), one step of drift accepted either way. It is a real second factor, something the administrator *has*, where a separate admin code would only be a second password. Rejected: a separate admin code (little gained over a longer password), WebAuthn (a browser and device ceremony far beyond a team project's means).
+- **Hand-written, no package:** `Api/Common/Auth/TotpCodes.cs` (about 60 lines), reading the time from `TimeProvider`, so the tests move the clock instead of waiting; it is checked against RFC 6238's own test vectors. HMAC-SHA1 is what the RFC and every authenticator app use; SHA-1's collision weakness does not affect HMAC (CA5350 suppressed with that reason).
+- **The secret** is a base32 string of at least 160 bits, stored on the account (`Accounts.TotpSecret`, only for administrators; the domain refuses one on any other role). It must be readable to compute a code, so unlike the password it is not hashed: whoever reads the database could make codes, which is why the second factor guards the sign-in route, not the data. Administrators are seeded only, with the secret in `Accounts:Seed` (`appsettings.Development.json`, SYNTHETIC and public, like the passwords); an administrator without a valid secret stops the API at startup. There is no enrolment screen: the development secret is typed into an authenticator app by hand (or computed by the tests, Newman and the end-to-end support).
+- **The answers:** a wrong password is still `Account.InvalidCredentials`; the right password with a missing or wrong code is **`Account.CodeRequired`** (401), so the administrator's page can ask for the code and the staff page can point an administrator to its own page. A code sent by another role is ignored. An administrator row without a secret (older than this step) never matches a code.
+- **Not done, on purpose:** replay protection (a used code refused for the rest of its 30 seconds). It needs the last used step stored and written on every sign-in, and Newman signs the administrator in several times within seconds; the code still expires within a minute.
+- **The administrator manages the canteen staff only** (R18): `GET /api/v1/accounts/staff`, `POST /api/v1/accounts/staff` (email, name, first password, role) and `PUT /api/v1/accounts/staff/{id}` (`role` between `Manager` and `CounterStaff`, `isActive`; an omitted field keeps its value). Students and administrators are out of reach: their ids are `Account.NotFound` on these routes, so an administrator cannot lock itself out or make another administrator. Policy `Administrator`.
+- **Deactivating ends the session** (R18): a deactivated account cannot sign in (`Account.InvalidCredentials`, the same answer as a wrong password), and the cookie handler checks every request's cookie against the stored account (`SessionCheck`, on `OnValidatePrincipal`): an account deleted, deactivated or moved to another role since it signed in is signed out at once and the request goes on as nobody's, so a protected route answers 401 `Auth.SignInRequired`. The cost is one read by primary key per signed-in request, accepted for a canteen's traffic.
+- **Schema:** `Accounts.IsActive` (`INTEGER NOT NULL DEFAULT 1`, so existing accounts stay active) and `Accounts.TotpSecret` (`TEXT NULL`), migration `AdminAccounts` created by M1. `IsActive`'s sentinel is `true`, so EF Core always writes a `false` instead of leaving it to the database default.
+- **The sign-in pages (taken into B4a so CI's end-to-end job stays green, as B2 did):** `/admin/sign-in` asks for the 6-digit code and sends it as `code`; an administrator on the student or staff page gets `Account.CodeRequired` from the API (the password was right) and is pointed to `/admin/sign-in`, as an account of another kind is. The end-to-end tests compute the code from the development secret.
+- **A deleted account's session** ends the same way: `GET /api/v1/auth/me` answers 401 `Auth.SignInRequired`, no longer 404 `Account.NotFound`.
+- **Next, B4b:** the staff accounts page in `/admin`.

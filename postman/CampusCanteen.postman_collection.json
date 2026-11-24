@@ -7,6 +7,28 @@
   },
   "event": [
     {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// R17: {{adminCode}} is the administrator's TOTP code now (RFC 6238: HMAC-SHA1, 30 s, 6 digits) from {{adminTotpSecret}},",
+          "// the SYNTHETIC secret of appsettings.Development.json. Set before every request, so it is never stale.",
+          "// In its own function: the collection's script shares one scope with each request's, and the sandbox already has a CryptoJS.",
+          "(function () {",
+          "    const crypto = require('crypto-js');",
+          "    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';",
+          "    const bits = pm.collectionVariables.get('adminTotpSecret').split('').map(ch => alphabet.indexOf(ch).toString(2).padStart(5, '0')).join('');",
+          "    const keyHex = (bits.match(/.{8}/g) || []).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
+          "    const counterHex = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
+          "    const hmac = crypto.HmacSHA1(crypto.enc.Hex.parse(counterHex), crypto.enc.Hex.parse(keyHex)).toString();",
+          "    const offset = parseInt(hmac.slice(-1), 16);",
+          "    const binary = parseInt(hmac.substr(offset * 2, 8), 16) & 0x7fffffff;",
+          "    pm.collectionVariables.set('adminCode', String(binary % 1000000).padStart(6, '0'));",
+          "})();"
+        ]
+      }
+    },
+    {
       "listen": "test",
       "script": {
         "type": "text/javascript",
@@ -190,6 +212,26 @@
     },
     {
       "key": "authzStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "adminTotpSecret",
+      "value": "4PKNHFYMLYCVXZNEVZOPJKG7USOVHU5H"
+    },
+    {
+      "key": "adminCode",
+      "value": ""
+    },
+    {
+      "key": "accountStudentId",
+      "value": ""
+    },
+    {
+      "key": "staffEmail",
+      "value": ""
+    },
+    {
+      "key": "staffAccountId",
       "value": ""
     }
   ],
@@ -4648,8 +4690,47 @@
     },
     {
       "name": "Accounts",
-      "description": "RegisterStudent (D42): POST /api/v1/accounts/register. Only students register; staff accounts are seeded (Accounts:Seed). Each run registers a new email, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two registrations of one email at the same moment; the unique email index refuses the second, covered by the unit tests of RegisterStudentHandler).",
+      "description": "RegisterStudent (D42) and the administrator's staff accounts (R18): GET, POST /api/v1/accounts/staff and PUT /api/v1/accounts/staff/{id}. Setup signs in as the SYNTHETIC administrator with its password and TOTP code ({{adminCode}}, computed before every request by the collection's pre-request script). Each run registers a new student and makes a new staff account, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two writes at the same moment; the handlers' unit tests cover it).",
       "item": [
+        {
+          "name": "Setup",
+          "item": [
+            {
+              "name": "Setup - sign in as the administrator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Administrator', function () { pm.expect(pm.response.json().role).to.eql('Administrator'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"code\": \"{{adminCode}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
         {
           "name": "RegisterStudent",
           "item": [
@@ -4676,7 +4757,8 @@
                       "pm.test('email is stored trimmed and lower case', function () { pm.expect(json.email).to.eql(pm.collectionVariables.get('accountEmail').toLowerCase()); });",
                       "pm.test('role is Student', function () { pm.expect(json.role).to.eql('Student'); });",
                       "pm.test('name is Ana Pop', function () { pm.expect(json.name).to.eql('Ana Pop'); });",
-                      "pm.test('no password or hash in the answer', function () { pm.expect(Object.keys(json)).to.have.members(['id', 'email', 'name', 'role']); });"
+                      "pm.test('no password or hash in the answer', function () { pm.expect(Object.keys(json)).to.have.members(['id', 'email', 'name', 'role']); });",
+                      "pm.collectionVariables.set('accountStudentId', json.id);"
                     ]
                   }
                 }
@@ -4950,6 +5032,615 @@
               }
             }
           ]
+        },
+        {
+          "name": "CreateStaffAccount",
+          "item": [
+            {
+              "name": "Create - happy path",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('staffEmail', 'cook.' + Date.now().toString(36) + '@canteen.example');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "const json = pm.response.json();",
+                      "pm.test('role is CounterStaff', function () { pm.expect(json.role).to.eql('CounterStaff'); });",
+                      "pm.test('the account is active', function () { pm.expect(json.isActive).to.be.true; });",
+                      "pm.test('no password or hash in the answer', function () { pm.expect(Object.keys(json)).to.have.members(['id', 'email', 'name', 'role', 'isActive']); });",
+                      "pm.collectionVariables.set('staffAccountId', json.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"name\": \"Ion Cook (SYNTHETIC)\",\n  \"password\": \"cook-pass-2026\",\n  \"role\": \"CounterStaff\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Create - same email -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is Account.EmailTaken', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailTaken'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"name\": \"Ion Cook (SYNTHETIC)\",\n  \"password\": \"cook-pass-2026\",\n  \"role\": \"Manager\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Create - a student role -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.RoleNotStaff', function () { pm.expect(pm.response.json().code).to.eql('Account.RoleNotStaff'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"x.{{$guid}}@canteen.example\",\n  \"name\": \"Ion Cook (SYNTHETIC)\",\n  \"password\": \"cook-pass-2026\",\n  \"role\": \"Student\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Create - no email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"\",\n  \"name\": \"Ion Cook (SYNTHETIC)\",\n  \"password\": \"cook-pass-2026\",\n  \"role\": \"CounterStaff\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Create - not an email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailInvalid', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailInvalid'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"cook-at-canteen.example\",\n  \"name\": \"Ion Cook (SYNTHETIC)\",\n  \"password\": \"cook-pass-2026\",\n  \"role\": \"CounterStaff\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Create - no name -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.NameRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.NameRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"x.{{$guid}}@canteen.example\",\n  \"name\": \" \",\n  \"password\": \"cook-pass-2026\",\n  \"role\": \"CounterStaff\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Create - name too long -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.NameTooLong', function () { pm.expect(pm.response.json().code).to.eql('Account.NameTooLong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"x.{{$guid}}@canteen.example\",\n  \"name\": \"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\",\n  \"password\": \"cook-pass-2026\",\n  \"role\": \"CounterStaff\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Create - short password -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.PasswordTooShort', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooShort'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"x.{{$guid}}@canteen.example\",\n  \"name\": \"Ion Cook (SYNTHETIC)\",\n  \"password\": \"short\",\n  \"role\": \"CounterStaff\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Create - password too long -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.PasswordTooLong', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooLong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"x.{{$guid}}@canteen.example\",\n  \"name\": \"Ion Cook (SYNTHETIC)\",\n  \"password\": \"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\n  \"role\": \"CounterStaff\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "UpdateStaffAccount",
+          "item": [
+            {
+              "name": "Update - deactivate happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('the account is inactive', function () { pm.expect(json.isActive).to.be.false; });",
+                      "pm.test('the role is kept', function () { pm.expect(json.role).to.eql('CounterStaff'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff/{{staffAccountId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - deactivated account cannot sign in -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Account.InvalidCredentials', function () { pm.expect(pm.response.json().code).to.eql('Account.InvalidCredentials'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"password\": \"cook-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "R18: checks the deactivation above. A refused sign-in leaves the administrator signed in."
+              }
+            },
+            {
+              "name": "Update - reactivate as manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('the account is active', function () { pm.expect(json.isActive).to.be.true; });",
+                      "pm.test('role is Manager', function () { pm.expect(json.role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff/{{staffAccountId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role\": \"Manager\",\n  \"isActive\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - administrator role -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.RoleNotStaff', function () { pm.expect(pm.response.json().code).to.eql('Account.RoleNotStaff'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff/{{staffAccountId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role\": \"Administrator\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - a student -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Account.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Account.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff/{{accountStudentId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "R18: students are not staff, so the staff routes do not find them (the student registered above)."
+              }
+            },
+            {
+              "name": "Update - unknown account -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Account.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Account.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff/00000000-0000-0000-0000-000000000099",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetStaffAccounts",
+          "item": [
+            {
+              "name": "List - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "const made = json.find(a => a.id === pm.collectionVariables.get('staffAccountId'));",
+                      "pm.test('lists the account made above, as updated', function () { pm.expect(made.role).to.eql('Manager'); pm.expect(made.isActive).to.be.true; });",
+                      "pm.test('only staff roles', function () { json.forEach(a => pm.expect(['Manager', 'CounterStaff']).to.include(a.role)); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/accounts/staff"
+              }
+            },
+            {
+              "name": "List - the seeded staff but not the administrator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const emails = pm.response.json().map(a => a.email);",
+                      "pm.test('the seeded manager and counter staff are listed', function () { pm.expect(emails).to.include.members([pm.collectionVariables.get('managerEmail'), pm.collectionVariables.get('counterEmail')]); });",
+                      "pm.test('the administrator is not', function () { pm.expect(emails).to.not.include(pm.collectionVariables.get('adminEmail')); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/accounts/staff"
+              }
+            },
+            {
+              "name": "List - wrong method -> 405",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 405', function () { pm.response.to.have.status(405); });",
+                      "pm.test('error code is Request.MethodNotAllowed', function () { pm.expect(pm.response.json().code).to.eql('Request.MethodNotAllowed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/accounts/staff"
+              }
+            }
+          ]
         }
       ]
     },
@@ -5129,6 +5820,42 @@
                     }
                   }
                 }
+              }
+            },
+            {
+              "name": "Sign in - administrator without a code -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Account.CodeRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeRequired'); });",
+                      "pm.test('no cookie is set', function () { pm.expect(pm.response.headers.has('Set-Cookie')).to.be.false; });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "R17: the right password is not enough for the administrator."
               }
             },
             {
@@ -5790,6 +6517,26 @@
           }
         },
         {
+          "name": "As the manager - the staff accounts -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/accounts/staff"
+          }
+        },
+        {
           "name": "Setup - sign in as the administrator",
           "event": [
             {
@@ -5814,7 +6561,7 @@
             "url": "{{baseUrl}}/api/v1/auth/sign-in",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"code\": \"{{adminCode}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

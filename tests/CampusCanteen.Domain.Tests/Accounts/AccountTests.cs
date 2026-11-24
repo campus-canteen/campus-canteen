@@ -152,4 +152,166 @@ public class AccountTests
 
         normalize.Should().Throw<ArgumentNullException>();
     }
+
+    [Fact]
+    public void Given_ANewAccount_When_Creating_Then_ItIsActiveWithoutASecret()
+    {
+        var account = Account.Create("ana@student.example", "Ana", Hash, AccountRole.Student);
+
+        account.Value.IsActive.Should().BeTrue();
+        account.Value.TotpSecret.Should().BeNull();
+    }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public void Given_AnAdministratorWithASecretInLowerCaseAndSpaces_When_Creating_Then_StoresItTrimmedInUpperCase()
+    {
+        var account = Account.Create("admin@canteen.example", "Admin", Hash, AccountRole.Administrator, $"  {Secret.ToLowerInvariant()} ");
+
+        account.Value.TotpSecret.Should().Be(Secret);
+    }
+
+    [Theory]
+    [Trait("Rule", "R17")]
+    [InlineData(null)]
+    [InlineData("   ")]
+    [InlineData("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJ")]
+    [InlineData("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJ1")]
+    [InlineData("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ====")]
+    public void Given_AnAdministratorWithoutAValidSecret_When_Creating_Then_ReturnsTotpSecretInvalid(string? secret)
+    {
+        var account = Account.Create("admin@canteen.example", "Admin", Hash, AccountRole.Administrator, secret);
+
+        account.Error.Code.Should().Be("Account.TotpSecretInvalid");
+    }
+
+    [Theory]
+    [Trait("Rule", "R17")]
+    [InlineData(AccountRole.Student)]
+    [InlineData(AccountRole.Manager)]
+    [InlineData(AccountRole.CounterStaff)]
+    public void Given_AnotherRoleWithASecret_When_Creating_Then_ReturnsTotpSecretNotAllowed(AccountRole role)
+    {
+        var account = Account.Create("ana@canteen.example", "Ana", Hash, role, Secret);
+
+        account.Error.Code.Should().Be("Account.TotpSecretNotAllowed");
+    }
+
+    [Fact]
+    public void Given_BadEmailAndNoAdministratorSecret_When_Creating_Then_ReturnsTheEmailErrorFirst()
+    {
+        var account = Account.Create("not-an-email", "Admin", Hash, AccountRole.Administrator);
+
+        account.Error.Code.Should().Be("Account.EmailInvalid");
+    }
+
+    [Theory]
+    [Trait("Rule", "R18")]
+    [InlineData(AccountRole.Manager, true)]
+    [InlineData(AccountRole.CounterStaff, true)]
+    [InlineData(AccountRole.Student, false)]
+    [InlineData(AccountRole.Administrator, false)]
+    public void Given_ARole_When_CheckingIsStaffRole_Then_OnlyManagerAndCounterStaffAre(AccountRole role, bool expected)
+    {
+        var isStaff = Account.IsStaffRole(role);
+
+        isStaff.Should().Be(expected);
+    }
+
+    [Theory]
+    [Trait("Rule", "R18")]
+    [InlineData("Manager", AccountRole.Manager)]
+    [InlineData(" counterstaff ", AccountRole.CounterStaff)]
+    public void Given_AStaffRoleName_When_ParsingStaffRole_Then_ReturnsTheRole(string name, AccountRole expected)
+    {
+        var role = Account.ParseStaffRole(name);
+
+        role.Value.Should().Be(expected);
+    }
+
+    [Theory]
+    [Trait("Rule", "R18")]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Student")]
+    [InlineData("Administrator")]
+    [InlineData("1")]
+    [InlineData("Managers")]
+    public void Given_NotAStaffRoleName_When_ParsingStaffRole_Then_ReturnsRoleNotStaff(string? name)
+    {
+        var role = Account.ParseStaffRole(name);
+
+        role.Error.Code.Should().Be("Account.RoleNotStaff");
+    }
+
+    [Fact]
+    [Trait("Rule", "R18")]
+    public void Given_AManager_When_ChangingStaffToCounterStaffAndInactive_Then_ChangesBoth()
+    {
+        var account = Account.Create("m@canteen.example", "M", Hash, AccountRole.Manager).Value;
+
+        var result = account.ChangeStaff(AccountRole.CounterStaff, false);
+
+        result.IsSuccess.Should().BeTrue();
+        account.Role.Should().Be(AccountRole.CounterStaff);
+        account.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "R18")]
+    public void Given_ADeactivatedManager_When_ChangingStaffWithNulls_Then_KeepsBoth()
+    {
+        var account = Account.Create("m@canteen.example", "M", Hash, AccountRole.Manager).Value;
+        account.ChangeStaff(null, false);
+
+        var result = account.ChangeStaff(null, null);
+
+        result.IsSuccess.Should().BeTrue();
+        account.Role.Should().Be(AccountRole.Manager);
+        account.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "R18")]
+    public void Given_ADeactivatedManager_When_ChangingStaffToActive_Then_ReactivatesIt()
+    {
+        var account = Account.Create("m@canteen.example", "M", Hash, AccountRole.Manager).Value;
+        account.ChangeStaff(null, false);
+
+        account.ChangeStaff(null, true);
+
+        account.IsActive.Should().BeTrue();
+    }
+
+    [Theory]
+    [Trait("Rule", "R18")]
+    [InlineData(AccountRole.Student, null)]
+    [InlineData(AccountRole.Administrator, Secret)]
+    public void Given_AnAccountThatIsNotStaff_When_ChangingStaff_Then_ReturnsNotFoundAndChangesNothing(AccountRole role, string? secret)
+    {
+        var account = Account.Create("x@canteen.example", "X", Hash, role, secret).Value;
+
+        var result = account.ChangeStaff(AccountRole.Manager, false);
+
+        result.Error.Code.Should().Be("Account.NotFound");
+        account.Role.Should().Be(role);
+        account.IsActive.Should().BeTrue();
+    }
+
+    [Theory]
+    [Trait("Rule", "R18")]
+    [InlineData(AccountRole.Student)]
+    [InlineData(AccountRole.Administrator)]
+    public void Given_AManager_When_ChangingStaffToARoleThatIsNotStaff_Then_ReturnsRoleNotStaffAndChangesNothing(AccountRole role)
+    {
+        var account = Account.Create("m@canteen.example", "M", Hash, AccountRole.Manager).Value;
+
+        var result = account.ChangeStaff(role, false);
+
+        result.Error.Code.Should().Be("Account.RoleNotStaff");
+        account.Role.Should().Be(AccountRole.Manager);
+        account.IsActive.Should().BeTrue();
+    }
+
+    private const string Secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 }

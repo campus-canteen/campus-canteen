@@ -1,89 +1,92 @@
 Summary
-  Generated on: 11/24/2026 - 1:13:33 AM
-  Coverage date: 11/24/2026 - 1:11:39 AM - 11/24/2026 - 1:13:29 AM
+  Generated on: 11/24/2026 - 4:16:15 PM
+  Coverage date: 11/24/2026 - 4:14:32 PM - 11/24/2026 - 4:16:11 PM
   Parser: MultiReport (4x Cobertura)
   Assemblies: 3
-  Classes: 63
-  Files: 57
+  Classes: 66
+  Files: 60
   Line coverage: 100%
-  Covered lines: 1229
+  Covered lines: 1328
   Uncovered lines: 0
-  Coverable lines: 1229
-  Total lines: 2747
-  Branch coverage: 100% (424 of 424)
-  Covered branches: 424
-  Total branches: 424
-  Method coverage: 100% (239 of 239)
-  Full method coverage: 100% (239 of 239)
-  Covered methods: 239
-  Fully covered methods: 239
-  Total methods: 239
+  Coverable lines: 1328
+  Total lines: 2974
+  Branch coverage: 100% (486 of 486)
+  Covered branches: 486
+  Total branches: 486
+  Method coverage: 100% (253 of 253)
+  Full method coverage: 100% (253 of 253)
+  Covered methods: 253
+  Fully covered methods: 253
+  Total methods: 253
 
-CampusCanteen.Api                                                                    100%
-  CampusCanteen.Api.Features.Accounts.RegisterStudent.RegisterStudentHandler         100%
-  CampusCanteen.Api.Features.Accounts.SeedAccounts.SeedAccountsHandler               100%
-  CampusCanteen.Api.Features.Accounts.SeedAccounts.SeedAccountsStartup               100%
-  CampusCanteen.Api.Features.Auth.GetMe.GetMeHandler                                 100%
-  CampusCanteen.Api.Features.Auth.SignIn.SignInHandler                               100%
-  CampusCanteen.Api.Features.Canteen.GetCanteenSettings.GetCanteenSettingsHandler    100%
-  CampusCanteen.Api.Features.DailyMenus.DeleteDailyMenu.DeleteDailyMenuHandler       100%
-  CampusCanteen.Api.Features.DailyMenus.GetDailyMenu.GetDailyMenuHandler             100%
-  CampusCanteen.Api.Features.DailyMenus.GetDailyMenuById.GetDailyMenuByIdHandler     100%
-  CampusCanteen.Api.Features.DailyMenus.GetDailyMenus.GetDailyMenusHandler           100%
-  CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu.PublishDailyMenuHandler     100%
-  CampusCanteen.Api.Features.DailyMenus.Shared.DishAvailability                      100%
-  CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu.UpdateDailyMenuHandler       100%
-  CampusCanteen.Api.Features.Forecast.GetDemandForecast.GetDemandForecastHandler     100%
-  CampusCanteen.Api.Features.MenuItems.CreateMenuItem.CreateMenuItemHandler          100%
-  CampusCanteen.Api.Features.MenuItems.DeleteMenuItem.DeleteMenuItemHandler          100%
-  CampusCanteen.Api.Features.MenuItems.GetMenuItemById.GetMenuItemByIdHandler        100%
-  CampusCanteen.Api.Features.MenuItems.GetMenuItems.GetMenuItemsHandler              100%
-  CampusCanteen.Api.Features.MenuItems.UpdateMenuItem.UpdateMenuItemHandler          100%
-  CampusCanteen.Api.Features.Orders.CancelOrder.CancelOrderHandler                   100%
-  CampusCanteen.Api.Features.Orders.GetMyOrders.GetMyOrdersHandler                   100%
-  CampusCanteen.Api.Features.Orders.MarkNoShow.MarkNoShowHandler                     100%
-  CampusCanteen.Api.Features.Orders.MarkPickedUp.MarkPickedUpHandler                 100%
-  CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderHandler                     100%
-  CampusCanteen.Api.Features.Reports.GetDailyReport.GetDailyReportHandler            100%
+CampusCanteen.Api                                                                     100%
+  CampusCanteen.Api.Features.Accounts.CreateStaffAccount.CreateStaffAccountHandler    100%
+  CampusCanteen.Api.Features.Accounts.GetStaffAccounts.GetStaffAccountsHandler        100%
+  CampusCanteen.Api.Features.Accounts.RegisterStudent.RegisterStudentHandler          100%
+  CampusCanteen.Api.Features.Accounts.SeedAccounts.SeedAccountsHandler                100%
+  CampusCanteen.Api.Features.Accounts.SeedAccounts.SeedAccountsStartup                100%
+  CampusCanteen.Api.Features.Accounts.UpdateStaffAccount.UpdateStaffAccountHandler    100%
+  CampusCanteen.Api.Features.Auth.GetMe.GetMeHandler                                  100%
+  CampusCanteen.Api.Features.Auth.SignIn.SignInHandler                                100%
+  CampusCanteen.Api.Features.Canteen.GetCanteenSettings.GetCanteenSettingsHandler     100%
+  CampusCanteen.Api.Features.DailyMenus.DeleteDailyMenu.DeleteDailyMenuHandler        100%
+  CampusCanteen.Api.Features.DailyMenus.GetDailyMenu.GetDailyMenuHandler              100%
+  CampusCanteen.Api.Features.DailyMenus.GetDailyMenuById.GetDailyMenuByIdHandler      100%
+  CampusCanteen.Api.Features.DailyMenus.GetDailyMenus.GetDailyMenusHandler            100%
+  CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu.PublishDailyMenuHandler      100%
+  CampusCanteen.Api.Features.DailyMenus.Shared.DishAvailability                       100%
+  CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu.UpdateDailyMenuHandler        100%
+  CampusCanteen.Api.Features.Forecast.GetDemandForecast.GetDemandForecastHandler      100%
+  CampusCanteen.Api.Features.MenuItems.CreateMenuItem.CreateMenuItemHandler           100%
+  CampusCanteen.Api.Features.MenuItems.DeleteMenuItem.DeleteMenuItemHandler           100%
+  CampusCanteen.Api.Features.MenuItems.GetMenuItemById.GetMenuItemByIdHandler         100%
+  CampusCanteen.Api.Features.MenuItems.GetMenuItems.GetMenuItemsHandler               100%
+  CampusCanteen.Api.Features.MenuItems.UpdateMenuItem.UpdateMenuItemHandler           100%
+  CampusCanteen.Api.Features.Orders.CancelOrder.CancelOrderHandler                    100%
+  CampusCanteen.Api.Features.Orders.GetMyOrders.GetMyOrdersHandler                    100%
+  CampusCanteen.Api.Features.Orders.MarkNoShow.MarkNoShowHandler                      100%
+  CampusCanteen.Api.Features.Orders.MarkPickedUp.MarkPickedUpHandler                  100%
+  CampusCanteen.Api.Features.Orders.PlaceOrder.PlaceOrderHandler                      100%
+  CampusCanteen.Api.Features.Reports.GetDailyReport.GetDailyReportHandler             100%
 
-CampusCanteen.Domain                                                                 100%
-  CampusCanteen.Domain.Accounts.Account                                              100%
-  CampusCanteen.Domain.Accounts.AccountErrors                                        100%
-  CampusCanteen.Domain.Common.ConcurrencyErrors                                      100%
-  CampusCanteen.Domain.Common.Error                                                  100%
-  CampusCanteen.Domain.Common.Result                                                 100%
-  CampusCanteen.Domain.Common.Result<T>                                              100%
-  CampusCanteen.Domain.Common.ResultList                                             100%
-  CampusCanteen.Domain.DailyMenus.DailyMenu                                          100%
-  CampusCanteen.Domain.DailyMenus.DailyMenuEntry                                     100%
-  CampusCanteen.Domain.DailyMenus.DailyMenuErrors                                    100%
-  CampusCanteen.Domain.DailyMenus.DailyReport                                        100%
-  CampusCanteen.Domain.DailyMenus.DailyReportDish                                    100%
-  CampusCanteen.Domain.DailyMenus.DailyReportSlot                                    100%
-  CampusCanteen.Domain.DailyMenus.NewMenuEntry                                       100%
-  CampusCanteen.Domain.DailyMenus.NewPickupSlot                                      100%
-  CampusCanteen.Domain.DailyMenus.PickupSlot                                         100%
-  CampusCanteen.Domain.DailyMenus.PickupWindow                                       100%
-  CampusCanteen.Domain.MenuItems.MenuItem                                            100%
-  CampusCanteen.Domain.MenuItems.MenuItemErrors                                      100%
-  CampusCanteen.Domain.MenuItems.Price                                               100%
-  CampusCanteen.Domain.Orders.NewOrderLine                                           100%
-  CampusCanteen.Domain.Orders.Order                                                  100%
-  CampusCanteen.Domain.Orders.OrderErrors                                            100%
-  CampusCanteen.Domain.Orders.OrderLine                                              100%
-  CampusCanteen.Domain.Orders.StudentOrderLineRow                                    100%
-  CampusCanteen.Domain.Orders.StudentOrderRow                                        100%
-  CampusCanteen.Domain.Orders.StudentOrdersPage                                      100%
+CampusCanteen.Domain                                                                  100%
+  CampusCanteen.Domain.Accounts.Account                                               100%
+  CampusCanteen.Domain.Accounts.AccountErrors                                         100%
+  CampusCanteen.Domain.Common.ConcurrencyErrors                                       100%
+  CampusCanteen.Domain.Common.Error                                                   100%
+  CampusCanteen.Domain.Common.Result                                                  100%
+  CampusCanteen.Domain.Common.Result<T>                                               100%
+  CampusCanteen.Domain.Common.ResultList                                              100%
+  CampusCanteen.Domain.DailyMenus.DailyMenu                                           100%
+  CampusCanteen.Domain.DailyMenus.DailyMenuEntry                                      100%
+  CampusCanteen.Domain.DailyMenus.DailyMenuErrors                                     100%
+  CampusCanteen.Domain.DailyMenus.DailyReport                                         100%
+  CampusCanteen.Domain.DailyMenus.DailyReportDish                                     100%
+  CampusCanteen.Domain.DailyMenus.DailyReportSlot                                     100%
+  CampusCanteen.Domain.DailyMenus.NewMenuEntry                                        100%
+  CampusCanteen.Domain.DailyMenus.NewPickupSlot                                       100%
+  CampusCanteen.Domain.DailyMenus.PickupSlot                                          100%
+  CampusCanteen.Domain.DailyMenus.PickupWindow                                        100%
+  CampusCanteen.Domain.MenuItems.MenuItem                                             100%
+  CampusCanteen.Domain.MenuItems.MenuItemErrors                                       100%
+  CampusCanteen.Domain.MenuItems.Price                                                100%
+  CampusCanteen.Domain.Orders.NewOrderLine                                            100%
+  CampusCanteen.Domain.Orders.Order                                                   100%
+  CampusCanteen.Domain.Orders.OrderErrors                                             100%
+  CampusCanteen.Domain.Orders.OrderLine                                               100%
+  CampusCanteen.Domain.Orders.StudentOrderLineRow                                     100%
+  CampusCanteen.Domain.Orders.StudentOrderRow                                         100%
+  CampusCanteen.Domain.Orders.StudentOrdersPage                                       100%
 
-CampusCanteen.Forecasting                                                            100%
-  CampusCanteen.Forecasting.DemandDay                                                100%
-  CampusCanteen.Forecasting.DemandSeries                                             100%
-  CampusCanteen.Forecasting.FakeDemandForecaster                                     100%
-  CampusCanteen.Forecasting.ForecastErrors                                           100%
-  CampusCanteen.Forecasting.ForecastLogEntry                                         100%
-  CampusCanteen.Forecasting.ForecastPlan                                             100%
-  CampusCanteen.Forecasting.HostInfo                                                 100%
-  CampusCanteen.Forecasting.SeasonalNaiveForecaster                                  100%
-  CampusCanteen.Forecasting.SsaDemandForecaster                                      100%
-  CampusCanteen.Forecasting.StepForecast                                             100%
-  CampusCanteen.Forecasting.WorkingDayCalendar                                       100%
+CampusCanteen.Forecasting                                                             100%
+  CampusCanteen.Forecasting.DemandDay                                                 100%
+  CampusCanteen.Forecasting.DemandSeries                                              100%
+  CampusCanteen.Forecasting.FakeDemandForecaster                                      100%
+  CampusCanteen.Forecasting.ForecastErrors                                            100%
+  CampusCanteen.Forecasting.ForecastLogEntry                                          100%
+  CampusCanteen.Forecasting.ForecastPlan                                              100%
+  CampusCanteen.Forecasting.HostInfo                                                  100%
+  CampusCanteen.Forecasting.SeasonalNaiveForecaster                                   100%
+  CampusCanteen.Forecasting.SsaDemandForecaster                                       100%
+  CampusCanteen.Forecasting.StepForecast                                              100%
+  CampusCanteen.Forecasting.WorkingDayCalendar                                        100%

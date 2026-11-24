@@ -59,7 +59,8 @@ public sealed class GetMeEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Given_TheAccountWasDeletedAfterSignIn_When_GettingMe_Then_Returns404NotFound()
+    [Trait("Rule", "R18")]
+    public async Task Given_TheAccountWasDeletedAfterSignIn_When_GettingMe_Then_Returns401AndTheSessionEnded()
     {
         await _client.RegisterStudentAsync("ana@student.example");
         await _client.SignInAsync("ana@student.example");
@@ -67,8 +68,9 @@ public sealed class GetMeEndpointTests : IDisposable
 
         var response = await _client.GetAsync(ApiClientExtensions.Me);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await response.ReadProblemCodeAsync()).Should().Be("Account.NotFound");
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await response.ReadProblemCodeAsync()).Should().Be("Auth.SignInRequired");
+        (await _factory.InDatabaseAsync(db => db.Accounts.CountAsync())).Should().Be(0);
     }
 
     public void Dispose()

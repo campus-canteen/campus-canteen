@@ -20,4 +20,10 @@ public interface IAccountRepository
 
     /// <summary>Whether an account already has <paramref name="email"/> (R15).</summary>
     Task<bool> ExistsWithEmailAsync(string email, CancellationToken cancellationToken = default);
+
+    /// <summary>The canteen staff accounts (manager and counter staff, R18), active or not, by name then email.</summary>
+    Task<IReadOnlyList<Account>> GetStaffAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Marks a changed account to be saved. Fails with <c>Account.NotFound</c> (404) when it no longer exists.</summary>
+    Task<Result<Account>> UpdateAsync(Account account, CancellationToken cancellationToken = default);
 }

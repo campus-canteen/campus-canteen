@@ -8,7 +8,10 @@ import { Account, SignInRequest } from '../models/api.models';
 export class AuthApiService {
   private readonly http = inject(HttpClient);
 
-  /** Sets the cookie; 401 `Account.InvalidCredentials` for any wrong part. */
+  /**
+   * Sets the cookie; 401 `Account.InvalidCredentials` for any wrong part, and for the administrator with the right
+   * password 401 `Account.CodeRequired` when its code is missing or wrong (R17).
+   */
   signIn(request: SignInRequest): Observable<Account> {
     return this.http.post<Account>('/api/v1/auth/sign-in', request);
   }

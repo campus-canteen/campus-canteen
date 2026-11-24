@@ -38,6 +38,9 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("GET", "/api/v1/me/orders", nameof(AccountRole.Student)),
         ("POST", $"/api/v1/orders/{Id}/pickup", nameof(AccountRole.CounterStaff)),
         ("POST", $"/api/v1/orders/{Id}/no-show", nameof(AccountRole.CounterStaff)),
+        ("GET", "/api/v1/accounts/staff", nameof(AccountRole.Administrator)),
+        ("POST", "/api/v1/accounts/staff", nameof(AccountRole.Administrator)),
+        ("PUT", $"/api/v1/accounts/staff/{Id}", nameof(AccountRole.Administrator)),
     ];
 
     private readonly CanteenApiFactory _factory = new();

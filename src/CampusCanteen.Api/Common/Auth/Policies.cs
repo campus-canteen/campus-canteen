@@ -18,12 +18,16 @@ public static class Policies
     /// <summary>Pickups and no-shows.</summary>
     public const string CounterStaff = nameof(CounterStaff);
 
+    /// <summary>Canteen staff accounts (R18); no canteen work.</summary>
+    public const string Administrator = nameof(Administrator);
+
     public static IServiceCollection AddCanteenPolicies(this IServiceCollection services)
     {
         services.AddAuthorizationBuilder()
             .AddPolicy(Student, policy => policy.RequireRole(nameof(AccountRole.Student)))
             .AddPolicy(Manager, policy => policy.RequireRole(nameof(AccountRole.Manager)))
-            .AddPolicy(CounterStaff, policy => policy.RequireRole(nameof(AccountRole.CounterStaff)));
+            .AddPolicy(CounterStaff, policy => policy.RequireRole(nameof(AccountRole.CounterStaff)))
+            .AddPolicy(Administrator, policy => policy.RequireRole(nameof(AccountRole.Administrator)));
 
         return services;
     }

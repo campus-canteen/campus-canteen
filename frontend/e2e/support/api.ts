@@ -15,7 +15,7 @@ export const runId = Date.now().toString(36);
 export const staff = {
   manager: { email: 'manager@canteen.example', password: 'dev-manager-2026', name: 'Canteen Manager (SYNTHETIC)' },
   counter: { email: 'counter@canteen.example', password: 'dev-counter-2026', name: 'Counter Staff (SYNTHETIC)' },
-  admin: { email: 'admin@canteen.example', password: 'dev-admin-2026', name: 'Administrator (SYNTHETIC)' }
+  admin: { email: 'admin@canteen.example', password: 'dev-admin-2026', name: 'Administrator (SYNTHETIC)', totpSecret: '4PKNHFYMLYCVXZNEVZOPJKG7USOVHU5H' }
 } as const;
 
 async function signIn(request: APIRequestContext, email: string, password: string): Promise<void> {

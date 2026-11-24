@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.Accounts.Shared;
+using CampusCanteen.Domain.Accounts;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -50,6 +51,61 @@ public sealed class SignInEndpointTests : IDisposable
         (await response.ReadProblemCodeAsync()).Should().Be("Account.InvalidCredentials");
         response.Headers.Contains("Set-Cookie").Should().BeFalse();
         (await _client.GetAsync(ApiClientExtensions.Me)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public async Task Given_AnAdministratorWithoutItsCode_When_SigningIn_Then_Returns401CodeRequiredWithoutACookie()
+    {
+        await _factory.AddAccountAsync("admin@canteen.example", AccountRole.Administrator);
+
+        var response = await _client.SignInAsync("admin@canteen.example", CanteenApiFactoryBase.TestPassword);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await response.ReadProblemCodeAsync()).Should().Be("Account.CodeRequired");
+        response.Headers.Contains("Set-Cookie").Should().BeFalse();
+        (await _client.GetAsync(ApiClientExtensions.Me)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public async Task Given_AnAdministratorWithACodeFromTwoStepsAgo_When_SigningIn_Then_Returns401CodeRequired()
+    {
+        await _factory.AddAccountAsync("admin@canteen.example", AccountRole.Administrator);
+        var oldCode = _factory.CurrentCode();
+        _factory.Clock.Advance(TimeSpan.FromSeconds(60));
+
+        var response = await _client.SignInAsync("admin@canteen.example", CanteenApiFactoryBase.TestPassword, oldCode);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await response.ReadProblemCodeAsync()).Should().Be("Account.CodeRequired");
+    }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public async Task Given_AnAdministratorWithTheCodeOfNow_When_SigningIn_Then_Returns200AndMeIsTheAdministrator()
+    {
+        await _factory.AddAccountAsync("admin@canteen.example", AccountRole.Administrator);
+
+        var response = await _client.SignInAsync("admin@canteen.example", CanteenApiFactoryBase.TestPassword, _factory.CurrentCode());
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _client.GetFromJsonAsync<AccountResponse>(ApiClientExtensions.Me))!.Role.Should().Be("Administrator");
+    }
+
+    [Fact]
+    [Trait("Rule", "R18")]
+    public async Task Given_ADeactivatedStaffAccount_When_SigningInWithItsRightPassword_Then_Returns401InvalidCredentials()
+    {
+        var account = await _factory.AddAccountAsync("cook@canteen.example", AccountRole.CounterStaff);
+        await _factory.InDatabaseAsync(db =>
+            db.Accounts.Where(a => a.Id == account.Id).ExecuteUpdateAsync(set => set.SetProperty(a => a.IsActive, false)));
+
+        var response = await _client.SignInAsync("cook@canteen.example", CanteenApiFactoryBase.TestPassword);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await response.ReadProblemCodeAsync()).Should().Be("Account.InvalidCredentials");
+        response.Headers.Contains("Set-Cookie").Should().BeFalse();
     }
 
     [Fact]

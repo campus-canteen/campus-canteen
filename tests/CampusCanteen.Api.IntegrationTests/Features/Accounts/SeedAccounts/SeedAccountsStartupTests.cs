@@ -30,6 +30,41 @@ public sealed class SeedAccountsStartupTests
     }
 
     [Fact]
+    [Trait("Rule", "R17")]
+    public async Task Given_ASeededAdministratorWithASecret_When_SigningInWithItsCode_Then_Returns200AndTheSecretIsStored()
+    {
+        using var factory = new CanteenApiFactory(
+            ("Accounts:Seed:0:Email", "admin@canteen.example"),
+            ("Accounts:Seed:0:Name", "Administrator (SYNTHETIC)"),
+            ("Accounts:Seed:0:Password", "dev-admin-2026"),
+            ("Accounts:Seed:0:Role", "Administrator"),
+            ("Accounts:Seed:0:TotpSecret", CanteenApiFactoryBase.TestTotpSecret));
+        using var client = factory.CreateClient();
+
+        var response = await client.SignInAsync("admin@canteen.example", "dev-admin-2026", factory.CurrentCode());
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<AccountResponse>())!.Role.Should().Be("Administrator");
+        var stored = await factory.InDatabaseAsync(db => db.Accounts.AsNoTracking().SingleAsync());
+        stored.TotpSecret.Should().Be(CanteenApiFactoryBase.TestTotpSecret);
+    }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public void Given_ASeededAdministratorWithoutASecret_When_TheApiStarts_Then_ItDoesNotStart()
+    {
+        using var factory = new CanteenApiFactory(
+            ("Accounts:Seed:0:Email", "admin@canteen.example"),
+            ("Accounts:Seed:0:Name", "Administrator (SYNTHETIC)"),
+            ("Accounts:Seed:0:Password", "dev-admin-2026"),
+            ("Accounts:Seed:0:Role", "Administrator"));
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<InvalidOperationException>().WithMessage("*Accounts:Seed*Account.TotpSecretInvalid*");
+    }
+
+    [Fact]
     public async Task Given_NoSeedSection_When_TheApiStarts_Then_NoAccountExists()
     {
         using var factory = new CanteenApiFactory();

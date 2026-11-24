@@ -2,7 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { map, of, switchMap } from 'rxjs';
-import { problemMessage } from '../../core/api/api-error';
+import { problemCode, problemMessage } from '../../core/api/api-error';
 import { AuthApiService } from '../../core/api/auth-api.service';
 import { SIGN_IN_PAGE_OF, SIGN_IN_PATH, SignInPage, landingFor } from '../../core/auth/access';
 import { SessionStore } from '../../core/state/session.store';
@@ -21,6 +21,8 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
  * One sign-in page per kind of account (the page comes from the route's data): students, the manager and counter staff,
  * the administrator. All call the same API route; an account signed in on another kind's page is signed out again and
  * pointed to its own page. After signing in, the page asked for (`next`) when it is in the account's area, else its home.
+ * The administrator's page also asks for the code of an authenticator app (R17); an administrator on another page gets
+ * `Account.CodeRequired` from the API and is pointed to its own page.
  */
 @Component({
   selector: 'cc-sign-in-page',
@@ -47,6 +49,11 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
         <cc-field label="Password">
           <input ccInput type="password" name="password" autocomplete="current-password" [(ngModel)]="password">
         </cc-field>
+        @if (page() === 'admin') {
+          <cc-field label="Authenticator code" hint="The 6 digits your authenticator app shows now.">
+            <input ccInput type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false" [(ngModel)]="code">
+          </cc-field>
+        }
         <button ccButton size="lg" type="submit" [disabled]="busy() || !complete()">{{ busy() ? 'Signing in' : 'Sign in' }}</button>
       </form>
 
@@ -82,17 +89,21 @@ export class SignInPageComponent {
   readonly copy = computed(() => SIGN_IN_PAGES[this.page()]);
   readonly email = signal('');
   readonly password = signal('');
+  /** The administrator's authenticator code (R17); only the administrator's page asks for it. */
+  readonly code = signal('');
   readonly busy = signal(false);
   readonly error = signal('');
   /** The page the account belongs to, when it signed in on another kind's page. */
   readonly otherPage = signal<SignInPage | null>(null);
-  readonly complete = computed(() => this.email().trim() !== '' && this.password() !== '');
+  readonly complete = computed(() =>
+    this.email().trim() !== '' && this.password() !== '' && (this.page() !== 'admin' || this.code().trim() !== ''));
 
   submit(): void {
     if (this.busy() || !this.complete()) return;
     this.busy.set(true);
     this.notify('');
-    this.auth.signIn({ email: this.email().trim(), password: this.password() }).pipe(
+    const code = this.page() === 'admin' ? { code: this.code().trim() } : {};
+    this.auth.signIn({ email: this.email().trim(), password: this.password(), ...code }).pipe(
       // The cookie is already set: an account of another kind is signed out before it is pointed to its own page.
       switchMap(account => SIGN_IN_PAGE_OF[account.role] === this.page() ? of(account) : this.auth.signOut().pipe(map(() => account)))
     ).subscribe({
@@ -110,6 +121,12 @@ export class SignInPageComponent {
       error: (error: unknown) => {
         this.busy.set(false);
         this.password.set('');
+        this.code.set('');
+        // An administrator on another page: its password was right, but only its own page asks for the code.
+        if (problemCode(error) === 'Account.CodeRequired' && this.page() !== 'admin') {
+          this.notify(`This page is for ${this.copy().who}. Your account signs in on its own page.`, 'admin');
+          return;
+        }
         this.notify(problemMessage(error, 'Signing in did not work. Try again.'));
       }
     });

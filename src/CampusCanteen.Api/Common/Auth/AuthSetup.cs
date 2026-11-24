@@ -15,6 +15,7 @@ public static class AuthSetup
     public static IServiceCollection AddCanteenAuth(this IServiceCollection services)
     {
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
+        services.AddSingleton<TotpCodes>();
 
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
@@ -32,6 +33,9 @@ public static class AuthSetup
                 // ProblemDetails with its code (RequestErrors).
                 options.Events.OnRedirectToLogin = context => SetStatus(context.Response, StatusCodes.Status401Unauthorized);
                 options.Events.OnRedirectToAccessDenied = context => SetStatus(context.Response, StatusCodes.Status403Forbidden);
+
+                // R18: a deactivated account, or one whose role changed, is signed out at its next request.
+                options.Events.OnValidatePrincipal = SessionCheck.ValidateAsync;
             });
         services.AddCanteenPolicies();
 

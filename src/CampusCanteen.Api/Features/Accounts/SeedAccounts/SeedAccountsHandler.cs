@@ -30,9 +30,14 @@ public sealed class SeedAccountsHandler(IAccountRepository accounts, IPasswordHa
                 continue;
             }
 
-            // CanCreate accepted the email and the name, so Create cannot fail here.
-            var added = await accounts.AddAsync(
-                Account.Create(seed.Email, seed.Name, hasher.Hash(seed.Password!), seed.Role).Value, cancellationToken);
+            // Create can still refuse the TOTP secret (R17): an administrator without a valid one, or another role with one.
+            var account = Account.Create(seed.Email, seed.Name, hasher.Hash(seed.Password!), seed.Role, seed.TotpSecret);
+            if (account.IsFailure)
+            {
+                return account.Error;
+            }
+
+            var added = await accounts.AddAsync(account.Value, cancellationToken);
             if (added.IsFailure)
             {
                 return added.Error;

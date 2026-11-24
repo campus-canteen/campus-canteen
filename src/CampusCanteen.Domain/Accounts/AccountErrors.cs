@@ -24,4 +24,13 @@ public static class AccountErrors
 
     /// <summary>One message for an unknown email and a wrong password, so sign-in never says which one it was.</summary>
     public static Error InvalidCredentials => Error.Unauthorized("Account.InvalidCredentials", "The email or the password is wrong.");
+
+    /// <summary>The administrator's second factor (R17): the 6-digit code was missing or wrong, the password was right.</summary>
+    public static Error CodeRequired => Error.Unauthorized("Account.CodeRequired", "Administrators also give the 6-digit code from their authenticator app; it was missing or wrong.");
+
+    public static Error RoleNotStaff => Error.Validation("Account.RoleNotStaff", "Role must be Manager or CounterStaff.");
+
+    public static Error TotpSecretInvalid => Error.Validation("Account.TotpSecretInvalid", $"An administrator needs a TOTP secret of at least {Account.MinTotpSecretLength} base32 characters (A-Z, 2-7).");
+
+    public static Error TotpSecretNotAllowed => Error.Validation("Account.TotpSecretNotAllowed", "Only an administrator has a TOTP secret.");
 }

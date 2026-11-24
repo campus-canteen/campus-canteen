@@ -21,8 +21,9 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 | B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Done (#71) |
 | B1 | Accounts: register, sign in, sign out, me | B0 | BE | Done (#72) |
 | B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE (+ the frontend's calls) | Done (#73) |
-| B3 | Sign-in and register pages, guards | A2, B2 | FE | Done (this PR) |
-| B4 | Administrator: extra sign-in data and staff accounts | B3 | BE + FE | Planned |
+| B3 | Sign-in and register pages, guards | A2, B2 | FE | Done (#76) |
+| B4a | Administrator: the TOTP second factor and staff accounts (API) | B3 | BE (M1 runs `dotnet ef`) | Done (this PR) |
+| B4b | Administrator: the staff accounts page | B4a | FE | Planned |
 | A5 | Finish: `DESIGN.md`, finish review, README §8.5, skills | A3, A4, B3 | FE + docs | Planned |
 
 A1–A4 and B0–B2 can run in parallel. Since B3 everyone signs in through the pages and each area is guarded for its role; the temporary area switch is gone.
@@ -108,10 +109,23 @@ A1–A4 and B0–B2 can run in parallel. Since B3 everyone signs in through the 
 
 ## B4 · Administrator
 
-- **Goal:** the administrator's extra sign-in data and staff account management.
-- **Scope:** decide the extra data in ADR-042 (to weigh: a TOTP second factor against a separate admin code); create, deactivate and change the role of staff accounts; the `/admin` pages.
-- **Skills:** as B1 and B3.
-- **Done when:** tests and Postman cover it; the admin end-to-end flow passes.
+Split in two by M1 (24 Nov 2026): B4a the API (with the sign-in pages' part, so CI stays green), B4b the staff accounts page.
+
+### B4a · The second factor and staff accounts (API)
+
+- **Goal:** the administrator's extra sign-in data and staff account management, in the API.
+- **Scope:** decide the extra data in ADR-042 (to weigh: a TOTP second factor against a separate admin code); create, deactivate and change the role of staff accounts; the model change described for M1's migration.
+- **Skills:** `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`.
+- **Done when:** tests and Postman cover it; Newman green twice.
+- **As built:** M1 chose a **TOTP** code (RFC 6238, `Api/Common/Auth/TotpCodes.cs`, hand-written on `TimeProvider`, tested against the RFC's vectors), the **staff only** (manager and counter staff; students and administrators are a 404 on the staff routes) and **sessions that end at the next request** (`SessionCheck` on the cookie's `OnValidatePrincipal`). `Account` gained `IsActive`, `TotpSecret`, `ParseStaffRole`, `ChangeStaff`; `SignIn` takes `code` (`Account.CodeRequired`, R17); `GetStaffAccounts`, `CreateStaffAccount`, `UpdateStaffAccount` under `/api/v1/accounts/staff` with the `Administrator` policy (R18); migration `AdminAccounts` (M1). The SYNTHETIC development administrator's secret is in `appsettings.Development.json`; Newman computes `{{adminCode}}` in the collection's pre-request script. Replay protection left out on purpose (ADR-042 *Administrator*). **Also taken in** (as B2 did, so CI's end-to-end job stays green): the code field on `/admin/sign-in`, `Account.CodeRequired` on the student or staff page pointing to `/admin/sign-in`, and `e2e/support/totp.ts`. Found on the way: `IsActive`'s database default made inserts `INSERT … RETURNING`, which locked the file database under the load test's parallel inserts (now `ValueGeneratedNever`; `PROMPTS.md` 43); a deleted account's `GET /me` is now 401, its session ended.
+
+### B4b · The administrator's pages
+
+- **Goal:** the administrator manages the staff accounts in the UI.
+- **Scope:** `/admin` lists the staff accounts (`GET /api/v1/accounts/staff`) with create, change role, deactivate and reactivate (routes 25 and 26); every refusal through `problemMessage` (`Account.RoleNotStaff`, `Account.EmailTaken`, the `Account.*` validation codes, `Account.NotFound`). The sign-in with the code is already done (B4a).
+- **Skills:** as B3 (`ux-designer` `07-forms-and-inputs.md`, `21-data-tables.md`; `impeccable`; `angular-frontend`; `frontend-testing`).
+- **Read first:** ADR-042 *Administrator*, README §7 routes 21 and 24–26, `features/auth/`, `e2e/support/auth.ts`.
+- **Done when:** the admin end-to-end flow (sign in with the code, create a staff account, deactivate it, and that account is refused at `/staff/sign-in`) passes on desktop and phone; README §8.5 and the `/admin` row of *Pages and areas* describe the page.
 
 ## A5 · Finish
 

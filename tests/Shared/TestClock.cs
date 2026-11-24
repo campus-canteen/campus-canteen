@@ -19,6 +19,9 @@ public sealed class TestClock : TimeProvider
         return new TestClock(new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, Bucharest)));
     }
 
+    /// <summary>A clock at a UTC instant, for what is defined in UTC rather than canteen time (the RFC 6238 test vectors).</summary>
+    public static TestClock AtUtc(DateTimeOffset utcNow) => new(utcNow.ToUniversalTime());
+
     /// <summary>Monday 2 Nov 2026, 09:30 in Bucharest: before that day's 10:00 cutoff.</summary>
     public static TestClock MondayMorning() => AtLocal(2026, 11, 2, 9, 30);
 

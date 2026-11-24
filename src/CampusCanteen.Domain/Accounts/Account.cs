@@ -2,7 +2,8 @@ namespace CampusCanteen.Domain.Accounts;
 
 /// <summary>
 /// Someone who signs in (D42), with one role (aggregate root). Only the password's hash is kept; hashing happens
-/// outside the domain, behind <see cref="IPasswordHasher"/>.
+/// outside the domain, behind <see cref="IPasswordHasher"/>. An administrator also has a TOTP secret, the second
+/// factor of its sign-in (R17); canteen staff accounts can be deactivated and moved between the two staff roles (R18).
 /// </summary>
 public sealed class Account
 {
@@ -13,13 +14,21 @@ public sealed class Account
     /// <summary>A long passphrase is welcome; the cap only stops a megabyte "password" from being hashed.</summary>
     public const int MaxPasswordLength = 128;
 
-    private Account(Guid id, string email, string name, string passwordHash, AccountRole role)
+    /// <summary>
+    /// 32 base32 characters = 160 bits, the secret length RFC 4226 recommends for HMAC-SHA1. Longer is accepted.
+    /// </summary>
+    public const int MinTotpSecretLength = 32;
+
+    private const string Base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+    private Account(Guid id, string email, string name, string passwordHash, AccountRole role, string? totpSecret)
     {
         Id = id;
         Email = email;
         Name = name;
         PasswordHash = passwordHash;
         Role = role;
+        TotpSecret = totpSecret;
     }
 
     public Guid Id { get; }
@@ -31,8 +40,36 @@ public sealed class Account
 
     public string PasswordHash { get; }
 
-    public AccountRole Role { get; }
+    public AccountRole Role { get; private set; }
 
+    /// <summary>A deactivated account cannot sign in, and its open sessions end at their next request (R18).</summary>
+    public bool IsActive { get; private set; } = true;
+
+    /// <summary>
+    /// The administrator's TOTP secret in base32, upper case without padding (R17); <c>null</c> for every other role.
+    /// It must be readable to check a code, so unlike the password it is not hashed.
+    /// </summary>
+    public string? TotpSecret { get; }
+
+    /// <summary>Whether <paramref name="role"/> is canteen staff, the accounts the administrator manages (R18).</summary>
+    public static bool IsStaffRole(AccountRole role) => role is AccountRole.Manager or AccountRole.CounterStaff;
+
+    /// <summary>
+    /// The staff role a request names, by its exact name and ignoring case (<c>"Manager"</c>, <c>"CounterStaff"</c>).
+    /// A number, another role or nothing is <c>Account.RoleNotStaff</c> (R18).
+    /// </summary>
+    public static Result<AccountRole> ParseStaffRole(string? role)
+    {
+        foreach (var staffRole in (AccountRole[])[AccountRole.Manager, AccountRole.CounterStaff])
+        {
+            if (string.Equals(role?.Trim(), staffRole.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                return staffRole;
+            }
+        }
+
+        return AccountErrors.RoleNotStaff;
+    }
     /// <summary>
     /// Checks what a person types when an account is made, before the password is hashed, so a malformed request is a
     /// 400 whatever is stored. Email first, then name, then password.
@@ -54,8 +91,13 @@ public sealed class Account
         return length > MaxPasswordLength ? AccountErrors.PasswordTooLong : Result.Success();
     }
 
-    /// <summary>Creates an account with a new, time-ordered id (D21). Email uniqueness (R15) needs every account: the handler checks it.</summary>
-    public static Result<Account> Create(string? email, string? name, string passwordHash, AccountRole role)
+    /// <summary>
+    /// Creates an account with a new, time-ordered id (D21). Email uniqueness (R15) needs every account: the handler
+    /// checks it. An administrator needs <paramref name="totpSecret"/> (R17), and no other role may have one; it is
+    /// stored upper case.
+    /// </summary>
+    public static Result<Account> Create(
+        string? email, string? name, string passwordHash, AccountRole role, string? totpSecret = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
 
@@ -65,7 +107,36 @@ public sealed class Account
             return details.Error;
         }
 
-        return new Account(Guid.CreateVersion7(), NormalizeEmail(email!), name!.Trim(), passwordHash, role);
+        var secret = totpSecret?.Trim().ToUpperInvariant();
+        var secretCheck = CheckTotpSecret(role, secret);
+        if (secretCheck.IsFailure)
+        {
+            return secretCheck.Error;
+        }
+
+        return new Account(Guid.CreateVersion7(), NormalizeEmail(email!), name!.Trim(), passwordHash, role, secret);
+    }
+
+    /// <summary>
+    /// What the administrator may change on a staff account (R18): its role (a staff role only) and whether it is active.
+    /// <c>null</c> keeps the current value. Any other account is not staff and is refused as <c>Account.NotFound</c>, so
+    /// students and administrators cannot be reached through the staff routes. All or nothing.
+    /// </summary>
+    public Result ChangeStaff(AccountRole? role, bool? isActive)
+    {
+        if (!IsStaffRole(Role))
+        {
+            return AccountErrors.NotFound(Id);
+        }
+
+        if (role is { } newRole && !IsStaffRole(newRole))
+        {
+            return AccountErrors.RoleNotStaff;
+        }
+
+        Role = role ?? Role;
+        IsActive = isActive ?? IsActive;
+        return Result.Success();
     }
 
     /// <summary>How every email is stored and looked up: trimmed, lower case.</summary>
@@ -73,6 +144,19 @@ public sealed class Account
     {
         ArgumentNullException.ThrowIfNull(email);
         return email.Trim().ToLowerInvariant();
+    }
+
+    /// <summary>R17: an administrator has a base32 secret of at least 160 bits; no other role has one.</summary>
+    private static Result CheckTotpSecret(AccountRole role, string? secret)
+    {
+        if (role != AccountRole.Administrator)
+        {
+            return secret is null ? Result.Success() : AccountErrors.TotpSecretNotAllowed;
+        }
+
+        return secret is { Length: >= MinTotpSecretLength } && secret.All(c => Base32Alphabet.Contains(c, StringComparison.Ordinal))
+            ? Result.Success()
+            : AccountErrors.TotpSecretInvalid;
     }
 
     private static Result CheckDetails(string? email, string? name)

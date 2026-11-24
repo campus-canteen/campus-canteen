@@ -581,6 +581,23 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   2. Rule 3 asked for a UI message for every new code, which for `Account.PasswordTooShort` would have hardcoded R15's 8 in the UI, though the API's detail already names the limit. **After:** rule 3 lets such a code keep the API's detail, with a comment saying why.
   3. On a phone, tapping the page already open in the staff drawer left the drawer covering the page: the shell closed it on `NavigationEnd`, and the same URL makes none. Only the phone end-to-end run caught it (the old test always moved to another page). **After:** every rail link closes the drawer, with a spec for the current page.
 
+### 43 · 2026-11-24 · The administrator: TOTP and staff accounts (Sprint 5 B4a)
+
+- **Asked:** "start B4". M1 chose, when asked: a **TOTP** code as the administrator's extra sign-in data, the administrator managing **staff accounts only**, a deactivated account's session **ending at its next request**, and B4 **split** into B4a (API) and B4b (pages). M1 created the migration `AdminAccounts`.
+- **Skills:** `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`, `angular-frontend`, `frontend-testing`.
+- **Result:** R17 (`TotpCodes`, hand-written RFC 6238 on `TimeProvider`; `SignIn` takes `code`, `Account.CodeRequired`), R18 (`GetStaffAccounts`, `CreateStaffAccount`, `UpdateStaffAccount` under `/api/v1/accounts/staff`, policy `Administrator`; `SessionCheck` on the cookie's `OnValidatePrincipal`); `Account.IsActive`, `TotpSecret`, `ParseStaffRole`, `ChangeStaff`. The frontend's minimum moved in from B4b so CI's end-to-end job stays green (as B2 did): the code field on `/admin/sign-in`, `Account.CodeRequired` on another page pointing to it, `e2e/support/totp.ts`. · `dotnet build` 0 warnings · 710/710 tests (277 integration), coverage 100 % (1328/1328, 486/486) · Newman 216 requests / 540 assertions twice on one database, Accounts, Auth and Authorization each alone on a fresh one · 300/300 specs · end to end 17/17 twice on one database.
+- **Skill change:** every touched skill's *Context*; `efcore-sqlite-repositories` rule 9 and `postman-newman` rule 10, from two lessons:
+  1. `IsActive` got `HasDefaultValue(true)` so the migration keeps existing accounts active, first with `HasSentinel(true)` against the known trap (an inserted `false` dropped for the default). The integration tests then failed 16 of 20 load-test runs on a file database, in the arrangement, not the ordering:
+
+     ```text
+     Microsoft.Data.Sqlite.SqliteException : SQLite Error 5: 'database is locked'.
+        at CanteenApiFactoryBase.AddAccountAsync(String email, AccountRole role)
+     ```
+
+     A store-generated column makes every insert `INSERT … RETURNING`, and 20 of them in parallel failed at once instead of waiting out the 30 s busy timeout. **After:** `.HasDefaultValue(true).ValueGeneratedNever()`; the rule says a default never makes a value store-generated. Re-run: 277/277, the 40 load runs included.
+  2. The collection-level pre-request that computes `{{adminCode}}` declared `const CryptoJS = require('crypto-js')`, and the first Newman run failed 40 assertions with `SyntaxError: Identifier 'CryptoJS' has already been declared`: the collection's script shares one scope with each request's and with the sandbox's globals. **After:** the script runs in its own function; the rule says so for every collection- or folder-level script. Re-run: 0 failed, twice.
+- **Also changed by design:** `GET /me` for an account deleted after signing in is now 401 `Auth.SignInRequired` (the session ends, R18), not 404; its test was updated. Replay protection for the codes is left out on purpose (ADR-042 *Administrator*).
+
 <!--
 Template for the next entries:
 

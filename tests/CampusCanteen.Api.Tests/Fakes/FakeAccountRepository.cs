@@ -14,6 +14,9 @@ public sealed class FakeAccountRepository(params Account[] accounts) : IAccountR
 
     public Error? NextAddError { get; set; }
 
+    /// <summary>Fails the next update, as a store whose account was deleted after it was read.</summary>
+    public Error? NextUpdateError { get; set; }
+
     public Task<Result<Account>> AddAsync(Account account, CancellationToken cancellationToken = default)
     {
         if (NextAddError is { } error)
@@ -46,4 +49,19 @@ public sealed class FakeAccountRepository(params Account[] accounts) : IAccountR
 
     public Task<bool> ExistsWithEmailAsync(string email, CancellationToken cancellationToken = default) =>
         Task.FromResult(_accounts.Exists(existing => existing.Email == Account.NormalizeEmail(email)));
+
+    public Task<IReadOnlyList<Account>> GetStaffAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Account>>(
+            [.. _accounts.Where(account => Account.IsStaffRole(account.Role)).OrderBy(a => a.Name).ThenBy(a => a.Email)]);
+
+    public Task<Result<Account>> UpdateAsync(Account account, CancellationToken cancellationToken = default)
+    {
+        if (NextUpdateError is { } error)
+        {
+            NextUpdateError = null;
+            return Task.FromResult<Result<Account>>(error);
+        }
+
+        return Task.FromResult(_accounts.Contains(account) ? Result<Account>.Success(account) : AccountErrors.NotFound(account.Id));
+    }
 }

@@ -23,5 +23,14 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
 
         // Stored as its number (AccountRole's values are fixed).
         builder.Property(a => a.Role).IsRequired();
+
+        // R18. The database default only makes the accounts that existed before the column active (migration
+        // AdminAccounts). EF Core always writes the value itself (ValueGeneratedNever): left store-generated, every insert
+        // became INSERT ... RETURNING, which under parallel inserts on a file database failed at once with "database is
+        // locked" (the load test's arrangement), and an inserted false would have been dropped for the default.
+        builder.Property(a => a.IsActive).IsRequired().HasDefaultValue(true).ValueGeneratedNever();
+
+        // R17: only administrators have one (base32, upper case).
+        builder.Property(a => a.TotpSecret);
     }
 }

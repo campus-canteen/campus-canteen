@@ -1,10 +1,11 @@
 import { expect, Page, test } from '@playwright/test';
 import { staff } from './support/api';
 import { fillSignIn, register, signInThroughPage, signOut } from './support/auth';
+import { totpCode } from './support/totp';
 
 // Accounts through the pages (D42, Sprint 5 step B3): a student registers from a page they asked for, cannot open the
 // manager's area, signs out and back in; staff sign in to their own areas on their own page, and an account on another
-// kind's page is pointed to its own. Runs on a desktop and on a phone (playwright.config.ts).
+// kind's page is pointed to its own (the administrator by the API, which asks for its code, R17). Runs on a desktop and on a phone (playwright.config.ts).
 test.describe('accounts', () => {
   const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
@@ -58,7 +59,7 @@ test.describe('accounts', () => {
     await expect(page.getByRole('alert')).toContainText('This page is for the canteen manager and counter staff.');
     await page.getByRole('alert').getByRole('link', { name: 'Go to Administrator sign-in' }).click();
     await expect(heading(page)).toHaveText('Administrator sign-in');
-    await fillSignIn(page, staff.admin);
+    await fillSignIn(page, { ...staff.admin, code: totpCode(staff.admin.totpSecret) });
     await expect(page).toHaveURL(/\/admin$/);
     await expect(heading(page)).toHaveText('Administration');
     await signOut(page, 'staff');
