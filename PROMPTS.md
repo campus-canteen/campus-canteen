@@ -546,6 +546,15 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   2. `postman-newman`: with one signed-in student per folder, R11 answers first: a student who already ordered gets `Order.AlreadyExists` before any stock or slot check, so "sold out" and "slot full" requests would have changed code. **After:** the skill says such requests run as a new student with no order that day, and shows the sign-in request to copy.
   3. `cqrs`: every new route gets its access in the same change (a policy in its `Map` or `AllowAnonymous()`, a row in README §7 *Who may call it* and in `RouteAuthorizationTests`), and the signed-in account is passed as `request.ToCommand(user.AccountId())`, never bound from the route or body.
 
+### 40 · 2026-11-24 · Design tokens, themes and base components (Sprint 5 A1)
+
+- **Asked:** "start A1".
+- **Skills:** `impeccable` (guidance only: `craft-floor.md`, `colorize.md`, `typeset.md`, the direction contract in `.impeccable/surfaces/app.md`), `ux-designer`, `angular-frontend`, `frontend-testing`.
+- **Result:** the D43 tokens in `styles.css`, light and dark, and `tailwind.config.js` replacing Tailwind's palette, radii and shadows; Archivo and Public Sans; `shared/ui/` button, field, chip, pan, window slot; `ThemeStore`; every page re-skinned with its layout kept; `cc-hero-art` and `cc-dish-art` removed · `npm run build` clean · 173/173 specs (55 of them the tokens' contrast) · statements 98 %, branches 89 % · 3/3 end to end, twice on one database · screenshots of every page at 360, 768 and 1440, light and dark, looked at · `npm audit` 0.
+- **Skill change:** `angular-frontend` *Context* and rule 13 rewritten for D43 (tokens only, the base components first, food colours for food and state colours for state, every number in `font-display`, nothing below `text-sm`, a new colour gets its contrast pair; the example page used raw Tailwind colours, now the tokens and `ccButton`). `frontend-testing` *Context*: the new specs and the contrast check. Two lessons:
+  1. Contrast was checked with a script before any page changed: light saffron failed 3:1 on the sunken track (2.69) and was darkened to `#9E6812`. The check is now a spec that reads `styles.css`, so a later colour change cannot skip it.
+  2. The screenshots caught two things no spec could: Atkinson Hyperlegible Next always slashes its zero ("RON 7.00", "10:00"), and the forecast's day labels ran together once raised from 11 to 14 px. The body face became Public Sans and the labels moved to the condensed display face. **After:** rule 13 says every number is in `font-display`.
+
 <!--
 Template for the next entries:
 

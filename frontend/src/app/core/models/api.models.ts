@@ -49,8 +49,8 @@ export interface PublishDailyMenuRequest {
   entries: { menuItemId: Guid; portionsTotal: number }[];
   slots: { start: IsoTime; end: IsoTime; capacity: number }[];
 }
-/** A dish on the chosen day's menu, with the portions still left (R4). */
-export interface MenuDish extends Product { portionsLeft: number; }
+/** A dish on the chosen day's menu, with the portions still left out of those cooked (R4). */
+export interface MenuDish extends Product { portionsLeft: number; portionsTotal: number; }
 export interface CartItem { product: MenuDish; quantity: number; }
 /** The student is the signed-in account (D42), never part of the body. */
 export interface PlaceOrderRequest {

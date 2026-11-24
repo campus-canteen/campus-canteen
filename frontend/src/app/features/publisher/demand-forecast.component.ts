@@ -19,29 +19,29 @@ const MODE_LABELS: Record<DemandForecast['mode'], string> = {
   template: `
     <section aria-labelledby="forecast-title">
       <div class="flex items-baseline justify-between gap-3">
-        <h3 id="forecast-title" class="font-display text-lg font-bold text-ink">Forecast for the next working days</h3>
-        @if (forecast()) { <p class="text-xs text-muted">Portions for the whole day</p> }
+        <h3 id="forecast-title" class="font-display text-lg font-bold text-fg">Forecast for the next working days</h3>
+        @if (forecast()) { <p class="text-sm text-fg-muted">Portions for the whole day</p> }
       </div>
       @if (error()) {
-        <p class="mt-3 rounded-xl border-2 border-ink bg-tomato-soft p-3 text-sm font-medium text-ink">{{ error() }}</p>
+        <p class="mt-3 rounded border border-danger/40 bg-danger-soft p-3 text-sm font-semibold text-danger">{{ error() }}</p>
       } @else if (forecast(); as result) {
         <ul class="mt-4 grid grid-cols-5 items-end gap-2">
           @for (day of result.days; track day.date) {
             <li class="flex flex-col items-center text-center" [attr.aria-current]="day.date === selectedDate() ? 'date' : null">
-              <span class="font-display text-base font-bold text-ink">{{ day.portions }}</span>
-              @if (day.lower < day.upper) { <span class="text-[11px] text-muted">{{ day.lower }} to {{ day.upper }}</span> }
+              <span class="font-display text-base font-bold text-fg">{{ day.portions }}</span>
+              @if (day.lower < day.upper) { <span class="font-display text-sm text-fg-muted">{{ day.lower }} to {{ day.upper }}</span> }
               <svg viewBox="0 0 40 80" aria-hidden="true" class="mt-1 h-20 w-full">
-                <rect x="4" [attr.y]="80 - barHeight(day.portions)" width="32" [attr.height]="barHeight(day.portions)" rx="5"
-                  [attr.fill]="day.date === selectedDate() ? '#FFC94A' : '#3B4CCA'" stroke="#1E1B4B" stroke-width="2" />
+                <rect x="4" [attr.y]="80 - barHeight(day.portions)" width="32" [attr.height]="barHeight(day.portions)" rx="2"
+                  [class]="day.date === selectedDate() ? 'fill-action' : 'fill-rim-strong'" />
               </svg>
-              <span class="mt-1 whitespace-nowrap text-[11px] font-semibold text-ink">{{ format(day.date) }}</span>
-              @if (day.date === selectedDate()) { <span class="mt-0.5 rounded-full bg-mustard px-2 text-[11px] font-semibold text-ink">menu date</span> }
+              <span class="mt-1 whitespace-nowrap font-display text-sm font-semibold text-fg">{{ format(day.date) }}</span>
+              @if (day.date === selectedDate()) { <span class="mt-1 rounded bg-action px-2 text-sm font-semibold text-on-action">menu date</span> }
             </li>
           }
         </ul>
-        <p class="mt-3 text-xs leading-5 text-muted">{{ modeLabel() }}, from {{ result.historyDays }} working days of history ({{ format(result.historyFrom) }} to {{ format(result.historyTo) }}). {{ result.note }}</p>
+        <p class="mt-3 text-sm leading-5 text-fg-muted">{{ modeLabel() }}, from {{ result.historyDays }} working days of history ({{ format(result.historyFrom) }} to {{ format(result.historyTo) }}). {{ result.note }}</p>
       } @else {
-        <p class="mt-3 text-sm text-muted">Loading the forecast...</p>
+        <p class="mt-3 text-sm text-fg-muted">Loading the forecast...</p>
       }
     </section>
   `

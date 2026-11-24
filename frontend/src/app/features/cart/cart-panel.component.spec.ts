@@ -7,7 +7,7 @@ describe('CartPanelComponent', () => {
   let fixture: ComponentFixture<CartPanelComponent>;
   let cart: CartStore;
   const buttons = () => Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-  const buttonWith = (text: string) => buttons().find(b => b.textContent!.includes(text))!;
+  const buttonWith = (text: string) => buttons().find(b => b.textContent!.trim().startsWith(text))!;
 
   beforeEach(() => {
     fixture = TestBed.createComponent(CartPanelComponent);
@@ -30,7 +30,7 @@ describe('CartPanelComponent', () => {
     fixture.detectChanges();
 
     expect(buttonWith('12:00').disabled).toBe(true);
-    expect(buttonWith('12:00').textContent).toContain('full');
+    expect(buttonWith('12:00').textContent).toContain('Full');
     expect(buttonWith('12:15').textContent).toContain('1 left');
   });
 

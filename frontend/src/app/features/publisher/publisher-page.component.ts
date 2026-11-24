@@ -11,7 +11,9 @@ import { DemandForecastComponent } from './demand-forecast.component';
 import { problemMessage } from '../../core/api/api-error';
 import { CanteenApiService } from '../../core/api/canteen-api.service';
 import { formatMenuDate, PickupWindow, pickupWindows } from '../../core/time/canteen-time';
-import { DishArtComponent } from '../../shared/dish-art.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
+import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
+import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 
 /**
  * The publisher's day planner (README §8.5): pick dishes and create new ones, publish a menu for a date with the
@@ -20,94 +22,90 @@ import { DishArtComponent } from '../../shared/dish-art.component';
  */
 @Component({
   selector: 'cc-publisher-page',
-  imports: [FormsModule, DecimalPipe, DemandForecastComponent, DishArtComponent],
+  imports: [FormsModule, DecimalPipe, DemandForecastComponent, ButtonComponent, FieldComponent, InputDirective],
   template: `
     <main class="mx-auto max-w-[1500px] px-12 py-10">
-      <h1 class="font-display text-5xl font-extrabold tracking-tight text-ink">Plan a day</h1>
-      <p class="mt-3 max-w-prose text-[15px] text-muted">Choose the dishes, set the portions and publish the menu. @if (cutoff()) {Students can order until {{ cutoff() }} on the day.}</p>
-      @if (message()) { <div class="mt-6 rounded-2xl border-2 border-ink bg-mint-soft p-4 text-sm font-medium text-ink">{{ message() }}</div> }
-      @if (error()) { <div class="mt-6 rounded-2xl border-2 border-ink bg-tomato-soft p-4 text-sm font-medium text-tomato-ink">{{ error() }}</div> }
+      <h1 class="font-display text-5xl font-bold text-fg">Plan a day</h1>
+      <p class="mt-3 max-w-prose text-base text-fg-muted">Choose the dishes, set the portions and publish the menu. @if (cutoff()) {Students can order until {{ cutoff() }} on the day.}</p>
+      @if (message()) { <div class="mt-6 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</div> }
+      @if (error()) { <div class="mt-6 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
 
       <div class="mt-8 grid grid-cols-[minmax(0,1fr)_460px] items-start gap-8">
-        <section class="rounded-2xl border-2 border-ink bg-white p-7" aria-labelledby="dishes-title">
+        <section class="rounded-lg border border-rim bg-surface p-6" aria-labelledby="dishes-title">
           <div class="flex items-center justify-between">
-            <h2 id="dishes-title" class="font-display text-2xl font-bold text-ink">Dishes</h2>
-            <span class="rounded-full border-2 border-ink bg-mustard px-3 py-0.5 text-sm font-semibold text-ink">{{ selected().size }} selected</span>
+            <h2 id="dishes-title" class="font-display text-2xl font-bold text-fg">Dishes</h2>
+            <span class="rounded bg-action px-3 py-0.5 font-display text-sm font-bold text-on-action">{{ selected().size }} selected</span>
           </div>
           <div class="mt-5 grid grid-cols-3 gap-3">
             @for (product of filteredProducts(); track product.id) {
               <button (click)="toggle(product.id)" [attr.aria-pressed]="selected().has(product.id)"
-                [class]="selected().has(product.id) ? 'border-ink bg-mustard-soft' : 'border-ink/15 bg-white hover:border-ink'"
-                class="flex items-center gap-3 rounded-xl border-2 p-2 text-left transition">
-                <cc-dish-art class="h-12 w-16 shrink-0 overflow-hidden rounded-lg border-2 border-ink" [id]="product.id" [category]="product.category"></cc-dish-art>
+                [class]="selected().has(product.id) ? 'border-action bg-sunken ring-1 ring-action' : 'border-rim-strong bg-surface hover:bg-sunken'"
+                class="flex min-h-tap items-center gap-3 rounded border p-2 text-left transition-colors duration-quick ease-out">
+                <span class="h-10 w-1.5 shrink-0 rounded-sm" [class]="fill(product.category)" aria-hidden="true"></span>
                 <span class="min-w-0">
-                  <span class="block truncate text-sm font-semibold text-ink">{{ product.name }}</span>
-                  <span class="block text-xs text-muted">{{ product.category }}, {{ product.price | number:'1.2-2' }} RON</span>
+                  <span class="block truncate text-sm font-semibold text-fg">{{ product.name }}</span>
+                  <span class="block text-sm text-fg-muted">{{ product.category }}, {{ product.price | number:'1.2-2' }} RON</span>
                 </span>
               </button>
-            } @empty { <div class="col-span-3 rounded-xl border-2 border-dashed border-ink/30 p-10 text-center text-sm text-muted">No active dishes yet. Create the first one below.</div> }
+            } @empty { <div class="col-span-3 rounded border border-dashed border-rim-strong p-10 text-center text-sm text-fg-muted">No active dishes yet. Create the first one below.</div> }
           </div>
 
-          <div class="mt-7 border-t-2 border-dashed border-ink/20 pt-6">
-            <h3 class="font-display text-lg font-bold text-ink">Create dish</h3>
+          <div class="mt-7 border-t border-dashed border-rim-strong pt-6">
+            <h3 class="font-display text-lg font-bold text-fg">Create dish</h3>
             <div class="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_140px_auto] items-end gap-3">
-              <label class="block"><span class="text-xs font-semibold text-muted">Dish name</span><input [(ngModel)]="newName" placeholder="e.g. Chicken schnitzel" class="mt-1 h-11 w-full rounded-xl border-2 border-ink/15 bg-tile px-3 text-sm outline-none focus:border-ink focus:bg-white"></label>
-              <label class="block"><span class="text-xs font-semibold text-muted">Category</span><input [(ngModel)]="newCategory" placeholder="Main, Soup, Dessert..." class="mt-1 h-11 w-full rounded-xl border-2 border-ink/15 bg-tile px-3 text-sm outline-none focus:border-ink focus:bg-white"></label>
-              <label class="block"><span class="text-xs font-semibold text-muted">Price (RON)</span><input [(ngModel)]="newPrice" type="number" min="0.01" step="0.01" placeholder="0.00" class="mt-1 h-11 w-full rounded-xl border-2 border-ink/15 bg-tile px-3 text-sm outline-none focus:border-ink focus:bg-white"></label>
-              <button (click)="createDish()" [disabled]="saving()" class="h-11 rounded-full bg-ink px-5 text-sm font-semibold text-white transition hover:bg-tray-dark disabled:bg-tile disabled:text-muted">{{ saving() ? 'Creating...' : 'Create dish' }}</button>
+              <cc-field label="Dish name"><input ccInput [(ngModel)]="newName" placeholder="e.g. Chicken schnitzel"></cc-field>
+              <cc-field label="Category"><input ccInput [(ngModel)]="newCategory" placeholder="Main, Soup, Dessert..."></cc-field>
+              <cc-field label="Price (RON)"><input ccInput [(ngModel)]="newPrice" type="number" min="0.01" step="0.01" placeholder="0.00"></cc-field>
+              <button ccButton (click)="createDish()" [disabled]="saving()">{{ saving() ? 'Creating...' : 'Create dish' }}</button>
             </div>
           </div>
         </section>
 
-        <section class="sticky top-8 rounded-3xl border-2 border-ink bg-white p-7 shadow-flat" aria-labelledby="publish-title">
-          <h2 id="publish-title" class="font-display text-2xl font-bold text-ink">Publish a menu</h2>
-          <label class="mt-5 block">
-            <span class="text-xs font-semibold text-muted">Menu date</span>
-            <span class="mt-1 flex items-center gap-3">
-              <input [(ngModel)]="menuDate" type="date" [min]="today()" class="h-11 rounded-xl border-2 border-ink/15 bg-tile px-3 text-sm outline-none focus:border-ink focus:bg-white">
-              <span class="font-display text-xl font-bold text-ink">{{ menuDate() ? format(menuDate()) : '' }}</span>
-            </span>
-          </label>
+        <section class="sticky top-8 rounded-lg border border-rim bg-surface p-6 shadow-lift" aria-labelledby="publish-title">
+          <h2 id="publish-title" class="font-display text-2xl font-bold text-fg">Publish a menu</h2>
+          <div class="mt-5 flex items-end gap-3">
+            <cc-field label="Menu date" class="w-48"><input ccInput [(ngModel)]="menuDate" type="date" [min]="today()"></cc-field>
+            <span class="pb-2 font-display text-xl font-bold text-fg">{{ menuDate() ? format(menuDate()) : '' }}</span>
+          </div>
 
-          <div class="mt-6 rounded-2xl bg-tile p-4">
+          <div class="mt-6 rounded border border-rim bg-canvas p-4">
             <cc-demand-forecast [forecast]="forecast()" [error]="forecastError()" [selectedDate]="menuDate()"></cc-demand-forecast>
-            @if (forecastHint(); as hint) { <p class="mt-3 border-t-2 border-dashed border-ink/20 pt-3 text-sm text-ink">{{ hint }}</p> }
+            @if (forecastHint(); as hint) { <p class="mt-3 border-t border-dashed border-rim-strong pt-3 text-sm text-fg">{{ hint }}</p> }
           </div>
 
           <div class="mt-6 grid grid-cols-2 gap-3">
-            <label class="block"><span class="text-xs font-semibold text-muted">Portions per dish</span><input [(ngModel)]="portions" type="number" min="1" class="mt-1 h-11 w-full rounded-xl border-2 border-ink/15 bg-tile px-3 text-sm outline-none focus:border-ink focus:bg-white"></label>
-            <label class="block"><span class="text-xs font-semibold text-muted">Places per pickup window</span><input [(ngModel)]="capacity" type="number" min="1" class="mt-1 h-11 w-full rounded-xl border-2 border-ink/15 bg-tile px-3 text-sm outline-none focus:border-ink focus:bg-white"></label>
+            <cc-field label="Portions per dish"><input ccInput [(ngModel)]="portions" type="number" min="1"></cc-field>
+            <cc-field label="Places per pickup window"><input ccInput [(ngModel)]="capacity" type="number" min="1"></cc-field>
           </div>
-          <p class="mt-3 text-sm text-muted">{{ pickupSummary() || 'The pickup windows load with the canteen settings.' }}</p>
-          <button (click)="publish()" [disabled]="saving() || selected().size === 0 || windows().length === 0"
-            class="mt-5 h-14 w-full rounded-full border-2 border-ink bg-tray font-display text-lg font-bold text-white transition hover:bg-tray-dark active:translate-y-px disabled:border-ink/20 disabled:bg-tile disabled:text-muted">Publish daily menu</button>
+          <p class="mt-3 text-sm text-fg-muted">{{ pickupSummary() || 'The pickup windows load with the canteen settings.' }}</p>
+          <button ccButton size="lg" (click)="publish()" [disabled]="saving() || selected().size === 0 || windows().length === 0" class="mt-5 w-full">Publish daily menu</button>
         </section>
       </div>
 
-      <section class="mt-8 rounded-2xl border-2 border-ink bg-white p-7" aria-labelledby="report-title">
+      <section class="mt-8 rounded-lg border border-rim bg-surface p-6" aria-labelledby="report-title">
         <div class="flex items-end justify-between gap-6">
           <div>
-            <h2 id="report-title" class="font-display text-2xl font-bold text-ink">Day report</h2>
-            <p class="mt-1 text-sm text-muted">Portions ordered, collected and not collected on any day with a menu.</p>
+            <h2 id="report-title" class="font-display text-2xl font-bold text-fg">Day report</h2>
+            <p class="mt-1 text-sm text-fg-muted">Portions ordered, collected and not collected on any day with a menu.</p>
           </div>
           <div class="flex items-end gap-3">
-            <label class="block"><span class="text-xs font-semibold text-muted">Report date</span><input [(ngModel)]="reportDate" (ngModelChange)="report.set(null)" type="date" class="mt-1 block h-11 rounded-xl border-2 border-ink/15 bg-tile px-3 text-sm outline-none focus:border-ink focus:bg-white"></label>
-            @if (report()) { <button (click)="reportVisible.set(!reportVisible())" class="h-11 rounded-full border-2 border-ink px-5 text-sm font-semibold text-ink transition hover:bg-mustard-soft">{{ reportVisible() ? 'Hide report' : 'Show report' }}</button> }
-            <button (click)="loadReport()" [disabled]="reportLoading() || !reportDate()" class="h-11 rounded-full bg-ink px-5 text-sm font-semibold text-white transition hover:bg-tray-dark disabled:bg-tile disabled:text-muted">{{ reportLoading() ? 'Loading...' : 'Generate report' }}</button>
+            <cc-field label="Report date"><input ccInput [(ngModel)]="reportDate" (ngModelChange)="report.set(null)" type="date"></cc-field>
+            @if (report()) { <button ccButton variant="secondary" (click)="reportVisible.set(!reportVisible())">{{ reportVisible() ? 'Hide report' : 'Show report' }}</button> }
+            <button ccButton (click)="loadReport()" [disabled]="reportLoading() || !reportDate()">{{ reportLoading() ? 'Loading...' : 'Generate report' }}</button>
           </div>
         </div>
-        @if (reportError()) { <p class="mt-5 rounded-xl border-2 border-ink bg-tomato-soft p-4 text-sm font-medium text-tomato-ink">{{ reportError() }}</p> }
+        @if (reportError()) { <p class="mt-5 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ reportError() }}</p> }
         @if (reportVisible() && report(); as dailyReport) {
-          <p class="mt-6 font-display text-xl font-bold text-ink">{{ format(dailyReport.date) }}</p>
+          <p class="mt-6 font-display text-xl font-bold text-fg">{{ format(dailyReport.date) }}</p>
           <dl class="mt-3 grid grid-cols-5 gap-3">
-            <div class="rounded-xl bg-tile p-4"><dt class="text-xs text-muted">Total portions</dt><dd class="mt-1 font-display text-3xl font-bold text-ink">{{ dailyReport.portionsTotal }}</dd></div>
-            <div class="rounded-xl bg-tile p-4"><dt class="text-xs text-muted">Ordered</dt><dd class="mt-1 font-display text-3xl font-bold text-ink">{{ dailyReport.portionsOrdered }}</dd></div>
-            <div class="rounded-xl bg-mustard-soft p-4"><dt class="text-xs text-muted">To collect</dt><dd class="mt-1 font-display text-3xl font-bold text-ink">{{ dailyReport.toCollect }}</dd></div>
-            <div class="rounded-xl bg-mint-soft p-4"><dt class="text-xs text-muted">Picked up</dt><dd class="mt-1 font-display text-3xl font-bold text-ink">{{ dailyReport.pickedUp }}</dd></div>
-            <div class="rounded-xl bg-tomato-soft p-4"><dt class="text-xs text-muted">No-show</dt><dd class="mt-1 font-display text-3xl font-bold text-ink">{{ dailyReport.noShow }}</dd></div>
+            <div class="rounded border border-rim bg-canvas p-4"><dt class="text-sm text-fg-muted">Total portions</dt><dd class="mt-1 font-display text-3xl font-bold text-fg">{{ dailyReport.portionsTotal }}</dd></div>
+            <div class="rounded border border-rim bg-canvas p-4"><dt class="text-sm text-fg-muted">Ordered</dt><dd class="mt-1 font-display text-3xl font-bold text-fg">{{ dailyReport.portionsOrdered }}</dd></div>
+            <div class="rounded border border-rim bg-canvas p-4"><dt class="text-sm text-fg-muted">To collect</dt><dd class="mt-1 font-display text-3xl font-bold text-fg">{{ dailyReport.toCollect }}</dd></div>
+            <div class="rounded border border-ok/40 bg-ok-soft p-4"><dt class="text-sm text-fg-muted">Picked up</dt><dd class="mt-1 font-display text-3xl font-bold text-fg">{{ dailyReport.pickedUp }}</dd></div>
+            <div class="rounded border border-danger/40 bg-danger-soft p-4"><dt class="text-sm text-fg-muted">No-show</dt><dd class="mt-1 font-display text-3xl font-bold text-fg">{{ dailyReport.noShow }}</dd></div>
           </dl>
-          <div class="mt-5 overflow-hidden rounded-xl border-2 border-ink">
-            <table class="w-full text-left text-sm"><thead class="bg-tile text-xs font-semibold text-muted"><tr><th class="px-4 py-3">Dish</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Left</th><th class="px-4 py-3">Ordered</th><th class="px-4 py-3">To collect</th><th class="px-4 py-3">Picked up</th><th class="px-4 py-3">No-show</th></tr></thead><tbody class="divide-y-2 divide-tile">@for (dish of dailyReport.dishes; track dish.menuItemId) {<tr><td class="px-4 py-3 font-semibold text-ink">{{ dish.name || 'Unnamed dish' }}</td><td class="px-4 py-3">{{ dish.portionsTotal }}</td><td class="px-4 py-3">{{ dish.portionsLeft }}</td><td class="px-4 py-3">{{ dish.portionsOrdered }}</td><td class="px-4 py-3">{{ dish.toCollect }}</td><td class="px-4 py-3">{{ dish.pickedUp }}</td><td class="px-4 py-3">{{ dish.noShow }}</td></tr>}</tbody></table>
+          <div class="mt-5 overflow-hidden rounded border border-rim">
+            <table class="w-full text-left text-sm"><thead class="bg-canvas text-sm font-semibold text-fg-muted"><tr><th class="px-4 py-3">Dish</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Left</th><th class="px-4 py-3">Ordered</th><th class="px-4 py-3">To collect</th><th class="px-4 py-3">Picked up</th><th class="px-4 py-3">No-show</th></tr></thead><tbody class="divide-y divide-rim font-display">@for (dish of dailyReport.dishes; track dish.menuItemId) {<tr><td class="px-4 py-3 font-sans font-semibold text-fg">{{ dish.name || 'Unnamed dish' }}</td><td class="px-4 py-3">{{ dish.portionsTotal }}</td><td class="px-4 py-3">{{ dish.portionsLeft }}</td><td class="px-4 py-3">{{ dish.portionsOrdered }}</td><td class="px-4 py-3">{{ dish.toCollect }}</td><td class="px-4 py-3">{{ dish.pickedUp }}</td><td class="px-4 py-3">{{ dish.noShow }}</td></tr>}</tbody></table>
           </div>
         }
       </section>
@@ -171,6 +169,11 @@ export class PublisherPageComponent {
       : `About ${day.portions} portions in total on ${formatMenuDate(day.date)}. Select dishes to see it per dish.`;
   });
   protected readonly format = formatMenuDate;
+
+  /** The category's food mark beside a dish (D43). */
+  fill(category: string): string {
+    return FOOD_FILL[foodTone(category)];
+  }
 
   constructor() {
     inject(CanteenApiService).getSettings().subscribe({

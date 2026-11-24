@@ -10,6 +10,7 @@ describe('ProductCardComponent', () => {
     fixture = TestBed.createComponent(ProductCardComponent);
     fixture.componentRef.setInput('product', product({ name: 'Tomato soup', price: 12.5 }));
     fixture.componentRef.setInput('portionsLeft', 3);
+    fixture.componentRef.setInput('portionsTotal', 10);
   });
 
   it('given portions left, when shown, then it shows the dish, its price, the portions left and an enabled Add to cart', () => {

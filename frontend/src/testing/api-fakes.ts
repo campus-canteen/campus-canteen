@@ -19,7 +19,7 @@ export function product(overrides: Partial<Product> = {}): Product {
 }
 
 export function dish(overrides: Partial<MenuDish> = {}): MenuDish {
-  return { ...product(), portionsLeft: 10, ...overrides };
+  return { ...product(), portionsLeft: 10, portionsTotal: 10, ...overrides };
 }
 
 export function entry(menuItemId: string, overrides: Partial<MenuEntry> = {}): MenuEntry {

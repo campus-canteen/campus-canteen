@@ -39,6 +39,20 @@ describe('HeaderComponent', () => {
     expect(fixture.componentInstance.profileOpen()).toBe(false);
   });
 
+  it('given the profile menu open, when choosing Dark, then the theme is dark and the button says it is pressed', () => {
+    localStorage.clear();
+    fixture.componentInstance.profileOpen.set(true);
+    fixture.detectChanges();
+
+    buttonWith('Dark')!.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.theme.choice()).toBe('dark');
+    expect(buttonWith('Dark')!.getAttribute('aria-pressed')).toBe('true');
+    fixture.componentInstance.theme.choice.set('system');
+    TestBed.tick();
+  });
+
   it('given showSearch false, when shown, then there is no search box', () => {
     fixture.componentRef.setInput('showSearch', false);
 

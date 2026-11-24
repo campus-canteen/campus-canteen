@@ -2,7 +2,8 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { ProductCardComponent } from './product-card.component';
 import { CartPanelComponent } from '../cart/cart-panel.component';
-import { HeroArtComponent } from '../../shared/hero-art.component';
+import { ChipComponent } from '../../shared/ui/chip.component';
+import { foodTone } from '../../shared/ui/food';
 import { CanteenApiService } from '../../core/api/canteen-api.service';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
@@ -22,15 +23,15 @@ export const DAYS_AHEAD = 14;
  */
 @Component({
   selector: 'cc-student-menu-page',
-  imports: [ProductCardComponent, CartPanelComponent, HeroArtComponent],
+  imports: [ProductCardComponent, CartPanelComponent, ChipComponent],
   template: `
     <main class="mx-auto grid max-w-[1560px] grid-cols-[minmax(0,1fr)_400px] gap-12 px-12 py-10">
       <section>
         <div class="flex items-center justify-between gap-8">
           <div>
-            <h1 class="font-display text-5xl font-extrabold leading-[1.05] tracking-tight text-ink">{{ menuDate() ? 'Menu for ' + label(menuDate()) : 'Lunch menus' }}</h1>
+            <h1 class="font-display text-5xl font-bold leading-[1.05] text-fg">{{ menuDate() ? 'Menu for ' + label(menuDate()) : 'Lunch menus' }}</h1>
             @if (day(); as canteen) {
-              <p class="mt-4 flex items-center gap-3 text-[15px] text-muted">
+              <p class="mt-4 flex items-center gap-3 text-base text-fg-muted">
                 @if (menuDate()) {
                   <span [class]="closed(menuDate()) ? closedPill : openPill">{{ closed(menuDate()) ? 'Closed at ' + canteen.cutoff : 'Open until ' + canteen.cutoff }}</span>
                 }
@@ -38,39 +39,38 @@ export const DAYS_AHEAD = 14;
               </p>
             }
           </div>
-          <cc-hero-art class="h-40 w-72 shrink-0"></cc-hero-art>
         </div>
 
         @if (loading()) {
-          <div class="mt-10 rounded-2xl border-2 border-ink/15 bg-white p-10 text-center text-sm text-muted">Loading the menus…</div>
+          <div class="mt-10 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted">Loading the menus…</div>
         } @else if (menus().length === 0) {
-          <div class="mt-10 rounded-2xl border-2 border-ink bg-mustard-soft p-10">
-            <p class="font-display text-2xl font-bold text-ink">No menu published yet</p>
-            <p class="mt-2 max-w-prose text-sm leading-6 text-ink">{{ error() || 'The canteen has not published a menu for today or the next two weeks. Check again later in the day.' }}</p>
+          <div class="mt-10 rounded-lg border border-rim bg-surface p-10">
+            <p class="font-display text-2xl font-bold text-fg">No menu published yet</p>
+            <p class="mt-2 max-w-prose text-sm leading-6 text-fg-muted">{{ error() || 'The canteen has not published a menu for today or the next two weeks. Check again later in the day.' }}</p>
           </div>
         } @else {
           <div class="mt-8 flex flex-wrap items-center gap-3">
             @for (menu of menus(); track menu.id) {
-              <button (click)="selectDate(menu.date)" [class]="dateClass(menu.date)" [attr.aria-pressed]="menu.date === menuDate()">
-                {{ label(menu.date) }}@if (closed(menu.date)) {<span class="ml-2 text-xs font-medium opacity-80">closed</span>}
+              <button ccChip (click)="selectDate(menu.date)" [pressed]="menu.date === menuDate()">
+                {{ label(menu.date) }}@if (closed(menu.date)) {<span class="font-normal">closed</span>}
               </button>
             }
           </div>
           @if (closed(menuDate())) {
-            <div class="mt-6 rounded-2xl border-2 border-ink bg-tomato-soft p-5 text-sm font-medium text-ink">Ordering for {{ label(menuDate()) }} closed at {{ day()?.cutoff }}. You can still look at the menu, or pick a later day.</div>
+            <div class="mt-6 rounded border border-closed/40 bg-closed-soft p-4 text-sm font-semibold text-closed">Ordering for {{ label(menuDate()) }} closed at {{ day()?.cutoff }}. You can still look at the menu, or pick a later day.</div>
           }
           <div class="mt-6 flex items-center gap-2">
-            <button (click)="category.set('All')" [class]="categoryClass('All')" [attr.aria-pressed]="category() === 'All'">All dishes</button>
+            <button ccChip (click)="category.set('All')" [pressed]="category() === 'All'">All dishes</button>
             @for (item of categories(); track item) {
-              <button (click)="category.set(item)" [class]="categoryClass(item)" [attr.aria-pressed]="category() === item">{{ item }}</button>
+              <button ccChip (click)="category.set(item)" [pressed]="category() === item" [tone]="tone(item)">{{ item }}</button>
             }
           </div>
-          @if (error()) { <div class="mt-6 rounded-2xl border-2 border-ink bg-tomato-soft p-5 text-sm font-medium text-tomato-ink">{{ error() }}</div> }
+          @if (error()) { <div class="mt-6 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
           <div class="mt-6 grid grid-cols-3 items-stretch gap-6">
             @for (dish of filteredDishes(); track dish.id) {
-              <cc-product-card [product]="dish" [portionsLeft]="dish.portionsLeft" [inCart]="cart.quantityOf(dish.id)" [closed]="closed(menuDate())" (add)="cart.add(dish)"></cc-product-card>
+              <cc-product-card [product]="dish" [portionsLeft]="dish.portionsLeft" [portionsTotal]="dish.portionsTotal" [inCart]="cart.quantityOf(dish.id)" [closed]="closed(menuDate())" (add)="cart.add(dish)"></cc-product-card>
             } @empty {
-              <div class="col-span-3 rounded-2xl border-2 border-dashed border-ink/30 p-16 text-center text-muted">No dish on this menu matches your search.</div>
+              <div class="col-span-3 rounded border border-dashed border-rim-strong p-16 text-center text-fg-muted">No dish on this menu matches your search.</div>
             }
           </div>
         }
@@ -78,7 +78,7 @@ export const DAYS_AHEAD = 14;
 
       @if (selectedMenu(); as menu) {
         <div>
-          @if (checkoutError()) { <div class="mb-4 rounded-2xl border-2 border-ink bg-tomato-soft p-5 text-sm font-medium leading-6 text-tomato-ink">{{ checkoutError() }}</div> }
+          @if (checkoutError()) { <div class="mb-4 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger">{{ checkoutError() }}</div> }
           <cc-cart-panel [slots]="menu.slots" [selectedSlot]="pickupStart()" [dateLabel]="label(menu.date)" [disabled]="closed(menu.date) || placing()"
             (slotChange)="pickupStart.set($event)" (checkout)="placeOrder()"></cc-cart-panel>
         </div>
@@ -113,7 +113,7 @@ export class StudentMenuPageComponent {
     const byId = new Map(this.products().map(product => [product.id, product]));
     return menu.entries.flatMap(entry => {
       const product = byId.get(entry.menuItemId);
-      return product ? [{ ...product, portionsLeft: entry.portionsLeft }] : [];
+      return product ? [{ ...product, portionsLeft: entry.portionsLeft, portionsTotal: entry.portionsTotal }] : [];
     });
   });
   readonly categories = computed(() => [...new Set(this.dishes().map(dish => dish.category))]);
@@ -144,18 +144,9 @@ export class StudentMenuPageComponent {
     this.pickupStart.set(this.firstFreeSlot());
   }
 
-  readonly openPill = 'rounded-full border-2 border-ink bg-mint px-3 py-0.5 text-sm font-semibold text-ink';
-  readonly closedPill = 'rounded-full border-2 border-ink bg-tomato px-3 py-0.5 text-sm font-semibold text-ink';
-
-  dateClass(date: IsoDate): string {
-    const base = 'rounded-full border-2 border-ink px-5 py-2.5 text-sm font-semibold transition';
-    return date === this.menuDate() ? `${base} bg-mustard text-ink` : `${base} bg-white text-ink hover:bg-mustard-soft`;
-  }
-
-  categoryClass(item: string): string {
-    const base = 'rounded-full px-4 py-2 text-sm font-semibold transition';
-    return this.category() === item ? `${base} bg-ink text-white` : `${base} text-ink ring-2 ring-inset ring-ink/15 hover:ring-ink`;
-  }
+  readonly openPill = 'rounded border border-ok/40 bg-ok-soft px-3 py-0.5 text-sm font-semibold text-ok';
+  readonly closedPill = 'rounded border border-closed/40 bg-closed-soft px-3 py-0.5 text-sm font-semibold text-closed';
+  readonly tone = foodTone;
 
   placeOrder(): void {
     const menu = this.selectedMenu();
