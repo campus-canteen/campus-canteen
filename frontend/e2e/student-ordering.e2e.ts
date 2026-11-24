@@ -1,9 +1,11 @@
 import { expect, Page, test } from '@playwright/test';
-import { createDish, freeMenuDates, publishMenu, runId, settings, signInAsManager, signInAsNewStudent, todaysMenu } from './support/api';
+import { createDish, freeMenuDates, publishMenu, runId, settings, signInAsManager, todaysMenu } from './support/api';
+import { registerNewStudent } from './support/auth';
 import { goTo } from './support/nav';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
-// The student's whole order lifecycle through the real UI and API (README §8.5): a day picked, the cart capped at the
+// The student's whole order lifecycle through the real UI and API (README §8.5): a new student registered on the page,
+// a day picked, the cart capped at the
 // portions left, a pickup window chosen, the order placed, the stock and window used up, a second order refused (R11),
 // the order cancelled and its portions back (R8). It runs on a desktop and on a phone (playwright.config.ts).
 test.describe('student ordering', () => {
@@ -12,13 +14,12 @@ test.describe('student ordering', () => {
 
   test('order on an open day → confirmation, sold out, second order refused, cancel returns the portions', async ({ page, request }) => {
     await signInAsManager(request);
-    await signInAsNewStudent(page.request);
     const [date] = await freeMenuDates(request, 1);
     const soup = await createDish(request, `Tomato soup ${runId}`);
     const pasta = await createDish(request, `Pasta ${runId}`, 'Main', 20);
     await publishMenu(request, date, [soup.id, pasta.id], { portions: 2, capacity: 1 });
 
-    await page.goto('/');
+    await registerNewStudent(page);
     await chooseDay(page, date);
     await expect(dishCard(page, soup.name)).toContainText('2 left');
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
@@ -57,13 +58,12 @@ test.describe('student ordering', () => {
 
   test('today after the cutoff → marked closed, read-only', async ({ page, request }) => {
     await signInAsManager(request);
-    await signInAsNewStudent(page.request);
     const canteen = await settings(request);
     test.skip(!canteen.todayOrdersClosed, 'Today is still open on this API (the config of playwright.config.ts closes it).');
     const soup = await createDish(request, `Closed-day soup ${runId}`);
     await todaysMenu(request, canteen.today, soup.id);
 
-    await page.goto('/');
+    await registerNewStudent(page);
     await page.getByRole('button', { name: `Today, ${formatMenuDate(canteen.today)}` }).click();
 
     await expect(page.getByText(/Ordering for Today, .* closed at/)).toBeVisible();

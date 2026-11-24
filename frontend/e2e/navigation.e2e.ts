@@ -1,22 +1,23 @@
 import { expect, Page, test } from '@playwright/test';
-import { createDish, freeMenuDates, publishMenu, runId, signInAsManager, signInAsNewStudent } from './support/api';
-import { goTo, goToStaffPage, isPhone, switchArea } from './support/nav';
+import { createDish, freeMenuDates, publishMenu, runId, signInAsManager, staff } from './support/api';
+import { registerNewStudent, signInThroughPage } from './support/auth';
+import { goTo, goToStaffPage, isPhone } from './support/nav';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
-// The page map (README §8.5, Sprint 5 step A2): every place reachable by link and by URL, back and forward, the current
-// place marked, and the cart kept while moving around. Runs on a desktop and on a phone (playwright.config.ts).
+// The page map (README §8.5): every place reachable by link and by URL, back and forward, the current place marked, and
+// the cart kept while moving around. Everyone signs in through the pages (B3). Runs on a desktop and on a phone
+// (playwright.config.ts).
 test.describe('navigation', () => {
   const current = (page: Page, nav: string) => page.getByRole('navigation', { name: nav }).locator('[aria-current="page"]');
   const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
   test('student places by link, back and forward, the cart kept across pages', async ({ page, request }) => {
     await signInAsManager(request);
-    await signInAsNewStudent(page.request);
     const [date] = await freeMenuDates(request, 1);
     const soup = await createDish(request, `Navigation soup ${runId}`);
     await publishMenu(request, date, [soup.id], { portions: 5, capacity: 5 });
 
-    await page.goto('/');
+    await registerNewStudent(page);
     await expect(current(page, 'Student')).toHaveText('Menu');
     await expect(page).toHaveTitle('Menu | CampusCanteen');
     await page.getByRole('button', { name: formatMenuDate(date) }).click();
@@ -51,14 +52,9 @@ test.describe('navigation', () => {
     await expect(heading(page)).toHaveText('My orders');
   });
 
-  test('every place opens by URL, and an unknown URL goes to the menu', async ({ page }) => {
-    await signInAsNewStudent(page.request);
-    const places: [string, string][] = [
-      ['/week', 'This week'], ['/ticket', 'Your ticket'], ['/orders', 'My orders'], ['/me', 'Me'],
-      ['/manage', 'Today'], ['/manage/menus', 'Plan a day'], ['/manage/dishes', 'Dishes'], ['/manage/forecast', 'Forecast'],
-      ['/manage/reports', 'Reports'], ['/counter', 'Counter'], ['/admin', 'Administration'],
-      ['/sign-in', 'Sign in'], ['/register', 'Create an account']
-    ];
+  test('every student place opens by URL, and an unknown URL goes to the menu', async ({ page }) => {
+    await registerNewStudent(page);
+    const places: [string, string][] = [['/week', 'This week'], ['/ticket', 'Your ticket'], ['/orders', 'My orders'], ['/me', 'Me']];
     for (const [url, title] of places) {
       await page.goto(url);
       await expect(heading(page), url).toHaveText(title);
@@ -68,13 +64,16 @@ test.describe('navigation', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test('the areas: the switch, the manager rail, back to the student', async ({ page }) => {
-    await signInAsManager(page.request);
-
-    await page.goto('/me');
-    await switchArea(page, 'Manager');
+  test('every manager place opens by URL; the rail, back and forward', async ({ page }) => {
+    await signInThroughPage(page, 'staff', staff.manager);
     await expect(page).toHaveURL(/\/manage$/);
-    await expect(heading(page)).toHaveText('Today');
+    const places: [string, string][] = [
+      ['/manage', 'Today'], ['/manage/menus', 'Plan a day'], ['/manage/dishes', 'Dishes'], ['/manage/forecast', 'Forecast'], ['/manage/reports', 'Reports']
+    ];
+    for (const [url, title] of places) {
+      await page.goto(url);
+      await expect(heading(page), url).toHaveText(title);
+    }
 
     await goToStaffPage(page, 'Manager', 'Reports');
     await expect(page).toHaveURL(/\/manage\/reports$/);
@@ -83,10 +82,5 @@ test.describe('navigation', () => {
     await expect(heading(page)).toHaveText('Plan a day');
     await page.goBack();
     await expect(heading(page)).toHaveText('Reports');
-
-    await switchArea(page, 'Counter staff');
-    await expect(page).toHaveURL(/\/counter$/);
-    await switchArea(page, 'Student');
-    await expect(page).toHaveURL(/\/$/);
   });
 });

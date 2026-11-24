@@ -1,5 +1,6 @@
 import { ApplicationConfig } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { signInEndedInterceptor } from './core/auth/access';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling, withViewTransitions } from '@angular/router';
 import { routes } from './app.routes';
 
@@ -10,7 +11,8 @@ export function skipWhenReducedMotion({ transition }: { transition: { skipTransi
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideHttpClient(),
+    // A 401 on a page's request sends the user to the sign-in page (D42, step B3).
+    provideHttpClient(withInterceptors([signInEndedInterceptor])),
     provideRouter(
       routes,
       // Route params and data become page inputs (`id` of /orders/:id, a placeholder's text, a staff shell's area).

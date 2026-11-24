@@ -3,21 +3,21 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { IconComponent } from '../../shared/icon.component';
-import { AreaSwitchComponent } from './area-switch.component';
+import { AccountCardComponent } from './account-card.component';
 import { BrandComponent } from './brand.component';
 import { ThemeSwitchComponent } from './theme-switch.component';
 import { STAFF_AREAS, StaffArea } from './areas';
 
 /**
  * The staff areas' shell (manager, counter staff, administrator; the area comes from the route's data): a side rail on a
- * wide screen; below that, a top bar whose Menu button opens the rail over the page, and a navigation, Escape or a tap
- * beside the rail closes it.
- * The rail's foot holds the theme and the temporary area switch (until the sign-in pages).
+ * wide screen; below that, a top bar whose Menu button opens the rail over the page, and a link in it (the current
+ * page too), Escape or a tap beside the rail closes it.
+ * The rail's foot holds the signed-in account with Sign out, and the theme.
  */
 @Component({
   selector: 'cc-staff-shell',
   host: { '(document:keydown.escape)': 'open.set(false)' },
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, AreaSwitchComponent, BrandComponent, ThemeSwitchComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, AccountCardComponent, BrandComponent, ThemeSwitchComponent],
   template: `
     <a href="#content" class="sr-only rounded bg-action px-4 py-3 text-on-action focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50">Skip to content</a>
     <header class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-rim bg-surface px-4 lg:hidden">
@@ -41,7 +41,7 @@ import { STAFF_AREAS, StaffArea } from './areas';
           <ul class="grid gap-1">
             @for (item of config().nav; track item.path) {
               <li>
-                <a [routerLink]="item.path" routerLinkActive="bg-action text-on-action hover:bg-action" [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page"
+                <a [routerLink]="item.path" (click)="open.set(false)" routerLinkActive="bg-action text-on-action hover:bg-action" [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page"
                   class="flex min-h-tap items-center gap-3 rounded px-3 text-sm font-semibold text-fg no-underline transition-colors duration-quick ease-out hover:bg-sunken">
                   <cc-icon [name]="item.icon" />{{ item.label }}
                 </a>
@@ -50,10 +50,7 @@ import { STAFF_AREAS, StaffArea } from './areas';
           </ul>
         </nav>
         <div class="mt-8 space-y-6 border-t border-rim pt-6 lg:mt-auto">
-          <div>
-            <p class="px-3 pb-2 text-sm text-fg-muted">Look at another area</p>
-            <cc-area-switch />
-          </div>
+          <cc-account-card class="px-3" />
           <div>
             <p class="px-3 pb-2 text-sm text-fg-muted">Theme</p>
             <cc-theme-switch />

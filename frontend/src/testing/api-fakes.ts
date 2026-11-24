@@ -1,6 +1,6 @@
 // Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
 import {
-  CanteenSettings, DailyMenu, DailyReport, DemandForecast, MenuDish, MenuEntry, PickupSlot, PlaceOrderResponse, Product, StudentOrder
+  Account, CanteenSettings, DailyMenu, DailyReport, DemandForecast, MenuDish, MenuEntry, PickupSlot, PlaceOrderResponse, Product, StudentOrder
 } from '../app/core/models/api.models';
 
 let next = 0;
@@ -75,4 +75,9 @@ export function forecast(overrides: Partial<DemandForecast> = {}): DemandForecas
 /** The body the API sends for an error (RFC 9457 ProblemDetails with our code). */
 export function problem(code: string, status: number, detail = `${code} (detail from the API)`) {
   return { body: { type: 'about:blank', title: 'Error', status, detail, code }, init: { status, statusText: 'Error' } };
+}
+
+/** A signed-in account (SYNTHETIC); a student unless the role is given. */
+export function account(overrides: Partial<Account> = {}): Account {
+  return { id: id('0195f000'), email: 'ana.pop@student.example', name: 'Ana Pop (SYNTHETIC)', role: 'Student', ...overrides };
 }

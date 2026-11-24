@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { problemMessage } from './api-error';
+import { problemCode, problemMessage } from './api-error';
 
 describe('problemMessage', () => {
   const httpError = (status: number, error: unknown) => new HttpErrorResponse({ status, error });
@@ -32,5 +32,16 @@ describe('problemMessage', () => {
     const message = problemMessage(httpError(500, null), 'fallback');
 
     expect(message).toBe('fallback');
+  });
+});
+
+describe('problemCode', () => {
+  it('given an API problem, when reading its code, then it is the code', () => {
+    expect(problemCode(new HttpErrorResponse({ status: 409, error: { code: 'Account.EmailTaken' } }))).toBe('Account.EmailTaken');
+  });
+
+  it('given an error without a code, when reading its code, then it is empty', () => {
+    expect(problemCode(new HttpErrorResponse({ status: 500, error: null }))).toBe('');
+    expect(problemCode(new Error('boom'))).toBe('');
   });
 });

@@ -20,7 +20,15 @@ const messages: Record<string, string> = {
   'MenuItem.NameRequired': 'Enter a dish name.',
   'MenuItem.InvalidPrice': 'Enter a price greater than zero.',
   'MenuItem.Inactive': 'One of the selected dishes is inactive.',
-  'Auth.SignInRequired': 'Your sign-in has ended. Sign in again to continue.',
+  // The length codes (Account.NameTooLong, Account.PasswordTooShort, Account.PasswordTooLong) keep the API's detail:
+  // it names the limit, which is the API's to set (R15).
+  'Account.InvalidCredentials': 'That email and password do not match an account. Check both and try again.',
+  'Account.EmailTaken': 'An account with this email already exists. Sign in instead.',
+  'Account.EmailRequired': 'Enter your email.',
+  'Account.EmailInvalid': 'Enter an email like name@example.com.',
+  'Account.NameRequired': 'Enter your name.',
+  'Account.NotFound': 'This account no longer exists. Sign in with another one.',
+  'Auth.SignInRequired':'Your sign-in has ended. Sign in again to continue.',
   'Auth.Forbidden': 'Your account cannot do this. Sign in with an account that can.',
   'Concurrency.Conflict': 'Someone else changed this at the same moment. Please try again.',
   'Forecast.NotEnoughHistory': 'Not enough order history for a forecast yet: it needs at least 5 past working days with orders.'
@@ -33,4 +41,9 @@ export function problemMessage(error: unknown, fallback: string): string {
   if (problem?.code && messages[problem.code]) return messages[problem.code];
   if (error.status === 0) return 'The canteen server is not reachable. Is the API running?';
   return problem?.detail || fallback;
+}
+
+/** The API's error code of a failed call (`Account.EmailTaken`), or an empty string. */
+export function problemCode(error: unknown): string {
+  return error instanceof HttpErrorResponse ? (error.error as { code?: string } | null)?.code ?? '' : '';
 }
