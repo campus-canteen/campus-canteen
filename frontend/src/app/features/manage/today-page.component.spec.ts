@@ -26,8 +26,8 @@ describe('TodayPageComponent', () => {
   const today = report({
     date: '2026-11-02', portionsTotal: 30, portionsOrdered: 12, toCollect: 7, pickedUp: 4, noShow: 1,
     dishes: [
-      { menuItemId: PASTA, name: 'Pasta', portionsTotal: 10, portionsLeft: 0, portionsOrdered: 10, toCollect: 6, pickedUp: 3, noShow: 1 },
-      { menuItemId: SOUP, name: 'Tomato soup', portionsTotal: 20, portionsLeft: 18, portionsOrdered: 2, toCollect: 1, pickedUp: 1, noShow: 0 }
+      { menuItemId: PASTA, name: 'Pasta', portionsTotal: 10, portionsLeft: 0, portionsOrdered: 10, toCollect: 6, pickedUp: 3, noShow: 1, turnedAway: 0 },
+      { menuItemId: SOUP, name: 'Tomato soup', portionsTotal: 20, portionsLeft: 18, portionsOrdered: 2, toCollect: 1, pickedUp: 1, noShow: 0, turnedAway: 0 }
     ],
     slots: [{ start: '12:00:00', end: '12:15:00', capacity: 20, booked: 20 }, { start: '12:15:00', end: '12:30:00', capacity: 20, booked: 3 }]
   });
@@ -83,6 +83,23 @@ describe('TodayPageComponent', () => {
     await answer({ ...today, dishes: [today.dishes[1]] });
 
     expect(text()).toContain('No dish has sold out.');
+    expect(text()).not.toContain('Turned away');
+  });
+
+  it('given students turned away sold out, when loaded, then the portions show with each dish that turned them away, by name', async () => {
+    await answer({
+      ...today,
+      turnedAway: 12,
+      dishes: [{ ...today.dishes[0], turnedAway: 11 }, { ...today.dishes[1], turnedAway: 1 }]
+    });
+
+    expect(text()).toContain('Turned away: 12 portions students asked for when too few were left. Pasta: 11, Tomato soup: 1.');
+  });
+
+  it('given one portion turned away, when loaded, then it says portion, not portions', async () => {
+    await answer({ ...today, turnedAway: 1, dishes: [{ ...today.dishes[0], turnedAway: 1 }, today.dishes[1]] });
+
+    expect(text()).toContain('Turned away: 1 portion students asked for when too few were left. Pasta: 1.');
   });
 
   it('given today\'s windows, when loaded, then each shows its orders of its places', async () => {

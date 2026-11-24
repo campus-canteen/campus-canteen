@@ -29,10 +29,10 @@ describe('ReportsPageComponent', () => {
     (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
   };
   const day = report({
-    date: '2026-11-02',
+    date: '2026-11-02', turnedAway: 4,
     dishes: [
-      { menuItemId: SOUP, name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1 },
-      { menuItemId: '0195d000-0000-7000-8000-000000000002', name: null, portionsTotal: 5, portionsLeft: 5, portionsOrdered: 0, toCollect: 0, pickedUp: 0, noShow: 0 }
+      { menuItemId: SOUP, name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 4 },
+      { menuItemId: '0195d000-0000-7000-8000-000000000002', name: null, portionsTotal: 5, portionsLeft: 5, portionsOrdered: 0, toCollect: 0, pickedUp: 0, noShow: 0, turnedAway: 0 }
     ],
     slots: [{ start: '12:00:00', end: '12:15:00', capacity: 20, booked: 3 }]
   });
@@ -63,13 +63,13 @@ describe('ReportsPageComponent', () => {
   it('given the API\'s today, when opened, then today\'s report shows with its totals', () => {
     expect(fixture.componentInstance.date()).toBe('2026-11-02');
     expect(text()).toContain('Mon 2 Nov');
-    expect(words(fixture.nativeElement.querySelector('cc-day-report dl'))).toBe('Cooked 20 Ordered 3 To collect 1 Picked up 1 No-show 1');
+    expect(words(fixture.nativeElement.querySelector('cc-day-report dl'))).toBe('Cooked 20 Ordered 3 To collect 1 Picked up 1 No-show 1 Turned away 4');
   });
 
-  it('given a report, when shown, then each dish is a row by name with its six numbers, an unnamed one said so', () => {
+  it('given a report, when shown, then each dish is a row by name with its seven numbers, turned away sold out last, an unnamed one said so', () => {
     expect(rows()).toEqual([
-      'Tomato soup Cooked 20 Left 17 Ordered 3 To collect 1 Picked up 1 No-show 1',
-      'Unnamed dish Cooked 5 Left 5 Ordered 0 To collect 0 Picked up 0 No-show 0'
+      'Tomato soup Cooked 20 Left 17 Ordered 3 To collect 1 Picked up 1 No-show 1 Turned away 4',
+      'Unnamed dish Cooked 5 Left 5 Ordered 0 To collect 0 Picked up 0 No-show 0 Turned away 0'
     ]);
   });
 

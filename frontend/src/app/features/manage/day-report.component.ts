@@ -5,8 +5,8 @@ import { WindowLoadComponent } from './window-load.component';
 
 /**
  * One day's report (UC-17) as the Reports page shows it: the day's totals, then per dish the portions cooked, left,
- * ordered, to collect, picked up and not collected, then the orders per pickup window. The dishes are a table from
- * 1024 px (seven columns fit) and a card per dish below it. Dishes by name (the API promises no order).
+ * ordered, to collect, picked up, not collected and turned away sold out (R19, D47), then the orders per pickup window.
+ * The dishes are a table from 1024 px (eight columns fit) and a card per dish below it. Dishes by name (the API promises no order).
  */
 const UNNAMED = 'Unnamed dish';
 
@@ -15,9 +15,9 @@ const UNNAMED = 'Unnamed dish';
   imports: [WindowLoadComponent],
   template: `
     <h2 class="font-display text-2xl font-bold text-fg">{{ format(report().date) }}</h2>
-    <dl class="mt-4 grid grid-cols-2 overflow-hidden rounded-lg border border-rim bg-surface sm:grid-cols-5 sm:divide-x sm:divide-rim">
+    <dl class="mt-4 grid grid-cols-2 overflow-hidden rounded-lg border border-rim bg-surface sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-rim">
       @for (total of totals(); track total.label) {
-        <div class="border-b border-rim p-4 sm:border-b-0"><dt class="text-sm text-fg-muted">{{ total.label }}</dt><dd class="mt-1 font-display text-2xl font-bold text-fg">{{ total.value }}</dd></div>
+        <div class="border-b border-rim p-4 lg:border-b-0"><dt class="text-sm text-fg-muted">{{ total.label }}</dt><dd class="mt-1 font-display text-2xl font-bold text-fg">{{ total.value }}</dd></div>
       }
     </dl>
 
@@ -27,7 +27,7 @@ const UNNAMED = 'Unnamed dish';
       <thead class="hidden lg:table-header-group">
         <tr class="border-b border-rim-strong text-left text-sm text-fg-muted">
           <th scope="col" class="py-2 pr-6 font-semibold">Dish</th>
-          @for (column of columns; track column.label) { <th scope="col" class="py-2 pl-4 text-right font-semibold">{{ column.label }}</th> }
+          @for (column of columns; track column.label) { <th scope="col" class="whitespace-nowrap py-2 pl-4 text-right font-semibold">{{ column.label }}</th> }
         </tr>
       </thead>
       <tbody class="grid gap-3 sm:grid-cols-2 lg:table-row-group">
@@ -67,7 +67,8 @@ export class DayReportComponent {
     { key: 'portionsOrdered', label: 'Ordered' },
     { key: 'toCollect', label: 'To collect' },
     { key: 'pickedUp', label: 'Picked up' },
-    { key: 'noShow', label: 'No-show' }
+    { key: 'noShow', label: 'No-show' },
+    { key: 'turnedAway', label: 'Turned away' }
   ] as const;
 
   readonly dishes = computed(() => [...this.report().dishes].sort((a, b) => (a.name || UNNAMED).localeCompare(b.name || UNNAMED)));
@@ -78,7 +79,8 @@ export class DayReportComponent {
       { label: 'Ordered', value: report.portionsOrdered },
       { label: 'To collect', value: report.toCollect },
       { label: 'Picked up', value: report.pickedUp },
-      { label: 'No-show', value: report.noShow }
+      { label: 'No-show', value: report.noShow },
+      { label: 'Turned away', value: report.turnedAway }
     ];
   });
 }

@@ -20,7 +20,7 @@ import { DayReportComponent } from './day-report.component';
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Reports</h1>
-      <p class="mt-3 max-w-[65ch] text-base text-fg-muted">Portions cooked, ordered, collected and not collected on a day with a menu, and the orders in each pickup window.</p>
+      <p class="mt-3 max-w-[65ch] text-base text-fg-muted">Portions cooked, ordered, collected, not collected and turned away sold out on a day with a menu, and the orders in each pickup window.</p>
 
       <form (ngSubmit)="load()" class="mt-8 flex flex-wrap items-end gap-3">
         <cc-field label="Report date" class="w-52"><input ccInput type="date" name="date" [(ngModel)]="date"></cc-field>

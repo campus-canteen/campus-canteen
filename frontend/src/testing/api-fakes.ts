@@ -50,8 +50,8 @@ export function studentOrder(overrides: Partial<StudentOrder> = {}): StudentOrde
 
 export function report(overrides: Partial<DailyReport> = {}): DailyReport {
   return {
-    menuId: id('0195a000'), date: '2026-11-02', portionsTotal: 20, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1,
-    dishes: [{ menuItemId: id('0195d000'), name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1 }],
+    menuId: id('0195a000'), date: '2026-11-02', portionsTotal: 20, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 0,
+    dishes: [{ menuItemId: id('0195d000'), name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 0 }],
     slots: [], ...overrides
   };
 }

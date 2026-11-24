@@ -61,6 +61,9 @@ import { WindowLoadComponent } from './window-load.component';
             } @else {
               <p class="mt-2 text-sm text-fg-muted">No dish has sold out.</p>
             }
+            @if (today.turnedAway > 0) {
+              <p class="mt-1 text-sm text-fg"><span class="font-semibold">Turned away:</span> {{ today.turnedAway }} {{ today.turnedAway === 1 ? 'portion' : 'portions' }} students asked for when too few were left. {{ turnedAway().join(', ') }}.</p>
+            }
             <!-- One grid in serving-line order: each pan names its category, so no heading per category. -->
             <ul class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               @for (dish of line(); track dish.id) {
@@ -113,6 +116,11 @@ export class TodayPageComponent {
   /** The dishes in serving-line order (soup, main, side, dessert, then the rest; by name in each). */
   readonly line = computed(() => servingLine(this.dishes()).flatMap(group => group.dishes));
   readonly soldOut = computed(() => this.dishes().filter(dish => dish.portionsLeft <= 0).map(dish => dish.name).sort((a, b) => a.localeCompare(b)));
+  /** Each dish that turned portions away (R19, D47), by name, with how many: "Tomato soup: 11". */
+  readonly turnedAway = computed(() => (this.report()?.dishes ?? [])
+    .filter(dish => dish.turnedAway > 0)
+    .map(dish => `${dish.name ?? 'Unnamed dish'}: ${dish.turnedAway}`)
+    .sort((a, b) => a.localeCompare(b)));
 
   constructor() { this.load(); }
 
