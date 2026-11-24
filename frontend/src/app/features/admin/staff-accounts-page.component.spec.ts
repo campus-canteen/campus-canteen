@@ -1,0 +1,250 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { StaffAccountsPageComponent } from './staff-accounts-page.component';
+import { StaffAccount } from '../../core/models/api.models';
+import { problem, staffAccount } from '../../../testing/api-fakes';
+
+const STAFF = '/api/v1/accounts/staff';
+
+// The administrator's page (R18): the staff list, the add form, and per account a role switch and deactivate/reactivate.
+describe('StaffAccountsPageComponent', () => {
+  let fixture: ComponentFixture<StaffAccountsPageComponent>;
+  let http: HttpTestingController;
+  const page = () => fixture.nativeElement as HTMLElement;
+  const text = () => page().textContent ?? '';
+  const button = (name: string) => Array.from(page().querySelectorAll('button'))
+    .find(b => (b.getAttribute('aria-label') ?? b.textContent!.trim()) === name) as HTMLButtonElement;
+  const input = (label: string) => Array.from(page().querySelectorAll('cc-field'))
+    .find(field => field.querySelector('span')!.textContent!.trim() === label)!.querySelector('input') as HTMLInputElement;
+  const fieldMessage = (label: string) => Array.from(page().querySelectorAll('cc-field'))
+    .find(field => field.querySelector('span')!.textContent!.trim() === label)!.querySelector('p')?.textContent ?? '';
+  /** A row's text as read aloud: every piece of text, separated by a space (cells and their labels run together otherwise). */
+  const words = (element: Element) => {
+    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const parts: string[] = [];
+    while (walker.nextNode()) parts.push(walker.currentNode.textContent!.trim());
+    return parts.filter(Boolean).join(' ');
+  };
+  const rows = () => Array.from(page().querySelectorAll('tbody tr')).map(words);
+  const status = () => page().querySelector('[role="status"]')?.textContent ?? '';
+  const alert = () => page().querySelector('[role="alert"]')?.textContent ?? '';
+  const type = (label: string, value: string) => {
+    input(label).value = value;
+    input(label).dispatchEvent(new Event('input'));
+  };
+  const answerLoad = async (staff: StaffAccount[]) => {
+    http.expectOne(STAFF).flush(staff);
+    await fixture.whenStable();
+  };
+  const fillForm = async (role: 'Manager' | 'Counter staff' = 'Counter staff') => {
+    type('Name', ' Ion Cook ');
+    type('Email', ' cook@canteen.example ');
+    type('First password', 'first-password');
+    fixture.detectChanges();
+    button(role).click();
+    await fixture.whenStable();
+  };
+
+  const manager = staffAccount({ id: '0195f100-0000-7000-8000-000000000001', name: 'Maria Manager (SYNTHETIC)', email: 'maria@canteen.example' });
+  const counter = staffAccount({ id: '0195f100-0000-7000-8000-000000000002', name: 'Ion Counter (SYNTHETIC)', email: 'ion@canteen.example', role: 'CounterStaff', isActive: false });
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(StaffAccountsPageComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => http.verify());
+
+  it('given the request running, when shown, then it says the accounts are loading', () => {
+    fixture.detectChanges();
+
+    expect(text()).toContain('Loading the staff accounts.');
+    http.expectOne(STAFF).flush([]);
+  });
+
+  it('given staff accounts, when loaded, then each shows its name, email, role and status, and the count of active ones', async () => {
+    await answerLoad([manager, counter]);
+
+    expect(rows()).toEqual([
+      expect.stringMatching(/Maria Manager \(SYNTHETIC\) maria@canteen\.example Role Manager Status Active/),
+      expect.stringMatching(/Ion Counter \(SYNTHETIC\) ion@canteen\.example Role Counter staff Status Deactivated/)
+    ]);
+    expect(text()).toContain('(1 active of 2)');
+    expect(page().querySelectorAll('th[scope="col"]').length).toBe(4);
+  });
+
+  it('given an active manager and a deactivated counter, when loaded, then each row offers the other role and the opposite of its status', async () => {
+    await answerLoad([manager, counter]);
+
+    expect(button('Make Maria Manager (SYNTHETIC) counter staff')).toBeTruthy();
+    expect(button('Deactivate Maria Manager (SYNTHETIC)')).toBeTruthy();
+    expect(button('Make Ion Counter (SYNTHETIC) manager')).toBeTruthy();
+    expect(button('Reactivate Ion Counter (SYNTHETIC)')).toBeTruthy();
+    expect(button('Deactivate Ion Counter (SYNTHETIC)')).toBeUndefined();
+  });
+
+  it('given no staff accounts, when loaded, then it says so and how to add one', async () => {
+    await answerLoad([]);
+
+    expect(text()).toContain('No staff accounts yet.');
+    expect(page().querySelector('table')).toBeNull();
+  });
+
+  it('given the list cannot be loaded, when shown, then the API message shows and no empty state', async () => {
+    http.expectOne(STAFF).flush(problem('Auth.Forbidden', 403).body, problem('Auth.Forbidden', 403).init);
+    await fixture.whenStable();
+
+    expect(alert()).toContain('Your account cannot do this.');
+    expect(text()).not.toContain('No staff accounts yet.');
+  });
+
+  it('given an empty form or no role chosen, when shown, then Add account is disabled', async () => {
+    await answerLoad([]);
+    type('Name', 'Ion Cook');
+    type('Email', 'cook@canteen.example');
+    type('First password', 'first-password');
+
+    fixture.detectChanges();
+
+    expect(button('Add account').disabled).toBe(true);
+  });
+
+  it('given a role chosen, when shown, then only that chip is pressed', async () => {
+    await answerLoad([]);
+
+    button('Manager').click();
+    fixture.detectChanges();
+
+    expect(button('Manager').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Counter staff').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('given a filled form, when adding, then the API gets the trimmed account, the form empties, a message names the person and the list reloads', async () => {
+    await answerLoad([manager]);
+    await fillForm();
+
+    button('Add account').click();
+    const request = http.expectOne(r => r.method === 'POST' && r.url === STAFF);
+    request.flush(staffAccount({ name: 'Ion Cook', email: 'cook@canteen.example', role: 'CounterStaff' }));
+    await answerLoad([manager, staffAccount({ name: 'Ion Cook', email: 'cook@canteen.example', role: 'CounterStaff' })]);
+
+    expect(request.request.body).toEqual({ name: 'Ion Cook', email: 'cook@canteen.example', password: 'first-password', role: 'CounterStaff' });
+    expect(status()).toContain('Ion Cook can now sign in at Staff sign-in as counter staff.');
+    expect(input('Name').value).toBe('');
+    expect(input('First password').value).toBe('');
+    expect(button('Counter staff').getAttribute('aria-pressed')).toBe('false');
+    expect(rows().length).toBe(2);
+  });
+
+  it('given the request running, when adding, then Add account is disabled and says it is adding', async () => {
+    await answerLoad([]);
+    await fillForm();
+
+    button('Add account').click();
+    fixture.detectChanges();
+
+    expect(button('Adding').disabled).toBe(true);
+    http.expectOne(r => r.method === 'POST').flush(staffAccount());
+    http.expectOne(STAFF).flush([]);
+  });
+
+  const fieldErrors: [string, string, string][] = [
+    ['Account.EmailTaken', 'Email', 'An account with this email already exists, a student’s or a staff member’s.'],
+    ['Account.EmailInvalid', 'Email', 'Enter an email like name@example.com.'],
+    ['Account.NameRequired', 'Name', 'Enter your name.'],
+    ['Account.PasswordTooShort', 'First password', 'Account.PasswordTooShort (detail from the API)']
+  ];
+  for (const [code, field, message] of fieldErrors) {
+    it(`given ${code}, when adding, then the message shows under ${field} and the form keeps its values`, async () => {
+      await answerLoad([]);
+      await fillForm();
+
+      button('Add account').click();
+      http.expectOne(r => r.method === 'POST').flush(problem(code, 400).body, problem(code, 400).init);
+      await fixture.whenStable();
+
+      expect(fieldMessage(field)).toContain(message);
+      expect(alert()).toBe('');
+      expect(input('Name').value).toBe(' Ion Cook ');
+    });
+  }
+
+  it('given a refusal that belongs to no field, when adding, then it shows in the banner', async () => {
+    await answerLoad([]);
+    await fillForm();
+
+    button('Add account').click();
+    http.expectOne(r => r.method === 'POST').flush(problem('Account.RoleNotStaff', 400).body, problem('Account.RoleNotStaff', 400).init);
+    await fixture.whenStable();
+
+    expect(alert()).toContain('Choose Manager or Counter staff.');
+  });
+
+  it('given a manager, when switching the role, then the API gets the new role only, the row shows it and a message says they sign in again', async () => {
+    await answerLoad([manager, counter]);
+
+    button('Make Maria Manager (SYNTHETIC) counter staff').click();
+    const request = http.expectOne(`${STAFF}/${manager.id}`);
+    request.flush({ ...manager, role: 'CounterStaff' });
+    await fixture.whenStable();
+
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ role: 'CounterStaff' });
+    expect(rows()[0]).toContain('Role Counter staff');
+    expect(status()).toContain('Maria Manager (SYNTHETIC) is now counter staff. They sign in again to continue.');
+  });
+
+  it('given an active manager, when deactivating, then the API gets isActive false and the row says Deactivated with Reactivate', async () => {
+    await answerLoad([manager]);
+
+    button('Deactivate Maria Manager (SYNTHETIC)').click();
+    const request = http.expectOne(`${STAFF}/${manager.id}`);
+    request.flush({ ...manager, isActive: false });
+    await fixture.whenStable();
+
+    expect(request.request.body).toEqual({ isActive: false });
+    expect(rows()[0]).toContain('Status Deactivated');
+    expect(button('Reactivate Maria Manager (SYNTHETIC)')).toBeTruthy();
+    expect(status()).toContain('is deactivated and signed out.');
+    expect(text()).toContain('(0 active of 1)');
+  });
+
+  it('given a deactivated account, when reactivating, then the API gets isActive true and the row says Active', async () => {
+    await answerLoad([counter]);
+
+    button('Reactivate Ion Counter (SYNTHETIC)').click();
+    const request = http.expectOne(`${STAFF}/${counter.id}`);
+    request.flush({ ...counter, isActive: true });
+    await fixture.whenStable();
+
+    expect(request.request.body).toEqual({ isActive: true });
+    expect(rows()[0]).toContain('Status Active');
+    expect(status()).toContain('Ion Counter (SYNTHETIC) is active again and can sign in.');
+  });
+
+  it('given a change running, when shown, then only that row’s buttons are disabled', async () => {
+    await answerLoad([manager, counter]);
+
+    button('Deactivate Maria Manager (SYNTHETIC)').click();
+    fixture.detectChanges();
+
+    expect(button('Make Maria Manager (SYNTHETIC) counter staff').disabled).toBe(true);
+    expect(button('Deactivate Maria Manager (SYNTHETIC)').disabled).toBe(true);
+    expect(button('Reactivate Ion Counter (SYNTHETIC)').disabled).toBe(false);
+    http.expectOne(`${STAFF}/${manager.id}`).flush({ ...manager, isActive: false });
+  });
+
+  it('given the account is no longer staff, when changing it, then the page says so and reloads the list', async () => {
+    await answerLoad([manager, counter]);
+
+    button('Deactivate Maria Manager (SYNTHETIC)').click();
+    http.expectOne(`${STAFF}/${manager.id}`).flush(problem('Account.NotFound', 404).body, problem('Account.NotFound', 404).init);
+    await answerLoad([counter]);
+
+    expect(alert()).toContain('That account is not a staff account any more.');
+    expect(rows().length).toBe(1);
+  });
+});

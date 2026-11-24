@@ -1,6 +1,6 @@
 # ADR-042: Accounts and roles: everyone signs in
 
-- **Status:** Accepted (the scope; the mechanism decided in step B1, the roles on every route in step B2 the sign-in pages in step B3 and the administrator in step B4a, all 24 Nov 2026, below; the administrator's pages follow in B4b)
+- **Status:** Accepted (the scope; the mechanism decided in step B1, the roles on every route in step B2, the sign-in pages in step B3, the administrator in step B4a and its staff accounts page in step B4b, all 24 Nov 2026, below; complete)
 - **Date:** 2026-11-23 (Sprint 5)
 - **README:** §15 D42 · §3 · §5 R16, R17, R18 · §7 · §8.5 · §12 Sprint 5
 - **Supersedes:** [ADR-010](010-student-identity-without-authentication.md)
@@ -68,4 +68,4 @@ Since Sprint 0 authentication was out of scope (§3) to protect the deadline: a 
 - **Schema:** `Accounts.IsActive` (`INTEGER NOT NULL DEFAULT 1`, so existing accounts stay active) and `Accounts.TotpSecret` (`TEXT NULL`), migration `AdminAccounts` created by M1. `IsActive`'s sentinel is `true`, so EF Core always writes a `false` instead of leaving it to the database default.
 - **The sign-in pages (taken into B4a so CI's end-to-end job stays green, as B2 did):** `/admin/sign-in` asks for the 6-digit code and sends it as `code`; an administrator on the student or staff page gets `Account.CodeRequired` from the API (the password was right) and is pointed to `/admin/sign-in`, as an account of another kind is. The end-to-end tests compute the code from the development secret.
 - **A deleted account's session** ends the same way: `GET /api/v1/auth/me` answers 401 `Auth.SignInRequired`, no longer 404 `Account.NotFound`.
-- **Next, B4b:** the staff accounts page in `/admin`.
+- **The staff accounts page (step B4b):** `/admin` lists, adds, re-roles, deactivates and reactivates the staff accounts. No confirmation before a deactivation: it is undone with *Reactivate* in the same row, and the banner says the person was signed out.

@@ -147,3 +147,11 @@ export interface Account {
 /** `code`: the administrator's 6-digit authenticator code (R17); the API ignores it for every other role. */
 export interface SignInRequest { email: string; password: string; code?: string; }
 export interface RegisterStudentRequest { email: string; name: string; password: string; }
+
+/** The two roles the administrator manages (R18). */
+export type StaffRole = 'Manager' | 'CounterStaff';
+/** A staff account as the administrator sees it: `GET /api/v1/accounts/staff` (StaffAccountResponse). */
+export interface StaffAccount { id: Guid; email: string; name: string; role: StaffRole; isActive: boolean; }
+export interface CreateStaffAccountRequest { email: string; name: string; password: string; role: StaffRole; }
+/** An omitted field keeps its value. */
+export interface UpdateStaffAccountRequest { role?: StaffRole; isActive?: boolean; }

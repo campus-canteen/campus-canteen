@@ -28,5 +28,5 @@ export const STAFF_AREAS: Readonly<Record<StaffArea, { title: string; nav: reado
     ]
   },
   counter: { title: 'Counter staff', nav: [{ path: '/counter', label: 'Counter', icon: 'counter', exact: true }] },
-  admin: { title: 'Administrator', nav: [{ path: '/admin', label: 'Administration', icon: 'shield', exact: true }] }
+  admin: { title: 'Administrator', nav: [{ path: '/admin', label: 'Staff accounts', icon: 'user', exact: true }] }
 };

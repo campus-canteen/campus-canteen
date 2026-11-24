@@ -22,8 +22,8 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 | B1 | Accounts: register, sign in, sign out, me | B0 | BE | Done (#72) |
 | B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE (+ the frontend's calls) | Done (#73) |
 | B3 | Sign-in and register pages, guards | A2, B2 | FE | Done (#76) |
-| B4a | Administrator: the TOTP second factor and staff accounts (API) | B3 | BE (M1 runs `dotnet ef`) | Done (this PR) |
-| B4b | Administrator: the staff accounts page | B4a | FE | Planned |
+| B4a | Administrator: the TOTP second factor and staff accounts (API) | B3 | BE (M1 runs `dotnet ef`) | Done (#77) |
+| B4b | Administrator: the staff accounts page | B4a | FE | Done (this PR) |
 | A5 | Finish: `DESIGN.md`, finish review, README §8.5, skills | A3, A4, B3 | FE + docs | Planned |
 
 A1–A4 and B0–B2 can run in parallel. Since B3 everyone signs in through the pages and each area is guarded for its role; the temporary area switch is gone.
@@ -126,6 +126,7 @@ Split in two by M1 (24 Nov 2026): B4a the API (with the sign-in pages' part, so 
 - **Skills:** as B3 (`ux-designer` `07-forms-and-inputs.md`, `21-data-tables.md`; `impeccable`; `angular-frontend`; `frontend-testing`).
 - **Read first:** ADR-042 *Administrator*, README §7 routes 21 and 24–26, `features/auth/`, `e2e/support/auth.ts`.
 - **Done when:** the admin end-to-end flow (sign in with the code, create a staff account, deactivate it, and that account is refused at `/staff/sign-in`) passes on desktop and phone; README §8.5 and the `/admin` row of *Pages and areas* describe the page.
+- **As built:** `features/admin/StaffAccountsPageComponent` at `/admin` (the rail's one link is now *Staff accounts*): the add form (role as two chips) above the list; a semantic table from 1280 px and a card per account below it, two side by side from 768 px (a table at 768 broke the emails mid-word); per row a role switch and *Deactivate* / *Reactivate*, no confirmation (undone in the same row). `Account.EmailTaken` and `Account.NotFound` get page-specific messages (the app-wide ones speak to someone signing in); `Account.RoleNotStaff` got its message. `AccountsApiService` `getStaff`, `createStaff`, `updateStaff`. Found on the way: the authenticator code field fell back to the browser's monospace; it now uses the display face like every number. End to end: new `admin.e2e.ts` on desktop and phone.
 
 ## A5 · Finish
 

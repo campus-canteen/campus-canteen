@@ -598,6 +598,16 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   2. The collection-level pre-request that computes `{{adminCode}}` declared `const CryptoJS = require('crypto-js')`, and the first Newman run failed 40 assertions with `SyntaxError: Identifier 'CryptoJS' has already been declared`: the collection's script shares one scope with each request's and with the sandbox's globals. **After:** the script runs in its own function; the rule says so for every collection- or folder-level script. Re-run: 0 failed, twice.
 - **Also changed by design:** `GET /me` for an account deleted after signing in is now 401 `Auth.SignInRequired` (the session ends, R18), not 404; its test was updated. Replay protection for the codes is left out on purpose (ADR-042 *Administrator*).
 
+### 44 · 2026-11-24 · The administrator's staff accounts page (Sprint 5 B4b)
+
+- **Asked:** "start B4b".
+- **Skills:** `angular-frontend`, `frontend-testing`; `ux-designer` (`21-data-tables.md`: semantic table, card reflow instead of sideways scrolling, row actions by keyboard; `07-forms-and-inputs.md`) and `impeccable` (`craft-floor.md`: no modal for a task that needs no interruption, every state) as guidance.
+- **Result:** `/admin` is `StaffAccountsPageComponent` (the rail's link *Staff accounts*): the add form, the list with a role switch and *Deactivate* / *Reactivate* per account, no confirmation (undone in the same row); `AccountsApiService` staff methods; page-specific messages for `Account.EmailTaken` and `Account.NotFound` · `npm run build` clean · 322/322 specs in 27 files (19 new for the page, 3 for the service) · statements 98 %, branches 90 % · end to end 19/19 (10 tests, new `admin.e2e.ts`: sign in with the code, add a counter staff account, make it manager, deactivate it, refused at `/staff/sign-in`), twice on one database · screenshots of `/admin` and `/admin/sign-in` at 360, 768 and 1440, light and dark, looked at.
+- **Skill change:** both skills' *Context*; `angular-frontend` rule 13 and `frontend-testing` *Context* (screenshots), from three lessons:
+  1. The first screenshots showed the sign-in page faintly behind the staff page: the shot caught a View Transition frame. **After:** screenshots are taken with `reducedMotion: 'reduce'`, which the app honours by skipping transitions; the way to take them (a temporary Playwright spec, no `tsx`, which is not installed) is in *Context*.
+  2. A five-column table at 768 px broke every email mid-word, and at 1440 px the two row actions wrapped onto two lines. **After:** name and email share one cell, role, status and actions do not wrap, and the table starts at `xl`; below it each account is a card, two per row from 768 px. Rule 13 now says a table is a table only where its columns fit.
+  3. The authenticator code field (B4a) rendered in the browser's monospace, though the rule says every number uses the display face. **After:** the field has `font-display` (computed font checked: Archivo), and rule 13 names numbers typed into a field.
+
 <!--
 Template for the next entries:
 

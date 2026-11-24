@@ -49,6 +49,28 @@ describe('API services', () => {
     expect(request.body).toEqual({ email: 'ana.pop@student.example', name: 'Ana Pop', password: 'correct horse' });
   });
 
+  it('given AccountsApiService, when getting the staff, then it GETs /api/v1/accounts/staff', () => {
+    TestBed.inject(AccountsApiService).getStaff().subscribe();
+
+    expect(http.expectOne('/api/v1/accounts/staff').request.method).toBe('GET');
+  });
+
+  it('given AccountsApiService, when creating a staff account, then it POSTs it to /api/v1/accounts/staff', () => {
+    TestBed.inject(AccountsApiService).createStaff({ email: 'cook@canteen.example', name: 'Ion Cook', password: 'first-password', role: 'CounterStaff' }).subscribe();
+
+    const request = http.expectOne('/api/v1/accounts/staff').request;
+    expect(request.method).toBe('POST');
+    expect(request.body).toEqual({ email: 'cook@canteen.example', name: 'Ion Cook', password: 'first-password', role: 'CounterStaff' });
+  });
+
+  it('given AccountsApiService, when updating a staff account, then it PUTs only the changed fields to /api/v1/accounts/staff/{id}', () => {
+    TestBed.inject(AccountsApiService).updateStaff('0195f000-0000-7000-8000-000000000001', { isActive: false }).subscribe();
+
+    const request = http.expectOne('/api/v1/accounts/staff/0195f000-0000-7000-8000-000000000001').request;
+    expect(request.method).toBe('PUT');
+    expect(request.body).toEqual({ isActive: false });
+  });
+
   it('given CanteenApiService, when getting the settings, then it GETs /api/v1/canteen/settings', () => {
     TestBed.inject(CanteenApiService).getSettings().subscribe();
 
