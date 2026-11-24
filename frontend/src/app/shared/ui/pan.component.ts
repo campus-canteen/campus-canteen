@@ -1,0 +1,66 @@
+import { CurrencyPipe } from '@angular/common';
+import { Component, computed, input } from '@angular/core';
+import { FOOD_FILL, foodTone } from './food';
+
+export type PanState = 'full' | 'low' | 'soldout';
+
+/** At or below this share of the portions a pan reads "low": a display hint only, the API decides (R4). */
+export const LOW_SHARE = 0.2;
+
+export function panState(left: number, total: number): PanState {
+  if (left <= 0) return 'soldout';
+  return total > 0 && left / total <= LOW_SHARE ? 'low' : 'full';
+}
+
+/**
+ * The pan: one dish on the serving line, the signature of D43. Its fill bar is the portions left out of the portions
+ * cooked (R4 made visible), in the category's food colour. Every state also reads without colour: the words
+ * ("12 left", "Only 2 left", "Sold out"), the bar's length, and hatching for an empty pan. The action (add to the
+ * ticket) is projected, so the pan only shows.
+ */
+@Component({
+  selector: 'cc-pan',
+  imports: [CurrencyPipe],
+  template: `
+    <article class="flex h-full flex-col rounded border border-rim bg-surface" [attr.data-state]="state()">
+      <div class="flex items-center gap-2 border-b border-rim px-4 py-2">
+        <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill()" aria-hidden="true"></span>
+        <p class="text-sm text-fg-muted">{{ category() }}</p>
+      </div>
+      <div class="flex flex-1 flex-col gap-4 p-4">
+        <div>
+          <h3 class="font-display text-lg font-bold leading-snug text-fg">{{ name() }}</h3>
+          <p class="mt-1 font-display text-base text-fg">{{ price() | currency:'RON ':'symbol':'1.2-2' }}</p>
+        </div>
+        <div class="mt-auto">
+          <div role="meter" aria-label="Portions left" [attr.aria-valuenow]="shownLeft()" aria-valuemin="0" [attr.aria-valuemax]="total()"
+            [attr.aria-valuetext]="label()" class="h-3 overflow-hidden rounded-sm bg-sunken" [class.hatch]="state() === 'soldout'">
+            <div class="h-full transition-[width] duration-base ease-out" [class]="fill()" [style.width.%]="percent()"></div>
+          </div>
+          <p class="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 font-display text-base">
+            <span class="font-bold" [class]="state() === 'soldout' ? 'text-soldout' : 'text-fg'">{{ label() }}</span>
+            <span class="text-sm text-fg-muted">of {{ total() }}</span>
+          </p>
+        </div>
+        <ng-content />
+      </div>
+    </article>
+  `,
+  host: { class: 'block h-full' }
+})
+export class PanComponent {
+  readonly name = input.required<string>();
+  readonly category = input.required<string>();
+  readonly price = input.required<number>();
+  readonly left = input.required<number>();
+  readonly total = input.required<number>();
+
+  readonly shownLeft = computed(() => Math.max(0, this.left()));
+  readonly state = computed(() => panState(this.left(), this.total()));
+  readonly fill = computed(() => FOOD_FILL[foodTone(this.category())]);
+  readonly percent = computed(() => (this.total() > 0 ? Math.min(100, (this.shownLeft() / this.total()) * 100) : 0));
+  readonly label = computed(() => {
+    const state = this.state();
+    return state === 'soldout' ? 'Sold out' : state === 'low' ? `Only ${this.left()} left` : `${this.left()} left`;
+  });
+}

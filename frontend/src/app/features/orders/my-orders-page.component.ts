@@ -5,50 +5,52 @@ import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { CanteenDay, canteenDay, formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { StudentOrder } from '../../core/models/api.models';
+import { ButtonComponent } from '../../shared/ui/button.component';
 
 /** The student's orders, newest first (UC-08), with a cancel button while an order can still be cancelled (UC-05, R2). */
 @Component({
   selector: 'cc-my-orders-page',
+  imports: [ButtonComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-12 py-10">
       <div class="flex items-end justify-between gap-8">
         <div>
-          <h1 class="font-display text-5xl font-extrabold tracking-tight text-ink">My orders</h1>
-          <p class="mt-3 text-[15px] text-muted">Newest first. @if (day(); as canteen) {An order can be cancelled until {{ canteen.cutoff }} on its menu day.}</p>
+          <h1 class="font-display text-5xl font-bold text-fg">My orders</h1>
+          <p class="mt-3 text-base text-fg-muted">Newest first. @if (day(); as canteen) {An order can be cancelled until {{ canteen.cutoff }} on its menu day.}</p>
         </div>
-        <button (click)="back.emit()" class="rounded-full border-2 border-ink bg-white px-5 py-2.5 text-sm font-semibold text-ink transition hover:bg-mustard-soft">Back to menu</button>
+        <button ccButton variant="secondary" (click)="back.emit()">Back to menu</button>
       </div>
-      @if (message()) { <div class="mt-8 rounded-2xl border-2 border-ink bg-mint-soft p-5 text-sm font-medium text-ink">{{ message() }}</div> }
-      @if (error()) { <div class="mt-8 rounded-2xl border-2 border-ink bg-tomato-soft p-5 text-sm font-medium text-tomato-ink">{{ error() }}</div> }
+      @if (message()) { <div class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</div> }
+      @if (error()) { <div class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
       <div class="mt-8 space-y-4">
         @for (order of orders(); track order.id) {
-          <article class="flex overflow-hidden rounded-2xl border-2 border-ink bg-white" [class.opacity-70]="order.status === 'Cancelled'">
-            <div class="flex w-36 shrink-0 flex-col justify-center border-r-2 border-dashed border-ink/40 bg-tray px-5 py-4 text-white">
-              <p class="text-xs text-white/80">Pickup</p>
-              <p class="font-display text-3xl font-extrabold leading-tight">{{ order.pickupStart.slice(0, 5) }}</p>
-              <p class="text-xs text-white/80">until {{ order.pickupEnd.slice(0, 5) }}</p>
+          <article class="flex overflow-hidden rounded border border-rim bg-surface">
+            <div class="flex w-36 shrink-0 flex-col justify-center border-r border-dashed border-rim-strong bg-sunken px-5 py-4 text-fg">
+              <p class="text-sm text-fg-muted">Pickup</p>
+              <p class="font-display text-3xl font-bold leading-tight">{{ order.pickupStart.slice(0, 5) }}</p>
+              <p class="text-sm text-fg-muted">until {{ order.pickupEnd.slice(0, 5) }}</p>
             </div>
             <div class="flex flex-1 items-center justify-between gap-6 p-5">
               <div class="min-w-0">
-                <p class="font-display text-xl font-bold text-ink">{{ dateLabel(order.menuDate) }}</p>
-                <p class="mt-1 text-xs text-muted">Order #{{ order.id.slice(-6).toUpperCase() }}</p>
+                <p class="font-display text-xl font-bold text-fg">{{ dateLabel(order.menuDate) }}</p>
+                <p class="mt-1 text-sm text-fg-muted">Order <span class="font-display font-bold">#{{ order.id.slice(-6).toUpperCase() }}</span></p>
                 <ul class="mt-3 flex flex-wrap gap-2">
-                  @for (line of order.lines; track line.menuItemId) { <li class="rounded-full bg-tile px-3 py-1 text-sm text-ink">{{ line.quantity }} × {{ line.name || 'Menu item' }}</li> }
+                  @for (line of order.lines; track line.menuItemId) { <li class="rounded border border-rim bg-canvas px-3 py-1 text-sm text-fg">{{ line.quantity }} × {{ line.name || 'Menu item' }}</li> }
                 </ul>
               </div>
               <div class="flex shrink-0 items-center gap-3">
                 @if (canCancel(order)) {
-                  <button (click)="cancel(order)" [disabled]="cancelling() === order.id" class="rounded-full px-4 py-2 text-sm font-semibold text-tomato-ink ring-2 ring-inset ring-tomato transition hover:bg-tomato-soft disabled:opacity-50">{{ cancelling() === order.id ? 'Cancelling...' : 'Cancel order' }}</button>
+                  <button (click)="cancel(order)" [disabled]="cancelling() === order.id" ccButton variant="danger">{{ cancelling() === order.id ? 'Cancelling...' : 'Cancel order' }}</button>
                 }
-                <span class="rounded-full border-2 border-ink px-3 py-1 text-sm font-semibold text-ink" [class]="statusClass(order.status)">{{ statusText(order.status) }}</span>
+                <span class="rounded border px-3 py-1 text-sm font-semibold" [class]="statusClass(order.status)">{{ statusText(order.status) }}</span>
               </div>
             </div>
           </article>
         } @empty {
           @if (!loading() && !error()) {
-            <div class="rounded-2xl border-2 border-dashed border-ink/30 p-16 text-center">
-              <p class="font-display text-xl font-bold text-ink">You have no orders yet.</p>
-              <p class="mt-1 text-sm text-muted">Pick a dish and a pickup window on the menu; your order shows up here.</p>
+            <div class="rounded border border-dashed border-rim-strong p-16 text-center">
+              <p class="font-display text-xl font-bold text-fg">You have no orders yet.</p>
+              <p class="mt-1 text-sm text-fg-muted">Pick a dish and a pickup window on the menu; your order shows up here.</p>
             </div>
           }
         }
@@ -104,6 +106,7 @@ export class MyOrdersPageComponent {
   }
 
   statusClass(status: string): string {
-    return status === 'Placed' ? 'bg-mustard' : status === 'PickedUp' ? 'bg-mint' : status === 'NoShow' ? 'bg-tomato' : 'bg-tile';
+    return status === 'Placed' ? 'border-rim-strong bg-surface text-fg' : status === 'PickedUp' ? 'border-ok/40 bg-ok-soft text-ok'
+      : status === 'NoShow' ? 'border-danger/40 bg-danger-soft text-danger' : 'border-rim bg-canvas text-fg-muted';
   }
 }

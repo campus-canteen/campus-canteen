@@ -1,41 +1,54 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, inject, input, output, signal } from '@angular/core';
 import { IconComponent } from '../../shared/icon.component';
+import { ThemeChoice, ThemeStore } from '../../core/state/theme.store';
 
 @Component({
   selector: 'cc-header',
   imports: [IconComponent],
   template: `
-    <header class="flex h-20 items-center gap-10 border-b-2 border-ink bg-white px-12">
+    <header class="flex h-16 items-center gap-10 border-b border-rim bg-surface px-12">
       <div class="flex w-64 items-center gap-3">
-        <svg viewBox="0 0 40 40" aria-hidden="true" class="h-10 w-10">
-          <rect x="2" y="12" width="36" height="22" rx="6" fill="#3B4CCA" stroke="#1E1B4B" stroke-width="2.5" />
-          <circle cx="15" cy="23" r="5" fill="#FFC94A" stroke="#1E1B4B" stroke-width="2.5" />
-          <rect x="23" y="19" width="10" height="8" rx="4" fill="#6FD3B0" stroke="#1E1B4B" stroke-width="2.5" />
+        <!-- The mark: a gastronorm pan seen from above, two portions in it. -->
+        <svg viewBox="0 0 32 32" aria-hidden="true" class="h-8 w-8 text-fg">
+          <rect x="3" y="7" width="26" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+          <rect x="7" y="11" width="8" height="10" rx="1" fill="currentColor" />
+          <rect x="17" y="11" width="8" height="10" rx="1" fill="currentColor" opacity=".45" />
         </svg>
-        <p class="font-display text-[1.35rem] font-extrabold leading-none tracking-tight text-ink">CampusCanteen</p>
+        <p class="font-display text-xl font-bold leading-none text-fg">CampusCanteen</p>
       </div>
       @if (showSearch()) {
         <label class="relative max-w-xl flex-1">
           <span class="sr-only">Search</span>
-          <cc-icon name="search" class="absolute left-4 top-1/2 -translate-y-1/2 text-muted"></cc-icon>
+          <cc-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted"></cc-icon>
           <input [value]="searchText()" (input)="searchChange.emit($any($event.target).value)" [placeholder]="placeholder()"
-            class="h-11 w-full rounded-full border-2 border-ink/15 bg-tile pl-11 pr-5 text-sm text-ink outline-none transition placeholder:text-muted focus:border-ink focus:bg-white">
+            class="h-11 w-full rounded border border-rim-strong bg-canvas pl-10 pr-4 text-base text-fg transition-colors duration-quick ease-out placeholder:text-fg-muted hover:border-fg">
         </label>
       }
-      <div class="relative ml-auto flex items-center gap-3">
+      <div class="relative ml-auto flex items-center gap-2">
         @if (role() === 'Student') {
-          <button (click)="myOrders.emit()" class="rounded-full px-4 py-2 text-sm font-semibold text-ink transition hover:bg-tray-soft">My orders</button>
+          <button (click)="myOrders.emit()" class="min-h-tap rounded px-4 text-sm font-semibold text-fg transition-colors duration-quick ease-out hover:bg-sunken">My orders</button>
         }
         <button (click)="profileOpen.set(!profileOpen())" [attr.aria-expanded]="profileOpen()"
-          class="flex items-center gap-2 rounded-full border-2 border-ink bg-white py-1.5 pl-1.5 pr-4 text-sm font-semibold text-ink transition hover:bg-mustard-soft">
-          <span class="grid h-7 w-7 place-items-center rounded-full font-display text-sm font-bold" [class]="role() === 'Student' ? 'bg-mint' : 'bg-lilac'">{{ role() === 'Student' ? 'S' : 'P' }}</span>
+          class="flex min-h-tap items-center gap-2 rounded border border-rim-strong bg-surface pl-1.5 pr-4 text-sm font-semibold text-fg transition-colors duration-quick ease-out hover:bg-sunken">
+          <span class="grid h-8 w-8 place-items-center rounded bg-action font-display text-sm font-bold text-on-action">{{ role() === 'Student' ? 'S' : 'P' }}</span>
           {{ role() }} workspace
         </button>
         @if (profileOpen()) {
-          <div class="absolute right-0 top-14 z-20 w-56 rounded-2xl border-2 border-ink bg-white p-2 shadow-flat">
-            <p class="px-3 pb-1 pt-2 text-xs font-semibold text-muted">Switch workspace</p>
-            <button (click)="switchRole('Student')" class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition hover:bg-tile"><span>Student</span>@if (role() === 'Student') {<span class="h-2.5 w-2.5 rounded-full bg-tray"></span>}</button>
-            <button (click)="switchRole('Publisher')" class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition hover:bg-tile"><span>Publisher</span>@if (role() === 'Publisher') {<span class="h-2.5 w-2.5 rounded-full bg-tray"></span>}</button>
+          <div class="absolute right-0 top-14 z-20 w-60 rounded-lg border border-rim bg-surface p-2 shadow-lift">
+            <p class="px-3 pb-1 pt-2 text-sm text-fg-muted">Switch workspace</p>
+            @for (item of roles; track item) {
+              <button (click)="switchRole(item)" [attr.aria-pressed]="role() === item" class="flex min-h-tap w-full items-center justify-between rounded px-3 text-sm font-semibold text-fg transition-colors duration-quick ease-out hover:bg-sunken">
+                <span>{{ item }}</span>@if (role() === item) {<cc-icon name="check"></cc-icon>}
+              </button>
+            }
+            <p class="mt-2 border-t border-rim px-3 pb-1 pt-3 text-sm text-fg-muted">Theme</p>
+            <div class="grid grid-cols-3 gap-1 px-1 pb-1" role="group" aria-label="Theme">
+              @for (option of themes; track option.value) {
+                <button (click)="theme.choice.set(option.value)" [attr.aria-pressed]="theme.choice() === option.value"
+                  class="min-h-tap rounded border text-sm font-semibold transition-colors duration-quick ease-out"
+                  [class]="theme.choice() === option.value ? 'border-action bg-action text-on-action' : 'border-rim-strong text-fg hover:bg-sunken'">{{ option.label }}</button>
+              }
+            </div>
           </div>
         }
       </div>
@@ -44,6 +57,7 @@ import { IconComponent } from '../../shared/icon.component';
   styles: `:host { display:block; }`
 })
 export class HeaderComponent {
+  readonly theme = inject(ThemeStore);
   readonly searchText = input('');
   readonly showSearch = input(true);
   readonly placeholder = input('Search today’s menu...');
@@ -52,6 +66,10 @@ export class HeaderComponent {
   readonly roleChange = output<'Student' | 'Publisher'>();
   readonly myOrders = output<void>();
   readonly profileOpen = signal(false);
+  readonly roles = ['Student', 'Publisher'] as const;
+  readonly themes: { value: ThemeChoice; label: string }[] = [
+    { value: 'system', label: 'Device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }
+  ];
 
   switchRole(role: 'Student' | 'Publisher'): void {
     this.profileOpen.set(false);

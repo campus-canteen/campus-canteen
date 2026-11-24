@@ -1,42 +1,115 @@
-/* The two typefaces, bundled with the app (OFL; no CDN): Bricolage Grotesque for headings and big numbers, Instrument
-   Sans for everything else (README §8.5). */
-@import '@fontsource-variable/bricolage-grotesque/opsz.css';
-@import '@fontsource-variable/instrument-sans/index.css';
+/* The D43 design, "the serving line" (README §8.5, docs/adr/043): brushed steel and lamp-warm food. Two typefaces,
+   bundled with the app (OFL, no CDN): Archivo, set semi-condensed, for headings and numbers (the stamped plate on a
+   steel counter), and Public Sans, a plain workhorse, for everything else. Both cover Romanian (ș ț ă î â) between their
+   latin and latin-ext files, and both have tabular figures. */
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/public-sans/index.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* The colour tokens, as "R G B" channels so Tailwind's opacity modifiers work (tailwind.config.js maps every colour to
+   one of them). Contrast is checked, not guessed: text pairs >= 4.5:1, fills, rims and focus >= 3:1, in both themes
+   (src/styles.contrast.spec.ts). Food colours mean food only; state colours mean state only. */
 :root {
-  font-family: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
-  color: #1E1B4B;
-  background: #F3F5FA;
-  font-feature-settings: 'tnum' 1;
+  color-scheme: light;
+  /* Steel: the counter, the pans, the hairline rims. */
+  --canvas: 228 232 236;
+  --surface: 247 248 249;
+  --sunken: 217 222 227;
+  --rim: 180 188 197;
+  --rim-strong: 105 115 126;
+  --fg: 27 32 38;
+  --fg-muted: 74 83 93;
+  --action: 27 32 38;
+  --on-action: 247 248 249;
+  /* Food, by category: saffron soup, paprika main, herb side, beet dessert. */
+  --soup: 158 104 18;
+  --main: 192 70 28;
+  --side: 62 123 53;
+  --dessert: 162 59 107;
+  /* State: error, success, closed, sold out. */
+  --danger: 180 35 24;
+  --danger-soft: 251 227 224;
+  --ok: 23 105 79;
+  --ok-soft: 220 240 231;
+  --closed: 61 74 99;
+  --closed-soft: 223 228 238;
+  --soldout: 74 83 93;
+  --soldout-soft: 233 236 239;
+  /* Depth: one soft lift for what floats (open menus, the ticket), never a hard offset. */
+  --lift: 0 1px 2px rgb(27 32 38 / .08), 0 8px 24px -8px rgb(27 32 38 / .18);
+}
+
+/* Dark: steel-black under warm counter light. The same values twice, once for the device setting and once for the
+   stored choice (ThemeStore sets data-theme on <html>). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --canvas: 18 21 24; --surface: 28 32 37; --sunken: 12 14 16; --rim: 53 60 68; --rim-strong: 127 137 148;
+    --fg: 238 236 231; --fg-muted: 170 177 185; --action: 238 236 231; --on-action: 21 24 27;
+    --soup: 232 176 74; --main: 238 124 75; --side: 130 188 99; --dessert: 224 122 166;
+    --danger: 255 149 133; --danger-soft: 59 26 23; --ok: 111 212 180; --ok-soft: 16 47 39;
+    --closed: 174 187 211; --closed-soft: 31 38 51; --soldout: 170 177 185; --soldout-soft: 36 41 47;
+    --lift: 0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6);
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: 18 21 24; --surface: 28 32 37; --sunken: 12 14 16; --rim: 53 60 68; --rim-strong: 127 137 148;
+  --fg: 238 236 231; --fg-muted: 170 177 185; --action: 238 236 231; --on-action: 21 24 27;
+  --soup: 232 176 74; --main: 238 124 75; --side: 130 188 99; --dessert: 224 122 166;
+  --danger: 255 149 133; --danger-soft: 59 26 23; --ok: 111 212 180; --ok-soft: 16 47 39;
+  --closed: 174 187 211; --closed-soft: 31 38 51; --soldout: 170 177 185; --soldout-soft: 36 41 47;
+  --lift: 0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6);
+}
+
+:root {
+  font-family: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  color: rgb(var(--fg));
+  background: rgb(var(--canvas));
+  accent-color: rgb(var(--action));
+  font-variant-numeric: tabular-nums;
+  caret-color: rgb(var(--fg));
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 1080px; background: #F3F5FA; }
-button, input { font: inherit; }
+body { margin: 0; min-width: 1080px; background: rgb(var(--canvas)); }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+::selection { background: rgb(var(--fg)); color: rgb(var(--canvas)); }
+a { text-underline-offset: .2em; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
 
-/* A visible keyboard focus everywhere (the quality floor): an ink outline with a mustard halo, readable on tile, white
-   and cobalt alike. Mouse clicks do not show it. */
+/* The display face: Archivo, semi-condensed, with tabular figures so counts and times line up. */
+@layer utilities {
+  .font-display { font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
+}
+
+/* A visible keyboard focus everywhere (WCAG 2.2 AA): a 2 px ring in the text colour, offset from the control so it reads
+   on steel, on a pan and on the dark action fill alike. Mouse clicks do not show it. */
 :focus-visible {
-  outline: 3px solid #1E1B4B;
+  outline: 2px solid rgb(var(--fg));
   outline-offset: 2px;
-  box-shadow: 0 0 0 6px #FFC94A;
 }
 
-/* The meal ticket's tear-off line (the cart and the confirmation): a dashed rule with two notches cut out of the
-   card's edges in the page colour. The ticket sets the horizontal margin to its own padding (-mx-7, -mx-10). */
-.perforation { position: relative; border-top: 2px dashed rgba(255, 255, 255, .55); }
+/* The ticket's tear-off line: a dashed rule with two notches cut out of the edges in the page colour. The ticket sets
+   the horizontal margin to its own padding. */
+.perforation { position: relative; border-top: 1px dashed rgb(var(--rim-strong)); }
 .perforation::before, .perforation::after {
-  content: ''; position: absolute; top: -14px; width: 26px; height: 26px;
-  border-radius: 9999px; background: #F3F5FA; border: 2px solid #1E1B4B;
+  content: ''; position: absolute; top: -10px; width: 20px; height: 20px;
+  border-radius: 9999px; background: rgb(var(--canvas)); border: 1px solid rgb(var(--rim));
 }
-.perforation::before { left: -15px; clip-path: inset(0 0 0 50%); }
-.perforation::after { right: -15px; clip-path: inset(0 50% 0 0); }
+.perforation::before { left: -11px; clip-path: inset(0 0 0 50%); }
+.perforation::after { right: -11px; clip-path: inset(0 50% 0 0); }
+
+/* An empty pan (sold out): diagonal hatching, so the state reads without colour. */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, rgb(var(--rim) / .9) 0 2px, transparent 2px 8px);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

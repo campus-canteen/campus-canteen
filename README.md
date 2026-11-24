@@ -447,15 +447,15 @@ campus-canteen/
 ├── frontend/                           # Angular 22 + Tailwind desktop UI, zoneless (D30, D32, D33, §8.5)
 │   ├── src/app/core/api/               # one HTTP service per API resource; api-error.ts maps error codes to messages
 │   ├── src/app/core/models/            # TypeScript shapes of the API's requests and responses (§7)
-│   ├── src/app/core/state/             # CartStore (one menu day)
+│   ├── src/app/core/state/             # CartStore (one menu day), ThemeStore (light, dark or the device, D43)
 │   ├── src/app/core/time/              # canteen-time.ts: the canteen's day from the API (D31), date helpers
-│   ├── src/app/features/               # header, student menu, cart (the meal ticket), confirmation, my orders, publisher pages
-│   ├── src/app/shared/                 # icon, dish-art (a flat picture per dish), hero-art (the one illustration), D41
-│   ├── src/app/**/*.spec.ts            # Vitest specs next to the code (frontend-testing skill)
+│   ├── src/app/features/               # header, student menu, cart (the ticket), confirmation, my orders, publisher pages
+│   ├── src/app/shared/                 # icon; ui/: the D43 base components (button, field, chip, pan, window slot) and food colours
+│   ├── src/app/**/*.spec.ts            # Vitest specs next to the code (frontend-testing skill); src/styles.contrast.spec.ts checks the tokens
 │   ├── src/testing/api-fakes.ts        # builders for API records, shared by the specs
 │   ├── e2e/                            # Playwright end-to-end flows (student-ordering, publisher), support/api.ts, global-teardown.ts
 │   ├── src/styles.css                  # Tailwind entry, the two bundled fonts, the focus ring, the ticket's perforation, reduced motion
-│   ├── tailwind.config.js              # the design tokens: tile, ink, tray, mint, mustard, tomato, lilac; display and sans fonts (D41)
+│   ├── tailwind.config.js              # the D43 tokens: every colour a CSS variable of src/styles.css, radii, the lift shadow, fonts (§8.5)
 │   ├── proxy.conf.json                 # dev server: /api → http://localhost:5080
 │   ├── playwright.config.ts            # end-to-end runner (the spec runner is angular.json's test target)
 │   └── package.json                    # scripts (start, build, test, e2e) and dependencies; package-lock.json pins them
@@ -571,7 +571,7 @@ The header's profile menu switches between two workspaces (a temporary switch: t
 
 | Workspace | What it does | Slices it calls |
 | --- | --- | --- |
-| **Student** | Lists the published menus from the canteen's today to 14 days ahead (D11), today marked *closed* after the cutoff; the chosen day's dishes with the portions left, by category and search; the cart as a **meal ticket** that never holds more than the portions left, with the pickup window chosen from the menu's slots, full ones disabled (R3); the order confirmation as the ticket's stub; **My orders** with a *Cancel* button until the cutoff (R2) | `GetCanteenSettings`, `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
+| **Student** | Lists the published menus from the canteen's today to 14 days ahead (D11), today marked *closed* after the cutoff; the chosen day's dishes with the portions left, by category and search; the cart as the **ticket** that never holds more than the portions left, with the pickup window chosen from the menu's slots in a timetable column with the places left, full ones disabled (R3); the order confirmation as the ticket's stub; **My orders** with a *Cancel* button until the cutoff (R2) | `GetCanteenSettings`, `GetDailyMenus`, `GetMenuItems`, `PlaceOrder`, `GetMyOrders`, `CancelOrder` |
 | **Publisher** | Creates dishes; publishes a menu for a date (today or later) with the selected dishes, one portion count for all of them and the pickup windows the API's settings describe (D3: by default 12 of 15 minutes from 12:00 to 15:00), with one capacity that starts at the API's `maxOrdersPerWindow` (20); the publish panel shows the **demand forecast** of the next 5 working days as bars (the day's total portions, the range when there is one, which forecaster answered and the history it read; the menu date being built is marked, with a hint of what the total means per selected dish), a suggestion that fills in nothing (R10), or the API's reason when there is too little history; the **day report** of any date, with its own date input, apart from the menu being built | `GetCanteenSettings`, `GetMenuItems`, `CreateMenuItem`, `PublishDailyMenu`, `GetDemandForecast`, `GetDailyReport` |
 
 - **The canteen's clock comes from the API (D31):** "today", the cutoff and whether today is closed come from `GET /api/v1/canteen/settings`, never from the browser's clock or a hardcoded 10:00. Changing `Canteen:OrderCutoffLocal` (for example to test after 10:00, §17) changes what the UI shows too. A new menu's pickup windows and their default capacity come from the same response (D3), never from constants in the UI; until it loads, *Publish* stays disabled.
@@ -580,22 +580,26 @@ The header's profile menu switches between two workspaces (a temporary switch: t
 - **Not in the UI yet:** the counter staff's `MarkPickedUp` / `MarkNoShow`, and editing or deleting menus and dishes. They are used through Postman.
 - **Tests:** specs and end-to-end flows, [§11](#frontend-tests-sprint-4); conventions in the `angular-frontend` and `frontend-testing` skills.
 
-> **Being replaced in Sprint 5:** D43 (*the serving line*) supersedes D41 and the desktop-only limit, and D42 adds sign-in. This section describes the UI as built until the redesign lands.
+> **Being replaced in Sprint 5:** D43 (*the serving line*) supersedes D41 and the desktop-only limit, and D42 adds sign-in. Step A1 of the Sprint 5 plan put the pages below into the D43 tokens and base components; the routes, the phone layouts and the new pages follow in steps A2 to A4, and `DESIGN.md` in A5.
 
-**Design (D41, made with the `frontend-design` skill).** *Corporate Memphis served on a canteen tray*: flat colour fields, crisp 2 px ink outlines instead of soft shadows, radii by role (chips round, cards 16 px, the ticket 24 px), sentence case everywhere (no all-caps labels, no `→`, no `·` meta strings).
+**Design (D43, made with the `impeccable` and `ux-designer` skills).** *The serving line*: brushed steel and lamp-warm food. Every dish is a **pan** whose fill bar is the portions left out of those cooked (R4 made visible); food colours are the only saturated colour and always mean food; states have colours of their own. Hairline steel rims instead of outlines, tight radii (4 px for pans and controls, 8 px for panels), one soft lift (`shadow-lift`) for what floats, no hard offset shadow; sentence case (no all-caps labels, no `→`, no `·` meta strings).
 
-| Token | Hex | Role |
-| --- | --- | --- |
-| `tile` | `#F3F5FA` | page background: the cool white of canteen tiles |
-| `ink` | `#1E1B4B` | text and outlines (`muted` `#57557A` for secondary text) |
-| `tray` | `#3B4CCA` | primary actions, the meal ticket |
-| `mint` | `#6FD3B0` | open, available, picked up (a fill under ink text) |
-| `mustard` | `#FFC94A` | the chosen day and window, the focus halo (a fill under ink text) |
-| `tomato` | `#F25C54` | states only: sold out, closed, errors (`tomato-ink` `#B3261E` for text) |
+The colours are CSS variables in `src/styles.css`, mapped in `tailwind.config.js`, which **replaces** Tailwind's palette, radii and shadows, so no raw colour can be used. The theme follows the device (`prefers-color-scheme`) unless the user picks *Light* or *Dark* in the profile menu (`ThemeStore`, stored in `localStorage`).
 
-- **Type:** Bricolage Grotesque for headings and big numbers, Instrument Sans for the rest, both bundled with the app from `@fontsource-variable` (OFL, no CDN).
-- **The one bold element:** the cart as a cobalt **meal ticket** with a perforated edge and the pickup time set large; the same shape for the confirmation (its stub) and each order in My orders. One flat illustration (`cc-hero-art`, students carrying trays) beside the day picker, and nowhere else. Each dish gets its own flat plate picture (`cc-dish-art`: the category gives the motif, the dish's id its colours).
-- **Quality floor:** a visible keyboard focus everywhere (an ink outline with a mustard halo), readable disabled buttons, reduced motion respected, the illustrations hidden from screen readers. Desktop only (D30); mobile is later work.
+| Token | Light | Dark | Role |
+| --- | --- | --- | --- |
+| `canvas` / `surface` / `sunken` | `#E4E8EC` / `#F7F8F9` / `#D9DEE3` | `#121518` / `#1C2025` / `#0C0E10` | the counter, a raised pan or panel, a well (input, fill track) |
+| `rim` / `rim-strong` | `#B4BCC5` / `#69737E` | `#353C44` / `#7F8994` | hairline separators / control borders (3:1) |
+| `fg` / `fg-muted` | `#1B2026` / `#4A535D` | `#EEECE7` / `#AAB1B9` | text and secondary text |
+| `action` / `on-action` | `#1B2026` / `#F7F8F9` | `#EEECE7` / `#15181B` | the primary button and every chosen chip, slot or option |
+| `soup` / `main` / `side` / `dessert` | saffron `#9E6812`, paprika `#C0461C`, herb `#3E7B35`, beet `#A23B6B` | `#E8B04A`, `#EE7C4B`, `#82BC63`, `#E07AA6` | food only: a pan's fill and a category's mark (`food.ts` matches the category by name; others are steel) |
+| `danger`, `ok`, `closed`, `soldout` (each with `-soft`) | `#B42318`, `#17694F`, `#3D4A63`, `#4A535D` | `#FF9585`, `#6FD4B4`, `#AEBBD3`, `#AAB1B9` | state only: errors, success, a closed day, a sold-out dish |
+
+- **Contrast is checked, not guessed:** `src/styles.contrast.spec.ts` reads both themes from `styles.css` and asserts every text pair at 4.5:1 or more and every fill, control border and focus ring at 3:1 or more (WCAG 2.2 AA).
+- **Type:** Archivo, set semi-condensed (`font-display`), for headings and every number (prices, counts, times); Public Sans for the rest. Both are bundled from `@fontsource-variable` (OFL, no CDN), have tabular figures, and cover Romanian (ș ț ă î â) between their latin and latin-ext files.
+- **Base components** (`shared/ui/`): `button[ccButton]` (primary, secondary, quiet, danger), `cc-field` with `input[ccInput]` (label, hint or error, wired with `aria-describedby` and `aria-invalid`), `button[ccChip]` (`aria-pressed`, an optional food mark), `cc-pan` (name, price, a `meter` of the portions left, "N left", "Only N left" at 20 % or less, "Sold out" with hatching: every state reads without colour) and `button[ccWindowSlot]` (a pickup window with one mark per place, "N left" or "Full", disabled when full).
+- **Motion and focus:** `duration-quick` (120 ms) and `duration-base` (200 ms) with one ease-out curve, all off under reduced motion; a 2 px focus ring in the text colour on every control; touch targets at least 44 px (`min-h-tap`).
+- **Still desktop only** until A2 (`body { min-width: 1080px }`); the D41 illustrations (`cc-hero-art`, `cc-dish-art`) are gone.
 
 ## 9. The hard rule: stock never goes negative
 
@@ -844,7 +848,7 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 
 | Kind | Where | What it proves | Today |
 | --- | --- | --- | --- |
-| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 92 specs in 15 files, about 5 s; statements 97 %, branches 87 % (reported, no gate) |
+| **Specs** (Vitest on jsdom, no browser, D33) | `frontend/src/app/**/*.spec.ts` | each helper, store, service and component: what it renders and disables, the request it sends, the message it shows for each refusal; the API is `HttpTestingController`, "today" and the cutoff come from a faked `GET /api/v1/canteen/settings` | 173 specs in 18 files (55 of them the colour tokens' contrast in both themes, read from `styles.css`), about 5 s; statements 98 %, branches 89 % (reported, no gate) |
 | **End to end** (Playwright) | `frontend/e2e/*.e2e.ts` | the student's order lifecycle and the publisher's flow through the real UI, API and SQLite; re-runnable on one database (names carry a run id, dates are picked from the API) | 3 tests, green twice in a row on one database |
 
 `npm run e2e` starts what is not running: the API on a fresh temporary database with `Canteen__OrderCutoffLocal=00:00` (today always closed, the next days always open, whatever the hour) and the dev server. After the run, `e2e/global-teardown.ts` deletes that database, so runs leave nothing in the temp folder.
@@ -1296,7 +1300,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D40](docs/adr/040-intel-openmp-from-nuget-for-linux.md) | How does SSA run on Linux, where ML.NET's MKL needs `libiomp5.so`? | **Decided (Sprint 4):** from Intel's NuGet package `intelopenmp.devel.linux` (Intel Simplified Software License, `THIRD-PARTY-NOTICES.md`): `CampusCanteen.Forecasting` copies its `libiomp5.so` into `runtimes/linux-x64/native/`, next to `libMklImports.so`, which loads it from its own folder (`RPATH $ORIGIN`). No apt and no custom image: it arrives with `dotnet restore`, in CI and in any Linux build or publish. A container with the SDK and OpenMP was considered first (no public image has both, so it would have needed apt again or an image of our own) |
 | [D41](docs/adr/041-the-ui-design-memphis-on-a-tray.md) | What should the UI look like? | **Superseded by D43.** Was (Sprint 4): *Corporate Memphis served on a canteen tray*, made with the `frontend-design` skill after its critique found the first UI close to generated-design defaults (an orange near the flagged terracotta, identical shadowed cards, all-caps eyebrows, an unloaded font): six named colours (`tile`, `ink`, `tray`, `mint`, `mustard`, `tomato`), Bricolage Grotesque and Instrument Sans bundled from `@fontsource-variable` (OFL, no CDN), ink outlines instead of shadows, the cart as a **meal ticket** (the one bold element), one flat illustration, a picture per dish, sentence case, visible keyboard focus. Desktop only still (D30). The tokens live in `tailwind.config.js` and README §8.5 |
 | [D42](docs/adr/042-accounts-and-roles.md) | Who signs in, and how are roles enforced? | **Decided (Sprint 5), supersedes D10:** everyone signs in, in four roles: student, canteen manager, counter staff, administrator. Only students register; the other accounts are seeded (SYNTHETIC) and the administrator manages them. Sign-in pages are separate by role where that makes sense, and the administrator gives more than a password. The API enforces the roles (a student only on their own orders, the manager on menus, dishes, forecast and reports, counter staff on pickups and no-shows), and the signed-in student replaces the `studentId` in requests. **Mechanism (B1):** an HTTP-only, `SameSite=Strict` cookie (`CampusCanteen.Auth`, 14 days, sliding), passwords hashed with ASP.NET Core Identity's hasher (PBKDF2), one sign-in route for every role; students register with email, name and password (any valid email); staff accounts are seeded from `Accounts:Seed` in `appsettings.Development.json` (SYNTHETIC, development passwords). **Roles on every route (B2):** every route needs a signed-in account except register, sign-in, sign-out and the canteen settings; policies Student, Manager and CounterStaff per slice (pickups and no-shows counter staff only); the administrator only reads like every role until B4; the student's orders are `GET /api/v1/me/orders`, another student's order is a 404 (R16, §7 *Who may call it*). Still to decide: the admin's extra sign-in data (B4) and whether manager and counter staff share a sign-in page (B3) |
-| [D43](docs/adr/043-the-ui-design-the-serving-line.md) | What should the UI look like, now on phones and for every role? | **Decided (Sprint 5), supersedes D41 and D30's desktop-only limit:** *the serving line*, chosen with the `impeccable` skill: each dish is a pan on the canteen's counter whose fill level shows the portions left (R4 made visible), dishes grouped by category, pickup windows in a strict timetable column; brushed steel neutrals with food colours by category as the only saturated colour; light and dark themes following the device; students phone first from 360 px with a bottom bar, the manager desktop first, counter staff tablet first; standard layouts and controls; WCAG 2.2 AA. Tokens go to `DESIGN.md` and §8.5 when built; product facts in `PRODUCT.md` |
+| [D43](docs/adr/043-the-ui-design-the-serving-line.md) | What should the UI look like, now on phones and for every role? | **Decided (Sprint 5), supersedes D41 and D30's desktop-only limit:** *the serving line*, chosen with the `impeccable` skill: each dish is a pan on the canteen's counter whose fill level shows the portions left (R4 made visible), dishes grouped by category, pickup windows in a strict timetable column; brushed steel neutrals with food colours by category as the only saturated colour; light and dark themes following the device; students phone first from 360 px with a bottom bar, the manager desktop first, counter staff tablet first; standard layouts and controls; WCAG 2.2 AA. The tokens, type pair (Archivo and Public Sans) and base components are in §8.5 since step A1; `DESIGN.md` follows in A5; product facts in `PRODUCT.md` |
 
 ---
 

@@ -14,13 +14,13 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 
 | Step | Title | Depends on | Area | Status |
 | --- | --- | --- | --- | --- |
-| A1 | Design tokens, themes and base components | – | FE | Planned |
+| A1 | Design tokens, themes and base components | – | FE | Done (this PR) |
 | A2 | Routed shell, role areas and navigation | A1 | FE | Planned |
 | A3 | Student pages on the serving line | A2 | FE | Planned |
 | A4 | Manager pages | A2 | FE | Planned |
 | B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Done (#71) |
 | B1 | Accounts: register, sign in, sign out, me | B0 | BE | Done (#72) |
-| B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE (+ the frontend's calls) | Done (this PR) |
+| B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE (+ the frontend's calls) | Done (#73) |
 | B3 | Sign-in and register pages, guards | A2, B2 | FE | Planned |
 | B4 | Administrator: extra sign-in data and staff accounts | B3 | BE + FE | Planned |
 | A5 | Finish: `DESIGN.md`, finish review, README §8.5, skills | A3, A4, B3 | FE + docs | Planned |
@@ -44,6 +44,7 @@ A1–A4 and B0–B2 can run in parallel. Until B3, the frontend keeps today's wo
 - **Skills:** `impeccable` (new-work step 4 *Commit the world*, `craft-floor.md`, `colorize.md`, `typeset.md`), `ux-designer` (`references/04-visual-design.md`, `03-accessibility.md`), `angular-frontend`, `frontend-testing`.
 - **Read first:** `.impeccable/surfaces/app.md`, `PRODUCT.md`, README §8.5, `frontend/tailwind.config.js`, `frontend/src/styles.css`, `frontend/src/app/shared/`.
 - **Done when:** every page renders in light and dark with contrast ≥ 4.5:1 for text (checked, not guessed); the pan shows full, low and sold out without relying on colour alone; specs for the base components; README §8.5 tokens table replaced; `angular-frontend` rule 13 rewritten for D43.
+- **As built:** the tokens in `styles.css` (both themes) with Tailwind's palette, radii and shadows replaced; Archivo (semi-condensed, headings and numbers) and Public Sans (Atkinson Hyperlegible Next was tried and dropped: its zero is always slashed); `shared/ui/` button, field, chip, pan and window slot; `ThemeStore` with a Device / Light / Dark switch in the header's profile menu (A2 moves it to Me); `src/styles.contrast.spec.ts` checks every pair in both themes. The window slots became one timetable column in the ticket. Still `min-width: 1080px` until A2, so the 360 and 768 screenshots scroll sideways.
 
 ## A2 · Routed shell, role areas and navigation
 

@@ -1,0 +1,54 @@
+import { Component, computed, input } from '@angular/core';
+import { IsoTime } from '../../core/models/api.models';
+
+/** Above this many places a slot shows a count instead of one mark per place. */
+export const MAX_MARKS = 24;
+
+/**
+ * A pickup window in the timetable column (D43): start and end in the tabular face, the places left in words, and one
+ * mark per place, filled when booked, so how full a window is reads at a glance. `<button ccWindowSlot>` keeps the
+ * native button; a full window is disabled (a hint from the API's numbers, R3: the API decides), the chosen one says
+ * `aria-pressed`.
+ */
+@Component({
+  selector: 'button[ccWindowSlot]',
+  template: `
+    <span class="font-display text-base font-bold leading-none">{{ start().slice(0, 5) }}<span class="font-normal"> to {{ end().slice(0, 5) }}</span></span>
+    <span class="flex flex-1 items-center justify-end gap-3">
+      @if (capacity() <= maxMarks) {
+        <span class="flex flex-wrap justify-end gap-0.5" aria-hidden="true">
+          @for (mark of marks(); track $index) {
+            <span class="h-2.5 w-1 rounded-sm" [class]="mark ? markBooked() : markFree()"></span>
+          }
+        </span>
+      }
+      <span class="w-16 text-right text-sm" [class.font-semibold]="full()">{{ full() ? 'Full' : left() + ' left' }}</span>
+    </span>
+  `,
+  host: { '[class]': 'classes()', '[attr.aria-pressed]': 'selected()', '[disabled]': 'full()' }
+})
+export class WindowSlotComponent {
+  readonly start = input.required<IsoTime>();
+  readonly end = input.required<IsoTime>();
+  readonly capacity = input.required<number>();
+  readonly booked = input.required<number>();
+  readonly selected = input(false);
+  readonly maxMarks = MAX_MARKS;
+
+  readonly full = computed(() => this.booked() >= this.capacity());
+  readonly left = computed(() => Math.max(0, this.capacity() - this.booked()));
+  readonly marks = computed(() => Array.from({ length: this.capacity() }, (_, index) => index < this.booked()));
+  readonly classes = computed(() => {
+    const base = 'flex min-h-tap w-full items-center gap-3 rounded border px-3 py-2 text-left transition-colors duration-quick ease-out ';
+    if (this.full()) return base + 'border-rim bg-sunken text-fg-muted';
+    return base + (this.selected() ? 'border-action bg-action text-on-action' : 'border-rim-strong bg-surface text-fg hover:bg-sunken');
+  });
+
+  markBooked(): string {
+    return this.selected() ? 'bg-on-action' : 'bg-fg';
+  }
+
+  markFree(): string {
+    return this.selected() ? 'bg-on-action/30' : 'bg-rim';
+  }
+}

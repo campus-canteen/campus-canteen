@@ -1,6 +1,6 @@
 # ADR-043: The UI's design: the serving line
 
-- **Status:** Accepted (the direction; the tokens are recorded in `DESIGN.md` and README §8.5 when built)
+- **Status:** Accepted (the direction; the tokens are in README §8.5 since step A1, and go to `DESIGN.md` in A5)
 - **Date:** 2026-11-23 (Sprint 5)
 - **README:** §15 D43 · §8.5 · §12 Sprint 5
 - **Supersedes:** [ADR-041](041-the-ui-design-memphis-on-a-tray.md); replaces the "desktop browsers only" part of [ADR-030](030-the-frontend-is-in-scope.md)
@@ -25,3 +25,10 @@ The direction was chosen with the `impeccable` skill (guidance only, PROMPTS.md 
 - The D41 tokens, fonts and illustrations are replaced; the `angular-frontend` and `frontend-testing` skills are updated with the new rules in the build PR.
 - `DESIGN.md` is written from the built design, and README §8.5 describes it.
 - Specs and end-to-end tests change with the pages, and the end-to-end flows also run on a phone viewport.
+
+## Built in step A1 (Sprint 5)
+
+- **Colours:** CSS variables in `frontend/src/styles.css`, light and dark, mapped in `tailwind.config.js`, which replaces Tailwind's palette, radii and shadows. Steel neutrals; the primary action is the text colour as a fill (graphite in light, warm white in dark), so no hue is spent on it; food colours saffron (soup), paprika (main), herb (side) and beet (dessert); state colours for errors, success, closed and sold out. Every text pair is at least 4.5:1 and every fill, control border and focus ring at least 3:1 in both themes, asserted by `src/styles.contrast.spec.ts`.
+- **Type:** Archivo, semi-condensed, for headings and numbers; Public Sans for the rest. Atkinson Hyperlegible Next was tried for the body and dropped: its zero is always slashed, which reads wrong in prices and times. Instrument Sans (D41) is on impeccable's list of overused faces. Both faces cover Romanian and have tabular figures.
+- **Base components:** button, field, chip, the pan and the window slot in `frontend/src/app/shared/ui/`. The pan's states (full, low at 20 % or less, sold out) read in words, the bar's length and hatching, not colour alone.
+- **Theme:** the device's setting unless the user picks *Light* or *Dark* (the profile menu until A2 moves it to Me).
