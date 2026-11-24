@@ -9,13 +9,15 @@ namespace CampusCanteen.Api.Features.Orders.PlaceOrder;
 
 /// <summary>
 /// UC-04: validates the request, then checks the cutoff (R1), one active order per student (R11) and the dishes, lets
-/// the menu reserve stock (R4) and book the slot (R3), and saves once. A lost race (R5) is retried once (D1).
+/// the menu reserve stock (R4) and book the slot (R3), and saves once. A lost race (R5) is retried once (D1). A sold-out
+/// dish is recorded as demand turned away (R19, D47).
 /// </summary>
 public sealed class PlaceOrderHandler(
     IOrderRepository orders,
     IDailyMenuRepository dailyMenus,
     IMenuItemRepository menuItems,
     IUnitOfWork unitOfWork,
+    ISoldOutLog soldOutLog,
     CanteenClock clock) : ICommandHandler<PlaceOrderCommand, PlaceOrderResponse>
 {
     public async Task<Result<PlaceOrderResponse>> HandleAsync(PlaceOrderCommand command, CancellationToken cancellationToken)
@@ -92,15 +94,10 @@ public sealed class PlaceOrderHandler(
         PlaceOrderCommand command,
         CancellationToken cancellationToken)
     {
-        // The menu refuses a dish that is not on it or sold out (R4) and a missing or full slot (R3). A refusal part-way
-        // leaves earlier reservations on the tracked menu, but nothing is saved: the request's unit of work ends with it.
-        foreach (var line in command.Lines)
+        var reserved = await ReservePortionsAsync(menu, command, cancellationToken);
+        if (reserved.IsFailure)
         {
-            var reserved = menu.ReservePortions(line.MenuItemId, line.Quantity);
-            if (reserved.IsFailure)
-            {
-                return reserved.Error;
-            }
+            return reserved.Error;
         }
 
         var booked = menu.BookSlot(command.PickupStart);
@@ -121,5 +118,30 @@ public sealed class PlaceOrderHandler(
 
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         return saved.IsSuccess ? PlaceOrderResponse.From(order) : saved.Error;
+    }
+
+    /// <summary>
+    /// The menu refuses a dish that is not on it or sold out (R4). A refusal part-way leaves earlier reservations on the
+    /// tracked menu, but nothing is saved: the request's unit of work ends with it. A sold-out dish is recorded as demand
+    /// turned away (R19), outside the unit of work, before the refusal is returned.
+    /// </summary>
+    private async Task<Result> ReservePortionsAsync(DailyMenu menu, PlaceOrderCommand command, CancellationToken cancellationToken)
+    {
+        foreach (var line in command.Lines)
+        {
+            var reserved = menu.ReservePortions(line.MenuItemId, line.Quantity);
+            if (reserved.IsFailure)
+            {
+                if (reserved.Error.Code == DailyMenuErrors.SoldOutCode)
+                {
+                    var refusal = new SoldOutRefusal(command.MenuDate, line.MenuItemId, command.StudentId, line.Quantity, clock.UtcNow);
+                    await soldOutLog.RecordAsync(refusal, cancellationToken);
+                }
+
+                return reserved.Error;
+            }
+        }
+
+        return Result.Success();
     }
 }

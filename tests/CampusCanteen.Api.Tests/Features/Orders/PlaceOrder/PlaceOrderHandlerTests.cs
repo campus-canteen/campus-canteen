@@ -13,6 +13,7 @@ public sealed class PlaceOrderHandlerTests
     private readonly MenuItem _soup = MenuItemBuilder.Active("Soup");
     private readonly FakeOrderRepository _orders = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeSoldOutLog _soldOutLog = new();
 
     [Fact]
     [Trait("Rule", "R4")]
@@ -41,6 +42,7 @@ public sealed class PlaceOrderHandlerTests
             new FakeDailyMenuRepository(),
             new FakeMenuItemRepository(),
             _unitOfWork,
+            _soldOutLog,
             _clock.ToCanteenClock());
         var command = new PlaceOrderCommand(Guid.CreateVersion7(), Monday, DailyMenuBuilder.Noon, []);
 
@@ -60,6 +62,7 @@ public sealed class PlaceOrderHandlerTests
             new FakeDailyMenuRepository(DailyMenuBuilder.On(Monday, _soup.Id)),
             new FakeMenuItemRepository(_soup),
             _unitOfWork,
+            _soldOutLog,
             clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
@@ -76,6 +79,7 @@ public sealed class PlaceOrderHandlerTests
             new FakeDailyMenuRepository(),
             new FakeMenuItemRepository(_soup),
             _unitOfWork,
+            _soldOutLog,
             _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
@@ -133,6 +137,7 @@ public sealed class PlaceOrderHandlerTests
 
         result.Error.Code.Should().Be("DailyMenu.ItemNotOnMenu");
         _unitOfWork.SaveCount.Should().Be(0);
+        _soldOutLog.Refusals.Should().BeEmpty();
     }
 
     [Fact]
@@ -146,6 +151,34 @@ public sealed class PlaceOrderHandlerTests
         result.Error.Code.Should().Be("DailyMenu.SoldOut");
         _orders.Orders.Should().BeEmpty();
         _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R19")]
+    public async Task Given_SoldOutDish_When_PlacingOrder_Then_RecordsTheRefusalWithThePortionsAskedFor()
+    {
+        var pasta = MenuItemBuilder.Active("Pasta");
+        var studentId = Guid.CreateVersion7();
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id, pasta.Id), _soup, pasta);
+        var command = new PlaceOrderCommand(studentId, Monday, DailyMenuBuilder.Noon, [new(_soup.Id, 1), new(pasta.Id, 11)]);
+
+        var result = await handler.HandleAsync(command, CancellationToken.None);
+
+        result.Error.Code.Should().Be("DailyMenu.SoldOut");
+        _soldOutLog.Refusals.Should().Equal(new SoldOutRefusal(Monday, pasta.Id, studentId, 11, _clock.GetUtcNow().UtcDateTime));
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R19")]
+    public async Task Given_OrderPlaced_When_PlacingOrder_Then_RecordsNoRefusal()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _soldOutLog.Refusals.Should().BeEmpty();
     }
 
     [Fact]
@@ -177,6 +210,7 @@ public sealed class PlaceOrderHandlerTests
         result.Error.Code.Should().Be("PickupSlot.Full");
         _orders.Orders.Should().BeEmpty();
         _unitOfWork.SaveCount.Should().Be(0);
+        _soldOutLog.Refusals.Should().BeEmpty();
     }
 
     [Fact]
@@ -228,6 +262,7 @@ public sealed class PlaceOrderHandlerTests
             new FakeDailyMenuRepository(menu),
             new FakeMenuItemRepository(dishes),
             _unitOfWork,
+            _soldOutLog,
             _clock.ToCanteenClock());
 
     private static PlaceOrderCommand Command(

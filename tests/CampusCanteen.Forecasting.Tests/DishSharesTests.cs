@@ -33,6 +33,26 @@ public sealed class DishSharesTests
     }
 
     [Fact]
+    [Trait("Rule", "R19")]
+    public void Given_ASoldOutDishThatTurnedPortionsAway_When_Weighing_Then_ItsShareCountsThemAsDemand()
+    {
+        // Soup sold out at 40 and turned 20 away: demand 60 of 100 on a menu of 2 → 1.2, stew 0.8 (40 / 100 × 2).
+        var shares = DishShares.From([new(Monday, Soup, 40, TurnedAway: 20), new(Monday, Stew, 40)]);
+
+        shares.WeightOf(Soup).Weight.Should().BeApproximately(1.2, 1e-9);
+        shares.WeightOf(Stew).Weight.Should().BeApproximately(0.8, 1e-9);
+    }
+
+    [Fact]
+    [Trait("Rule", "R19")]
+    public void Given_AMenuWhoseOnlyDemandWasTurnedAway_When_Weighing_Then_ItIsNotSkipped()
+    {
+        var shares = DishShares.From([new(Monday, Soup, 0, TurnedAway: 5), new(Monday, Stew, 0)]);
+
+        shares.WeightOf(Soup).Should().Be(new DishWeight(2, 1));
+    }
+
+    [Fact]
     public void Given_AMenuNobodyOrderedFrom_When_Weighing_Then_ItIsSkipped()
     {
         var shares = DishShares.From([new(Monday, Soup, 0), new(Monday, Stew, 0), new(Tuesday, Soup, 10), new(Tuesday, Stew, 30)]);

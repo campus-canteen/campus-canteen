@@ -5,6 +5,7 @@ namespace CampusCanteen.Api.Features.Reports.GetDailyReport;
 /// <summary>
 /// The kitchen's view of one day. <paramref name="PortionsOrdered"/> is the day's demand as the forecast counts it
 /// (D6): portions in orders that are placed, picked up or not collected, never cancelled ones.
+/// <paramref name="TurnedAway"/> is the portions sold-out dishes turned away (R19): demand the day could not serve.
 /// </summary>
 public sealed record GetDailyReportResponse(
     Guid MenuId,
@@ -14,6 +15,7 @@ public sealed record GetDailyReportResponse(
     int ToCollect,
     int PickedUp,
     int NoShow,
+    int TurnedAway,
     IReadOnlyList<GetDailyReportDishResponse> Dishes,
     IReadOnlyList<GetDailyReportSlotResponse> Slots)
 {
@@ -30,6 +32,7 @@ public sealed record GetDailyReportResponse(
             dishes.Sum(dish => dish.ToCollect),
             dishes.Sum(dish => dish.PickedUp),
             dishes.Sum(dish => dish.NoShow),
+            dishes.Sum(dish => dish.TurnedAway),
             dishes,
             report.Slots.Select(slot => new GetDailyReportSlotResponse(slot.Start, slot.End, slot.Capacity, slot.Booked)).ToArray());
     }
@@ -43,7 +46,8 @@ public sealed record GetDailyReportDishResponse(
     int PortionsOrdered,
     int ToCollect,
     int PickedUp,
-    int NoShow)
+    int NoShow,
+    int TurnedAway)
 {
     public static GetDailyReportDishResponse From(DailyReportDish dish)
     {
@@ -56,7 +60,8 @@ public sealed record GetDailyReportDishResponse(
             dish.ToCollect + dish.PickedUp + dish.NoShow,
             dish.ToCollect,
             dish.PickedUp,
-            dish.NoShow);
+            dish.NoShow,
+            dish.TurnedAway);
     }
 }
 

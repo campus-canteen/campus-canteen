@@ -184,6 +184,38 @@ public sealed class PlaceOrderEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "R19")]
+    public async Task Given_SoldOutDishAskedForTwice_When_PlacingOrder_Then_RecordsOneRefusalWithThePortionsFirstAskedFor()
+    {
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        var studentId = await _student.AccountIdAsync();
+
+        var first = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, new PlaceOrderRequest(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 11)]));
+        var retry = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, new PlaceOrderRequest(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 12)]));
+
+        (first.StatusCode, retry.StatusCode).Should().Be((HttpStatusCode.Conflict, HttpStatusCode.Conflict));
+        var refusals = await _factory.InDatabaseAsync(db => db.SoldOutRefusals.AsNoTracking().ToListAsync());
+        refusals.Should().ContainSingle().Which.Should().BeEquivalentTo(new { MenuDate = Today, MenuItemId = dish.Id, StudentId = studentId, Portions = 11 });
+        refusals[0].AtUtc.Kind.Should().Be(DateTimeKind.Utc);
+        (await _factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R19")]
+    public async Task Given_DishNotOnTheMenu_When_PlacingOrder_Then_RecordsNoRefusal()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Soup");
+        var pasta = await _manager.CreateMenuItemAsync("Pasta");
+        await _manager.PublishMenuAsync(Today, soup.Id);
+
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Today, pasta.Id));
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await _factory.InDatabaseAsync(db => db.SoldOutRefusals.CountAsync())).Should().Be(0);
+    }
+
+    [Fact]
     [Trait("Rule", "R3")]
     public async Task Given_SlotNotOnTheMenu_When_PlacingOrder_Then_Returns422AndStoresNothing()
     {

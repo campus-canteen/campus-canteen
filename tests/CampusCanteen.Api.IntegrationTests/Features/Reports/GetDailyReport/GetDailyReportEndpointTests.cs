@@ -1,3 +1,4 @@
+using CampusCanteen.Api.Features.Orders.PlaceOrder;
 using CampusCanteen.Api.Features.Reports.GetDailyReport;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.Orders;
@@ -36,8 +37,8 @@ public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetDailyReportResponse>();
         body!.Dishes.Should().Equal(
-            new GetDailyReportDishResponse(pasta.Id, "Pasta", 10, 9, 1, 0, 0, 1),
-            new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 8, 2, 1, 1, 0));
+            new GetDailyReportDishResponse(pasta.Id, "Pasta", 10, 9, 1, 0, 0, 1, 0),
+            new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 8, 2, 1, 1, 0, 0));
         (body.PortionsTotal, body.PortionsOrdered, body.ToCollect, body.PickedUp, body.NoShow).Should().Be((20, 3, 1, 1, 1));
         body.Slots.Should().Equal(new GetDailyReportSlotResponse(new TimeOnly(12, 0), new TimeOnly(12, 15), 20, 3));
         var counted = await _factory.InDatabaseAsync(db => db.Orders
@@ -46,6 +47,29 @@ public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
             .SumAsync(line => line.Quantity));
         counted.Should().Be(body.PortionsOrdered);
         (await _factory.InDatabaseAsync(db => db.Set<PickupSlot>().AsNoTracking().Select(slot => slot.Booked).ToListAsync())).Should().BeEquivalentTo([3, 1]);
+    }
+
+    [Fact]
+    [Trait("Rule", "R19")]
+    public async Task Given_StudentsTurnedAwaySoldOut_When_Reporting_Then_CountsThePortionsOfThoseWhoNeverGotTheDish()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        var pasta = await _manager.CreateMenuItemAsync("Pasta");
+        await _manager.PublishMenuAsync(Monday, soup.Id, pasta.Id);
+        var turnedAway = await _factory.CreateStudentAsync();
+        var gotItLater = await _factory.CreateStudentAsync();
+
+        await turnedAway.PostAsJsonAsync(ApiClientExtensions.Orders, ElevenPortions(soup.Id));
+        await gotItLater.PostAsJsonAsync(ApiClientExtensions.Orders, ElevenPortions(soup.Id));
+        await gotItLater.PlaceOrderAsync(Monday, soup.Id);
+        var response = await _manager.GetAsync(ApiClientExtensions.DailyReport(Monday));
+
+        var body = await response.Content.ReadFromJsonAsync<GetDailyReportResponse>();
+        body!.Dishes.Should().Equal(
+            new GetDailyReportDishResponse(pasta.Id, "Pasta", 10, 10, 0, 0, 0, 0, 0),
+            new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 9, 1, 1, 0, 0, 11));
+        body.TurnedAway.Should().Be(11);
+        (await _factory.InDatabaseAsync(db => db.SoldOutRefusals.CountAsync())).Should().Be(2);
     }
 
     [Fact]
@@ -59,7 +83,7 @@ public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetDailyReportResponse>();
         body!.MenuId.Should().Be(menu.Id);
-        body.Dishes.Should().Equal(new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 10, 0, 0, 0, 0));
+        body.Dishes.Should().Equal(new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 10, 0, 0, 0, 0, 0));
         body.PortionsOrdered.Should().Be(0);
         (await _factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(0);
     }
@@ -89,6 +113,9 @@ public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
     public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
 
     public Task DisposeAsync() => Task.CompletedTask;
+
+    private static PlaceOrderRequest ElevenPortions(Guid dishId) =>
+        new(Monday, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 11)]);
 
     public void Dispose()
     {

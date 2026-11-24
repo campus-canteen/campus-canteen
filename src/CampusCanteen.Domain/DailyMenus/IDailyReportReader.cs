@@ -8,7 +8,8 @@ public interface IDailyReportReader
 {
     /// <summary>
     /// The report of the menu published for <paramref name="date"/>: every dish on it with its stock and the portions
-    /// ordered, split by order status (cancelled orders do not count), and every pickup slot with its bookings.
+    /// ordered, split by order status (cancelled orders do not count), the portions turned away sold out (R19), and every
+    /// pickup slot with its bookings.
     /// Fails with <c>DailyMenu.NotFound</c> (404) when no menu is published for the date.
     /// </summary>
     Task<Result<DailyReport>> GetAsync(DateOnly date, CancellationToken cancellationToken = default);
@@ -21,7 +22,8 @@ public sealed record DailyReport(Guid MenuId, DateOnly Date, IReadOnlyList<Daily
 /// <summary>
 /// One dish of the day. <paramref name="ToCollect"/>, <paramref name="PickedUp"/> and <paramref name="NoShow"/> are
 /// portions in orders that are <c>Placed</c>, <c>PickedUp</c> and <c>NoShow</c>; <paramref name="Name"/> is
-/// <c>null</c> when the dish no longer exists.
+/// <c>null</c> when the dish no longer exists. <paramref name="TurnedAway"/> is the portions sold-out refusals asked for
+/// (R19), of students who did not get the dish that day after all.
 /// </summary>
 public sealed record DailyReportDish(
     Guid MenuItemId,
@@ -30,6 +32,7 @@ public sealed record DailyReportDish(
     int PortionsLeft,
     int ToCollect,
     int PickedUp,
-    int NoShow);
+    int NoShow,
+    int TurnedAway);
 
 public sealed record DailyReportSlot(TimeOnly Start, TimeOnly End, int Capacity, int Booked);

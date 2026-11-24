@@ -62,4 +62,14 @@ Console.WriteLine($"Demand forecast evaluation (README §10.6), {label}: {Path.G
 Console.WriteLine($"Series: {series.Values.Length} working days, {series.From:yyyy-MM-dd} to {series.To:yyyy-MM-dd}. Backtest: the last {options.Weeks} weeks, each forecast from every working day before it.");
 Console.WriteLine();
 Report.Print(results);
+
+// Censored demand (README §10.7, R19, D47): the series counts the portions served, so a sold-out day's actual is lower
+// than what students wanted by what the dish turned away. Shown so a result can be read with it; never added to the series.
+var evaluatedFrom = Backtest.WeekOf(series.To.Value).AddDays(-7 * (options.Weeks - 1));
+var turnedAway = (await scope.ServiceProvider.GetRequiredService<IDishDemandSource>()
+        .GetMenuDishesAsync(evaluatedFrom, series.To.Value, CancellationToken.None))
+    .Where(dish => dish.TurnedAway > 0)
+    .ToList();
+Console.WriteLine();
+Console.WriteLine($"Turned away sold out (R19) from {evaluatedFrom:yyyy-MM-dd}: {turnedAway.Sum(dish => dish.TurnedAway)} portions on {turnedAway.Select(dish => dish.Date).Distinct().Count()} days. The actuals above leave them out.");
 return 0;
