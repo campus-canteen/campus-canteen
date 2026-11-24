@@ -33,11 +33,11 @@ describe('app routes', () => {
     ['/orders', 'Student', 'cc-student-shell', 'cc-my-orders-page'],
     ['/orders/0195b000-0000-7000-8000-000000000001', 'Student', 'cc-student-shell', 'cc-order-page'],
     ['/me', 'Student', 'cc-student-shell', 'cc-me-page'],
-    ['/manage', 'Manager', 'cc-staff-shell', 'cc-placeholder-page'],
-    ['/manage/menus', 'Manager', 'cc-staff-shell', 'cc-publisher-page'],
-    ['/manage/dishes', 'Manager', 'cc-staff-shell', 'cc-placeholder-page'],
-    ['/manage/forecast', 'Manager', 'cc-staff-shell', 'cc-placeholder-page'],
-    ['/manage/reports', 'Manager', 'cc-staff-shell', 'cc-placeholder-page'],
+    ['/manage', 'Manager', 'cc-staff-shell', 'cc-today-page'],
+    ['/manage/menus', 'Manager', 'cc-staff-shell', 'cc-menus-page'],
+    ['/manage/dishes', 'Manager', 'cc-staff-shell', 'cc-dishes-page'],
+    ['/manage/forecast', 'Manager', 'cc-staff-shell', 'cc-forecast-page'],
+    ['/manage/reports', 'Manager', 'cc-staff-shell', 'cc-reports-page'],
     ['/counter', 'CounterStaff', 'cc-staff-shell', 'cc-placeholder-page'],
     ['/admin', 'Administrator', 'cc-staff-shell', 'cc-staff-accounts-page']
   ] as const)('given the URL %s and a %s signed in, when opened, then %s shows %s', async (path, role, shell, page) => {
@@ -129,13 +129,13 @@ describe('app routes', () => {
     expect(url()).toBe('/sign-in?next=%2Fticket');
   });
 
-  it('given a placeholder route, when opened, then its heading and link come from the route data', async () => {
-    signedInAs('Manager');
+  it('given a placeholder route, when opened, then its heading and note come from the route data', async () => {
+    signedInAs('CounterStaff');
 
-    await harness.navigateByUrl('/manage/dishes');
+    await harness.navigateByUrl('/counter');
 
-    expect(shown('h1')!.textContent).toContain('Dishes');
-    expect(shown('cc-placeholder-page a[href="/manage/menus"]')!.textContent).toContain('Go to Menus');
+    expect(shown('h1')!.textContent).toContain('Counter');
+    expect(shown('cc-placeholder-page')!.textContent).toContain('Marking pickups and no-shows will happen here.');
   });
 
   it('given an unknown URL, when opened, then it goes to the menu', async () => {

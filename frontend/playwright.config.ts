@@ -27,10 +27,11 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'
   },
-  // Every flow on a desktop and the student's on a phone (README §11); the manager's pages get a tablet in A4.
+  // Every flow on a desktop, the student's on a phone and the manager's on a tablet (README §11).
   projects: [
     { name: 'desktop', use: { viewport: { width: 1600, height: 1000 } } },
-    { name: 'phone', use: { viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true }, testIgnore: /publisher/ }
+    { name: 'phone', use: { viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true }, testIgnore: /publisher/ },
+    { name: 'tablet', use: { viewport: { width: 768, height: 1024 }, hasTouch: true }, testMatch: /publisher\.e2e\.ts/ }
   ],
   webServer: [
     {

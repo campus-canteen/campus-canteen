@@ -76,3 +76,11 @@ export async function todaysMenu(request: APIRequestContext, today: string, dish
   const existing = await request.get(`/api/v1/daily-menus/by-date/${today}`);
   return existing.status() === 200 ? existing.json() : publishMenu(request, today, [dishId], { portions: 5, capacity: 5 });
 }
+
+/** Deletes the menu of `date` (a menu without orders, on a later day), so a run gives back the day it took. */
+export async function deleteMenu(request: APIRequestContext, date: string): Promise<void> {
+  const menu = await request.get(`/api/v1/daily-menus/by-date/${date}`);
+  expect(menu.status(), `the menu of ${date}`).toBe(200);
+  const response = await request.delete(`/api/v1/daily-menus/${(await menu.json()).id}`);
+  expect(response.status(), `delete the menu of ${date}`).toBe(204);
+}

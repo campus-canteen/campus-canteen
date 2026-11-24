@@ -1,52 +1,91 @@
 import { expect, Page, test } from '@playwright/test';
-import { freeMenuDates, runId, signInAsManager, staff } from './support/api';
-import { fillSignIn, registerNewStudent, signOut } from './support/auth';
+import { deleteMenu, freeMenuDates, runId, signInAsManager, staff } from './support/api';
+import { fillSignIn, registerNewStudent, signInThroughPage, signOut } from './support/auth';
+import { goToStaffPage } from './support/nav';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
-// The publisher's flow through the real UI and API (README §8.5): dishes created, a duplicate name refused (R12), a menu
-// published and refused the second time (R9), its report, and the student seeing it without a page reload. The forecast
-// (UC-10) answers from the API's history: on a fresh database there is none, so either outcome is accepted. The manager
-// signs in on the staff page, then signs out, and a new student registers and sees the menu.
+// The manager's flow through the real UI and API (README §8.5), on a desktop and a tablet: dishes added in Dishes and
+// a duplicate name refused (R12), a menu published in Menus and refused the second time (R9), its report in Reports,
+// and the student seeing it. The forecast (UC-10) answers from the API's history: on a fresh database there is none, so
+// either outcome is accepted, as on Today, which shows today's menu only if one exists. The published menu is deleted
+// afterwards: the flow runs on two viewports, and the 14 days a student sees must last two runs on one database.
 test.describe('publisher', () => {
-  const createDish = async (page: Page, name: string, category: string, price: string) => {
-    await page.getByPlaceholder('e.g. Chicken schnitzel').fill(name);
-    await page.getByPlaceholder('Main, Soup, Dessert...').fill(category);
-    await page.getByLabel('Price (RON)').fill(price);
-    await page.getByRole('button', { name: 'Create dish' }).click();
-  };
+  let published = '';
+  test.afterEach(async ({ request }) => {
+    if (!published) return;
+    await signInAsManager(request);
+    await deleteMenu(request, published);
+    published = '';
+  });
 
-  test('create dishes, publish a menu, read its report → the student sees the menu at once', async ({ page, request }) => {
+  const addDish = async (page: Page, name: string, category: string, price: string) => {
+    const form = page.getByRole('region', { name: 'Add a dish' });
+    await form.getByLabel('Name').fill(name);
+    await form.getByLabel('Category').fill(category);
+    await form.getByLabel('Price (RON)').fill(price);
+    await form.getByRole('button', { name: 'Add dish' }).click();
+  };
+  const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+
+  test('add dishes, publish a menu, read its report → the student sees the menu at once', async ({ page, request }) => {
     await signInAsManager(request);
     const [date] = await freeMenuDates(request, 1);
     const soup = `Publisher soup ${runId}`;
 
-    await page.goto('/manage/menus');
+    await page.goto('/manage/dishes');
     await fillSignIn(page, staff.manager);
-    await expect(page).toHaveURL(/\/manage\/menus$/);
-    await expect(page.getByText('Forecast for the next working days')).toBeVisible();
-    await expect(page.getByText(/Not enough order history for a forecast yet|working days of history/)).toBeVisible();
-    await createDish(page, soup, 'Soup', '12.5');
-    await expect(page.getByText(`${soup} created and selected for the next menu.`)).toBeVisible();
-    await createDish(page, soup.toUpperCase(), 'Soup', '10');
+    await expect(page).toHaveURL(/\/manage\/dishes$/);
+    await addDish(page, soup, 'Soup', '12.5');
+    await expect(page.getByText(`${soup} added. Put it on a menu in Menus.`)).toBeVisible();
+    await addDish(page, soup.toUpperCase(), 'Soup', '10');
     await expect(page.getByText('A dish with this name already exists.')).toBeVisible();
-    await expect(page.getByText('created and selected for the next menu.')).toHaveCount(0);
+    await expect(page.getByText(`${soup.toUpperCase()} added`)).toHaveCount(0);
 
+    await goToStaffPage(page, 'Manager', 'Menus');
+    await expect(heading(page)).toHaveText('Menus');
     await page.getByLabel('Menu date').fill(date);
+    await page.getByRole('button', { name: soup }).click();
+    await expect(page.getByText(/Forecast: about \d+ portions|No forecast for this date/)).toBeVisible();
     await page.getByLabel('Portions per dish').fill('3');
-    await page.getByRole('button', { name: /Publish daily menu/ }).click();
+    await page.getByRole('button', { name: 'Publish daily menu' }).click();
     await expect(page.getByText(`Daily menu for ${formatMenuDate(date)} published`)).toBeVisible();
-    await page.getByRole('button', { name: /Publish daily menu/ }).click();
+    published = date;
+    await page.getByRole('button', { name: 'Publish daily menu' }).click();
     await expect(page.getByText('A menu is already published for this date.')).toBeVisible();
 
+    await goToStaffPage(page, 'Manager', 'Reports');
     await page.getByLabel('Report date').fill(date);
-    await page.getByRole('button', { name: 'Generate report' }).click();
-    const row = page.getByRole('row', { name: new RegExp(soup) });
-    await expect(row).toBeVisible();
-    await expect(row.getByRole('cell')).toHaveText([soup, '3', '3', '0', '0', '0', '0']);
+    await page.getByRole('button', { name: 'Show report' }).click();
+    await expect(page.getByRole('heading', { name: formatMenuDate(date), level: 2 })).toBeVisible();
+    const row = page.locator('cc-day-report tbody tr', { hasText: soup });
+    await expect(row.locator('td')).toHaveText(['Cooked3', 'Left3', 'Ordered0', 'To collect0', 'Picked up0', 'No-show0']);
 
     await signOut(page, 'staff');
     await registerNewStudent(page);
     await page.getByRole('button', { name: formatMenuDate(date) }).click();
     await expect(page.locator('cc-product-card', { hasText: soup })).toContainText('3 left');
+  });
+
+  test('Today, Forecast and a dish deactivated, reactivated and deleted → each answers from the API', async ({ page }) => {
+    const stew = `Publisher stew ${runId}`;
+    await signInThroughPage(page, 'staff', staff.manager);
+
+    await expect(heading(page)).toHaveText('Today');
+    await expect(page.getByText(/No menu is published for today\.|Portions left/).first()).toBeVisible();
+
+    await goToStaffPage(page, 'Manager', 'Forecast');
+    await expect(page.getByText(/Not enough order history for a forecast yet|working days, /)).toBeVisible();
+
+    await goToStaffPage(page, 'Manager', 'Dishes');
+    await addDish(page, stew, 'Main', '19');
+    await expect(page.getByText(`${stew} added.`)).toBeVisible();
+    await page.getByRole('button', { name: `Deactivate ${stew}` }).click();
+    await expect(page.getByText(`${stew} is deactivated`)).toBeVisible();
+    await page.getByRole('button', { name: `Reactivate ${stew}` }).click();
+    await expect(page.getByText(`${stew} is active again`)).toBeVisible();
+    await page.getByRole('button', { name: `Delete ${stew}`, exact: true }).click();
+    await page.getByRole('button', { name: `Delete ${stew} for good` }).click();
+    await expect(page.getByText(`${stew} deleted.`)).toBeVisible();
+    await expect(page.getByRole('button', { name: `Edit ${stew}` })).toHaveCount(0);
   });
 });
