@@ -37,7 +37,7 @@ A campus canteen's own pre-order service, not a delivery marketplace: one cantee
 - Every business rule (R1–R14, README §5) lives in the API; the UI shows hints (portions left, cutoff, full windows) but every refusal comes from the API's error code.
 - Not in the product: payments, notifications, allergens and nutrition data, more than one canteen (README §3).
 - Decided for Sprint 5: accounts and sign-in for the four roles above (a new decision revisits D10, under which a student was a random id per browser).
-- Undecided: what the administrator's extra sign-in data is (a second factor, a staff code, or similar), and whether counter staff and the manager share a sign-in page.
+- Undecided: what the administrator's extra sign-in data is (a second factor, a staff code, or similar). Decided: counter staff and the manager share a sign-in page; students and the administrator each have their own (ADR-042).
 
 ## Brand Commitments
 

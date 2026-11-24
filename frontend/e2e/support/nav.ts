@@ -19,14 +19,3 @@ export async function goToStaffPage(page: Page, area: 'Manager' | 'Counter staff
   if (isPhone(page) || (page.viewportSize()?.width ?? 1600) < 1024) await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('navigation', { name: area }).getByRole('link', { name: link }).click();
 }
-
-/** The temporary area switch (until B3): in Me for a student, in the staff rail elsewhere. */
-export async function switchArea(page: Page, area: 'Student' | 'Manager' | 'Counter staff' | 'Administrator'): Promise<void> {
-  const areas = page.getByRole('navigation', { name: 'Areas' });
-  if (!(await areas.isVisible())) {
-    const menu = page.getByRole('button', { name: 'Menu' });
-    if (await menu.isVisible()) await menu.click();
-    else await goTo(page, 'Me');
-  }
-  await areas.getByRole('link', { name: area }).click();
-}

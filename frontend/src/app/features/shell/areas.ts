@@ -30,14 +30,3 @@ export const STAFF_AREAS: Readonly<Record<StaffArea, { title: string; nav: reado
   counter: { title: 'Counter staff', nav: [{ path: '/counter', label: 'Counter', icon: 'counter', exact: true }] },
   admin: { title: 'Administrator', nav: [{ path: '/admin', label: 'Administration', icon: 'shield', exact: true }] }
 };
-
-/**
- * The temporary area switch (until B3's sign-in pages): which role's pages to look at. It only navigates; the API still
- * answers with what the signed-in account may do (D42).
- */
-export const AREAS: readonly NavItem[] = [
-  { path: '/', label: 'Student', icon: 'pan', exact: true },
-  { path: '/manage', label: 'Manager', icon: 'clock' },
-  { path: '/counter', label: 'Counter staff', icon: 'counter' },
-  { path: '/admin', label: 'Administrator', icon: 'shield' }
-];

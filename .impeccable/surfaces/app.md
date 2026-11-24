@@ -4,7 +4,7 @@ Scope: every screen of `frontend/` (student, canteen manager, counter staff, adm
 
 Audience and job: students order lunch on phones from 360 px before 10:00 and collect it in a pickup window; the manager plans menus at a desk; counter staff serve on a tablet; the administrator manages accounts. Constraints: every rule lives in the API; light and dark themes; WCAG 2.2 AA; data shown is SYNTHETIC and says so.
 
-Unresolved: the administrator's extra sign-in data; whether manager and counter staff share a sign-in page (D42).
+Unresolved: the administrator's extra sign-in data (D42, B4). Decided in B3: three sign-in pages, students, staff (manager and counter staff together), administrator.
 
 ## Direction contract
 

@@ -1,16 +1,23 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { skipWhenReducedMotion } from './app.config';
+import { AccountRole } from './core/models/api.models';
+import { SessionStore } from './core/state/session.store';
+import { account, problem } from '../testing/api-fakes';
 
-// The page map (README §8.5): every URL lands in its area's shell on its page. The pages' requests go to the testing
-// backend and are left unanswered: the pages have their own specs.
+// The page map (README §8.5): every URL lands in its area's shell on its page, each area only for its role (B3). The
+// session is set before navigating, so the guards ask the API nothing; the pages' requests go to the testing backend
+// and are left unanswered: the pages have their own specs.
 describe('app routes', () => {
   let harness: RouterTestingHarness;
   const shown = (selector: string) => harness.routeNativeElement!.ownerDocument.querySelector(selector);
+  const url = () => TestBed.inject(Router).url;
+  const signedInAs = (role: AccountRole) => TestBed.inject(SessionStore).signedIn(account({ role }));
+  const signedOut = () => TestBed.inject(SessionStore).ended();
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
@@ -20,58 +27,140 @@ describe('app routes', () => {
   });
 
   it.each([
-    ['/', 'cc-student-shell', 'cc-student-menu-page'],
-    ['/week', 'cc-student-shell', 'cc-placeholder-page'],
-    ['/ticket', 'cc-student-shell', 'cc-ticket-page'],
-    ['/orders', 'cc-student-shell', 'cc-my-orders-page'],
-    ['/orders/0195b000-0000-7000-8000-000000000001', 'cc-student-shell', 'cc-order-page'],
-    ['/me', 'cc-student-shell', 'cc-me-page'],
-    ['/manage', 'cc-staff-shell', 'cc-placeholder-page'],
-    ['/manage/menus', 'cc-staff-shell', 'cc-publisher-page'],
-    ['/manage/dishes', 'cc-staff-shell', 'cc-placeholder-page'],
-    ['/manage/forecast', 'cc-staff-shell', 'cc-placeholder-page'],
-    ['/manage/reports', 'cc-staff-shell', 'cc-placeholder-page'],
-    ['/counter', 'cc-staff-shell', 'cc-placeholder-page'],
-    ['/admin', 'cc-staff-shell', 'cc-placeholder-page']
-  ])('given the URL %s, when opened, then %s shows %s', async (url, shell, page) => {
-    await harness.navigateByUrl(url);
+    ['/', 'Student', 'cc-student-shell', 'cc-student-menu-page'],
+    ['/week', 'Student', 'cc-student-shell', 'cc-placeholder-page'],
+    ['/ticket', 'Student', 'cc-student-shell', 'cc-ticket-page'],
+    ['/orders', 'Student', 'cc-student-shell', 'cc-my-orders-page'],
+    ['/orders/0195b000-0000-7000-8000-000000000001', 'Student', 'cc-student-shell', 'cc-order-page'],
+    ['/me', 'Student', 'cc-student-shell', 'cc-me-page'],
+    ['/manage', 'Manager', 'cc-staff-shell', 'cc-placeholder-page'],
+    ['/manage/menus', 'Manager', 'cc-staff-shell', 'cc-publisher-page'],
+    ['/manage/dishes', 'Manager', 'cc-staff-shell', 'cc-placeholder-page'],
+    ['/manage/forecast', 'Manager', 'cc-staff-shell', 'cc-placeholder-page'],
+    ['/manage/reports', 'Manager', 'cc-staff-shell', 'cc-placeholder-page'],
+    ['/counter', 'CounterStaff', 'cc-staff-shell', 'cc-placeholder-page'],
+    ['/admin', 'Administrator', 'cc-staff-shell', 'cc-placeholder-page']
+  ] as const)('given the URL %s and a %s signed in, when opened, then %s shows %s', async (path, role, shell, page) => {
+    signedInAs(role);
 
+    await harness.navigateByUrl(path);
+
+    expect(url()).toBe(path);
     expect(shown(shell)).not.toBeNull();
     expect(shown(page)).not.toBeNull();
   });
 
-  it.each(['/sign-in', '/register'])('given %s, when opened, then its placeholder shows without a shell', async url => {
-    await harness.navigateByUrl(url);
+  it.each([
+    ['/sign-in', 'cc-sign-in-page', 'Sign in'],
+    ['/staff/sign-in', 'cc-sign-in-page', 'Staff sign-in'],
+    ['/admin/sign-in', 'cc-sign-in-page', 'Administrator sign-in'],
+    ['/register', 'cc-register-page', 'Create an account']
+  ])('given nobody signed in, when opening %s, then %s shows %s without a shell', async (path, page, heading) => {
+    signedOut();
 
-    expect(shown('cc-placeholder-page')).not.toBeNull();
+    await harness.navigateByUrl(path);
+
+    expect(url()).toBe(path);
+    expect(shown(page)).not.toBeNull();
+    expect(shown('h1')!.textContent).toContain(heading);
     expect(shown('cc-student-shell')).toBeNull();
+    expect(shown('cc-staff-shell')).toBeNull();
+  });
+
+  it.each([
+    ['/orders', '/sign-in?next=%2Forders'],
+    ['/', '/sign-in'],
+    ['/manage/menus', '/staff/sign-in?next=%2Fmanage%2Fmenus'],
+    ['/counter', '/staff/sign-in'],
+    ['/admin', '/admin/sign-in']
+  ])('given nobody signed in, when opening %s, then it goes to %s', async (path, signIn) => {
+    signedOut();
+
+    await harness.navigateByUrl(path);
+
+    expect(url()).toBe(signIn);
+  });
+
+  it.each([
+    ['Student', '/manage', '/'],
+    ['Student', '/admin', '/'],
+    ['Manager', '/orders', '/manage'],
+    ['Manager', '/counter', '/manage'],
+    ['CounterStaff', '/manage/menus', '/counter'],
+    ['Administrator', '/', '/admin']
+  ] as const)('given a %s signed in, when opening %s, then it goes to their own area at %s', async (role, path, home) => {
+    signedInAs(role);
+
+    await harness.navigateByUrl(path);
+
+    expect(url()).toBe(home);
+  });
+
+  it.each([
+    ['Student', '/sign-in', '/'],
+    ['Manager', '/staff/sign-in', '/manage'],
+    ['Student', '/register', '/']
+  ] as const)('given a %s signed in, when opening %s, then it goes to %s', async (role, path, home) => {
+    signedInAs(role);
+
+    await harness.navigateByUrl(path);
+
+    expect(url()).toBe(home);
+  });
+
+  it('given the session not known yet, when opening a page, then the guard asks the API who is signed in', async () => {
+    const http = TestBed.inject(HttpTestingController);
+
+    const navigation = harness.navigateByUrl('/me');
+    await vi.waitFor(() => http.expectOne('/api/v1/auth/me').flush(account()));
+    await navigation;
+
+    expect(url()).toBe('/me');
+    expect(TestBed.inject(SessionStore).account()?.name).toBe('Ana Pop (SYNTHETIC)');
+  });
+
+  it('given the session not known yet, when the API says nobody is signed in, then the page asked for waits behind sign-in', async () => {
+    const http = TestBed.inject(HttpTestingController);
+
+    const navigation = harness.navigateByUrl('/ticket');
+    await vi.waitFor(() => http.expectOne('/api/v1/auth/me').flush(problem('Auth.SignInRequired', 401).body, problem('Auth.SignInRequired', 401).init));
+    await navigation;
+
+    expect(url()).toBe('/sign-in?next=%2Fticket');
   });
 
   it('given a placeholder route, when opened, then its heading and link come from the route data', async () => {
+    signedInAs('Manager');
+
     await harness.navigateByUrl('/manage/dishes');
 
     expect(shown('h1')!.textContent).toContain('Dishes');
     expect(shown('cc-placeholder-page a[href="/manage/menus"]')!.textContent).toContain('Go to Menus');
   });
 
-  it('given an order URL, when opened, then the order page gets the id from the URL', async () => {
-    await harness.navigateByUrl('/orders/0195b000-0000-7000-8000-000000000001');
-
-    expect(TestBed.inject(Router).url).toBe('/orders/0195b000-0000-7000-8000-000000000001');
-    expect(shown('cc-order-page')).not.toBeNull();
-  });
-
   it('given an unknown URL, when opened, then it goes to the menu', async () => {
+    signedInAs('Student');
+
     await harness.navigateByUrl('/nowhere');
 
-    expect(TestBed.inject(Router).url).toBe('/');
+    expect(url()).toBe('/');
     expect(shown('cc-student-menu-page')).not.toBeNull();
   });
 
-  it('given the student menu, when opened, then the document title names the page', async () => {
+  it('given My orders, when opened, then the document title names the page', async () => {
+    signedInAs('Student');
+
     await harness.navigateByUrl('/orders');
 
     expect(document.title).toBe('My orders | CampusCanteen');
+  });
+
+  it('given the staff sign-in, when opened, then the document title names the page', async () => {
+    signedOut();
+
+    await harness.navigateByUrl('/staff/sign-in');
+
+    expect(document.title).toBe('Staff sign-in | CampusCanteen');
   });
 });
 

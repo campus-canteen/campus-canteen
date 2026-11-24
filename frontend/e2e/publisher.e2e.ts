@@ -1,12 +1,12 @@
 import { expect, Page, test } from '@playwright/test';
-import { freeMenuDates, runId, signInAsManager } from './support/api';
-import { switchArea } from './support/nav';
+import { freeMenuDates, runId, signInAsManager, staff } from './support/api';
+import { fillSignIn, registerNewStudent, signOut } from './support/auth';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
 // The publisher's flow through the real UI and API (README §8.5): dishes created, a duplicate name refused (R12), a menu
 // published and refused the second time (R9), its report, and the student seeing it without a page reload. The forecast
-// (UC-10) answers from the API's history: on a fresh database there is none, so either outcome is accepted. The
-// browser is signed in as the manager, who may also read the student's menu (D42: every role reads menus).
+// (UC-10) answers from the API's history: on a fresh database there is none, so either outcome is accepted. The manager
+// signs in on the staff page, then signs out, and a new student registers and sees the menu.
 test.describe('publisher', () => {
   const createDish = async (page: Page, name: string, category: string, price: string) => {
     await page.getByPlaceholder('e.g. Chicken schnitzel').fill(name);
@@ -17,11 +17,12 @@ test.describe('publisher', () => {
 
   test('create dishes, publish a menu, read its report → the student sees the menu at once', async ({ page, request }) => {
     await signInAsManager(request);
-    await signInAsManager(page.request);
     const [date] = await freeMenuDates(request, 1);
     const soup = `Publisher soup ${runId}`;
 
     await page.goto('/manage/menus');
+    await fillSignIn(page, staff.manager);
+    await expect(page).toHaveURL(/\/manage\/menus$/);
     await expect(page.getByText('Forecast for the next working days')).toBeVisible();
     await expect(page.getByText(/Not enough order history for a forecast yet|working days of history/)).toBeVisible();
     await createDish(page, soup, 'Soup', '12.5');
@@ -43,8 +44,8 @@ test.describe('publisher', () => {
     await expect(row).toBeVisible();
     await expect(row.getByRole('cell')).toHaveText([soup, '3', '3', '0', '0', '0', '0']);
 
-    await switchArea(page, 'Student');
-    await expect(page).toHaveURL(/\/$/);
+    await signOut(page, 'staff');
+    await registerNewStudent(page);
     await page.getByRole('button', { name: formatMenuDate(date) }).click();
     await expect(page.locator('cc-product-card', { hasText: soup })).toContainText('3 left');
   });

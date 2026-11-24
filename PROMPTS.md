@@ -565,6 +565,22 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   2. The screenshots caught what the tests could not: the top bar overflowed at 768 px and the status wrapped at 360 px. The date now shows from `xl`, the mark alone on a phone.
   3. A cutoff countdown needs the current time, which the settings response does not give, and the UI may not read the browser's clock (D31). The bar names the cutoff instead; the countdown is left to A3 with a backend change.
 
+### 42 · 2026-11-24 · Sign-in and register pages, guards (Sprint 5 B3)
+
+- **Asked:** "start B3". M1 chose, when asked how many sign-in pages: "one page for students, one for admins, and one for everyone else" (ADR-042 *Sign-in pages*).
+- **Skills:** `angular-frontend`, `frontend-testing`; `ux-designer` (forms: labels, `autocomplete`, errors under their field) and `impeccable` (`craft-floor.md`) as guidance.
+- **Result:** `/sign-in`, `/staff/sign-in`, `/admin/sign-in` (one page component) and `/register`; `areaGuard` per area, `signedOutGuard`, the 401 interceptor, `SessionStore`, the account card with *Sign out* in Me and the staff rail; the area switch deleted · `npm run build` clean · 295/295 specs in 26 files · statements 98 %, branches 89 % · end to end 17/17 (9 tests, new `accounts.e2e.ts`), twice on one database · screenshots of the four pages, Me and the staff rail at 360, 768 and 1440, light and dark, looked at.
+- **Skill change:** `angular-frontend` *Context* (the two services, `SessionStore`, `core/auth/access.ts`, the auth pages, the account card) and rule 3; `frontend-testing` *Context* (`account()`, `e2e/support/auth.ts`, guarded routes in specs) and rule 11 (the page signs in through the pages, never `page.request`). Three lessons:
+  1. The first spec run failed five tests with the fallback message instead of the code's:
+
+     ```text
+     AssertionError: expected ' Signing in did not work. Try again. ' to contain 'That email and password do not match …'
+     ```
+
+     The new specs passed `problem(code, status)` straight to `flush`, but it returns `{ body, init }`, so the response had no `code`. **After:** *Context* says how to answer with it (`flush(p.body, p.init)`).
+  2. Rule 3 asked for a UI message for every new code, which for `Account.PasswordTooShort` would have hardcoded R15's 8 in the UI, though the API's detail already names the limit. **After:** rule 3 lets such a code keep the API's detail, with a comment saying why.
+  3. On a phone, tapping the page already open in the staff drawer left the drawer covering the page: the shell closed it on `NavigationEnd`, and the same URL makes none. Only the phone end-to-end run caught it (the old test always moved to another page). **After:** every rail link closes the drawer, with a spec for the current page.
+
 <!--
 Template for the next entries:
 

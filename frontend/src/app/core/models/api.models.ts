@@ -132,3 +132,17 @@ export interface ForecastDay {
   lower: number;
   upper: number;
 }
+
+/** The four roles of D42, by the name the API returns. */
+export type AccountRole = 'Student' | 'Manager' | 'CounterStaff' | 'Administrator';
+
+/** An account as the API shows it (`AccountResponse`): sign-in, register and `GET /auth/me` return it. */
+export interface Account {
+  id: Guid;
+  email: string;
+  name: string;
+  role: AccountRole;
+}
+
+export interface SignInRequest { email: string; password: string; }
+export interface RegisterStudentRequest { email: string; name: string; password: string; }

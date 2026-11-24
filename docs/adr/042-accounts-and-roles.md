@@ -1,6 +1,6 @@
 # ADR-042: Accounts and roles: everyone signs in
 
-- **Status:** Accepted (the scope; the mechanism decided in step B1 and the roles on every route in step B2, both 24 Nov 2026, below; the administrator's extra sign-in data and the staff sign-in pages are still open, steps B3 and B4)
+- **Status:** Accepted (the scope; the mechanism decided in step B1, the roles on every route in step B2 and the sign-in pages in step B3, all 24 Nov 2026, below; the administrator's extra sign-in data is still open, step B4)
 - **Date:** 2026-11-23 (Sprint 5)
 - **README:** §15 D42 · §3 · §5 R16 · §7 · §8.5 · §12 Sprint 5
 - **Supersedes:** [ADR-010](010-student-identity-without-authentication.md)
@@ -46,3 +46,12 @@ Since Sprint 0 authentication was out of scope (§3) to protect the deadline: a 
 - **The student is the signed-in account.** `PlaceOrder`'s body has no `studentId` (one sent anyway is ignored), and the student's orders moved from `GET /api/v1/students/{studentId}/orders` to **`GET /api/v1/me/orders`**. A student cancelling another student's order gets **404 `Order.NotFound`**, not 403, so order ids cannot be probed.
 - **Expiry follows the canteen's clock:** the cookie handler reads the same `TimeProvider` as the rules, so 14 days without a request on the test clock is an expired sign-in (a test proves it).
 - **The frontend until B3:** it sends no `studentId` and reads `/me/orders`; `StudentIdentity` is gone. With no sign-in page yet, the UI works only in a browser that holds a cookie: the end-to-end tests sign in through the API first (the browser as a new student or the manager). Using the UI by hand waits for B3.
+
+## Sign-in pages (step B3, 24 Nov 2026, chosen by M1)
+
+- **Three sign-in pages:** `/sign-in` for students (with a link to `/register`), `/staff/sign-in` shared by the canteen manager and counter staff, `/admin/sign-in` for the administrator, where B4 adds the extra sign-in data. The manager and counter staff share one because they are the same kind of user (canteen staff with seeded accounts, the same password-only sign-in); the administrator gets its own because its sign-in will ask for more. This settles the Decision's "whether manager and counter staff share a sign-in page".
+- **All three call the one sign-in route.** The answer's role says which page the account belongs to; an account signed in on another kind's page is signed out again at once (the cookie is already set) and shown a link to its own page, so a page never lets in a role it is not for.
+- **The UI's areas are guarded by role** (`frontend/src/app/core/auth/access.ts`): nobody signed in goes to the area's sign-in page with the page asked for in `?next=` (honoured only inside the account's own area, never another site); another role goes to its own area. Who is signed in comes from `GET /api/v1/auth/me`, asked once and kept in memory; the cookie stays HTTP-only. The guards only steer: the API still enforces R16.
+- **A 401 on any other route** ends the session in the UI and opens the area's sign-in page with *Your sign-in has ended*, returning to the same page afterwards.
+- **Registering** still does not sign in on the API; the register page signs in right after with the same details, so a new student lands on the menu.
+- **The temporary area switch is gone**; Me and the staff rail show the account and *Sign out*, which also empties the cart. The end-to-end tests sign in through these pages.

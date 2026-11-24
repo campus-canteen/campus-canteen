@@ -1,26 +1,29 @@
 import { Routes } from '@angular/router';
+import { areaGuard, signedOutGuard } from './core/auth/access';
 
 /**
  * The page map (README §8.5, Sprint 5 step A2): one area per role of D42, every page lazy. The student's area is the
- * root; the staff areas share one shell with a side rail. Pages that later steps fill (A3, A4, B3, the counter and the
- * administrator) are placeholders that say where the work happens today. Until B3 the areas are not guarded: the
- * temporary area switch (Me, and the staff rail) chooses one, and the API still refuses what the account may not do.
+ * root; the staff areas share one shell with a side rail. Pages that later steps fill (A3, A4, the counter and the
+ * administrator) are placeholders that say where the work happens today. Each area is guarded for its role (B3): nobody
+ * signed in goes to that area's sign-in page (students, staff, administrator), another role to its own area. The API
+ * still refuses what the account may not do (R16).
  */
 const placeholder = () => import('./features/shell/placeholder-page.component').then(m => m.PlaceholderPageComponent);
+const signIn = () => import('./features/auth/sign-in-page.component').then(m => m.SignInPageComponent);
 const staffShell = () => import('./features/shell/staff-shell.component').then(m => m.StaffShellComponent);
 const title = (page: string) => `${page} | CampusCanteen`;
 
 export const routes: Routes = [
+  { path: 'sign-in', title: title('Sign in'), canActivate: [signedOutGuard], loadComponent: signIn, data: { page: 'student' } },
+  { path: 'staff/sign-in', title: title('Staff sign-in'), canActivate: [signedOutGuard], loadComponent: signIn, data: { page: 'staff' } },
+  // Before `admin`, so the administrator's sign-in is not a page of the guarded area.
+  { path: 'admin/sign-in', title: title('Administrator sign-in'), canActivate: [signedOutGuard], loadComponent: signIn, data: { page: 'admin' } },
   {
-    path: 'sign-in', title: title('Sign in'), loadComponent: placeholder,
-    data: { heading: 'Sign in', note: 'Signing in from the app is coming soon.', link: '/', linkLabel: 'Go to the menu' }
+    path: 'register', title: title('Create an account'), canActivate: [signedOutGuard],
+    loadComponent: () => import('./features/auth/register-page.component').then(m => m.RegisterPageComponent)
   },
   {
-    path: 'register', title: title('Create an account'), loadComponent: placeholder,
-    data: { heading: 'Create an account', note: 'Creating an account from the app is coming soon.', link: '/', linkLabel: 'Go to the menu' }
-  },
-  {
-    path: 'manage', loadComponent: staffShell, data: { area: 'manage' },
+    path: 'manage', canActivate: [areaGuard('Manager')], loadComponent: staffShell, data: { area: 'manage' },
     children: [
       {
         path: '', pathMatch: 'full', title: title('Today'), loadComponent: placeholder,
@@ -42,19 +45,19 @@ export const routes: Routes = [
     ]
   },
   {
-    path: 'counter', loadComponent: staffShell, data: { area: 'counter' },
+    path: 'counter', canActivate: [areaGuard('CounterStaff')], loadComponent: staffShell, data: { area: 'counter' },
     children: [
       { path: '', title: title('Counter'), loadComponent: placeholder, data: { heading: 'Counter', note: 'Marking pickups and no-shows will happen here.' } }
     ]
   },
   {
-    path: 'admin', loadComponent: staffShell, data: { area: 'admin' },
+    path: 'admin', canActivate: [areaGuard('Administrator')], loadComponent: staffShell, data: { area: 'admin' },
     children: [
       { path: '', title: title('Administration'), loadComponent: placeholder, data: { heading: 'Administration', note: 'Staff accounts will be managed here.' } }
     ]
   },
   {
-    path: '', loadComponent: () => import('./features/shell/student-shell.component').then(m => m.StudentShellComponent),
+    path: '', canActivate: [areaGuard('Student')], loadComponent: () => import('./features/shell/student-shell.component').then(m => m.StudentShellComponent),
     children: [
       { path: '', pathMatch: 'full', title: title('Menu'), loadComponent: () => import('./features/menu/student-menu-page.component').then(m => m.StudentMenuPageComponent) },
       {

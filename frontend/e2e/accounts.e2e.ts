@@ -1,0 +1,75 @@
+import { expect, Page, test } from '@playwright/test';
+import { staff } from './support/api';
+import { fillSignIn, register, signInThroughPage, signOut } from './support/auth';
+
+// Accounts through the pages (D42, Sprint 5 step B3): a student registers from a page they asked for, cannot open the
+// manager's area, signs out and back in; staff sign in to their own areas on their own page, and an account on another
+// kind's page is pointed to its own. Runs on a desktop and on a phone (playwright.config.ts).
+test.describe('accounts', () => {
+  const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+
+  test('student: asked to sign in, registers, cannot open /manage, signs out and back in → the page asked for', async ({ page }) => {
+    await page.goto('/orders');
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Forders$/);
+    await expect(heading(page)).toHaveText('Sign in');
+
+    await page.getByRole('link', { name: 'Create an account' }).click();
+    await expect(heading(page)).toHaveText('Create an account');
+    const student = await register(page);
+    await expect(page).toHaveURL(/\/$/);
+
+    await page.goto('/manage');
+    await expect(page).toHaveURL(/\/$/);
+    await page.goto('/register');
+    await expect(page).toHaveURL(/\/$/);
+
+    await signOut(page, 'student');
+    await expect(page).toHaveURL(/\/sign-in$/);
+    await page.goto('/orders');
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Forders$/);
+    await fillSignIn(page, { email: student.email, password: 'not-the-password' });
+    await expect(page.getByRole('alert')).toContainText('That email and password do not match an account.');
+    await fillSignIn(page, student);
+    await expect(page).toHaveURL(/\/orders$/);
+    await expect(heading(page)).toHaveText('My orders');
+
+    await signOut(page, 'student');
+    await page.goto('/register');
+    await register(page, student);
+    await expect(page.getByText('An account with this email already exists.')).toBeVisible();
+  });
+
+  test('staff: the manager and counter staff sign in on the staff page to their areas, the administrator on its own', async ({ page }) => {
+    await page.goto('/manage/menus');
+    await expect(page).toHaveURL(/\/staff\/sign-in\?next=%2Fmanage%2Fmenus$/);
+    await fillSignIn(page, staff.manager);
+    await expect(page).toHaveURL(/\/manage\/menus$/);
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/manage$/);
+    await signOut(page, 'staff');
+    await expect(page).toHaveURL(/\/staff\/sign-in$/);
+
+    await fillSignIn(page, staff.counter);
+    await expect(page).toHaveURL(/\/counter$/);
+    await expect(heading(page)).toHaveText('Counter');
+    await signOut(page, 'staff');
+
+    await fillSignIn(page, staff.admin);
+    await expect(page.getByRole('alert')).toContainText('This page is for the canteen manager and counter staff.');
+    await page.getByRole('alert').getByRole('link', { name: 'Go to Administrator sign-in' }).click();
+    await expect(heading(page)).toHaveText('Administrator sign-in');
+    await fillSignIn(page, staff.admin);
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(heading(page)).toHaveText('Administration');
+    await signOut(page, 'staff');
+    await expect(page).toHaveURL(/\/admin\/sign-in$/);
+  });
+
+  test('a staff account on the students page is signed out again and pointed to the staff page', async ({ page }) => {
+    await signInThroughPage(page, 'student', staff.manager);
+
+    await expect(page.getByRole('alert')).toContainText('This page is for students.');
+    await page.goto('/manage');
+    await expect(page).toHaveURL(/\/staff\/sign-in$/);
+  });
+});

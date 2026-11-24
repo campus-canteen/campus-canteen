@@ -15,17 +15,17 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 | Step | Title | Depends on | Area | Status |
 | --- | --- | --- | --- | --- |
 | A1 | Design tokens, themes and base components | – | FE | Done (#74) |
-| A2 | Routed shell, role areas and navigation | A1 | FE | Done (this PR) |
+| A2 | Routed shell, role areas and navigation | A1 | FE | Done (#75) |
 | A3 | Student pages on the serving line | A2 | FE | Planned |
 | A4 | Manager pages | A2 | FE | Planned |
 | B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Done (#71) |
 | B1 | Accounts: register, sign in, sign out, me | B0 | BE | Done (#72) |
 | B2 | Roles on every route; the signed-in student replaces `studentId` | B1 | BE (+ the frontend's calls) | Done (#73) |
-| B3 | Sign-in and register pages, guards | A2, B2 | FE | Planned |
+| B3 | Sign-in and register pages, guards | A2, B2 | FE | Done (this PR) |
 | B4 | Administrator: extra sign-in data and staff accounts | B3 | BE + FE | Planned |
 | A5 | Finish: `DESIGN.md`, finish review, README §8.5, skills | A3, A4, B3 | FE + docs | Planned |
 
-A1–A4 and B0–B2 can run in parallel. Until B3, a temporary area switch (Me, and the staff rail) chooses the role's area. **Since B2 the API needs a signed-in account and the UI has no sign-in page yet:** the end-to-end tests sign in through the API first, so CI stays green, but using the UI by hand waits for B3.
+A1–A4 and B0–B2 can run in parallel. Since B3 everyone signs in through the pages and each area is guarded for its role; the temporary area switch is gone.
 
 **Time:** Sprint 5 ends on Thu 26 Nov. Whatever is not merged by then moves to Sprint 6 whole (README risk 7); the order above is the order of value.
 
@@ -104,6 +104,7 @@ A1–A4 and B0–B2 can run in parallel. Until B3, a temporary area switch (Me, 
 - **Skills:** `ux-designer` (`07-forms-and-inputs.md`, `03-accessibility.md`), `impeccable` (`onboard.md`, `clarify.md`), `angular-frontend`, `frontend-testing`.
 - **Read first:** ADR-042 (*Roles on every route*), `e2e/support/api.ts` (how the tests sign in today), the routes from A2.
 - **Done when:** end-to-end flows register a student, sign in and order; staff sign in to their areas; a student cannot open `/manage`.
+- **As built:** M1 chose **three pages** (ADR-042 *Sign-in pages*): `/sign-in` (students), `/staff/sign-in` (manager and counter staff), `/admin/sign-in` (administrator), one `SignInPageComponent` with the page in the route's data; an account on another kind's page is signed out again and pointed to its own. `/register` signs in right after registering. `core/auth/access.ts`: `areaGuard(role)` on each area, `signedOutGuard` on the four pages, `signInEndedInterceptor` (a 401 outside `/auth/` ends the session and opens the area's sign-in with `?next=` and `reason=ended`); `SessionStore` asks `GET /auth/me` once and keeps the account in memory; `AccountCardComponent` (name, email, *Sign out*, which empties the cart) in Me and the staff rail; the area switch deleted. Found on the way: tapping the current page in the staff drawer left it open (same URL, no navigation event); every rail link now closes it. End to end: new `accounts.e2e.ts`, and every flow signs in through the pages (`e2e/support/auth.ts`); the API sign-in stays only for arranging data. Not done: the administrator's extra sign-in data (B4).
 
 ## B4 · Administrator
 

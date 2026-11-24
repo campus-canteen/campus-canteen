@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { AccountsApiService } from './accounts-api.service';
+import { AuthApiService } from './auth-api.service';
 import { CanteenApiService } from './canteen-api.service';
 import { DailyMenusApiService } from './daily-menus-api.service';
 import { ForecastApiService } from './forecast-api.service';
@@ -8,7 +10,7 @@ import { MenuItemsApiService } from './menu-items-api.service';
 import { OrdersApiService } from './orders-api.service';
 import { ReportsApiService } from './reports-api.service';
 
-// One spec for the six thin HTTP services: each method sends the route and parameters of README §7.
+// One spec for the eight thin HTTP services: each method sends the route and parameters of README §7.
 describe('API services', () => {
   let http: HttpTestingController;
 
@@ -18,6 +20,34 @@ describe('API services', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('given AuthApiService, when signing in, then it POSTs the email and password to /api/v1/auth/sign-in', () => {
+    TestBed.inject(AuthApiService).signIn({ email: 'ana.pop@student.example', password: 'correct horse' }).subscribe();
+
+    const request = http.expectOne('/api/v1/auth/sign-in').request;
+    expect(request.method).toBe('POST');
+    expect(request.body).toEqual({ email: 'ana.pop@student.example', password: 'correct horse' });
+  });
+
+  it('given AuthApiService, when signing out, then it POSTs to /api/v1/auth/sign-out', () => {
+    TestBed.inject(AuthApiService).signOut().subscribe();
+
+    expect(http.expectOne('/api/v1/auth/sign-out').request.method).toBe('POST');
+  });
+
+  it('given AuthApiService, when asking who is signed in, then it GETs /api/v1/auth/me', () => {
+    TestBed.inject(AuthApiService).getMe().subscribe();
+
+    expect(http.expectOne('/api/v1/auth/me').request.method).toBe('GET');
+  });
+
+  it('given AccountsApiService, when registering, then it POSTs the new account to /api/v1/accounts/register', () => {
+    TestBed.inject(AccountsApiService).register({ email: 'ana.pop@student.example', name: 'Ana Pop', password: 'correct horse' }).subscribe();
+
+    const request = http.expectOne('/api/v1/accounts/register').request;
+    expect(request.method).toBe('POST');
+    expect(request.body).toEqual({ email: 'ana.pop@student.example', name: 'Ana Pop', password: 'correct horse' });
+  });
 
   it('given CanteenApiService, when getting the settings, then it GETs /api/v1/canteen/settings', () => {
     TestBed.inject(CanteenApiService).getSettings().subscribe();
