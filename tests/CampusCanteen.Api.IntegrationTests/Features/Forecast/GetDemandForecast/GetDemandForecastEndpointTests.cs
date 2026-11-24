@@ -72,8 +72,44 @@ public sealed class GetDemandForecastEndpointTests : IAsyncLifetime, IDisposable
         var response = await _manager.GetAsync("/api/menu/forecast?days=3");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<GetDemandForecastResponse>())!.Days.Should().Equal(v1!.Days);
+        (await response.Content.ReadFromJsonAsync<GetDemandForecastResponse>())!.Days.Should().BeEquivalentTo(v1!.Days, options => options.WithStrictOrdering());
         (await _factory.InDatabaseAsync(db => db.ForecastLogs.CountAsync())).Should().Be(2);
+    }
+
+    [Fact]
+    [Trait("Rule", "R10")]
+    public async Task Given_AWeekOfTwoDishesAndAPublishedMenu_When_Forecasting_Then_TheMenuIsSplitByTheDishesWeightsAndNoStockChanges()
+    {
+        var (soup, stew, salad) = await ArrangeAWeekOfSoupAndStewAsync();
+        // Saturday 7 Nov, 09:00: the week is finished history. Monday 9 Nov gets a menu with the salad, never served.
+        _factory.Clock.Advance(TimeSpan.FromDays(5) - TimeSpan.FromMinutes(30));
+        await _manager.PublishMenuAsync(new DateOnly(2026, 11, 9), soup, stew, salad);
+        var stockBefore = await PortionsLeftAsync();
+
+        var response = await _manager.GetAsync($"{Route}?days=5");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<GetDemandForecastResponse>();
+        // Monday 2 Nov had 4 portions: soup 3 of 4 on a menu of 2 weighs 1.5, stew 0.5, the salad 1.0 (sum 3).
+        body!.Days[0].Should().BeEquivalentTo(new { Portions = 4 });
+        body.Days[0].Dishes.Should().BeEquivalentTo(
+            new[]
+            {
+                new GetDemandForecastDishResponse(stew, "Beef stew", 1, 1, 1),
+                new GetDemandForecastDishResponse(salad, "Green salad", 1, 1, 1),
+                new GetDemandForecastDishResponse(soup, "Tomato soup", 2, 2, 2),
+            },
+            options => options.WithStrictOrdering());
+        body.Days.Skip(1).Should().OnlyContain(day => day.Dishes.Count == 0);
+        body.DishWeights.Should().BeEquivalentTo(
+            new[]
+            {
+                new GetDemandForecastDishWeightResponse(stew, "Beef stew", 0.5, 5),
+                new GetDemandForecastDishWeightResponse(salad, "Green salad", 1.0, 0),
+                new GetDemandForecastDishWeightResponse(soup, "Tomato soup", 1.5, 5),
+            },
+            options => options.WithStrictOrdering());
+        (await PortionsLeftAsync()).Should().Be(stockBefore);
     }
 
     [Fact]
@@ -200,6 +236,34 @@ public sealed class GetDemandForecastEndpointTests : IAsyncLifetime, IDisposable
                 await students[order].PlaceOrderAsync(days[day], soup.Id);
             }
         }
+    }
+
+    /// <summary>
+    /// Mon 2 to Fri 6 Nov, each day a menu of soup and stew; the first student orders the stew and three others the soup,
+    /// so every day has 4 portions and the stew on its menu is counted with what it sold (D45).
+    /// </summary>
+    private async Task<(Guid Soup, Guid Stew, Guid Salad)> ArrangeAWeekOfSoupAndStewAsync()
+    {
+        var students = new List<HttpClient>();
+        for (var student = 0; student < 4; student++)
+        {
+            students.Add(await _factory.CreateStudentAsync());
+        }
+
+        var soup = (await _manager.CreateMenuItemAsync("Tomato soup")).Id;
+        var stew = (await _manager.CreateMenuItemAsync("Beef stew")).Id;
+        var salad = (await _manager.CreateMenuItemAsync("Green salad")).Id;
+        foreach (var date in Enumerable.Range(0, 5).Select(Monday.AddDays))
+        {
+            await _manager.PublishMenuAsync(date, soup, stew);
+            await students[0].PlaceOrderAsync(date, stew);
+            foreach (var student in students.Skip(1))
+            {
+                await student.PlaceOrderAsync(date, soup);
+            }
+        }
+
+        return (soup, stew, salad);
     }
 
     private Task<int> PortionsLeftAsync() => PortionsLeftAsync(_factory);

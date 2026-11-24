@@ -508,8 +508,8 @@ campus-canteen/
 │   │   └── Accounts/                   # Account, AccountRole, AccountErrors, IAccountRepository, IPasswordHasher (Sprint 5, D42)
 │   ├── CampusCanteen.Infrastructure/
 │   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), MigrateDatabase()
-│   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Migrations/ (M1's, D23), Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6) and EfDemandSeriesSource, EfUnitOfWork, EfForecastLog (D37)
-│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, WorkingDayCalendar, ForecastPlan, SsaDemandForecaster (ML.NET), baseline and fake forecasters, ForecastErrors, IForecastLog, HostInfo
+│   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Migrations/ (M1's, D23), Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6), EfDemandSeriesSource and EfDishDemandSource (D45), EfUnitOfWork, EfForecastLog (D37)
+│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, IDishDemandSource and DishShares (D45), WorkingDayCalendar, ForecastPlan, SsaDemandForecaster (ML.NET), baseline and fake forecasters, ForecastErrors, IForecastLog, HostInfo
 ├── tools/
 │   ├── CampusCanteen.Seed/             # SYNTHETIC order history through the domain (Program, SeedOptions, SeedCalendar, SyntheticDemand, Seeder)
 │   └── CampusCanteen.Evaluate/         # rolling backtest: SSA vs baseline MAE by week and weekday (Program, EvaluateOptions, Backtest, Report)
@@ -517,7 +517,7 @@ campus-canteen/
 │   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects
 │   ├── CampusCanteen.Api.Tests/                # handlers with hand-written fakes (Features/... mirrored)
 │   ├── CampusCanteen.Api.IntegrationTests/     # WebApplicationFactory<Program> + in-memory SQLite
-│   ├── CampusCanteen.Forecasting.Tests/        # calendar, plan and series, baseline, fake, errors
+│   ├── CampusCanteen.Forecasting.Tests/        # calendar, plan and series, baseline, fake, errors, dish shares
 │   └── Shared/TestClock.cs                     # the one TestClock, linked into every test project
 ├── .claude/skills/                     # our nine skills (§13): cqrs, efcore-sqlite-repositories, unit-testing, integration-testing,
 │                                       #   postman-newman, angular-frontend, frontend-testing, ml-forecasting, code-review;
@@ -712,7 +712,7 @@ flowchart LR
 ### 10.3 Data
 
 - **Series definition (decision D6):** one value per **working day** = total portions in orders for that date with status `Placed`, `PickedUp` or `NoShow` (cancelled orders are excluded; no-shows count because the food was cooked). The history may reach the last **finished** working day (today once its cutoff has passed, else the day before) and goes back `Ai:HistoryWorkingDays` (130). Working days without any counted portions at either **end** are dropped: no menu yet, or none today, is no data, not zero demand (D38); one inside the range counts as 0. The forecast then counts its steps from the series' last day, so the target dates stay right.
-- **Target (decision D5):** we forecast the **total** first. Per-dish forecasting is a stretch goal: menus change every day, so a dish's series has gaps on the days it is not served, and SSA needs a continuous series.
+- **Target (decisions D5, D45):** we forecast the **total**: menus change every day, so a dish's series has gaps on the days it is not served, and SSA needs a continuous series. **Per dish (D45)**, each day's total is split over that day's published menu by the dishes' **weights**: a dish's weight is the mean, over the history days it was on a menu with orders, of its share of that day's portions times the number of dishes on that menu (1.0 = an average dish; a dish nobody ordered on such a menu counts 0; a dish never served weighs 1.0). The split rounds by the largest remainder, so the dishes add up to the day's portions; the bounds are split the same way. `DishShares` (Forecasting) does the arithmetic; `IDishDemandSource` reads each menu's dishes with their counted portions over the same D6 query.
 - **Working days only:** weekends and public holidays are not part of the series, so the weekly pattern has period **5**, not 7. A `WorkingDayCalendar` (configurable holiday list, owned by M2) maps forecast steps 1..5 to real dates.
 - **Synthetic data first:** the Seed tool (`tools/CampusCanteen.Seed`, Sprint 4) writes 26 weeks of orders ending the working day before today. Demand per working day: 380 portions × a weekday shape (Monday 1.15, Tuesday 1.05, Wednesday 1.00, Thursday 0.95, Friday 0.80) × a slow trend (+0.1 % a working day) × an exam-period dip (0.65 in weeks 5 and 6 of the range) × noise (±6 %), from `Random(seed)`. Weekends and `Canteen:Holidays` are skipped, the same calendar the forecast uses (Mon 1 June 2026, Whit Monday and Children's Day, is in the list for this). It writes **through the domain**: four dishes named `"... (SYNTHETIC)"`, one menu a day published with that day as "today", one order per student, portions and a pickup window reserved, then about 92 % picked up, 5 % no-show and 3 % cancelled before the cutoff, with that day's instants; so every rule holds in the seeded data. Same seed on the same day, same history. Each pickup window's capacity is sized from the orders planned into it, plus a margin, like the stock, so a booking never finds its window full. **SYNTHETIC** run (seed 42, on 11 Nov 2026): 129 working days (13 May to 10 Nov 2026), 43,796 orders (1,273 cancelled), 186 to 500 counted portions a day (48,768 in all), about 3 minutes; the same seed again gave the same history. Every generated file and every README number based on it is marked **SYNTHETIC**.
 
@@ -745,14 +745,25 @@ Parameters, as Spike A ([§16](#16-verify-before-building)) settled them:
   "historyTo": "2026-12-04",
   "historyDays": 125,
   "days": [
-    { "date": "2026-12-08", "portions": 412, "lower": 371, "upper": 455 },
-    { "date": "2026-12-09", "portions": 398, "lower": 352, "upper": 447 }
+    {
+      "date": "2026-12-08", "portions": 412, "lower": 371, "upper": 455,
+      "dishes": [
+        { "menuItemId": "0199…", "name": "Apple pie", "portions": 89, "lower": 78, "upper": 99 },
+        { "menuItemId": "0199…", "name": "Tomato soup", "portions": 172, "lower": 155, "upper": 190 },
+        { "menuItemId": "0199…", "name": "Vegetable risotto", "portions": 151, "lower": 138, "upper": 166 }
+      ]
+    },
+    { "date": "2026-12-09", "portions": 398, "lower": 352, "upper": 447, "dishes": [] }
+  ],
+  "dishWeights": [
+    { "menuItemId": "0199…", "name": "Apple pie", "weight": 0.61, "daysServed": 125 },
+    { "menuItemId": "0199…", "name": "Green salad", "weight": 1.0, "daysServed": 0 }
   ],
   "note": "Suggestion only. Stock is never changed automatically."
 }
 ```
 
-`mode` is `"ml"` (SSA), `"baseline"` (the seasonal naive, also when SSA falls back) or `"fake"` (tests); `model` names the forecaster that answered. The history is the working days that fed it, ending at the last finished working day. Portions are rounded **up**; the lower bound is **clipped at 0** (SSA intervals can go negative). `days` outside 1..10 is `400 Forecast.InvalidDays`; fewer than 5 working days of history (not even the baseline can answer) is `422 Forecast.NotEnoughHistory`. When SSA cannot answer (20 working days or fewer, or `Forecast.ModelUnavailable`: ML.NET's native code would not load), the baseline answers with `"mode": "baseline"` and the forecast log keeps SSA's error code as the fallback reason; `Forecast.ModelUnavailable` is never an HTTP answer.
+`mode` is `"ml"` (SSA), `"baseline"` (the seasonal naive, also when SSA falls back) or `"fake"` (tests); `model` names the forecaster that answered. The history is the working days that fed it, ending at the last finished working day. Portions are rounded **up**; the lower bound is **clipped at 0** (SSA intervals can go negative). `dishes` (D45) is the day's published menu by name, each dish with its share of the day: its portions add up to the day's, its bounds stay around its portions; empty while no menu is published. `dishWeights` lists every active dish by name with its weight (2 decimals) and `daysServed`, the history days with orders it rests on (0: never served, weight 1.0), so a menu not yet published can be split too. `days` outside 1..10 is `400 Forecast.InvalidDays`; fewer than 5 working days of history (not even the baseline can answer) is `422 Forecast.NotEnoughHistory`. When SSA cannot answer (20 working days or fewer, or `Forecast.ModelUnavailable`: ML.NET's native code would not load), the baseline answers with `"mode": "baseline"` and the forecast log keeps SSA's error code as the fallback reason; `Forecast.ModelUnavailable` is never an HTTP answer.
 
 ### 10.6 Evaluation (not a unit test)
 
@@ -772,7 +783,7 @@ How to read it: MAE is the average number of portions a forecast was off by, per
 | Pitfall | What we do about it |
 | --- | --- |
 | Synthetic data teaches the model the rule that generated it | Say it explicitly in the results; also evaluate on a seed with a regime change (exam weeks) the generator did not use for training |
-| Censored demand: when a dish sells out, "sold" < "wanted" | Flag sold-out days in the series; discuss in the README; stretch goal: count rejected `SoldOut` attempts |
+| Censored demand: when a dish sells out, "sold" < "wanted" | Flag sold-out days in the series; discuss in the README; stretch goal: count rejected `SoldOut` attempts. It also lowers a sold-out dish's weight in the per-dish split (D45), until those refusals are added to its portions |
 | Calendar days vs working days | Series contains working days only; calendar maps steps to dates |
 | Holidays and semester breaks break the pattern | Holiday list in config; exam/break weeks marked in the synthetic data |
 | Negative or fractional forecasts | Clip at 0, round up |
@@ -840,7 +851,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and published as a ReportGenerator HTML report in `coverage/report/` (committed; `coverage/raw/` is gitignored).
-- **Current (Sprint 5, with accounts, roles and the administrator): 100 %**: 1328/1328 lines, 486/486 branches, 253/253 methods, from 434 tests (198 domain, 33 forecasting with SSA on real ML.NET, 203 handler, API options and the TOTP codes against RFC 6238's vectors); with the 277 integration tests the suite has 711.
+- **Current (Sprint 5, with accounts, roles and the administrator): 100 %**: 1408/1408 lines, 496/496 branches, 265/265 methods, from 447 tests (198 domain, 44 forecasting with SSA on real ML.NET and the dish shares, 205 handler, API options and the TOTP codes against RFC 6238's vectors); with the 278 integration tests the suite has 725.
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 26 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share) and `SeedAccountsStartup` (the seed at startup, covered by the integration tests). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
@@ -1287,7 +1298,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D2](docs/adr/002-slot-capacity-as-a-counter-with-a-token.md) | How to enforce slot capacity (R3)? | `PickupSlot` counter with a concurrency token (not a count query) |
 | [D3](docs/adr/003-pickup-hours-and-window-capacity.md) | Pickup hours and N per window | 12:00–15:00 in 15-minute windows, N = 20, set in `Canteen:PickupStartLocal`, `PickupEndLocal`, `PickupWindowMinutes` and `MaxOrdersPerWindow` (validated at startup: the hours hold a whole number of windows). `GetCanteenSettings` serves them, and the manager's Menus page builds a new menu's default slots from them; the API enforces the slots a menu is published with (R3), so a menu may still use others |
 | [D4](docs/adr/004-one-active-order-per-student-per-day.md) | Limit of one order per student per day? | Yes (simple, prevents hoarding); rule R11, always on: the handler checks it and a filtered unique index enforces it. The planned `Canteen:OneOrderPerStudentPerDay` flag was removed: a setting cannot switch an index off |
-| [D5](docs/adr/005-forecast-the-total-first.md) | Forecast target: total or per dish? | Total first; per dish only as a stretch |
+| [D5](docs/adr/005-forecast-the-total-first.md) | Forecast target: total or per dish? | Total first; per dish only as a stretch (taken in Sprint 5 as a share of the total, D45) |
 | [D6](docs/adr/006-what-counts-as-demand.md) | What counts as demand in the series? | `Placed` + `PickedUp` + `NoShow` |
 | [D7](docs/adr/007-business-rules-are-422-conflicts-are-409.md) | HTTP code for "orders closed" | 422 (rule), keep 409 for conflicts |
 | [D8](docs/adr/008-no-show-keeps-the-portions.md) | Does `NoShow` return portions? | No |
@@ -1326,6 +1337,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D41](docs/adr/041-the-ui-design-memphis-on-a-tray.md) | What should the UI look like? | **Superseded by D43.** Was (Sprint 4): *Corporate Memphis served on a canteen tray*, made with the `frontend-design` skill after its critique found the first UI close to generated-design defaults (an orange near the flagged terracotta, identical shadowed cards, all-caps eyebrows, an unloaded font): six named colours (`tile`, `ink`, `tray`, `mint`, `mustard`, `tomato`), Bricolage Grotesque and Instrument Sans bundled from `@fontsource-variable` (OFL, no CDN), ink outlines instead of shadows, the cart as a **meal ticket** (the one bold element), one flat illustration, a picture per dish, sentence case, visible keyboard focus. Desktop only still (D30). The tokens live in `tailwind.config.js` and README §8.5 |
 | [D42](docs/adr/042-accounts-and-roles.md) | Who signs in, and how are roles enforced? | **Decided (Sprint 5), supersedes D10:** everyone signs in, in four roles: student, canteen manager, counter staff, administrator. Only students register; the other accounts are seeded (SYNTHETIC) and the administrator manages them. Sign-in pages are separate by role where that makes sense, and the administrator gives more than a password. The API enforces the roles (a student only on their own orders, the manager on menus, dishes, forecast and reports, counter staff on pickups and no-shows), and the signed-in student replaces the `studentId` in requests. **Mechanism (B1):** an HTTP-only, `SameSite=Strict` cookie (`CampusCanteen.Auth`, 14 days, sliding), passwords hashed with ASP.NET Core Identity's hasher (PBKDF2), one sign-in route for every role; students register with email, name and password (any valid email); staff accounts are seeded from `Accounts:Seed` in `appsettings.Development.json` (SYNTHETIC, development passwords). **Roles on every route (B2):** every route needs a signed-in account except register, sign-in, sign-out and the canteen settings; policies Student, Manager and CounterStaff per slice (pickups and no-shows counter staff only); the administrator only read like every role until B4a; the student's orders are `GET /api/v1/me/orders`, another student's order is a 404 (R16, §7 *Who may call it*). **Sign-in pages (B3, chosen by M1):** three, one for students (with register), one shared by the manager and counter staff, one for the administrator; an account on another kind's page is signed out again and pointed to its own; the UI's areas are guarded by role. **Administrator (B4a, chosen by M1):** a TOTP second factor (authenticator app, RFC 6238, hand-written on `TimeProvider`, R17); the administrator manages only the canteen staff (create, change between manager and counter staff, deactivate, reactivate; R18); a deactivated or re-roled account's session ends at its next request (the cookie checked against the database on every request). |
 | [D43](docs/adr/043-the-ui-design-the-serving-line.md) | What should the UI look like, now on phones and for every role? | **Decided (Sprint 5), supersedes D41 and D30's desktop-only limit:** *the serving line*, chosen with the `impeccable` skill: each dish is a pan on the canteen's counter whose fill level shows the portions left (R4 made visible), dishes grouped by category, pickup windows in a strict timetable column; brushed steel neutrals with food colours by category as the only saturated colour; light and dark themes following the device; students phone first from 360 px with a bottom bar, the manager desktop first, counter staff tablet first; standard layouts and controls; WCAG 2.2 AA. Built in steps A1 to A4, reviewed in A5; the design's record is `DESIGN.md` (tokens, type pair Archivo and Public Sans, base components), summarised in §8.5; product facts in `PRODUCT.md` |
+| [D45](docs/adr/045-per-dish-forecast-as-a-share-of-the-day.md) | How is the forecast given per dish? | **Decided (Sprint 5, extends D5):** as a share of the day's total, not a model per dish (a dish's own series has gaps). A dish's weight = the mean, over the history days it was on a menu with orders, of its share of the day's portions × the menu's size (1.0 = an average dish; never served: 1.0). Each target day with a published menu is split over its dishes by weight, largest remainder, so they add up to the day; every active dish's weight is returned too, for a menu not yet published. Display only (R10); no new table; the log keeps the totals. Sold-out days lower a weight (§10.7) |
 
 ---
 

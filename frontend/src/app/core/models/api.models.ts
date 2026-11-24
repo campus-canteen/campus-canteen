@@ -126,6 +126,8 @@ export interface DemandForecast {
   historyTo: IsoDate;
   historyDays: number;
   days: ForecastDay[];
+  /** Every active dish by name with its weight (D45), to split a date's total over a menu not yet published. */
+  dishWeights: DishWeight[];
   note: string;
 }
 
@@ -135,6 +137,25 @@ export interface ForecastDay {
   portions: number;
   lower: number;
   upper: number;
+  /** The day's published menu by name, each dish with its share of the day (D45); empty while no menu is published. */
+  dishes: ForecastDish[];
+}
+
+/** One dish's share of its day (D45): the dishes' portions add up to the day's; its bounds stay around its portions. */
+export interface ForecastDish {
+  menuItemId: Guid;
+  name: string;
+  portions: number;
+  lower: number;
+  upper: number;
+}
+
+/** A dish's weight (1.0 = an average dish) and the history days with orders it rests on (0: never served, weight 1.0). */
+export interface DishWeight {
+  menuItemId: Guid;
+  name: string;
+  weight: number;
+  daysServed: number;
 }
 
 /** The four roles of D42, by the name the API returns. */
