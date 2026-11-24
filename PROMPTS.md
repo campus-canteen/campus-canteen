@@ -555,6 +555,16 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
   1. Contrast was checked with a script before any page changed: light saffron failed 3:1 on the sunken track (2.69) and was darkened to `#9E6812`. The check is now a spec that reads `styles.css`, so a later colour change cannot skip it.
   2. The screenshots caught two things no spec could: Atkinson Hyperlegible Next always slashes its zero ("RON 7.00", "10:00"), and the forecast's day labels ran together once raised from 11 to 14 px. The body face became Public Sans and the labels moved to the condensed display face. **After:** rule 13 says every number is in `font-display`.
 
+### 41 · 2026-11-24 · Routed shell, role areas and navigation (Sprint 5 A2)
+
+- **Asked:** "start A2".
+- **Skills:** `angular-frontend`, `frontend-testing`; `ux-designer` and `impeccable` as guidance (navigation, phone layouts, `craft-floor.md`).
+- **Result:** `@angular/router` with lazy pages and a page map per role (README §8.5 *Pages and areas*); the student shell (bottom bar of four on a phone) and the staff shell (rail, a *Menu* drawer below 1024 px); the area and theme switches replace the header, which is gone; Me, the ticket page and `/orders/:id`; the cart kept across pages; `min-width` dropped · `npm run build` clean · 207/207 specs · statements 98 %, branches 87 % · end to end 11/11 (6 tests; desktop and phone projects) · screenshots of every touched page at 360, 768 and 1440, light and dark, looked at.
+- **Skill change:** `angular-frontend` *Context* (router, routes, shells, phone first) and rule 8 (pages are lazy routes with params as inputs; navigation is a link; the current place marked; every route titled and listed). `frontend-testing` *Context* (route specs with `RouterTestingHarness`, `e2e/support/nav.ts`, the two projects). Three lessons:
+  1. Two-level URLs (`/manage/menus`) loaded a blank page: `index.html` had no `<base href="/">`, harmless while the app had one URL. Only the end-to-end run caught it (the specs never load `index.html`); *Context* now says so.
+  2. The screenshots caught what the tests could not: the top bar overflowed at 768 px and the status wrapped at 360 px. The date now shows from `xl`, the mark alone on a phone.
+  3. A cutoff countdown needs the current time, which the settings response does not give, and the UI may not read the browser's clock (D31). The bar names the cutoff instead; the countdown is left to A3 with a backend change.
+
 <!--
 Template for the next entries:
 

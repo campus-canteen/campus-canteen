@@ -1,0 +1,77 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { OrderPageComponent } from './order-page.component';
+import { CanteenSettings, StudentOrder } from '../../core/models/api.models';
+import { problem, settings, studentOrder } from '../../../testing/api-fakes';
+
+describe('OrderPageComponent', () => {
+  let fixture: ComponentFixture<OrderPageComponent>;
+  let http: HttpTestingController;
+  const text = () => fixture.nativeElement.textContent as string;
+
+  function show(id: string, canteen: CanteenSettings, orders: StudentOrder[]): void {
+    fixture.componentRef.setInput('id', id);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/canteen/settings').flush(canteen);
+    http.expectOne(r => r.url === '/api/v1/me/orders').flush({ items: orders, page: 1, pageSize: 20, totalCount: orders.length });
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(OrderPageComponent);
+  });
+
+  afterEach(() => http.verify());
+
+  it('given a placed order for a later day, when shown, then it names that day, the window and the API\'s cutoff', () => {
+    const order = studentOrder({ menuDate: '2026-11-03', pickupStart: '12:15:00' });
+
+    show(order.id, settings({ orderCutoffLocal: '11:30:00' }), [studentOrder(), order]);
+
+    expect(text()).toContain('Lunch is on its way.');
+    expect(text()).toContain('Pick it up Tue 3 Nov');
+    expect(text()).toContain('12:15');
+    expect(text()).toContain('until 11:30 on Tue 3 Nov');
+  });
+
+  it('given an order for the canteen\'s today, when shown, then it says today', () => {
+    const order = studentOrder({ menuDate: '2026-11-02' });
+
+    show(order.id, settings({ today: '2026-11-02' }), [order]);
+
+    expect(text()).toContain('Pick it up today');
+  });
+
+  it('given a cancelled order, when shown, then it names its status and offers no cancel hint', () => {
+    const order = studentOrder({ status: 'Cancelled' });
+
+    show(order.id, settings(), [order]);
+
+    expect(text()).toContain('Cancelled.');
+    expect(text()).not.toContain('Lunch is on its way.');
+    expect(text()).not.toContain('Changed your mind?');
+  });
+
+  it('given an id that is not among the student\'s orders, when shown, then it says the order was not found', () => {
+    show('0195b000-0000-7000-8000-999999999999', settings(), [studentOrder()]);
+
+    expect(text()).toContain('Order not found');
+    expect(fixture.nativeElement.querySelector('a[href="/orders"]')).not.toBeNull();
+  });
+
+  it('given the orders cannot be loaded, when shown, then the API\'s message shows', () => {
+    const error = problem('Server.Unexpected', 500, 'Something broke on the server.');
+    fixture.componentRef.setInput('id', 'x');
+    fixture.detectChanges();
+
+    http.expectOne('/api/v1/canteen/settings').flush(settings());
+    http.expectOne(r => r.url === '/api/v1/me/orders').flush(error.body, error.init);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Something broke on the server.');
+  });
+});

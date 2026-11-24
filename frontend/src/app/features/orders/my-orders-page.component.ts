@@ -1,4 +1,5 @@
-import { Component, inject, output, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { CanteenApiService } from '../../core/api/canteen-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
@@ -10,29 +11,29 @@ import { ButtonComponent } from '../../shared/ui/button.component';
 /** The student's orders, newest first (UC-08), with a cancel button while an order can still be cancelled (UC-05, R2). */
 @Component({
   selector: 'cc-my-orders-page',
-  imports: [ButtonComponent],
+  imports: [RouterLink, ButtonComponent],
   template: `
-    <main class="mx-auto max-w-[1100px] px-12 py-10">
-      <div class="flex items-end justify-between gap-8">
+    <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
+      <div class="flex flex-wrap items-end justify-between gap-4 md:gap-8">
         <div>
-          <h1 class="font-display text-5xl font-bold text-fg">My orders</h1>
+          <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">My orders</h1>
           <p class="mt-3 text-base text-fg-muted">Newest first. @if (day(); as canteen) {An order can be cancelled until {{ canteen.cutoff }} on its menu day.}</p>
         </div>
-        <button ccButton variant="secondary" (click)="back.emit()">Back to menu</button>
+        <a ccButton variant="secondary" routerLink="/" class="no-underline">Back to menu</a>
       </div>
       @if (message()) { <div class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</div> }
       @if (error()) { <div class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
       <div class="mt-8 space-y-4">
         @for (order of orders(); track order.id) {
           <article class="flex overflow-hidden rounded border border-rim bg-surface">
-            <div class="flex w-36 shrink-0 flex-col justify-center border-r border-dashed border-rim-strong bg-sunken px-5 py-4 text-fg">
+            <div class="flex w-24 shrink-0 sm:w-36 flex-col justify-center border-r border-dashed border-rim-strong bg-sunken px-3 py-4 text-fg sm:px-5">
               <p class="text-sm text-fg-muted">Pickup</p>
               <p class="font-display text-3xl font-bold leading-tight">{{ order.pickupStart.slice(0, 5) }}</p>
               <p class="text-sm text-fg-muted">until {{ order.pickupEnd.slice(0, 5) }}</p>
             </div>
-            <div class="flex flex-1 items-center justify-between gap-6 p-5">
+            <div class="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5">
               <div class="min-w-0">
-                <p class="font-display text-xl font-bold text-fg">{{ dateLabel(order.menuDate) }}</p>
+                <a [routerLink]="['/orders', order.id]" class="font-display text-xl font-bold text-fg">{{ dateLabel(order.menuDate) }}</a>
                 <p class="mt-1 text-sm text-fg-muted">Order <span class="font-display font-bold">#{{ order.id.slice(-6).toUpperCase() }}</span></p>
                 <ul class="mt-3 flex flex-wrap gap-2">
                   @for (line of order.lines; track line.menuItemId) { <li class="rounded border border-rim bg-canvas px-3 py-1 text-sm text-fg">{{ line.quantity }} × {{ line.name || 'Menu item' }}</li> }
@@ -67,7 +68,6 @@ export class MyOrdersPageComponent {
   readonly message = signal('');
   readonly error = signal('');
   readonly day = signal<CanteenDay | null>(null);
-  readonly back = output<void>();
 
   constructor() { this.loadOrders(); }
 

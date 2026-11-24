@@ -14,8 +14,8 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 
 | Step | Title | Depends on | Area | Status |
 | --- | --- | --- | --- | --- |
-| A1 | Design tokens, themes and base components | – | FE | Done (this PR) |
-| A2 | Routed shell, role areas and navigation | A1 | FE | Planned |
+| A1 | Design tokens, themes and base components | – | FE | Done (#74) |
+| A2 | Routed shell, role areas and navigation | A1 | FE | Done (this PR) |
 | A3 | Student pages on the serving line | A2 | FE | Planned |
 | A4 | Manager pages | A2 | FE | Planned |
 | B0 | Schema migrations (Sprint 5 item 5) | – | BE (M1 runs `dotnet ef`) | Done (#71) |
@@ -25,7 +25,7 @@ The step-by-step plan for Sprint 5 items 1 and 2 (README §12). **One step = one
 | B4 | Administrator: extra sign-in data and staff accounts | B3 | BE + FE | Planned |
 | A5 | Finish: `DESIGN.md`, finish review, README §8.5, skills | A3, A4, B3 | FE + docs | Planned |
 
-A1–A4 and B0–B2 can run in parallel. Until B3, the frontend keeps today's workspace switch. **Since B2 the API needs a signed-in account and the UI has no sign-in page yet:** the end-to-end tests sign in through the API first, so CI stays green, but using the UI by hand waits for B3.
+A1–A4 and B0–B2 can run in parallel. Until B3, a temporary area switch (Me, and the staff rail) chooses the role's area. **Since B2 the API needs a signed-in account and the UI has no sign-in page yet:** the end-to-end tests sign in through the API first, so CI stays green, but using the UI by hand waits for B3.
 
 **Time:** Sprint 5 ends on Thu 26 Nov. Whatever is not merged by then moves to Sprint 6 whole (README risk 7); the order above is the order of value.
 
@@ -54,6 +54,7 @@ A1–A4 and B0–B2 can run in parallel. Until B3, the frontend keeps today's wo
 - **Skills:** `ux-designer` (`references/05-information-architecture.md`, `08-mobile-ux.md`), `impeccable` (`layout.md`, `adapt.md`, `animate.md`), `angular-frontend`, `frontend-testing`.
 - **Read first:** `frontend/src/app/app.component.ts`, `app.config.ts`, `features/header/`, the end-to-end tests in `frontend/e2e/`.
 - **Done when:** every route reachable by link and by URL, back and forward work, the current place always visible; end-to-end flows pass on desktop and on a phone viewport (a Playwright project for 360 × 800); README §8.2 and §8.5 describe the routes.
+- **As built:** `app.routes.ts` and `app.config.ts` (`withComponentInputBinding`, in-memory scrolling, `withViewTransitions` skipped under reduced motion); `features/shell/`: the student shell (top bar with today and the cutoff, top navigation from 768 px, bottom bar of four below), the staff shell (rail from 1024 px, a *Menu* drawer below, closed by navigation, Escape or the scrim), the area switch, the theme switch (moved from the old header, which is gone), a placeholder page fed by route data. New: Me, the ticket page, `/orders/:id` (the confirmation, now a page that finds the order among the student's orders); `CartStore` keeps its day, so the cart survives navigation; search moved from the header into the menu and publisher pages. `<base href="/">` added (two-level URLs loaded a blank page without it); `min-width` dropped and the existing pages' grids stack on a phone. End to end: `navigation.e2e.ts`, projects *desktop* and *phone* (the publisher's flow on desktop only until A4's tablet). **Not done, for A3:** the cutoff *countdown*: the settings response has no current time and the UI may not read the browser's clock (D31), so the top bar names the cutoff; a countdown needs the API to return its `now` (a backend change).
 
 ## A3 · Student pages on the serving line
 

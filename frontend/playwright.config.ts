@@ -24,10 +24,14 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4200',
     channel: process.env['E2E_CHANNEL'] || undefined,
-    viewport: { width: 1600, height: 1000 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'
   },
+  // Every flow on a desktop and the student's on a phone (README §11); the manager's pages get a tablet in A4.
+  projects: [
+    { name: 'desktop', use: { viewport: { width: 1600, height: 1000 } } },
+    { name: 'phone', use: { viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true }, testIgnore: /publisher/ }
+  ],
   webServer: [
     {
       command: 'dotnet run --project ../src/CampusCanteen.Api',

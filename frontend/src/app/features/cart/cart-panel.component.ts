@@ -15,7 +15,7 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
   selector: 'cc-cart-panel',
   imports: [CurrencyPipe, IconComponent, ButtonComponent, WindowSlotComponent],
   template: `
-    <aside class="sticky top-8 rounded-lg border border-rim bg-surface p-6 text-fg shadow-lift">
+    <aside class="rounded-lg border border-rim bg-surface p-4 text-fg shadow-lift md:p-6 lg:sticky lg:top-24">
       <div class="flex items-start justify-between">
         <div>
           <h2 class="font-display text-2xl font-bold leading-none">Your ticket</h2>
