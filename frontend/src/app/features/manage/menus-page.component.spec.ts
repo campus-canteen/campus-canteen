@@ -15,11 +15,13 @@ describe('MenusPageComponent', () => {
   let http: HttpTestingController;
   const soup = product({ id: SOUP, name: 'Tomato soup', category: 'Soup' });
   const pasta = product({ id: PASTA, name: 'Pasta', category: 'Main', price: 22 });
-  const text = () => fixture.nativeElement.textContent as string;
+  const text = () => (fixture.nativeElement.textContent as string).replace(/\s+/g, ' ');
+  const hintDishes = () => Array.from(fixture.nativeElement.querySelectorAll('[data-forecast-hint] li') as NodeListOf<HTMLElement>)
+    .map(item => Array.from(item.children).map(cell => cell.textContent!.replace(/\s+/g, ' ').trim()).join(' '));
   const page = () => fixture.componentInstance;
   const publishButton = () => (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.includes('Publish daily menu'))!;
   const dishButton = (name: string) => (Array.from(fixture.nativeElement.querySelectorAll('button[aria-pressed]')) as HTMLButtonElement[]).find(b => b.textContent!.includes(name))!;
-  const open = async (dishes: Product[] = [soup, pasta], forecastFails = false) => {
+  const open = async (dishes: Product[] = [soup, pasta], forecastFails = false, forecastBody = forecast()) => {
     fixture = TestBed.createComponent(MenusPageComponent);
     http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
     const products = http.expectOne(r => r.url === '/api/v1/menu-items');
@@ -27,7 +29,7 @@ describe('MenusPageComponent', () => {
     products.flush({ items: dishes });
     const forecastRequest = http.expectOne(r => r.url === '/api/v1/menu/forecast');
     if (forecastFails) forecastRequest.flush(problem('Forecast.NotEnoughHistory', 422).body, problem('Forecast.NotEnoughHistory', 422).init);
-    else forecastRequest.flush(forecast());
+    else forecastRequest.flush(forecastBody);
     await fixture.whenStable();
   };
 
@@ -92,7 +94,22 @@ describe('MenusPageComponent', () => {
     expect(dishButton('Pasta').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('given a forecast for the menu date and two chosen dishes, when shown, then the hint gives the total and per dish', async () => {
+  it('given a forecast and the dish weights, when two dishes are chosen, then the hint shares the total out by weight (D45)', async () => {
+    await open([soup, pasta], false, forecast({ dishWeights: [
+      { menuItemId: PASTA, name: 'Pasta', weight: 1.5, daysServed: 30 },
+      { menuItemId: SOUP, name: 'Tomato soup', weight: 0.5, daysServed: 30 }
+    ] }));
+
+    page().menuDate.set('2026-11-04');
+    dishButton('Pasta').click();
+    dishButton('Tomato soup').click();
+    fixture.detectChanges();
+
+    expect(text()).toContain('Forecast: about 398 portions in total. By how each dish has sold:');
+    expect(hintDishes()).toEqual(['Pasta about 299', 'Tomato soup about 99']);
+  });
+
+  it('given a chosen dish never served, when shown, then it gets an average share and says it is new', async () => {
     await open();
 
     page().menuDate.set('2026-11-04');
@@ -100,7 +117,7 @@ describe('MenusPageComponent', () => {
     dishButton('Tomato soup').click();
     fixture.detectChanges();
 
-    expect(text()).toContain('Forecast: about 398 portions in total, roughly 199 per dish across the 2 chosen.');
+    expect(hintDishes()).toEqual(['Pasta (new: an average share) about 199', 'Tomato soup (new: an average share) about 199']);
   });
 
   it('given a forecast day and no dish chosen, when shown, then the hint asks to choose dishes', async () => {

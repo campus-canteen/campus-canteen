@@ -13,11 +13,13 @@ import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 import { servingLine } from '../menu/serving-line';
+import { splitForecast } from './forecast-split';
 
 /**
  * Publish a daily menu (UC-6): a date from the canteen's today on (D31), the active dishes picked by category, one
  * portion count per dish and the places per pickup window, whose times come from the API's settings (D3). The forecast
- * of the day's total sits next to the portions as a suggestion only (R10). Dishes are added and changed in Dishes.
+ * of the day's total, split over the chosen dishes by how each has sold (D45), sits next to the portions as a
+ * suggestion only (R10). Dishes are added and changed in Dishes.
  */
 @Component({
   selector: 'cc-menus-page',
@@ -71,10 +73,27 @@ import { servingLine } from '../menu/serving-line';
             <cc-field label="Portions per dish"><input ccInput class="font-display" [(ngModel)]="portions" type="number" min="1"></cc-field>
             <cc-field label="Places per window"><input ccInput class="font-display" [(ngModel)]="capacity" type="number" min="1"></cc-field>
           </div>
-          <p class="mt-4 rounded border border-rim bg-canvas p-3 text-sm text-fg">
-            @if (forecastHint()) { {{ forecastHint() }} } @else { No forecast for this date. }
-            <a routerLink="/manage/forecast" class="font-semibold text-fg underline underline-offset-2">See the forecast</a>
-          </p>
+          <div class="mt-4 rounded border border-rim bg-canvas p-3 text-sm text-fg" data-forecast-hint>
+            <p>
+              @if (forecastHint(); as hint) {
+                Forecast: about <span class="font-display font-semibold">{{ hint.total }}</span> portions in total.
+                @if (hint.dishes.length === 0) { Choose dishes to see it per dish. } @else { By how each dish has sold: }
+              } @else { No forecast for this date. }
+            </p>
+            @if (forecastHint()?.dishes; as dishes) {
+              @if (dishes.length > 0) {
+                <ul class="mt-2 grid gap-1" aria-label="Forecast per chosen dish">
+                  @for (dish of dishes; track dish.menuItemId) {
+                    <li class="flex items-baseline justify-between gap-3">
+                      <span>{{ dish.name }}@if (dish.isNew) { <span class="text-fg-muted"> (new: an average share)</span> }</span>
+                      <span class="shrink-0 whitespace-nowrap font-display font-semibold">about {{ dish.portions }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+            }
+            <a routerLink="/manage/forecast" class="mt-2 inline-block font-semibold text-fg underline underline-offset-2">See the forecast</a>
+          </div>
           <p class="mt-4 text-sm text-fg-muted">{{ pickupSummary() || 'The pickup windows load with the canteen settings.' }}</p>
           <button ccButton size="lg" (click)="publish()" [disabled]="saving() || selected().size === 0 || windows().length === 0 || !menuDate()" class="mt-5 w-full">Publish daily menu</button>
         </section>
@@ -113,14 +132,13 @@ export class MenusPageComponent {
     if (!windows.length) return '';
     return `Students pick one of ${windows.length} pickup windows from ${windows[0].start.slice(0, 5)} to ${windows[windows.length - 1].end.slice(0, 5)}.`;
   });
-  /** The forecast's total for the menu date, and per chosen dish as a plain division: a guide only, never applied (R10). */
+  /** The forecast's total for the menu date, split over the chosen dishes by the API's dish weights (D45): a guide only, never applied (R10). */
   readonly forecastHint = computed(() => {
-    const day = this.forecast()?.days.find(item => item.date === this.menuDate());
-    if (!day) return '';
-    const dishes = this.selected().size;
-    return dishes > 0
-      ? `Forecast: about ${day.portions} portions in total, roughly ${Math.ceil(day.portions / dishes)} per dish across the ${dishes} chosen.`
-      : `Forecast: about ${day.portions} portions in total. Choose dishes to see it per dish.`;
+    const result = this.forecast();
+    const day = result?.days.find(item => item.date === this.menuDate());
+    if (!result || !day) return null;
+    const chosen = this.products().filter(product => this.selected().has(product.id));
+    return { total: day.portions, dishes: splitForecast(day.portions, chosen, result.dishWeights) };
   });
 
   constructor() {

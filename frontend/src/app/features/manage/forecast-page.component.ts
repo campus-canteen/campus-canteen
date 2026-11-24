@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ForecastApiService } from '../../core/api/forecast-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { DemandForecast } from '../../core/models/api.models';
@@ -13,12 +14,12 @@ export const MODE_LABELS: Readonly<Record<DemandForecast['mode'], string>> = {
 
 /**
  * The AI module's answer for the kitchen (UC-10, README §10): the total portions for each of the next 5 working days,
- * as bars and as a table, with which forecaster answered and the history it read. A suggestion only: it never fills in
- * a form or changes stock (R10); the manager sets the portions in Menus.
+ * as bars and as a table, each published menu's share per dish (D45), with which forecaster answered and the history it
+ * read. A suggestion only: it never fills in a form or changes stock (R10); the manager sets the portions in Menus.
  */
 @Component({
   selector: 'cc-forecast-page',
-  imports: [ForecastChartComponent],
+  imports: [RouterLink, ForecastChartComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Forecast</h1>
@@ -47,6 +48,30 @@ export const MODE_LABELS: Readonly<Record<DemandForecast['mode'], string>> = {
               }
             </tbody>
           </table>
+        </section>
+        <section aria-labelledby="dishes-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 md:p-6" data-per-dish>
+          <h2 id="dishes-heading" class="font-display text-2xl font-bold text-fg">Per dish</h2>
+          <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">Each published menu shares out its day by how each dish has sold beside the others on past menus.</p>
+          <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            @for (day of result.days; track day.date) {
+              <article class="rounded border border-rim bg-canvas p-3" [attr.aria-labelledby]="'dish-day-' + day.date">
+                <h3 [id]="'dish-day-' + day.date" class="font-display text-lg font-semibold text-fg">{{ format(day.date) }}</h3>
+                @if (day.dishes.length > 0) {
+                  <ul class="mt-2 grid gap-1.5 text-sm">
+                    @for (dish of day.dishes; track dish.menuItemId) {
+                      <li class="flex items-baseline justify-between gap-3">
+                        <span class="text-fg">{{ dish.name }}</span>
+                        <span class="shrink-0 text-right"><span class="font-display font-semibold text-fg">{{ dish.portions }}</span>
+                          @if (dish.lower < dish.upper) { <span class="font-display text-fg-muted"> ({{ dish.lower }} to {{ dish.upper }})</span> }</span>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="mt-2 text-sm text-fg-muted">No menu published yet. <a routerLink="/manage/menus" class="font-semibold text-fg underline underline-offset-2">Menus</a> shares out the total over the dishes you choose.</p>
+                }
+              </article>
+            }
+          </div>
         </section>
         <dl class="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
           <div><dt class="text-fg-muted">Forecaster</dt><dd class="mt-0.5 font-semibold text-fg">{{ modeLabel() }}</dd></div>
