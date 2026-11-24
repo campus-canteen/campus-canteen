@@ -48,6 +48,18 @@ describe('ReportsPageComponent', () => {
 
   afterEach(() => http.verify());
 
+  it('given a date picked before the API\'s today arrives, when it arrives, then the picked date\'s report loads, not today\'s', async () => {
+    const late = TestBed.createComponent(ReportsPageComponent);
+    late.componentInstance.date.set('2026-11-05');
+
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
+    reportRequest('2026-11-05').flush(report({ date: '2026-11-05' }));
+    await late.whenStable();
+
+    expect(late.componentInstance.date()).toBe('2026-11-05');
+    expect(late.nativeElement.textContent).toContain('Thu 5 Nov');
+  });
+
   it('given the API\'s today, when opened, then today\'s report shows with its totals', () => {
     expect(fixture.componentInstance.date()).toBe('2026-11-02');
     expect(text()).toContain('Mon 2 Nov');

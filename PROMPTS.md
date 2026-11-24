@@ -637,6 +637,13 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Result:** the finish review from 110 fresh screenshots (every page, 360, 768 and 1440 px, light and dark), in a session that built none of it; six findings fixed by hand (D26): the staff rail's current page unreadable under the pointer (two `hover:bg-*` classes, the later one in the stylesheet won), "Menu for Today" / "Lunch on Today" / "until 23:59 on today", the order status *Placed* drawn like a button and *Cancel order* wrapping at 360 px, dish names cut off on the phone's ticket (hiding "(SYNTHETIC)"), the phone's sign-in pages never naming CampusCanteen, the window slot's marks breaking onto two uneven rows on a phone. Verdict *ship*. `DESIGN.md` written from the code; README §8.5's design part points to it and the D41 note is gone. 429 specs in 35 files.
 - **Skill change:** both skills' *Context*; `angular-frontend` rule 13 gained three lessons from the review (hover never repaints the current or chosen item, a status is not a button lookalike, "today" in a sentence), rule 16 names `DESIGN.md`; `frontend-testing` *Context* says how long the full set of shots takes and how to read them (sticky bars drawn mid-page; the pointer's hover shows, which is how the rail bug was found).
 
+### 48 · 2026-11-24 · The ticket bar, and Reports' date race
+
+- **Asked:** "start to work on the ticket bar" (#82), then "merged, but the CI failed" (the end-to-end log of `main`).
+- **Skills:** `angular-frontend`, `frontend-testing`.
+- **Result:** #82: on `/ticket` below 1024 px the chosen window, the total and *Place pre-order* are pinned in a bar above the bottom bar (`CartPanelComponent`'s `pinned`). Then `main`'s CI failed in the manager's flow on desktop: Reports showed today's report, not the date the test had typed. The page set its date to the API's today when the settings answer arrived, overwriting a date picked before it; it now keeps a picked date. A spec that fails without the fix; 433 specs.
+- **Skill change:** `angular-frontend` rule 8: a default filled in from a late answer never overwrites what the user already typed. **Before:** the rule only said a page loads its data in its constructor, so Reports wrote `this.date.set(settings.today)` unguarded (Menus had the guard). **After:** the rule names the guard and this failure.
+
 <!--
 Template for the next entries:
 

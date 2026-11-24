@@ -11,7 +11,8 @@ import { DayReportComponent } from './day-report.component';
 
 /**
  * The day report (UC-17) of any day with a menu: it opens on the canteen's today (from the API, D31) and shows another
- * day when the manager picks its date. A day without a menu says so instead of an error.
+ * day when the manager picks its date (a date picked before the API's today arrives is kept). A day without a menu says so
+ * instead of an error.
  */
 @Component({
   selector: 'cc-reports-page',
@@ -50,7 +51,8 @@ export class ReportsPageComponent {
 
   constructor() {
     inject(CanteenClockStore).load().subscribe({
-      next: settings => { this.date.set(settings.today); this.load(); },
+      // A date the manager picked before the API answered stays (it overwrote one in CI, and the wrong day's report showed).
+      next: settings => { if (!this.date()) this.date.set(settings.today); this.load(); },
       error: (error: unknown) => this.error.set(problemMessage(error, 'The canteen settings could not be loaded.'))
     });
   }
