@@ -1,0 +1,59 @@
+import { DayOrder, IsoTime } from '../../core/models/api.models';
+import { secondsOfDay } from '../../core/time/canteen-time';
+
+/** Where a pickup window stands at the canteen's time now: the one being served, one still to come, or one over. */
+export type WindowState = 'now' | 'next' | 'ended';
+
+/** A pickup window at the counter with its orders (in the API's order: by the student's name) and what is left to hand out. */
+export interface CounterWindow {
+  start: IsoTime;
+  end: IsoTime;
+  state: WindowState;
+  orders: DayOrder[];
+  toCollect: number;
+}
+
+/**
+ * The day's pickup windows for the counter: every window of the menu, and any other an order names, each with its
+ * orders; an ended window without orders is left out, since nothing in it is left to do. The window being served comes
+ * first, then those still to come, then the ended ones, each part in time order.
+ * Before the API's time is known (`now` null) every window is still to come. A hint only: the API decides (R6, R7).
+ */
+export function counterWindows(slots: { start: IsoTime; end: IsoTime }[], orders: DayOrder[], now: number | null): CounterWindow[] {
+  const windows = new Map<IsoTime, { start: IsoTime; end: IsoTime }>();
+  for (const slot of slots) windows.set(slot.start, { start: slot.start, end: slot.end });
+  for (const order of orders) if (!windows.has(order.pickupStart)) windows.set(order.pickupStart, { start: order.pickupStart, end: order.pickupEnd });
+
+  const rank: Record<WindowState, number> = { now: 0, next: 1, ended: 2 };
+  return [...windows.values()]
+    .map(window => {
+      const own = orders.filter(order => order.pickupStart === window.start);
+      return { ...window, state: windowState(window, now), orders: own, toCollect: own.filter(order => order.status === 'Placed').length };
+    })
+    .filter(window => window.state !== 'ended' || window.orders.length > 0)
+    .sort((a, b) => rank[a.state] - rank[b.state] || secondsOfDay(a.start) - secondsOfDay(b.start));
+}
+
+/** Whether the window has ended, holds `now`, or is still to come; still to come while `now` is unknown. */
+export function windowState(window: { start: IsoTime; end: IsoTime }, now: number | null): WindowState {
+  if (now === null || now < secondsOfDay(window.start)) return 'next';
+  return now < secondsOfDay(window.end) ? 'now' : 'ended';
+}
+
+/** True when the student's name holds the search, ignoring case and diacritics ("stefan" finds "Ștefan"). */
+export function matchesStudent(order: DayOrder, search: string): boolean {
+  const wanted = fold(search.trim());
+  return !wanted || fold(order.studentName ?? '').includes(wanted);
+}
+
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en');
+}
+
+/** The status in the counter's words. */
+export const STATUS_LABEL: Record<DayOrder['status'], string> = {
+  Placed: 'To collect',
+  PickedUp: 'Picked up',
+  NoShow: 'No-show',
+  Cancelled: 'Cancelled'
+};

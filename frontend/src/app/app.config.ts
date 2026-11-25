@@ -15,7 +15,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([signInEndedInterceptor])),
     provideRouter(
       routes,
-      // Route params and data become page inputs (`id` of /orders/:id, a placeholder's text, a staff shell's area).
+      // Route params and data become page inputs (`id` of /orders/:id, a staff shell's area).
       withComponentInputBinding(),
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
       withViewTransitions({ onViewTransitionCreated: skipWhenReducedMotion })

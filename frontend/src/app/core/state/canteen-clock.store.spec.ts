@@ -43,6 +43,19 @@ describe('CanteenClockStore', () => {
     expect(clock.countdown()).toBe('12 min');
   });
 
+  it('given the time from the API, when time passes, then the time now adds the elapsed seconds, also once today is closed', () => {
+    clock.load().subscribe();
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ todayOrdersClosed: true, nowLocal: '12:14:50' }));
+
+    pass(15_000);
+
+    expect(clock.nowSeconds()).toBe(12 * 3600 + 15 * 60 + 5);
+  });
+
+  it('given nothing loaded, when asked the time now, then it is not known', () => {
+    expect(clock.nowSeconds()).toBeNull();
+  });
+
   it('given today closed, when loaded, then there is no countdown', () => {
     clock.load().subscribe();
 

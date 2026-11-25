@@ -3,12 +3,10 @@ import { areaGuard, signedOutGuard } from './core/auth/access';
 
 /**
  * The page map (README §8.5, Sprint 5 step A2): one area per role of D42, every page lazy. The student's area is the
- * root; the staff areas share one shell with a side rail. The counter's page, which
- * the backlog fills, is a placeholder. Each area is guarded for its role (B3): nobody
+ * root; the staff areas share one shell with a side rail. Each area is guarded for its role (B3): nobody
  * signed in goes to that area's sign-in page (students, staff, administrator), another role to its own area. The API
  * still refuses what the account may not do (R16).
  */
-const placeholder = () => import('./features/shell/placeholder-page.component').then(m => m.PlaceholderPageComponent);
 const signIn = () => import('./features/auth/sign-in-page.component').then(m => m.SignInPageComponent);
 const staffShell = () => import('./features/shell/staff-shell.component').then(m => m.StaffShellComponent);
 const title = (page: string) => `${page} | CampusCanteen`;
@@ -35,7 +33,7 @@ export const routes: Routes = [
   {
     path: 'counter', canActivate: [areaGuard('CounterStaff')], loadComponent: staffShell, data: { area: 'counter' },
     children: [
-      { path: '', title: title('Counter'), loadComponent: placeholder, data: { heading: 'Counter', note: 'Marking pickups and no-shows will happen here.' } }
+      { path: '', title: title('Counter'), loadComponent: () => import('./features/counter/counter-page.component').then(m => m.CounterPageComponent) }
     ]
   },
   {

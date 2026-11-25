@@ -1,0 +1,215 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { CounterPageComponent } from './counter-page.component';
+import { DayOrder } from '../../core/models/api.models';
+import { dayOrder, menu, problem, settings, slot } from '../../../testing/api-fakes';
+
+const TODAY = '2026-11-02';
+
+// The counter: today's orders by pickup window, the window being served first, Picked up and No-show from the API's answers.
+describe('CounterPageComponent', () => {
+  let fixture: ComponentFixture<CounterPageComponent>;
+  let http: HttpTestingController;
+  const page = () => fixture.nativeElement as HTMLElement;
+  const text = () => page().textContent!.replace(/\s+/g, ' ');
+  /** An element's text as read aloud: every piece of text separated by a space. */
+  const words = (element: Element) => {
+    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const parts: string[] = [];
+    while (walker.nextNode()) parts.push(walker.currentNode.textContent!.trim());
+    return parts.filter(Boolean).join(' ');
+  };
+  const windows = () => Array.from(page().querySelectorAll('[data-window]'));
+  const card = (name: string) => Array.from(page().querySelectorAll<HTMLElement>('[data-order]')).find(order => order.textContent!.includes(name))!;
+  const button = (scope: HTMLElement, name: string) =>
+    Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent!.trim() === name);
+  const todayMenu = menu(TODAY, [], [slot('12:00'), slot('12:15'), slot('12:30')]);
+  const ana = dayOrder({ studentName: 'Ana Pop (SYNTHETIC)', pickupStart: '12:00:00', pickupEnd: '12:15:00' });
+  const bob = dayOrder({ studentName: 'Bob Rusu (SYNTHETIC)', pickupStart: '12:15:00', pickupEnd: '12:30:00', status: 'PickedUp' });
+  const stefan = dayOrder({
+    studentName: 'Ștefan Ionescu (SYNTHETIC)', pickupStart: '12:15:00', pickupEnd: '12:30:00',
+    lines: [{ menuItemId: 'a', name: 'Pasta', quantity: 2 }, { menuItemId: 'b', name: null, quantity: 1 }]
+  });
+
+  /** Answers one load: the clock, then today's menu and orders together. */
+  const answer = async (orders: DayOrder[], options: { now?: string; closed?: boolean; noMenu?: boolean } = {}) => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: TODAY, nowLocal: options.now ?? '12:20:00', todayOrdersClosed: options.closed ?? true }));
+    const menuRequest = http.expectOne(`/api/v1/daily-menus/by-date/${TODAY}`);
+    if (options.noMenu) { const p = problem('DailyMenu.NotFound', 404); menuRequest.flush(p.body, p.init); }
+    else menuRequest.flush(todayMenu);
+    const day = http.expectOne(r => r.url === '/api/v1/orders');
+    expect(day.request.params.get('date')).toBe(TODAY);
+    day.flush({ date: TODAY, items: orders });
+    await fixture.whenStable();
+  };
+  const search = async (value: string) => {
+    const input = page().querySelector<HTMLInputElement>('input[type=search]')!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(CounterPageComponent);
+  });
+
+  afterEach(() => http.verify());
+
+  it('given today\'s orders at 12:20, when loaded, then the day is named and the window being served comes first, marked Now', async () => {
+    await answer([ana, bob, stefan]);
+
+    expect(text()).toContain('Mon 2 Nov');
+    const heads = windows().map(window => words(window.firstElementChild!));
+    expect(heads).toEqual([
+      '12:15 to 12:30 Now 1 to collect',
+      '12:30 to 12:45 0 to collect',
+      '12:00 to 12:15 Ended, 1 still to collect'
+    ]);
+  });
+
+  it('given an ended window, when loaded, then it is collapsed to what it still has to collect', async () => {
+    await answer([ana, bob, stefan]);
+
+    const ended = windows()[2];
+    expect(ended.tagName).toBe('DETAILS');
+    expect(words(ended.querySelector('summary')!)).toBe('12:00 to 12:15 Ended, 1 still to collect');
+  });
+
+  it('given orders in each status, when loaded, then the totals count them', async () => {
+    await answer([ana, bob, stefan, dayOrder({ status: 'NoShow' })]);
+
+    expect(text()).toContain('2 to collect, 1 picked up, 1 no-show.');
+  });
+
+  it('given an order, when shown, then it has the student, the dishes with quantities and its status in words', async () => {
+    await answer([stefan, bob]);
+
+    expect(words(card('Ștefan'))).toContain('Ștefan Ionescu (SYNTHETIC) To collect 2 Pasta 1 A dish no longer on the list');
+    expect(card('Bob').textContent).toContain('Picked up');
+  });
+
+  it('given a placed order in the window being served, when shown, then it offers Mark picked up but not Mark no-show', async () => {
+    await answer([stefan]);
+
+    expect(button(card('Ștefan'), 'Mark picked up')).toBeTruthy();
+    expect(button(card('Ștefan'), 'Mark no-show')).toBeUndefined();
+  });
+
+  it('given a placed order whose window has ended, when shown, then it offers Mark picked up and Mark no-show', async () => {
+    await answer([ana]);
+
+    expect(button(card('Ana'), 'Mark picked up')).toBeTruthy();
+    expect(button(card('Ana'), 'Mark no-show')).toBeTruthy();
+  });
+
+  it('given an order already picked up, when shown, then it offers no action', async () => {
+    await answer([bob]);
+
+    expect(card('Bob').querySelectorAll('button').length).toBe(0);
+  });
+
+  it('given a search without diacritics, when typed, then only that student\'s order shows, ended windows open', async () => {
+    await answer([ana, bob, stefan]);
+
+    await search('stefan');
+
+    expect(page().querySelectorAll('[data-order]').length).toBe(1);
+    expect(card('Ștefan')).toBeTruthy();
+    expect(page().querySelector('details')).toBeNull();
+  });
+
+  it('given a search that matches nobody, when typed, then it says so', async () => {
+    await answer([ana]);
+
+    await search('Zoe');
+
+    expect(text()).toContain('No order today is for a student named “Zoe”.');
+  });
+
+  it('given a placed order, when Mark picked up is clicked, then it POSTs the pickup, says so and reads the day again', async () => {
+    await answer([stefan]);
+
+    button(card('Ștefan'), 'Mark picked up')!.click();
+    http.expectOne(`/api/v1/orders/${stefan.id}/pickup`).flush(null);
+    await answer([{ ...stefan, status: 'PickedUp' }]);
+
+    expect(text()).toContain('Ștefan Ionescu (SYNTHETIC): picked up.');
+    expect(card('Ștefan').textContent).toContain('Picked up');
+    expect(text()).toContain('Every order is handed out or marked a no-show.');
+  });
+
+  it('given an ended window, when Mark no-show is clicked, then it POSTs the no-show and says so', async () => {
+    await answer([ana]);
+
+    button(card('Ana'), 'Mark no-show')!.click();
+    http.expectOne(`/api/v1/orders/${ana.id}/no-show`).flush(null);
+    await answer([{ ...ana, status: 'NoShow' }]);
+
+    expect(text()).toContain('Ana Pop (SYNTHETIC): marked a no-show.');
+    expect(card('Ana').textContent).toContain('No-show');
+  });
+
+  it('given an action running, when shown, then every action waits', async () => {
+    await answer([ana, stefan]);
+
+    button(card('Ana'), 'Mark picked up')!.click();
+    await fixture.whenStable();
+
+    expect(button(card('Ana'), 'Saving')!.disabled).toBe(true);
+    expect(button(card('Ștefan'), 'Mark picked up')!.disabled).toBe(true);
+    http.expectOne(`/api/v1/orders/${ana.id}/pickup`).flush(null);
+    await answer([ana, stefan]);
+  });
+
+  const refusals: [string, number, string][] = [
+    ['Order.TooEarlyForNoShow', 422, 'This order’s pickup window has not ended yet. Mark it a no-show once the window is over.'],
+    ['Order.InvalidTransition', 409, 'This order is no longer open, so it cannot be changed.'],
+    ['Order.NotOnMenuDate', 422, 'This order is for another day. It can only be handed out on its own day.'],
+    ['Concurrency.Conflict', 409, 'Someone else changed this at the same moment. Please try again.']
+  ];
+  for (const [code, status, message] of refusals) {
+    it(`given the API refuses with ${code}, when an action is sent, then its message shows and the day is read again`, async () => {
+      await answer([ana]);
+
+      button(card('Ana'), 'Mark no-show')!.click();
+      const refusal = problem(code, status);
+      http.expectOne(`/api/v1/orders/${ana.id}/no-show`).flush(refusal.body, refusal.init);
+      await answer([ana]);
+
+      expect(page().querySelector('[role=alert]')!.textContent).toContain(message);
+    });
+  }
+
+  it('given no menu today, when loaded, then it says so instead of the windows', async () => {
+    await answer([], { noMenu: true });
+
+    expect(text()).toContain('No menu is published for today.');
+    expect(windows().length).toBe(0);
+  });
+
+  it('given a menu and no orders while ordering is open, when loaded, then it says students can still order', async () => {
+    await answer([], { now: '09:30:00', closed: false });
+
+    expect(text()).toContain('No orders for today yet.');
+    expect(text()).toContain('Students can still order.');
+  });
+
+  it('given a menu and no orders after ordering closed, when loaded, then it says nobody ordered', async () => {
+    await answer([]);
+
+    expect(text()).toContain('Ordering for today has closed, and nobody ordered.');
+  });
+
+  it('given the orders cannot be read, when loaded, then the API\'s message shows', async () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: TODAY }));
+    http.expectOne(`/api/v1/daily-menus/by-date/${TODAY}`).flush(todayMenu);
+    const refusal = problem('Auth.Forbidden', 403);
+    http.expectOne(r => r.url === '/api/v1/orders').flush(refusal.body, refusal.init);
+    await fixture.whenStable();
+
+    expect(page().querySelector('[role=alert]')!.textContent).toContain('Your account cannot do this.');
+  });
+});

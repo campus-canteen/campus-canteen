@@ -78,6 +78,17 @@ export interface StudentOrder {
   placedAtUtc: string;
   lines: { menuItemId: Guid; name: string | null; quantity: number }[];
 }
+/** One order of the day at the counter (`GET /api/v1/orders?date=`, UC-19); the name is null only if the account is gone. */
+export interface DayOrder {
+  id: Guid;
+  studentName: string | null;
+  pickupStart: IsoTime;
+  pickupEnd: IsoTime;
+  status: OrderStatus;
+  lines: { menuItemId: Guid; name: string | null; quantity: number }[];
+}
+/** Every order of the date but the cancelled ones, by pickup start, then the student's name. */
+export interface DayOrdersResponse { date: IsoDate; items: DayOrder[]; }
 export interface StudentOrdersResponse {
   items: StudentOrder[];
   page: number;
