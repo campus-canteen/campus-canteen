@@ -972,7 +972,7 @@ Sprints are **one week** long and run back to back from **Thursday to Thursday**
 | 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Done |
 | 3 | Orders, the two read slices, the hard rule proven, CI | Thu 29 Oct 2026 | Thu 5 Nov 2026 | Done |
 | 4 | The AI module (baseline, SSA, the forecast log, the Evaluate tool) and the frontend in scope, tested, in CI and redesigned | Thu 5 Nov 2026 | Thu 12 Nov 2026 | Done |
-| 5 | The UI overhaul for every role and for phones (D43), accounts and sign-in (D42), SSA tuned against the baseline, a per-dish forecast, schema migrations, sold-out demand counted, the hard-rule Postman demo, the counter staff's screens (added 25 Nov) (two weeks: an exam week falls inside it) | Thu 12 Nov 2026 | Thu 26 Nov 2026 | Planned |
+| 5 | The UI overhaul for every role and for phones (D43), accounts and sign-in (D42), SSA tuned against the baseline, a per-dish forecast, schema migrations, sold-out demand counted, the hard-rule Postman demo, the counter staff's screens and published menus edited and deleted in the UI (both added 25 Nov) (two weeks: an exam week falls inside it) | Thu 12 Nov 2026 | Thu 26 Nov 2026 | Planned |
 | – | **Final presentation** | ~February 2027 | | |
 
 ### Sprint 0: Team and plan
@@ -1174,8 +1174,9 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 8. **Sprint-end `code-review` entry.**
 9. **The counter staff's screens** (added 25 Nov 2026, from the backlog, once items 1–7 were done): a query of the day's orders for counter staff (`GetDayOrders`), then the `/counter` page that finds an order by window or name and marks it picked up or a no-show through the existing `MarkPickedUp` and `MarkNoShow`.
 10. **The end-to-end flake** (added 25 Nov 2026): a phone accounts test failed once in a full run during item 6; find the cause and fix it, or record what was tried.
+11. **Published menus edited and deleted in the UI** (added 25 Nov 2026, once items 9 and 10 were done): the last slices the UI did not reach (§8.5 *Not in the UI yet*), `UpdateDailyMenu` and `DeleteDailyMenu`, on the manager's Menus page: delete a menu, then edit one (portions, window capacities, dishes and windows added or removed). The API and its rules exist (R14, with tests and Postman requests); this is UI work only, and every R14 refusal shows the API's message.
 
-Items 1 and 2 were built step by step, one PR each, from a step plan (steps A1–A5 and B0–B4b; item 5 is step B0); items 9 and 10 from another (steps C1, C2 and F1), before item 8. The plans are local working notes since D48; the deliverables below, with their PRs, are the progress record. Every other item ships as its own PR; whatever is unfinished on 26 Nov moves to Sprint 6 whole (risk 7).
+Items 1 and 2 were built step by step, one PR each, from a step plan (steps A1–A5 and B0–B4b; item 5 is step B0); items 9 and 10 from another (steps C1, C2 and F1), and item 11 from a third (steps E1 and E2), before item 8. The plans are local working notes since D48; the deliverables below, with their PRs, are the progress record. Every other item ships as its own PR; whatever is unfinished on 26 Nov moves to Sprint 6 whole (risk 7).
 
 **Who:** as in §2: the overhaul M3, with M1; accounts M1; SSA tuning and the per-dish forecast M5; the migrations M1; the sold-out counts M4 (reporting), with M3 (ordering); the Postman demo M4, with M3; the review M5.
 
@@ -1191,6 +1192,7 @@ Items 1 and 2 were built step by step, one PR each, from a step plan (steps A1�
 - [x] The hard-rule Postman demo: separate Newman cookie jars, overlapping last-portion requests, one 201 and one allowed 409, verified at zero stock
 - [x] The counter staff's screens: `GetDayOrders` (C1 #92: UC-19, the API with tests and Postman requests) and the `/counter` page (C2: today's orders by window, search, *Mark picked up* and *Mark no-show*, with specs and an end-to-end test of its sign-in and empty states)
 - [x] The end-to-end flake found and fixed, or what was tried recorded (F1: the accounts test opened `/register` before the sign-out had answered, so a slow sign-out was cancelled; `signOut` now waits for the sign-in page)
+- [ ] Published menus deleted (E1) and edited (E2) on the Menus page, with specs and an end-to-end flow; §8.5 no longer lists them as missing
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
 ### Brief backlog not yet assigned to a sprint
