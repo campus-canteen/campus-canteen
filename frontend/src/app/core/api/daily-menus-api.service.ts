@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { DailyMenu, DailyMenusResponse, IsoDate, PublishDailyMenuRequest } from '../models/api.models';
+import { DailyMenu, DailyMenusResponse, IsoDate, PublishDailyMenuRequest, UpdateDailyMenuRequest } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
 export class DailyMenusApiService {
@@ -18,6 +18,11 @@ export class DailyMenusApiService {
 
   publish(request: PublishDailyMenuRequest): Observable<DailyMenu> {
     return this.http.post<DailyMenu>('/api/v1/daily-menus', request);
+  }
+
+  /** Replaces the dishes and windows; refused below what is ordered (`DailyMenu.BelowReserved`) and as `delete` is (R14). */
+  update(id: string, request: UpdateDailyMenuRequest): Observable<DailyMenu> {
+    return this.http.put<DailyMenu>(`/api/v1/daily-menus/${id}`, request);
   }
 
   /** Refused with `DailyMenu.Locked` once the menu's cutoff has passed and `DailyMenu.InUse` when it has orders (R14). */

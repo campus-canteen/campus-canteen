@@ -85,6 +85,15 @@ describe('API services', () => {
     expect(request.params.get('to')).toBe('2026-11-16');
   });
 
+  it('given DailyMenusApiService, when updating a menu, then it sends PUT with the full lists', () => {
+    const body = { entries: [{ menuItemId: 'dish-1', portionsTotal: 5 }], slots: [{ start: '12:00:00', end: '12:15:00', capacity: 4 }] };
+    TestBed.inject(DailyMenusApiService).update('menu-1', body).subscribe();
+
+    const request = http.expectOne('/api/v1/daily-menus/menu-1').request;
+    expect(request.method).toBe('PUT');
+    expect(request.body).toEqual(body);
+  });
+
   it('given DailyMenusApiService, when deleting a menu, then it sends DELETE to the menu\'s route', () => {
     TestBed.inject(DailyMenusApiService).delete('menu-1').subscribe();
 

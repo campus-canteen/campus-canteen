@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PublishedMenusComponent } from './published-menus.component';
 import { DailyMenu, Product } from '../../core/models/api.models';
 import { CanteenDay } from '../../core/time/canteen-time';
@@ -22,6 +24,8 @@ describe('PublishedMenusComponent', () => {
   const card = (date: string) => fixture.nativeElement.querySelector(`[data-menu-date="${date}"]`) as HTMLElement;
   const rows = (element: HTMLElement, label: string) => Array.from(element.querySelectorAll(`ul[aria-label^="${label}"] li`) as NodeListOf<HTMLElement>)
     .map(item => Array.from(item.children).map(cell => cell.textContent!.replace(/\s+/g, ' ').trim()).join(' '));
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] }));
+
   const show = async (menus: DailyMenu[], day: CanteenDay | null = { today: '2026-11-02', todayClosed: false, cutoff: '10:00' }) => {
     fixture = TestBed.createComponent(PublishedMenusComponent);
     fixture.componentRef.setInput('menus', menus);
@@ -55,7 +59,7 @@ describe('PublishedMenusComponent', () => {
     await show([today, later]);
 
     expect(card('2026-11-02').textContent).toContain('Open');
-    expect(card('2026-11-02').querySelector('button')!.textContent!.trim()).toBe('Delete');
+    expect(Array.from(card('2026-11-02').querySelectorAll('button')).map(b => b.textContent!.trim())).toEqual(['Edit', 'Delete']);
   });
 
   it('given today closed by the API\'s clock, when shown, then today is Locked without Delete and the later day stays Open', async () => {
@@ -86,7 +90,59 @@ describe('PublishedMenusComponent', () => {
     fixture.componentRef.setInput('busy', 'later');
     await fixture.whenStable();
 
-    expect((card('2026-11-04').querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+    expect(Array.from(card('2026-11-04').querySelectorAll('button')).every(b => b.disabled)).toBe(true);
+  });
+
+  it('given an open menu, when Edit is clicked, then its card shows the editor, the others keep their lists, and Cancel closes it', async () => {
+    await show([today, later]);
+
+    (card('2026-11-04').querySelector('button[aria-label="Edit the menu of Wed 4 Nov"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(card('2026-11-04').querySelector('cc-menu-editor')).not.toBeNull();
+    expect(card('2026-11-04').querySelector('button[aria-label^="Delete"]')).toBeNull();
+    expect(card('2026-11-02').querySelector('cc-menu-editor')).toBeNull();
+
+    (Array.from(card('2026-11-04').querySelectorAll('button')).find(b => b.textContent!.trim() === 'Cancel') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(card('2026-11-04').querySelector('cc-menu-editor')).toBeNull();
+    expect(rows(card('2026-11-04'), 'Dishes').length).toBe(3);
+  });
+
+  it('given one menu in the editor, when Edit is clicked on another, then only that one is edited', async () => {
+    await show([today, later]);
+
+    (card('2026-11-04').querySelector('button[aria-label="Edit the menu of Wed 4 Nov"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (card('2026-11-02').querySelector('button[aria-label="Edit the menu of Today, Mon 2 Nov"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelectorAll('cc-menu-editor').length).toBe(1);
+    expect(card('2026-11-02').querySelector('cc-menu-editor')).not.toBeNull();
+  });
+
+  it('given the editor saved, when the API answers, then the card closes it and emits the saved menu', async () => {
+    await show([later]);
+    const saved: DailyMenu[] = [];
+    fixture.componentInstance.saved.subscribe(item => saved.push(item));
+    (card('2026-11-04').querySelector('button[aria-label="Edit the menu of Wed 4 Nov"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    const portions = card('2026-11-04').querySelector('input[aria-label="Portions of Pasta"]') as HTMLInputElement;
+    portions.value = '40';
+    portions.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    (Array.from(card('2026-11-04').querySelectorAll('button')).find(b => b.textContent!.trim() === 'Save changes') as HTMLButtonElement).click();
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/daily-menus/later').flush(later);
+    await fixture.whenStable();
+
+    expect(saved).toEqual([later]);
+    expect(card('2026-11-04').querySelector('cc-menu-editor')).toBeNull();
+  });
+
+  it('given today locked, when shown, then it has no Edit', async () => {
+    await show([today], { today: '2026-11-02', todayClosed: true, cutoff: '10:00' });
+
+    expect(card('2026-11-02').querySelector('button[aria-label^="Edit"]')).toBeNull();
   });
 
   it('given no menu, when loaded, then it says none is published; while loading it says nothing', async () => {

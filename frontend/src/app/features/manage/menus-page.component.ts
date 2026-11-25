@@ -20,8 +20,8 @@ import { PublishedMenusComponent } from './published-menus.component';
  * Publish a daily menu (UC-6) and see the published ones (UC-15): a date from the canteen's today on (D31), the active dishes picked by category, one
  * portion count per dish and the places per pickup window, whose times come from the API's settings (D3). The forecast
  * of the day's total, split over the chosen dishes by how each has sold (D45), sits next to the portions as a
- * suggestion only (R10). Below, the menus published from today to 14 days ahead (D11), each deleted after a second
- * click while its day is open (R14: the API refuses a locked menu or one with orders). Dishes are added and changed in Dishes.
+ * suggestion only (R10). Below, the menus published from today to 14 days ahead (D11), each edited in its card or deleted after a
+ * second click while its day is open (R14: the API refuses a locked menu or one with orders). Dishes are added and changed in Dishes.
  */
 @Component({
   selector: 'cc-menus-page',
@@ -104,9 +104,10 @@ import { PublishedMenusComponent } from './published-menus.component';
 
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="published-title">
         <h2 id="published-title" class="font-display text-2xl font-bold text-fg">Published menus</h2>
-        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">From today to 14 days ahead, as students see them. A menu can be deleted until its day closes for orders, and only while nobody has ordered from it.</p>
+        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">From today to 14 days ahead, as students see them. A menu can be changed until its day closes for orders, and deleted only while nobody has ordered from it.</p>
         <div aria-live="polite">@if (bannerAt() === 'menus') { <ng-container [ngTemplateOutlet]="banner" /> }</div>
-        <cc-published-menus [menus]="menus()" [products]="products()" [day]="clock.day()" [loading]="menusLoading()" [busy]="deleting()" (delete)="remove($event)" />
+        <cc-published-menus [menus]="menus()" [products]="products()" [day]="clock.day()" [loading]="menusLoading()" [busy]="deleting()" [defaultWindows]="windows()" [defaultPortions]="portions()" [defaultCapacity]="capacity()"
+          (delete)="remove($event)" (saved)="saved($event)" />
       </section>
     </main>
   `
@@ -219,6 +220,13 @@ export class MenusPageComponent {
         this.loadMenus();
       }
     });
+  }
+
+  /** A menu the editor saved: the status says so above the list, and the list is read again. */
+  saved(menu: DailyMenu): void {
+    this.notify(`The menu of ${formatMenuDate(menu.date)} is saved.`, '', 'menus');
+    this.menus.update(list => list.map(item => (item.id === menu.id ? menu : item)));
+    this.loadMenus();
   }
 
   private loadMenus(): void {

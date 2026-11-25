@@ -53,6 +53,11 @@ export interface PublishDailyMenuRequest {
   entries: { menuItemId: Guid; portionsTotal: number }[];
   slots: { start: IsoTime; end: IsoTime; capacity: number }[];
 }
+/** The full new lists of a published menu (`PUT /api/v1/daily-menus/{id}`); dishes and slots kept keep their orders. */
+export interface UpdateDailyMenuRequest {
+  entries: { menuItemId: Guid; portionsTotal: number }[];
+  slots: { start: IsoTime; end: IsoTime; capacity: number }[];
+}
 /** A dish on the chosen day's menu, with the portions still left out of those cooked (R4). */
 export interface MenuDish extends Product { portionsLeft: number; portionsTotal: number; }
 export interface CartItem { product: MenuDish; quantity: number; }
