@@ -73,12 +73,13 @@ Rules of thumb:
 - Two console tools: **Seed** (SYNTHETIC history) and **Evaluate** (model vs baseline). There is no Train tool: the API fits SSA on the current data at every request (D36).
 - Unit, handler and integration tests with coverage reports; a Postman collection covering happy paths and every rule violation.
 - Five Claude skills, `PROMPTS.md` and `REVIEW.md` (Sprint 2).
+- Dish descriptions and allergens: a short description and the EU's 14 allergens per dish, set by the manager and shown to students (Sprint 6, D49).
 - Accounts and sign-in for four roles (student, canteen manager, counter staff, administrator); only students register; the administrator is seeded, signs in with a password and a TOTP code, and manages the canteen staff accounts (Sprint 5, D42).
 - A web UI (`frontend/`, Angular, from Sprint 4, D30), for phones from 360 px and desktops from Sprint 5 (D43), over the same API: a student area (menus, cart, pickup window, my orders, cancel) and a manager area (dishes, publish a menu, the demand forecast, daily report), the counter staff's page (today's orders, picked up, no-show) and the administrator's staff accounts. It adds no rule of its own: every rule stays in the API ([§8.5](#85-frontend-sprint-4-d30)).
 
 ### Out of scope (explicitly, to protect the deadline)
 
-- Payments, notifications, allergens and nutrition data.
+- Payments, notifications and nutrition data (allergens came into scope in Sprint 6, D49).
 - Multiple canteens. There is one canteen with one menu per day.
 
 ---
@@ -972,7 +973,8 @@ Sprints are **one week** long and run back to back from **Thursday to Thursday**
 | 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Done |
 | 3 | Orders, the two read slices, the hard rule proven, CI | Thu 29 Oct 2026 | Thu 5 Nov 2026 | Done |
 | 4 | The AI module (baseline, SSA, the forecast log, the Evaluate tool) and the frontend in scope, tested, in CI and redesigned | Thu 5 Nov 2026 | Thu 12 Nov 2026 | Done |
-| 5 | The UI overhaul for every role and for phones (D43), accounts and sign-in (D42), SSA tuned against the baseline, a per-dish forecast, schema migrations, sold-out demand counted, the hard-rule Postman demo, the counter staff's screens and published menus edited and deleted in the UI (both added 25 Nov) (two weeks: an exam week falls inside it) | Thu 12 Nov 2026 | Thu 26 Nov 2026 | Planned |
+| 5 | The UI overhaul for every role and for phones (D43), accounts and sign-in (D42), SSA tuned against the baseline, a per-dish forecast, schema migrations, sold-out demand counted, the hard-rule Postman demo, the counter staff's screens and published menus edited and deleted in the UI (both added 25 Nov) (two weeks: an exam week falls inside it) | Thu 12 Nov 2026 | Thu 26 Nov 2026 | Done |
+| 6 | Students change an order, menus copied, the forecast's accuracy, reports over a period, dish descriptions and allergens (D49), the counter refreshing itself | Thu 26 Nov 2026 | Thu 3 Dec 2026 | Planned |
 | – | **Final presentation** | ~February 2027 | | |
 
 ### Sprint 0: Team and plan
@@ -1158,7 +1160,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 ### Sprint 5: A new UI for every role, accounts, a sharper forecast, and the data behind it
 
-*Re-planned after the frontend usability fixes and the redesign were done in Sprint 4 (D41); mobile support and more backend and AI work take their place. Two weeks long, 12 to 26 Nov 2026, because an exam week falls inside it; every later sprint starts one week later. Re-planned again on 23 Nov: M1 put a full UI overhaul first (it takes in mobile support) and brought accounts into scope (D42), keeping every other item.*
+*Re-planned after the frontend usability fixes and the redesign were done in Sprint 4 (D41); mobile support and more backend and AI work take their place. Two weeks long, 12 to 26 Nov 2026, because an exam week falls inside it; every later sprint starts one week later. Re-planned again on 23 Nov: M1 put a full UI overhaul first (it takes in mobile support) and brought accounts into scope (D42), keeping every other item. Items 9–11 were added on 25 Nov, once items 1–7 were done; every item was done by the sprint's end.*
 
 **Goal:** a UI that reads as a canteen at a glance, works on phones and has room for every role (D43); everyone signs in with a role (D42); the forecast earns its place (SSA tuned against the baseline) and grows towards the brief's "per dish"; the backend gets real schema migrations and records the demand a sold-out dish turns away; the hard rule is shown live in Postman.
 
@@ -1178,7 +1180,7 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 
 Items 1 and 2 were built step by step, one PR each, from a step plan (steps A1–A5 and B0–B4b; item 5 is step B0); items 9 and 10 from another (steps C1, C2 and F1), and item 11 from a third (steps E1 and E2), before item 8. The plans are local working notes since D48; the deliverables below, with their PRs, are the progress record. Every other item ships as its own PR; whatever is unfinished on 26 Nov moves to Sprint 6 whole (risk 7).
 
-**Who:** as in §2: the overhaul M3, with M1; accounts M1; SSA tuning and the per-dish forecast M5; the migrations M1; the sold-out counts M4 (reporting), with M3 (ordering); the Postman demo M4, with M3; the review M5.
+**Who:** planned as in §2: the overhaul M3, with M1; accounts M1; SSA tuning and the per-dish forecast M5; the migrations M1; the sold-out counts M4 (reporting), with M3 (ordering); the Postman demo M4, with M3; the review M5. **As done:** M5 did items 3 (the SSA tuning sweep) and 7 (the live hard-rule demo); M1 integrated them (D46, and the rank re-run after ML.NET was found ignoring it) and built the rest with Claude: items 1, 2, 4, 5, 6 and 9–11, and the review (item 8), each PR reviewed before merging. §2's ownership table is unchanged.
 
 **Deliverables**
 
@@ -1193,11 +1195,46 @@ Items 1 and 2 were built step by step, one PR each, from a step plan (steps A1�
 - [x] The counter staff's screens: `GetDayOrders` (C1 #92: UC-19, the API with tests and Postman requests) and the `/counter` page (C2: today's orders by window, search, *Mark picked up* and *Mark no-show*, with specs and an end-to-end test of its sign-in and empty states)
 - [x] The end-to-end flake found and fixed, or what was tried recorded (F1: the accounts test opened `/register` before the sign-out had answered, so a slow sign-out was cancelled; `signOut` now waits for the sign-in page)
 - [x] Published menus deleted (E1) and edited (E2) on the Menus page, with specs and an end-to-end flow; §8.5 no longer lists them as missing (E1 #96: *Published menus* listed and deleted with a second click; E2: each menu edited in its card)
+- [x] Sprint-end `code-review` entry in `REVIEW.md`: 0 Critical, 0 Major, 2 Minor (two specs missing in the frontend), fixed with the two skill gaps it named (#98)
+- [x] 776 tests, coverage 100 % (1466/1466, 510/510), Newman 222/560 twice, 528 specs, 29/29 end to end
+
+### Sprint 6: Better ordering, menus, forecast and reports
+
+*Planned at the end of Sprint 5 by M1: every slice of the brief is done and in the UI, so this sprint improves the application and adds features. The `v1.0.0` release and the demo stay in the backlog for now.*
+
+**Goal:** students can change an order instead of cancelling it; the manager copies a menu instead of building each day by hand, sees reports over a period and describes each dish with its allergens (D49); the forecast shows how accurate it has been; the counter's page keeps itself current.
+
+**Scope:**
+
+1. **Students change an order before the cutoff** (`UpdateOrder`, a new slice): the dishes, their quantities and the pickup window of a placed order changed in one request, until the same cutoff as cancelling (R2); stock and window capacity apply to what changes, under the hard rule (R5, a lost race retried once as in `PlaceOrder`); a new rule for it; the API with its tests and Postman requests, then *Change order* in My orders and on the order's page.
+2. **A published menu copied to another day** (Menus): *Copy to…* on a published menu's card, and a past day as the source, publish the same dishes, portions and windows on a free date; the copy is then edited as any menu (E2). Through the existing `PublishDailyMenu`.
+3. **How accurate the forecast has been** (AI): for the last finished working days, what the forecaster served would have said against the portions ordered, with the baseline beside it, shown on the Forecast page; how it is measured recorded as a decision. No model or setting changes (R10 holds).
+4. **Reports over a period** (manager): the day report's totals and per-dish figures summed over a date range, with the no-show rate and the portions turned away sold out (R19), on Reports, with a CSV download of what is shown.
+5. **Dish descriptions and allergens** (D49): a description and the EU's 14 allergens per dish, set in Dishes, shown to students on every dish with the D49 note; the domain validates them; the migration is M1's.
+6. **The counter's page refreshes itself** while it is open (`/counter`), as *Refresh* does now, never during an action.
+7. **Sprint-end `code-review` entry.**
+
+Each item ships as one or more PRs; whatever is unfinished on Thu 3 Dec moves to Sprint 7 whole (risk 7).
+
+**Who:** by §2's areas: changing an order M3 (ordering); copying a menu M2 (menus); the forecast's accuracy M5 (AI); reports over a period and the counter's refresh M4 (reporting, fulfilment); dish descriptions and allergens M1 (dishes, the migration); the review M2. As in Sprint 5, M1 may build an item with Claude and its owner reviews it; the wrap-up records who did what.
+
+**Other README sections it changes, each in the item's PR:** §5 (the new rules of items 1 and 5), §6 and §7 (`UpdateOrder`, the accuracy and the period report's routes and error codes), §8.2 and §8.5 (new code, what each page does), §10 (item 3's measure), §11 (test counts), §15 (item 3's decision; D49 is in this plan's PR, with §3).
+
+**Deliverables**
+
+- [ ] `UpdateOrder`: the API with its rule, tests and Postman requests; *Change order* in the UI, with specs and an end-to-end flow
+- [ ] A published menu copied to another day on Menus, with specs and an end-to-end flow
+- [ ] The forecast's accuracy over the last working days, the served forecaster against the baseline: the API, its decision, tests, Postman requests, and the Forecast page
+- [ ] Reports over a period: the API with tests and Postman requests, Reports with a period view and a CSV download
+- [ ] Dish descriptions and allergens (D49): domain, migration, API, tests, Postman; Dishes edits them, students see them with the note
+- [ ] The counter's page refreshes itself, with specs
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
 ### Brief backlog not yet assigned to a sprint
 
 The `v1.0.0` release and the rehearsed final demo (§18). We schedule them ourselves, a few per sprint, so that everything is done before the February presentation.
+
+Proposed at the Sprint 6 planning and left for a later sprint: counter staff undo a *Picked up* or *No-show* set by mistake (a change to the order's state machine); account self-service (a student changes their password, the administrator resets a staff password).
 
 ---
 
@@ -1328,7 +1365,7 @@ Decisions are recorded in §15 and as ADRs in `docs/adr/` (`NNN-title.md`, `NNN`
 | 4 | Time-zone / DST bugs around the 10:00 cutoff | Medium | Medium | `TestClock` with a configurable zone; tests on both sides of each DST switch; UTC storage | M2, M3 |
 | 5 | Migration merge conflicts | High | Medium | Single migrations owner (M1); model changes requested through issues | M1 |
 | 6 | A member is unavailable (exams, illness) | Medium | High | Reviewer is the backup owner; small PRs; nothing lives only on a laptop | All |
-| 7 | Scope creep (payments, notifications, more than one canteen); since Sprint 5, accounts (D42) and the redesign (D43) make that sprint the largest | Medium | High | §3 "Out of scope" holds unless a decision changes it; new ideas go to a `later` label; each Sprint 5 item ships as its own PR, so what is unfinished on 26 Nov moves to Sprint 6 whole | M1 |
+| 7 | Scope creep (payments, notifications, more than one canteen); since Sprint 5, accounts (D42) and the redesign (D43) make that sprint the largest | Medium | High | §3 "Out of scope" holds unless a decision changes it; new ideas go to a `later` label; each sprint item ships as its own PR, so what is unfinished at a sprint's end moves to the next sprint whole | M1 |
 | 8 | EF Core SQLite limitations (e.g. `DateTimeOffset` or `decimal` comparisons and aggregates in queries) | Medium | Medium | Store UTC `DateTime`; report on integer portions; check the EF Core SQLite limitations page in Spike B | M1, M4 |
 | 9 | End-of-semester crunch before the February presentation | High | High | Every weekly sprint ends shippable; the brief backlog (§12) is pulled into sprints as early as they allow; the winter break is buffer, not plan | All |
 | 10 | Skills generate wrong or inconsistent code, and we may not hand-fix it | High | High | Specific rules and a small output example in every `SKILL.md`; start each skill early in the sprint; iterate and log in `PROMPTS.md` | Skill owners |
@@ -1391,6 +1428,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D46](docs/adr/046-coverage-report-not-committed.md) | Is the coverage report committed? | **Decided (Sprint 5), ends the practice since Sprint 2:** no. Every test change rewrote dozens of its generated files and made merge conflicts. The whole `coverage/` folder is gitignored; the report is built locally (§17) or taken from CI's `coverage-report` artifact (D34), and CI still fails below 100 % (§13). The Sprint 2 deliverable stays in that sprint's history; §18 asks for coverage in CI, not a committed report |
 | [D47](docs/adr/047-demand-a-sold-out-dish-turned-away.md) | How is the demand a sold-out dish turned away counted? | **Decided (Sprint 5, item 6, chosen by M1; amends D45):** `PlaceOrder`'s `DailyMenu.SoldOut` refusals only (a lower bound: the UI already blocks a sold-out dish), once per student, dish and date with the portions asked for, in a `SoldOutRefusals` table written outside the unit of work (as the forecast log, D37), never counting a student who got the dish later that day (R19). Shown as `turnedAway` in the day report; added to a dish's portions in its D45 weight; the daily series (D6), SSA and the baseline unchanged; the Evaluate tool prints them beside its table |
 | [D48](docs/adr/048-step-plans-kept-local.md) | Are the step plans in `docs/plans/` committed? | **Decided (Sprint 5, chosen by M1):** no. They are M1's working notes between Claude Code sessions; `docs/plans/` is gitignored and the one committed plan left the repository (it stays in Sprint 5's history). Scope, deliverables and who did what stay in README §12, decisions in §15 and the ADRs; a committed document names a plan, never links it |
+| [D49](docs/adr/049-dish-descriptions-and-allergens.md) | Are allergens in scope? | **Decided (Sprint 6 planning, chosen by M1; changes §3):** yes, with a short description per dish. The EU's 14 allergens (Regulation (EU) No 1169/2011, Annex II) as a fixed list, set by the manager in Dishes, validated in the domain; students see them on every dish with a note that the canteen enters them and that a student with an allergy checks at the counter, and "No allergens listed" never reads as "none". Nutrition data stays out. The migration is M1's |
 
 ---
 
