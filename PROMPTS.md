@@ -711,6 +711,13 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **The plan's e2e flow could not run as written:** the e2e API closes today at 00:00 and the API hands an order out only on its own day, so no order for today exists there. M1 chose, of three options (a second API and dev server for the counter, today open for every e2e test), an e2e test of the counter's sign-in and empty states, with handing out in the specs and the hand check above.
 - **Skill change:** `frontend-testing` rule 10, for one wrong output. **Before:** it said to query the DOM by text, so the generated spec compared `textContent`, which runs the words of neighbouring elements together ("Ștefan Ionescu (SYNTHETIC)To collect2 Pasta"); three specs failed, and a *Show*/*Hide* pair toggled with `hidden` failed too, since hidden text stays in `textContent`. **After:** compare a phrase with a `words()` helper and show a state with one element. *Context* of both skills (the counter, `nowSeconds`, the service methods, the fake, the counts, the tablet project, why the counter's e2e test has no order).
 
+### 58 · 2026-11-25 · The end-to-end flake (Sprint 5 item 10, step F1)
+
+- **Asked:** "merged" (#93), then F1 as the step plan says.
+- **Skill:** `frontend-testing` (D26: the fix by hand).
+- **Result:** Not reproduced as the plan asked (the phone accounts test 20 times, the full suite three times: all green, 20 and 3 × 27). Read instead: the test's second `signOut(page, 'student')` was followed at once by `page.goto('/register')`, while the first waited for `/sign-in`. A temporary test held `POST /auth/sign-out` back one second: as written it failed 6 of 6 (desktop and phone; `/register` sent the still signed-in student to the menu, the screenshot showed it), waiting for the sign-in page passed 6 of 6. A `goto` reloads the app and cancels the request still running, so the cookie stays; a person waits for the sign-in page, so the app is right and the test was wrong. `publisher.e2e.ts` had the same gap (a staff sign-out, then `/register`). Fix: `signOut` in `e2e/support/auth.ts` returns only once a sign-in page shows. Proof: the slow sign-out test with the original steps 6 of 6, the accounts tests on the phone 60 of 60 (20 each), the full suite once on a fresh database and twice on one database, 27 of 27 each time.
+- **Skill change:** `frontend-testing` rule 14. **Before:** it said to wait with auto-waiting assertions, which the test did for what it checked, but nothing said a request started by a click must be answered before the page reloads. **After:** wait for what the answer shows before a `page.goto`, and a helper that ends in a request waits for its result itself.
+
 <!--
 Template for the next entries:
 

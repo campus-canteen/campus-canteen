@@ -44,9 +44,15 @@ export async function signInThroughPage(page: Page, which: SignInPage, account: 
   await fillSignIn(page, account);
 }
 
-/** Sign out: in Me for a student, at the foot of the staff rail (behind Menu below 1024 px) for staff. */
+/**
+ * Sign out: in Me for a student, at the foot of the staff rail (behind Menu below 1024 px) for staff. Returns once a
+ * sign-in page shows, which the app opens only after the API has answered: a `page.goto` while `POST /auth/sign-out`
+ * is still running reloads the app and can cancel it, so the cookie stays and the next page still sees the account
+ * (the accounts test's flake, F1).
+ */
 export async function signOut(page: Page, where: 'student' | 'staff'): Promise<void> {
   if (where === 'student') await goTo(page, 'Me');
   else if (isPhone(page) || (page.viewportSize()?.width ?? 1600) < 1024) await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
 }
