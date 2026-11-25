@@ -212,4 +212,26 @@ describe('CounterPageComponent', () => {
 
     expect(page().querySelector('[role=alert]')!.textContent).toContain('Your account cannot do this.');
   });
+
+  it('given the canteen settings fail, when loaded, then the banner says so, nothing else is asked and Refresh stays usable', async () => {
+    const failed = problem('X', 500, '');
+    http.expectOne('/api/v1/canteen/settings').flush(failed.body, failed.init);
+    await fixture.whenStable();
+
+    expect(page().querySelector('[role=alert]')!.textContent).toContain('The canteen settings could not be loaded. Try Refresh.');
+    expect(button(page(), 'Refresh')!.disabled).toBe(false);
+  });
+
+  it('given today\'s menu fails with an error other than no menu, when loaded, then it is not taken for an empty day', async () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: TODAY }));
+    const failed = problem('X', 500, '');
+    http.expectOne(`/api/v1/daily-menus/by-date/${TODAY}`).flush(failed.body, failed.init);
+    // Both load together; the menu's failure ends the pair, so the orders request is cancelled unanswered.
+    expect(http.expectOne(r => r.url === '/api/v1/orders').cancelled).toBe(true);
+    await fixture.whenStable();
+
+    expect(page().querySelector('[role=alert]')!.textContent).toContain('Today’s orders could not be loaded. Try Refresh.');
+    expect(text()).not.toContain('No menu');
+    expect(button(page(), 'Refresh')!.disabled).toBe(false);
+  });
 });

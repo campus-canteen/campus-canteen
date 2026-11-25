@@ -95,3 +95,27 @@ Skill gap: `frontend-testing` *Done when* asks that "every changed file under `s
 | 1 | **Fixed as proposed.** Two specs in `cart-panel.component.spec.ts`: a picked window shows its start large, "until" its end and the total (`12:15until 12:30RON 12.50`); with every window full and none picked, the ticket says "Every pickup window is full" and shows no time. `frontend-testing` *Done when* now says that logic a change adds gets its own spec even when the old specs still pass (`PROMPTS.md`, entry 35, before/after 11) | #67 |
 
 **After the fixes:** `npm test` **94/94 specs** (16 files); the API untouched (415/415 tests and 100% coverage on `main`, CI run 43101689670).
+
+## Sprint 5 · 2026-11-25 · `main` at `6c333f5`
+
+Reviewed: `src/`, `tests/`, `postman/` and `frontend/` (`src/app`, `e2e`), judged against README.md, CLAUDE.md and the skills; the code changed since the Sprint 4 re-review (`a1a7572`) read in full (accounts and sign-in, the per-dish forecast, the sold-out refusals, the counter's day of orders, the UI overhaul, the Menus page's published menus), the rest by the six categories' signals. Checks run by the caller (CI run 45631984072 on `main`): build 0 warnings, format clean, tests 776/776 (198 domain, 50 forecasting, 217 handler, 20 tools, 291 integration), coverage 100% lines (1466/1466) and 100% branches (510/510), Newman 222 requests and 560/560 assertions twice; frontend build clean, 525/525 specs in 40 files, end to end 29/29 runs.
+
+### Findings
+
+**Summary:** 0 Critical · 0 Major · 2 Minor (2 findings) in `src/`, `tests/`, `postman/`, `frontend/` of CampusCanteen.
+
+| # | File:Line | Severity | Category | Problem | Proposed fix |
+| --- | --- | --- | --- | --- | --- |
+| 1 | frontend/src/app/features/counter/counter-page.component.ts:210 | Minor | test quality | The page's load failures have no spec: the settings failing ("The canteen settings could not be loaded. Try Refresh."), today's orders failing, and a menu error other than `DailyMenu.NotFound` rethrown by `menuOf` (line 217) are never answered with an error in `counter-page.component.spec.ts`, which only fails the actions (`Auth.Forbidden` and the refusals of *Mark picked up* and *Mark no-show*); the counter could show a blank page on a failed load unnoticed | Add a `given … fails, when opened, then the banner says so` spec for the settings, for `GET /api/v1/orders?date=` and for `GET /api/v1/daily-menus/by-date/…` answered with a 500, each asserting its message and that *Refresh* stays enabled |
+| 2 | frontend/src/app/features/manage/menu-editor.component.ts:157 | Minor | test quality | `setCapacity`, a window's places changed in the editor (E2), runs in no spec: `menu-editor.component.spec.ts` reads the places' values and minimums and adds a window, but never types into a *Places at …* field, so the `PUT` body's changed capacity and Save enabling on that change are untested (only the end-to-end flow types one, on an added window) | Add a spec that types `25` into *Places at 12:00*, expects *Save changes* enabled, saves and asserts `slots[0].capacity` is 25 in the request body |
+
+Skill gap: `code-review` *Context* names the rules as "R1–R14", while README §5 now has R1–R19 (R15–R18 accounts, R19 the sold-out refusals); the reviewer has to find the newer rules by itself. *Context* should name the range without a fixed upper bound, or say R1–R19. Both findings were found only by reading the frontend's per-file coverage, which is reported and not gated (D33): `frontend-testing` already asks for every request and refusal to be asserted, but nothing in its *Done when* says to look at the changed files' coverage before the PR.
+
+### Resolution
+
+| # | Decision | Where |
+| --- | --- | --- |
+| 1 | **Fixed as proposed.** Two specs in `counter-page.component.spec.ts`: the settings failing shows "The canteen settings could not be loaded. Try Refresh." with *Refresh* usable; today's menu failing with a 500 is not taken for "no menu": the orders request is cancelled with it, the banner says "Today’s orders could not be loaded. Try Refresh." and *Refresh* stays usable. A failing orders request was already covered (`Auth.Forbidden`). | PR_NUMBER |
+| 2 | **Fixed as proposed.** A spec in `menu-editor.component.spec.ts` types 25 into *Places at 12:00*: *Save changes* is enabled and the `PUT` body carries capacity 25 for that window and 20 for the others. The skill gaps are closed too: `code-review` and `cqrs` *Context* name the rules as "R1 to the latest", and `frontend-testing` *Done when* asks to check each changed file's coverage row (`PROMPTS.md`, entry 61) | PR_NUMBER |
+
+**After the fixes:** `npm test` **528/528 specs** (40 files); both files' statements and functions are now covered except three guards in `menu-editor.component.ts` (lines 171, 178, 184: `Add dish`, `Add window` and `Save changes` return early when nothing is chosen or changed, which their disabled buttons already prevent) and `??` fallbacks for missing names in `counter-page.component.ts`; the API untouched (776/776 tests and 100% coverage on `main`, CI run 45631984072).

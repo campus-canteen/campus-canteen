@@ -183,6 +183,18 @@ describe('MenuEditorComponent', () => {
     expect(buttonNamed('Save changes').disabled).toBe(false);
   });
 
+  it('given a window\'s places changed, when saved, then Save is enabled and the body carries the new capacity', async () => {
+    await type('Places at 12:00', '25');
+    expect(buttonNamed('Save changes').disabled).toBe(false);
+
+    const request = await save();
+    request.flush(published);
+    await fixture.whenStable();
+
+    expect((request.request.body as UpdateDailyMenuRequest).slots[0]).toEqual({ start: '12:00:00', end: '12:15:00', capacity: 25 });
+    expect((request.request.body as UpdateDailyMenuRequest).slots[1].capacity).toBe(20);
+  });
+
   it('given changes, when cancelled, then it emits cancelled and sends nothing', async () => {
     let cancelled = 0;
     editor().cancelled.subscribe(() => cancelled++);
