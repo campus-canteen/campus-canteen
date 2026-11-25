@@ -3,13 +3,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { MenusPageComponent } from './menus-page.component';
-import { Product } from '../../core/models/api.models';
-import { forecast, problem, product, settings } from '../../../testing/api-fakes';
+import { DailyMenu, Product } from '../../core/models/api.models';
+import { entry, forecast, menu, problem, product, settings, slot } from '../../../testing/api-fakes';
 
 const SOUP = '0195d000-0000-7000-8000-000000000001';
 const PASTA = '0195d000-0000-7000-8000-000000000002';
 
-// Publishing a menu: the API's today and pickup settings, the active dishes by category, the forecast hint (R10).
+// Publishing a menu: the API's today and pickup settings, the active dishes by category, the forecast hint (R10); the
+// published menus below it, deleted after a second click (R14).
 describe('MenusPageComponent', () => {
   let fixture: ComponentFixture<MenusPageComponent>;
   let http: HttpTestingController;
@@ -21,9 +22,15 @@ describe('MenusPageComponent', () => {
   const page = () => fixture.componentInstance;
   const publishButton = () => (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.includes('Publish daily menu'))!;
   const dishButton = (name: string) => (Array.from(fixture.nativeElement.querySelectorAll('button[aria-pressed]')) as HTMLButtonElement[]).find(b => b.textContent!.includes(name))!;
-  const open = async (dishes: Product[] = [soup, pasta], forecastFails = false, forecastBody = forecast()) => {
+  const answerMenus = (menus: DailyMenu[] = []) => {
+    const request = http.expectOne(r => r.url === '/api/v1/daily-menus' && r.method === 'GET');
+    request.flush({ items: menus });
+    return request.request;
+  };
+  const open = async (dishes: Product[] = [soup, pasta], forecastFails = false, forecastBody = forecast(), menus: DailyMenu[] = []) => {
     fixture = TestBed.createComponent(MenusPageComponent);
     http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
+    answerMenus(menus);
     const products = http.expectOne(r => r.url === '/api/v1/menu-items');
     expect(products.request.params.get('isActive')).toBe('true');
     products.flush({ items: dishes });
@@ -146,8 +153,9 @@ describe('MenusPageComponent', () => {
     fixture.detectChanges();
 
     publishButton().click();
-    const request = http.expectOne('/api/v1/daily-menus');
+    const request = http.expectOne(r => r.url === '/api/v1/daily-menus' && r.method === 'POST');
     request.flush({});
+    answerMenus([menu('2026-11-02', [entry(PASTA, { portionsTotal: 15, portionsLeft: 15 })])]);
     await fixture.whenStable();
 
     expect(request.request.body.date).toBe('2026-11-02');
@@ -155,6 +163,7 @@ describe('MenusPageComponent', () => {
     expect(request.request.body.slots.length).toBe(12);
     expect(request.request.body.slots[0]).toEqual({ start: '12:00:00', end: '12:15:00', capacity: 8 });
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Daily menu for Mon 2 Nov published with 1 dish(es).');
+    expect(fixture.nativeElement.querySelector('[data-menu-date="2026-11-02"]').textContent).toContain('Today, Mon 2 Nov');
   });
 
   it('given a date already published, when publishing, then the API\'s refusal replaces the last success', async () => {
@@ -162,12 +171,13 @@ describe('MenusPageComponent', () => {
     dishButton('Pasta').click();
     fixture.detectChanges();
     publishButton().click();
-    http.expectOne('/api/v1/daily-menus').flush({});
+    http.expectOne(r => r.url === '/api/v1/daily-menus' && r.method === 'POST').flush({});
+    answerMenus();
     await fixture.whenStable();
 
     publishButton().click();
     const refused = problem('DailyMenu.AlreadyPublished', 409);
-    http.expectOne('/api/v1/daily-menus').flush(refused.body, refused.init);
+    http.expectOne(r => r.url === '/api/v1/daily-menus' && r.method === 'POST').flush(refused.body, refused.init);
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('A menu is already published for this date.');
@@ -184,5 +194,85 @@ describe('MenusPageComponent', () => {
 
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('The dishes could not be loaded.');
     expect(text()).toContain('The pickup windows load with the canteen settings.');
+  });
+  describe('published menus', () => {
+    const MENU = '0195a000-0000-7000-8000-0000000000aa';
+    const later = { ...menu('2026-11-04', [entry(SOUP, { portionsTotal: 10, portionsLeft: 7 })], [slot('12:00', { booked: 3 })]), id: MENU };
+    const button = (label: string) => fixture.nativeElement.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement | null;
+    const keep = () => (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.trim() === 'Keep');
+    const deleteTwice = () => {
+      button('Delete the menu of Wed 4 Nov')!.click();
+      fixture.detectChanges();
+      button('Confirm delete of the menu of Wed 4 Nov')!.click();
+      return http.expectOne(r => r.url === `/api/v1/daily-menus/${MENU}` && r.method === 'DELETE');
+    };
+
+    it('given the API\'s today, when opened, then it asks for the menus from today to 14 days ahead (D11)', async () => {
+      fixture = TestBed.createComponent(MenusPageComponent);
+      http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
+      const request = answerMenus();
+      http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [] });
+      http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
+      await fixture.whenStable();
+
+      expect(request.params.get('from')).toBe('2026-11-02');
+      expect(request.params.get('to')).toBe('2026-11-16');
+      expect(text()).toContain('No menu is published from today on.');
+    });
+
+    it('given an open menu, when Delete is clicked once, then nothing is sent and Keep takes it back', async () => {
+      await open([soup, pasta], false, forecast(), [later]);
+
+      button('Delete the menu of Wed 4 Nov')!.click();
+      fixture.detectChanges();
+      expect(text()).toContain('Delete this menu for good?');
+
+      keep()!.click();
+      fixture.detectChanges();
+      expect(button('Delete the menu of Wed 4 Nov')).not.toBeNull();
+      expect(text()).not.toContain('Delete this menu for good?');
+    });
+
+    it('given an open menu, when deleted with the second click, then the list and the forecast are read again and a status says so', async () => {
+      await open([soup, pasta], false, forecast(), [later]);
+
+      deleteTwice().flush(null, { status: 204, statusText: 'No Content' });
+      answerMenus();
+      http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('#published-title').parentElement.querySelector('[role="status"]').textContent).toContain('The menu of Wed 4 Nov is deleted.');
+      expect(fixture.nativeElement.querySelector('[data-menu-date="2026-11-04"]')).toBeNull();
+    });
+
+    it.each([
+      ['DailyMenu.InUse', 409, 'Students have ordered from this menu, so it cannot be deleted'],
+      ['DailyMenu.Locked', 422, 'This menu’s day has closed for orders, so the menu can no longer be changed or deleted.'],
+      ['DailyMenu.NotFound', 404, 'There is no menu published for this day.']
+    ])('given the API refuses with %s, when deleting, then its message shows and the list is read again', async (code, status, message) => {
+      await open([soup, pasta], false, forecast(), [later]);
+
+      const refused = problem(code, status);
+      deleteTwice().flush(refused.body, refused.init);
+      answerMenus([later]);
+      await fixture.whenStable();
+
+      // Above Published menus, in view of the card clicked, and only there.
+      expect(fixture.nativeElement.querySelector('#published-title').parentElement.querySelector('[role="alert"]').textContent).toContain(message);
+      expect(fixture.nativeElement.querySelectorAll('[role="alert"]').length).toBe(1);
+      expect(fixture.nativeElement.querySelector('[role="status"]')).toBeNull();
+    });
+
+    it('given the menus fail to load, when opened, then the banner says so', async () => {
+      fixture = TestBed.createComponent(MenusPageComponent);
+      http.expectOne('/api/v1/canteen/settings').flush(settings());
+      const failed = problem('X', 500, '');
+      http.expectOne(r => r.url === '/api/v1/daily-menus').flush(failed.body, failed.init);
+      http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [] });
+      http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('The published menus could not be loaded.');
+    });
   });
 });

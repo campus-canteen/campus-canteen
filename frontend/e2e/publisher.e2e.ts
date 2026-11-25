@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { deleteMenu, freeMenuDates, runId, signInAsManager, staff } from './support/api';
+import { createDish, deleteMenu, freeMenuDates, runId, signInAsManager, staff } from './support/api';
 import { fillSignIn, registerNewStudent, signInThroughPage, signOut } from './support/auth';
 import { goToStaffPage } from './support/nav';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
@@ -8,7 +8,8 @@ import { formatMenuDate } from '../src/app/core/time/canteen-time';
 // a duplicate name refused (R12), a menu published in Menus and refused the second time (R9), its report in Reports,
 // and the student seeing it. The forecast (UC-10) answers from the API's history: on a fresh database there is none, so
 // either outcome is accepted, as on Today, which shows today's menu only if one exists. The published menu is deleted
-// afterwards: the flow runs on two viewports, and the 14 days a student sees must last two runs on one database.
+// afterwards: the flow runs on two viewports, and the 14 days a student sees must last two runs on one database. A
+// menu published in Menus is also listed under Published menus and deleted there with the second click (R14).
 test.describe('publisher', () => {
   let published = '';
   test.afterEach(async ({ request }) => {
@@ -89,5 +90,29 @@ test.describe('publisher', () => {
     await page.getByRole('button', { name: `Delete ${stew} for good` }).click();
     await expect(page.getByText(`${stew} deleted.`)).toBeVisible();
     await expect(page.getByRole('button', { name: `Edit ${stew}` })).toHaveCount(0);
+  });
+
+  test('a menu published in Menus → listed under Published menus, deleted with the second click and gone', async ({ page, request }) => {
+    await signInAsManager(request);
+    const [date] = await freeMenuDates(request, 1);
+    const salad = `Publisher salad ${runId}`;
+    await createDish(request, salad, 'Side', 8);
+    await signInThroughPage(page, 'staff', staff.manager);
+
+    await goToStaffPage(page, 'Manager', 'Menus');
+    await page.getByLabel('Menu date').fill(date);
+    await page.getByRole('button', { name: salad }).click();
+    await page.getByRole('button', { name: 'Publish daily menu' }).click();
+    await expect(page.getByText(`Daily menu for ${formatMenuDate(date)} published`)).toBeVisible();
+    published = date;
+
+    const card = page.locator(`[data-menu-date="${date}"]`);
+    await expect(card).toContainText(salad);
+    await expect(card).toContainText('Open');
+    await card.getByRole('button', { name: `Delete the menu of ${formatMenuDate(date)}` }).click();
+    await card.getByRole('button', { name: `Confirm delete of the menu of ${formatMenuDate(date)}` }).click();
+    await expect(page.getByText(`The menu of ${formatMenuDate(date)} is deleted.`)).toBeVisible();
+    published = '';
+    await expect(card).toHaveCount(0);
   });
 });
