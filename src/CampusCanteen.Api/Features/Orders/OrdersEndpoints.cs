@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.Orders.CancelOrder;
+using CampusCanteen.Api.Features.Orders.GetDayOrders;
 using CampusCanteen.Api.Features.Orders.GetMyOrders;
 using CampusCanteen.Api.Features.Orders.MarkNoShow;
 using CampusCanteen.Api.Features.Orders.MarkPickedUp;
@@ -15,6 +16,7 @@ public static class OrdersEndpoints
         CancelOrderEndpoint.Map(group);
         MarkPickedUpEndpoint.Map(group);
         MarkNoShowEndpoint.Map(group);
+        GetDayOrdersEndpoint.Map(group);
 
         // The signed-in student's own orders: /me/orders, the student taken from the cookie (README §7, D42).
         var me = app.MapGroup("/me").WithTags("Orders");
