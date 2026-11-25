@@ -1,6 +1,6 @@
 // Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
 import {
-  Account, CanteenSettings, DailyMenu, DailyReport, DemandForecast, MenuDish, MenuEntry, PickupSlot, PlaceOrderResponse, Product, StaffAccount, StudentOrder
+  Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, MenuDish, MenuEntry, PickupSlot, PlaceOrderResponse, Product, StaffAccount, StudentOrder
 } from '../app/core/models/api.models';
 
 let next = 0;
@@ -39,6 +39,14 @@ export function menu(date: string, entries: MenuEntry[], slots: PickupSlot[] = [
 
 export function placedOrder(overrides: Partial<PlaceOrderResponse> = {}): PlaceOrderResponse {
   return { id: id('0195b000'), studentId: id('0195c000'), menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [], ...overrides };
+}
+
+/** An order at the counter: Ana Pop's, placed, one soup in the 12:00 window (SYNTHETIC). */
+export function dayOrder(overrides: Partial<DayOrder> = {}): DayOrder {
+  return {
+    id: id('0195e000'), studentName: 'Ana Pop (SYNTHETIC)', pickupStart: '12:00:00', pickupEnd: '12:15:00', status: 'Placed',
+    lines: [{ menuItemId: id('0195d000'), name: 'Tomato soup', quantity: 1 }], ...overrides
+  };
 }
 
 export function studentOrder(overrides: Partial<StudentOrder> = {}): StudentOrder {

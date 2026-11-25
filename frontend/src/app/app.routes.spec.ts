@@ -38,7 +38,7 @@ describe('app routes', () => {
     ['/manage/dishes', 'Manager', 'cc-staff-shell', 'cc-dishes-page'],
     ['/manage/forecast', 'Manager', 'cc-staff-shell', 'cc-forecast-page'],
     ['/manage/reports', 'Manager', 'cc-staff-shell', 'cc-reports-page'],
-    ['/counter', 'CounterStaff', 'cc-staff-shell', 'cc-placeholder-page'],
+    ['/counter', 'CounterStaff', 'cc-staff-shell', 'cc-counter-page'],
     ['/admin', 'Administrator', 'cc-staff-shell', 'cc-staff-accounts-page']
   ] as const)('given the URL %s and a %s signed in, when opened, then %s shows %s', async (path, role, shell, page) => {
     signedInAs(role);
@@ -127,15 +127,6 @@ describe('app routes', () => {
     await navigation;
 
     expect(url()).toBe('/sign-in?next=%2Fticket');
-  });
-
-  it('given a placeholder route, when opened, then its heading and note come from the route data', async () => {
-    signedInAs('CounterStaff');
-
-    await harness.navigateByUrl('/counter');
-
-    expect(shown('h1')!.textContent).toContain('Counter');
-    expect(shown('cc-placeholder-page')!.textContent).toContain('Marking pickups and no-shows will happen here.');
   });
 
   it('given an unknown URL, when opened, then it goes to the menu', async () => {

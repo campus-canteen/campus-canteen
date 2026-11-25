@@ -32,12 +32,18 @@ export class CanteenClockStore {
     const settings = this.settingsState();
     return settings ? canteenDay(settings) : null;
   });
+  /** The canteen's time now in seconds since midnight: the API's `nowLocal` plus the time elapsed since; null before it loads. */
+  readonly nowSeconds = computed<number | null>(() => {
+    const settings = this.settingsState();
+    if (!settings) return null;
+    return secondsOfDay(settings.nowLocal) + Math.floor((this.tickAt() - this.answeredAt()) / 1000);
+  });
   /** Seconds until today's cutoff; null before the settings load and once today is closed. */
   readonly secondsToCutoff = computed<number | null>(() => {
     const settings = this.settingsState();
-    if (!settings || settings.todayOrdersClosed) return null;
-    const passed = Math.floor((this.tickAt() - this.answeredAt()) / 1000);
-    return Math.max(0, secondsOfDay(settings.orderCutoffLocal) - secondsOfDay(settings.nowLocal) - passed);
+    const now = this.nowSeconds();
+    if (!settings || now === null || settings.todayOrdersClosed) return null;
+    return Math.max(0, secondsOfDay(settings.orderCutoffLocal) - now);
   });
   /** "1 h 5 min" until today's cutoff, or empty when today is closed or not known yet. */
   readonly countdown = computed(() => {

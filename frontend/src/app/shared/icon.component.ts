@@ -20,6 +20,7 @@ import { Component, input } from '@angular/core';
       @case ('counter') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 11h18M5 11v9M19 11v9M7 11V7a5 5 0 0 1 10 0v4"/></svg> }
       @case ('shield') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/></svg> }
       @case ('bars') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7h16M4 12h16M4 17h16"/></svg> }
+      @case ('chevron') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m6 9 6 6 6-6"/></svg> }
       @case ('close') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m6 6 12 12M18 6 6 18"/></svg> }
       @default { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/></svg> }
     }

@@ -117,6 +117,26 @@ describe('API services', () => {
     expect(http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001/cancel').request.method).toBe('POST');
   });
 
+  it('given OrdersApiService, when reading the orders of a day, then it GETs /api/v1/orders with the date', () => {
+    TestBed.inject(OrdersApiService).getDay('2026-11-02').subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/orders').request;
+    expect(request.method).toBe('GET');
+    expect(request.params.get('date')).toBe('2026-11-02');
+  });
+
+  it('given OrdersApiService, when marking an order picked up, then it POSTs to the pickup route of the order', () => {
+    TestBed.inject(OrdersApiService).markPickedUp('0195b000-0000-7000-8000-000000000001').subscribe();
+
+    expect(http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001/pickup').request.method).toBe('POST');
+  });
+
+  it('given OrdersApiService, when marking a no-show, then it POSTs to the no-show route of the order', () => {
+    TestBed.inject(OrdersApiService).markNoShow('0195b000-0000-7000-8000-000000000001').subscribe();
+
+    expect(http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001/no-show').request.method).toBe('POST');
+  });
+
   it('given ForecastApiService, when getting the forecast, then it GETs /api/v1/menu/forecast for the brief\'s 5 days', () => {
     TestBed.inject(ForecastApiService).getForecast().subscribe();
 

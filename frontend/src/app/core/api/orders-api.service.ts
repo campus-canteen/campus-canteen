@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  PlaceOrderRequest, PlaceOrderResponse, StudentOrdersResponse
+  DayOrdersResponse, IsoDate, PlaceOrderRequest, PlaceOrderResponse, StudentOrdersResponse
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -22,5 +22,20 @@ export class OrdersApiService {
 
   cancelOrder(orderId: string): Observable<void> {
     return this.http.post<void>(`/api/v1/orders/${orderId}/cancel`, null);
+  }
+
+  /** The day's orders for counter staff (UC-19): every status but cancelled. */
+  getDay(date: IsoDate): Observable<DayOrdersResponse> {
+    return this.http.get<DayOrdersResponse>('/api/v1/orders', { params: { date } });
+  }
+
+  /** Counter staff: the order is handed out (UC-06, R7). */
+  markPickedUp(orderId: string): Observable<void> {
+    return this.http.post<void>(`/api/v1/orders/${orderId}/pickup`, null);
+  }
+
+  /** Counter staff: nobody came for the order; the API allows it once its window has ended (UC-07, R6). */
+  markNoShow(orderId: string): Observable<void> {
+    return this.http.post<void>(`/api/v1/orders/${orderId}/no-show`, null);
   }
 }

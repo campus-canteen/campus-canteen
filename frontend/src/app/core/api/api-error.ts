@@ -6,6 +6,8 @@ const messages: Record<string, string> = {
   'Order.AlreadyExists': 'You already have an order for this day. Cancel it in My orders to order again.',
   'Order.CancelWindowClosed': 'This order can no longer be cancelled: cancelling closed at the cutoff on its menu day.',
   'Order.InvalidTransition': 'This order is no longer open, so it cannot be changed.',
+  'Order.TooEarlyForNoShow': 'This order’s pickup window has not ended yet. Mark it a no-show once the window is over.',
+  'Order.NotOnMenuDate': 'This order is for another day. It can only be handed out on its own day.',
   'DailyMenu.SoldOut': 'One of the dishes sold out in the meantime. Check the portions left and try again.',
   'DailyMenu.ItemNotOnMenu': 'One of the dishes is not on this day’s menu any more.',
   'DailyMenu.NotFound': 'There is no menu published for this day.',
