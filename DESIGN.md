@@ -124,7 +124,7 @@ components:
 
 # Design System: CampusCanteen
 
-The design of the web app in `frontend/`, as built in Sprint 5 (steps A1 to A4 of `docs/plans/sprint-5-ui-overhaul-and-accounts.md`) and reviewed in A5. The decision is D43 (README §15, `docs/adr/043-the-ui-design-the-serving-line.md`); the product facts are in `PRODUCT.md` and the direction contract in `.impeccable/surfaces/app.md`. The tokens live in code: `frontend/src/styles.css` (both themes) and `frontend/tailwind.config.js`; where this file and the code disagree, the code is right and this file is fixed. The frontmatter holds the light theme; the dark values are under *Colors*.
+The design of the web app in `frontend/`, as built in Sprint 5 (steps A1 to A4 of the UI overhaul's step plan, a local file since D48) and reviewed in A5. The decision is D43 (README §15, `docs/adr/043-the-ui-design-the-serving-line.md`); the product facts are in `PRODUCT.md` and the direction contract in `.impeccable/surfaces/app.md`. The tokens live in code: `frontend/src/styles.css` (both themes) and `frontend/tailwind.config.js`; where this file and the code disagree, the code is right and this file is fixed. The frontmatter holds the light theme; the dark values are under *Colors*.
 
 ## Overview
 

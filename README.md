@@ -528,7 +528,7 @@ campus-canteen/
 ├── postman/                            # collection + environment
 ├── coverage/                           # local coverage output, gitignored (D46): raw/, report/ (§17), ci/
 ├── docs/adr/                           # one architecture decision record per decision in §15 (NNN-title.md, NNN = the D number)
-├── docs/plans/                         # step-by-step plans for work larger than one PR (one step = one PR)
+├── docs/plans/                         # step plans for work larger than one PR: local, gitignored (D48)
 ├── PRODUCT.md                          # the product record design work reads (impeccable skill, D43)
 ├── DESIGN.md                           # the built design: tokens, type, components, do's and don'ts (D43, A5)
 ├── .impeccable/surfaces/app.md         # the UI's direction contract (D43), read by design work, never shipped
@@ -965,7 +965,7 @@ Sprints are **one week** long and run back to back from **Thursday to Thursday**
 | 2 | CQRS, unit and integration tests, generated from our own Claude skills | Thu 22 Oct 2026 | Thu 29 Oct 2026 | Done |
 | 3 | Orders, the two read slices, the hard rule proven, CI | Thu 29 Oct 2026 | Thu 5 Nov 2026 | Done |
 | 4 | The AI module (baseline, SSA, the forecast log, the Evaluate tool) and the frontend in scope, tested, in CI and redesigned | Thu 5 Nov 2026 | Thu 12 Nov 2026 | Done |
-| 5 | The UI overhaul for every role and for phones (D43), accounts and sign-in (D42), SSA tuned against the baseline, a per-dish forecast, schema migrations, sold-out demand counted, the hard-rule Postman demo (two weeks: an exam week falls inside it) | Thu 12 Nov 2026 | Thu 26 Nov 2026 | Planned |
+| 5 | The UI overhaul for every role and for phones (D43), accounts and sign-in (D42), SSA tuned against the baseline, a per-dish forecast, schema migrations, sold-out demand counted, the hard-rule Postman demo, the counter staff's screens (added 25 Nov) (two weeks: an exam week falls inside it) | Thu 12 Nov 2026 | Thu 26 Nov 2026 | Planned |
 | – | **Final presentation** | ~February 2027 | | |
 
 ### Sprint 0: Team and plan
@@ -1165,8 +1165,10 @@ The skill owner runs their skill, logs each run in `PROMPTS.md` and fixes the sk
 6. **Demand a sold-out dish turned away** (backend, the censored-demand pitfall of §10.7): `PlaceOrder`'s `DailyMenu.SoldOut` refusals counted per dish and day, shown in the day report, and available to the forecast's evaluation.
 7. **The hard-rule Postman demo** (§9.3, step 3).
 8. **Sprint-end `code-review` entry.**
+9. **The counter staff's screens** (added 25 Nov 2026, from the backlog, once items 1–7 were done): a query of the day's orders for counter staff (`GetDayOrders`), then the `/counter` page that finds an order by window or name and marks it picked up or a no-show through the existing `MarkPickedUp` and `MarkNoShow`.
+10. **The end-to-end flake** (added 25 Nov 2026): a phone accounts test failed once in a full run during item 6; find the cause and fix it, or record what was tried.
 
-Items 1 and 2 are built step by step, one PR each, from [`docs/plans/sprint-5-ui-overhaul-and-accounts.md`](docs/plans/sprint-5-ui-overhaul-and-accounts.md) (its status table is the progress record; item 5 is its step B0). Every other item ships as its own PR; whatever is unfinished on 26 Nov moves to Sprint 6 whole (risk 7). The counter staff's screens stay in the backlog, but the overhaul's page map leaves room for them.
+Items 1 and 2 were built step by step, one PR each, from a step plan (steps A1–A5 and B0–B4b; item 5 is step B0); items 9 and 10 from another (steps C1, C2 and F1), before item 8. The plans are local working notes since D48; the deliverables below, with their PRs, are the progress record. Every other item ships as its own PR; whatever is unfinished on 26 Nov moves to Sprint 6 whole (risk 7).
 
 **Who:** as in §2: the overhaul M3, with M1; accounts M1; SSA tuning and the per-dish forecast M5; the migrations M1; the sold-out counts M4 (reporting), with M3 (ordering); the Postman demo M4, with M3; the review M5.
 
@@ -1180,11 +1182,13 @@ Items 1 and 2 are built step by step, one PR each, from [`docs/plans/sprint-5-ui
 - [x] EF Core migrations instead of `EnsureCreated` (D23 updated)
 - [x] Sold-out refusals counted per dish and day, in the day report, with tests and Postman requests (D47, R19: the API, the weights and Evaluate #89; shown on Reports and Today)
 - [x] The hard-rule Postman demo: separate Newman cookie jars, overlapping last-portion requests, one 201 and one allowed 409, verified at zero stock
+- [ ] The counter staff's screens: `GetDayOrders` (C1) and the `/counter` page (C2), with tests, Postman requests and an end-to-end flow
+- [ ] The end-to-end flake found and fixed, or what was tried recorded (F1)
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
 ### Brief backlog not yet assigned to a sprint
 
-The counter staff's screens (`MarkPickedUp`, `MarkNoShow` in the UI); the `v1.0.0` release and the rehearsed final demo (§18). We schedule them ourselves, a few per sprint, so that everything is done before the February presentation.
+The `v1.0.0` release and the rehearsed final demo (§18). We schedule them ourselves, a few per sprint, so that everything is done before the February presentation.
 
 ---
 
@@ -1377,6 +1381,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D45](docs/adr/045-per-dish-forecast-as-a-share-of-the-day.md) | How is the forecast given per dish? | **Decided (Sprint 5, extends D5):** as a share of the day's total, not a model per dish (a dish's own series has gaps). A dish's weight = the mean, over the history days it was on a menu with orders, of its share of the day's portions × the menu's size (1.0 = an average dish; never served: 1.0). Each target day with a published menu is split over its dishes by weight, largest remainder, so they add up to the day; every active dish's weight is returned too, for a menu not yet published. Display only (R10); no new table; the log keeps the totals. Sold-out days lowered a weight (§10.7) until D47 added the portions turned away to a dish's demand |
 | [D46](docs/adr/046-coverage-report-not-committed.md) | Is the coverage report committed? | **Decided (Sprint 5), ends the practice since Sprint 2:** no. Every test change rewrote dozens of its generated files and made merge conflicts. The whole `coverage/` folder is gitignored; the report is built locally (§17) or taken from CI's `coverage-report` artifact (D34), and CI still fails below 100 % (§13). The Sprint 2 deliverable stays in that sprint's history; §18 asks for coverage in CI, not a committed report |
 | [D47](docs/adr/047-demand-a-sold-out-dish-turned-away.md) | How is the demand a sold-out dish turned away counted? | **Decided (Sprint 5, item 6, chosen by M1; amends D45):** `PlaceOrder`'s `DailyMenu.SoldOut` refusals only (a lower bound: the UI already blocks a sold-out dish), once per student, dish and date with the portions asked for, in a `SoldOutRefusals` table written outside the unit of work (as the forecast log, D37), never counting a student who got the dish later that day (R19). Shown as `turnedAway` in the day report; added to a dish's portions in its D45 weight; the daily series (D6), SSA and the baseline unchanged; the Evaluate tool prints them beside its table |
+| [D48](docs/adr/048-step-plans-kept-local.md) | Are the step plans in `docs/plans/` committed? | **Decided (Sprint 5, chosen by M1):** no. They are M1's working notes between Claude Code sessions; `docs/plans/` is gitignored and the one committed plan left the repository (it stays in Sprint 5's history). Scope, deliverables and who did what stay in README §12, decisions in §15 and the ADRs; a committed document names a plan, never links it |
 
 ---
 
