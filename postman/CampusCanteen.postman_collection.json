@@ -3845,6 +3845,143 @@
           "description": "Not here: the happy path needs a pickup window that has ended; the integration tests cover it with a test clock."
         },
         {
+          "name": "GetDayOrders",
+          "item": [
+            {
+              "name": "Setup - sign in as counter staff again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is CounterStaff', function () { pm.expect(pm.response.json().role).to.eql('CounterStaff'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{counterEmail}}\",\n  \"password\": \"{{counterPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "List - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('date is the order date', function () { pm.expect(body.date).to.eql(pm.collectionVariables.get('orderDate')); });",
+                      "pm.test('lists the placed order with its student and dish', function () {",
+                      "    const placed = body.items.find(function (item) { return item.id === pm.collectionVariables.get('orderId2'); });",
+                      "    pm.expect(placed, 'orderId2').to.be.an('object');",
+                      "    pm.expect(placed.status).to.eql('Placed');",
+                      "    pm.expect(placed.studentName).to.be.a('string').and.not.empty;",
+                      "    pm.expect(placed.lines[0].menuItemId).to.eql(pm.collectionVariables.get('orderDishId'));",
+                      "    pm.expect(placed.lines[0].name).to.be.a('string').and.not.empty;",
+                      "});",
+                      "pm.test('leaves the cancelled order out', function () {",
+                      "    pm.expect(body.items.map(function (item) { return item.id; })).to.not.include(pm.collectionVariables.get('orderId'));",
+                      "    body.items.forEach(function (item) { pm.expect(item.status).to.not.eql('Cancelled'); });",
+                      "});",
+                      "pm.test('ordered by pickup start', function () {",
+                      "    const starts = body.items.map(function (item) { return item.pickupStart; });",
+                      "    pm.expect(starts).to.eql(starts.slice().sort());",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders?date={{orderDate}}"
+              }
+            },
+            {
+              "name": "List - a day without orders -> empty list",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('no orders', function () { pm.expect(pm.response.json().items).to.eql([]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders?date={{orderNoMenuDate}}"
+              }
+            },
+            {
+              "name": "List - no date -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Order.MenuDateRequired', function () { pm.expect(pm.response.json().code).to.eql('Order.MenuDateRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders"
+              }
+            },
+            {
+              "name": "List - malformed date -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(pm.response.json().code).to.eql('Request.Malformed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders?date=2026-13-45"
+              }
+            }
+          ],
+          "description": "The counter's view of `orderDate` (R16): the folder's orders above, the cancelled `orderId` left out and the placed `orderId2` listed. Every code it returns is reached here."
+        },
+        {
           "name": "GetMyOrders",
           "description": "Reads the orders the folder's student made above: `orderId` (cancelled) and `orderId2` (placed), both on `orderDate`.",
           "item": [

@@ -245,7 +245,7 @@ Every rule has an ID. Issues and PRs refer to these IDs, and tests carry them as
 | **R13** | A menu item that appears on any daily menu cannot be deleted; it can only be deactivated (`UpdateMenuItem` with `isActive = false`). | `DeleteMenuItem` handler | `MenuItem.InUse` → 409 |
 | **R14** | A daily menu can be updated or deleted only before the cutoff of its date. Once it has orders: `PortionsTotal` cannot drop below the portions already reserved, slot `Capacity` cannot drop below `Booked`, a dish or slot that has orders cannot be removed, and the menu cannot be deleted. | `DailyMenu.Update` (below ordered, removing ordered) + `UpdateDailyMenu`, `DeleteDailyMenu` handlers (cutoff lock via `CanteenClock.IsPastCutoff`, menu with orders via `DailyMenu.HasOrders`) | `DailyMenu.Locked` → 422, `DailyMenu.BelowReserved` → 422, `DailyMenu.InUse` → 409 |
 | **R15** | One account per email: emails are stored trimmed and lower case and compared case-insensitively. An account has a valid email, a name (≤ 100 characters) and a password of 8 to 128 characters, kept only as a salted hash (D42). | `Account.CanCreate` / `Account.Create` + `RegisterStudent` handler (email taken) + unique `NOCASE` index on `Accounts.Email` | `Account.EmailTaken` → 409, validation → 400 |
-| **R16** | Each route serves only its roles (D42, §7 *Who may call it*): a student places, cancels and reads only their own orders, the student being the signed-in account and never a value in the request; the manager runs dishes, menus, the forecast and the reports; counter staff mark pickups and no-shows; every signed-in role reads dishes and menus; registering, signing in and out and the canteen settings are open. | route policies (`Policies`, the route groups in `Program.cs`) + `CancelOrder` handler (another student's order) | `Auth.SignInRequired` → 401, `Auth.Forbidden` → 403, `Order.NotFound` → 404 |
+| **R16** | Each route serves only its roles (D42, §7 *Who may call it*): a student places, cancels and reads only their own orders, the student being the signed-in account and never a value in the request; the manager runs dishes, menus, the forecast and the reports; counter staff read a day's orders and mark pickups and no-shows; every signed-in role reads dishes and menus; registering, signing in and out and the canteen settings are open. | route policies (`Policies`, the route groups in `Program.cs`) + `CancelOrder` handler (another student's order) | `Auth.SignInRequired` → 401, `Auth.Forbidden` → 403, `Order.NotFound` → 404 |
 | **R17** | The administrator signs in with a password **and** the 6-digit code of an authenticator app (TOTP, RFC 6238: HMAC-SHA1, 30-second steps, one step of drift either way). Only an administrator has a TOTP secret (base32, at least 160 bits); other roles ignore any code they send (D42, ADR-042 *Administrator*). | `Account.Create` (the secret) + `SignIn` handler + `TotpCodes` | `Account.CodeRequired` → 401 (right password, missing or wrong code), `Account.TotpSecretInvalid` / `Account.TotpSecretNotAllowed` stop the seed at startup |
 | **R18** | The administrator manages the canteen staff (manager and counter staff) only: creates their accounts, moves them between the two staff roles, deactivates and reactivates them. Students and administrators are out of reach (as if they did not exist). A deactivated account cannot sign in, and an open session of an account that was deactivated or changed role ends at its next request. | `Account.ParseStaffRole` / `Account.ChangeStaff` + the staff handlers + `SignIn` handler + `SessionCheck` (the cookie checked against the stored account on every request) | `Account.RoleNotStaff` → 400, `Account.NotFound` → 404, `Account.InvalidCredentials` → 401 (deactivated), `Auth.SignInRequired` → 401 (session ended) |
 | **R19** | A student refused because a dish is sold out (`DailyMenu.SoldOut`) is recorded as demand turned away: once per student, dish and menu date, with the portions asked for; a retry adds nothing. A student who gets the dish later that day is not counted. Recording never changes the answer (still 409) and is written outside the order's unit of work, so it cannot touch stock (D47). | `PlaceOrder` handler + `ISoldOutLog` (`EfSoldOutLog`, the `SoldOutRefusals` table) + `DemandQueries.TurnedAway` | – (the refusal stays `DailyMenu.SoldOut` → 409) |
@@ -279,6 +279,7 @@ flowchart LR
         UC8(["UC-08 View my orders"])
         UC9(["UC-09 View daily report"])
         UC10(["UC-10 Get demand forecast"])
+        UC19(["UC-19 View the day's orders at the counter"])
     end
 
     subgraph TOOLS["Console tools"]
@@ -299,6 +300,7 @@ flowchart LR
     STF --- UC3
     STF --- UC6
     STF --- UC7
+    STF --- UC19
     CLK -.- UC4
     CLK -.- UC5
     CLK -.- UC7
@@ -307,6 +309,8 @@ flowchart LR
     DEV --- UC13
 
     UC4 -.->|includes| UC3
+    UC6 -.->|finds the order in| UC19
+    UC7 -.->|finds the order in| UC19
     UC10 -.->|uses data of| UC9
     UC13 -.->|uses data of| UC9
     UC2 -.->|informed by| UC10
@@ -332,6 +336,7 @@ flowchart LR
 | UC-16 | Register as a student (Sprint 5, D42) | Student | `RegisterStudent` | R15 | M1 |
 | UC-17 | Sign in, see who is signed in, sign out (Sprint 5, D42) | Everyone | `SignIn`, `GetMe`, sign-out | R17, R18 | M1 |
 | UC-18 | Manage staff accounts: list, create, change role, deactivate and reactivate (Sprint 5, D42) | Administrator | `GetStaffAccounts`, `CreateStaffAccount`, `UpdateStaffAccount` | R15, R18 | M1 |
+| UC-19 | View the day's orders at the counter, to find the one to mark picked up or a no-show (UC-06, UC-07; Sprint 5) | Counter staff | `GetDayOrders` | R16 | M1 |
 
 ### 6.3 Detailed use case: UC-04 Place order (the critical one)
 
@@ -391,6 +396,7 @@ Proposed routes. The forecast route is the one from the brief. Each resource has
 | 24 | GetStaffAccounts | `GET /api/v1/accounts/staff`; managers and counter staff, active or not (`id`, `email`, `name`, `role`, `isActive`), by name | Query | Administrator | 200 | D42 (R18) | M1 |
 | 25 | CreateStaffAccount | `POST /api/v1/accounts/staff` (`email`, `name`, `password`, `role`: `Manager` or `CounterStaff`); active from the start, no `Location` (no route for one account) | Command | Administrator | 201 | D42 (R18) | M1 |
 | 26 | UpdateStaffAccount | `PUT /api/v1/accounts/staff/{id}` (`role`, `isActive`; an omitted field keeps its value); a student's or an administrator's id is 404 | Command | Administrator | 200 | D42 (R18) | M1 |
+| 27 | GetDayOrders | `GET /api/v1/orders?date=` (required: a missing one is 400 `Order.MenuDateRequired`); the date's orders that are not cancelled, by pickup start, then the student's name: `id`, `studentName`, `pickupStart`, `pickupEnd`, `status`, `lines` (`menuItemId`, `name`, `quantity`); any date, no paging (a day holds at most windows × capacity orders), none that day is an empty list (UC-19) | Query (projection) | Counter staff | 200 | Sprint 5 (UC-06, UC-07) | M1 |
 
 Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 401, 403, 404, 409, 422). **Who may call it (D42, R16):** *Open* needs no account; *Signed in* is any role, the administrator included; a role name is that role only. Without a valid sign-in cookie a route that is not open answers 401 `Auth.SignInRequired`; another role answers 403 `Auth.Forbidden`. A student's id is never read from a route or a body: it is the signed-in account, and another student's order answers 404 `Order.NotFound`, as if it did not exist. The administrator manages the staff accounts (R18) and runs no canteen work. Every request with a sign-in cookie is checked against the stored account: deactivated, deleted or moved to another role since signing in, the session ends and the request answers as if signed out (R18). The policies are in `Api/Common/Auth/Policies.cs`; the `/api/v1` group (and the brief's `/api` alias) requires a signed-in account, the open routes say `AllowAnonymous()`, and each role's slice adds its policy in its `Map`. `PlaceOrder`'s 201 has no `Location`: there is no endpoint for a single order (D24). A daily menu's pickup slots are always returned in time order (`PickupSlotResponse.ListFrom`); the database keeps no order for them.
 **Versioning (D17):** every route lives under `/api/v1`, mapped once in `Program.cs` as a route group. A breaking change to a route or a contract gets a new group (`/api/v2`) while `/api/v1` keeps working. One exception keeps the brief literally satisfied: when `GetDemandForecast` is built, it also answers on the brief's own route `GET /api/menu/forecast?days=5`, with the same handler as `/api/v1/menu/forecast`.
@@ -399,7 +405,7 @@ Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 401, 403, 4
 
 | `ErrorType` | HTTP | Examples |
 | --- | --- | --- |
-| `Validation` | 400 | `Account.RoleNotStaff`, `Account.TotpSecretInvalid` and `Account.TotpSecretNotAllowed` (the seed only: the API does not start), `Account.EmailRequired`, `Account.EmailInvalid`, `Account.NameRequired`, `Account.NameTooLong`, `Account.PasswordTooShort`, `Account.PasswordTooLong`, empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, `days` outside 1..10 (`Forecast.InvalidDays`), releasing a slot with no bookings (`PickupSlot.NotBooked`) |
+| `Validation` | 400 | `Account.RoleNotStaff`, `Account.TotpSecretInvalid` and `Account.TotpSecretNotAllowed` (the seed only: the API does not start), `Account.EmailRequired`, `Account.EmailInvalid`, `Account.NameRequired`, `Account.NameTooLong`, `Account.PasswordTooShort`, `Account.PasswordTooLong`, empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, a missing `date` on `GET /orders` (`Order.MenuDateRequired`), `days` outside 1..10 (`Forecast.InvalidDays`), releasing a slot with no bookings (`PickupSlot.NotBooked`) |
 | `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` (also another student's order, R16), `Account.NotFound` (on the staff routes an unknown id, a student or an administrator, R18; `GET /auth/me` only if the account is deleted between the session check and the read: a session whose account is gone ends with 401 `Auth.SignInRequired`) |
 | `Conflict` | 409 | `Account.EmailTaken`, `Account.DuplicateId`, `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `Order.DuplicateId`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse`, `MenuItem.DuplicateId`, `DailyMenu.DuplicateId` |
 | `Unauthorized` | 401 | `Account.InvalidCredentials` (an unknown email, an empty field, a wrong password and a deactivated account give the same code, D42, R18), `Account.CodeRequired` (the administrator's right password with a missing or wrong code, R17) |
@@ -495,7 +501,7 @@ campus-canteen/
 │   │       │   ├── GetDailyMenu/
 │   │       │   ├── UpdateDailyMenu/
 │   │       │   └── DeleteDailyMenu/
-│   │       ├── Orders/                 # PlaceOrder, CancelOrder, MarkPickedUp, MarkNoShow, GetMyOrders
+│   │       ├── Orders/                 # PlaceOrder, CancelOrder, MarkPickedUp, MarkNoShow, GetMyOrders, GetDayOrders (UC-19)
 │   │       ├── Reports/GetDailyReport/
 │   │       ├── Canteen/GetCanteenSettings/   # the canteen's cutoff, today and time now, for the frontend (D31)
 │   │       ├── Forecast/GetDemandForecast/
@@ -505,7 +511,7 @@ campus-canteen/
 │   │   ├── Common/                     # Result<T>, Error, ErrorType, ConcurrencyErrors, ResultList, IUnitOfWork
 │   │   ├── MenuItems/                  # MenuItem, Price, IMenuItemRepository, MenuItemErrors
 │   │   ├── DailyMenus/                 # DailyMenu, DailyMenuEntry, PickupSlot, PickupWindow, IDailyMenuRepository, SoldOutRefusal + ISoldOutLog (R19, D47)
-│   │   ├── Orders/                     # Order, OrderLine, OrderStatus, IOrderRepository, IStudentOrdersReader (Sprint 3)
+│   │   ├── Orders/                     # Order, OrderLine, OrderStatus, IOrderRepository, IStudentOrdersReader (Sprint 3), IDayOrdersReader (UC-19, Sprint 5)
 │   │   └── Accounts/                   # Account, AccountRole, AccountErrors, IAccountRepository, IPasswordHasher (Sprint 5, D42)
 │   ├── CampusCanteen.Infrastructure/
 │   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), MigrateDatabase()
@@ -886,7 +892,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and shown as a ReportGenerator HTML report. CI builds it on every run, fails below 100 % and uploads it as `coverage-report` (§13); locally it goes to `coverage/report/` (§17). The report is not committed (D46): the whole `coverage/` folder is gitignored.
-- **Current (Sprint 5, with accounts, the per-dish forecast, the SSA settings and the sold-out refusals): 100 %**: 1449/1449 lines, 508/508 branches, 271/271 methods, from 481 tests (198 domain, 50 forecasting with SSA on real ML.NET and the dish shares, 213 handler, API options and the TOTP codes against RFC 6238's vectors, 20 for the Seed and Evaluate tools' options and SYNTHETIC regimes, outside the coverage scope); with the 282 integration tests the suite has 763.
+- **Current (Sprint 5, with accounts, the per-dish forecast, the SSA settings, the sold-out refusals and the counter's day of orders): 100 %**: 1466/1466 lines, 510/510 branches, 275/275 methods, from 485 tests (198 domain, 50 forecasting with SSA on real ML.NET and the dish shares, 217 handler, API options and the TOTP codes against RFC 6238's vectors, 20 for the Seed and Evaluate tools' options and SYNTHETIC regimes, outside the coverage scope); with the 291 integration tests the suite has 776.
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 26 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share) and `SeedAccountsStartup` (the seed at startup, covered by the integration tests). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
@@ -909,7 +915,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
-- **Current (Sprint 4): 112 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 68 for the 19 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state. Sprint 5 adds 20 for accounts (D42): register, sign-in (the cookie's `HttpOnly` and `SameSite=Strict` flags too), me (no cookie, a forged cookie, a deleted account), sign-out, and the account seed at startup (a refused entry stops the API). **B2 (roles on every route) brings the project to 242:** `RouteAuthorizationTests` proves R16 on every route against every role (104 cases: 401 without a cookie, 403 for a role the route is not for, the slice reached for the roles it is for, the open routes open); a student cancelling another's order (404), a `studentId` in the body ignored, and a sign-in expiring after 14 days on the test clock. Tests act through role clients (`CreateClientAsAsync(role)`, `CreateStudentAsync()`): a new account per call, signed in through the real route. **B4a brings 277:** the three staff routes in the matrix (119 cases), the staff slices (create, list, change role, deactivate and reactivate, a student or a bad role refused), the administrator's code at sign-in (missing, two steps old, right), a deactivated account refused, a deactivated or re-roled account's session ending at its next request (a deleted account's too: `GET /me` is now a 401, not a 404), and the administrator's seed with and without its secret. **Item 6 brings 282** (R19, D47): a sold-out refusal recorded once with the portions first asked for, none for a dish not on the menu, the report's `turnedAway` leaving out a student served later, and a sold-out dish's forecast weight.
+- **Current (Sprint 4): 112 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 68 for the 19 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state. Sprint 5 adds 20 for accounts (D42): register, sign-in (the cookie's `HttpOnly` and `SameSite=Strict` flags too), me (no cookie, a forged cookie, a deleted account), sign-out, and the account seed at startup (a refused entry stops the API). **B2 (roles on every route) brings the project to 242:** `RouteAuthorizationTests` proves R16 on every route against every role (104 cases: 401 without a cookie, 403 for a role the route is not for, the slice reached for the roles it is for, the open routes open); a student cancelling another's order (404), a `studentId` in the body ignored, and a sign-in expiring after 14 days on the test clock. Tests act through role clients (`CreateClientAsAsync(role)`, `CreateStudentAsync()`): a new account per call, signed in through the real route. **B4a brings 277:** the three staff routes in the matrix (119 cases), the staff slices (create, list, change role, deactivate and reactivate, a student or a bad role refused), the administrator's code at sign-in (missing, two steps old, right), a deactivated account refused, a deactivated or re-roled account's session ending at its next request (a deleted account's too: `GET /me` is now a 401, not a 404), and the administrator's seed with and without its secret. **Item 6 brings 282** (R19, D47): a sold-out refusal recorded once with the portions first asked for, none for a dish not on the menu, the report's `turnedAway` leaving out a student served later, and a sold-out dish's forecast weight. **C1 brings 291** (UC-19): the counter's day of orders (two windows and four students in order, a cancelled order and another day's left out, an empty day, a missing or malformed date) and its route in the matrix (5 cases).
 - `CanteenApiFactory` (derived, like `ParallelCanteenApiFactory`, from `CanteenApiFactoryBase : WebApplicationFactory<Program>`, which holds the clock swap, `Clock` and `InDatabaseAsync`; a derived factory only picks its database) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself by applying the migrations (`MigrateDatabase()`, D23), so every test also proves the migrations build the schema the model expects.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`, `PlaceOrderAsync`). The `DbContext` is used to arrange only what the API refuses: a second active order for one student, to prove the R11 index on its own.
 
@@ -943,7 +949,7 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 | R13 item in use | – | ✅ | ✅ | ✅ |
 | R14 menu update/delete | ✅ | ✅ | – | ✅ |
 | R15 one account per email | ✅ | email taken in other case | ✅ | ✅ |
-| R16 roles on every route | – | another student's order | every route × every role (`RouteAuthorizationTests`) | one route per role |
+| R16 roles on every route | – | another student's order | every route × every role (`RouteAuthorizationTests`); counter staff read the day's orders (`GetDayOrders`) | one route per role; the counter's `GetDayOrders` |
 | R19 sold out turned away | – | recorded on `SoldOut` only, with the portions asked; the weight counts it | one row for a retry; report leaves out a student served later; forecast weight | the report's `turnedAway` after a refusal |
 
 ---
@@ -1182,7 +1188,7 @@ Items 1 and 2 were built step by step, one PR each, from a step plan (steps A1�
 - [x] EF Core migrations instead of `EnsureCreated` (D23 updated)
 - [x] Sold-out refusals counted per dish and day, in the day report, with tests and Postman requests (D47, R19: the API, the weights and Evaluate #89; shown on Reports and Today)
 - [x] The hard-rule Postman demo: separate Newman cookie jars, overlapping last-portion requests, one 201 and one allowed 409, verified at zero stock
-- [ ] The counter staff's screens: `GetDayOrders` (C1) and the `/counter` page (C2), with tests, Postman requests and an end-to-end flow
+- [ ] The counter staff's screens: `GetDayOrders` (C1, done: UC-19, the API with tests and Postman requests) and the `/counter` page (C2), with tests, Postman requests and an end-to-end flow
 - [ ] The end-to-end flake found and fixed, or what was tried recorded (F1)
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
