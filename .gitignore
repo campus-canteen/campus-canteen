@@ -501,6 +501,9 @@ coverage/
 CLAUDE.local.md
 .claude/settings.local.json
 
+# Step plans are M1's working notes between Claude Code sessions, kept local (D48)
+docs/plans/
+
 # Binding source documents are kept by the team outside the repo
 Projects.pdf
 Assignment*.docx
