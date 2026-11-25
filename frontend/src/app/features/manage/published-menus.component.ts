@@ -1,9 +1,10 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { DailyMenu, Product } from '../../core/models/api.models';
-import { CanteenDay, formatMenuDate, isClosed } from '../../core/time/canteen-time';
+import { CanteenDay, formatMenuDate, isClosed, PickupWindow } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 import { servingLine } from '../menu/serving-line';
+import { MenuEditorComponent } from './menu-editor.component';
 
 /** A dish on a published menu: its name (joined from the dishes), portions ordered of those cooked. */
 export interface PublishedDish { menuItemId: string; name: string; category: string; ordered: number; total: number }
@@ -22,11 +23,12 @@ const DEACTIVATED = 'A deactivated dish';
 /**
  * The published menus from the canteen's today on (D11), a card each: the dishes with portions ordered of cooked, the
  * windows with places booked of capacity, and whether the menu is still open. *Locked* once its day is closed by the
- * API's clock is a hint only: the API decides (R14). Delete asks once more on the card; the page sends it.
+ * API's clock is a hint only: the API decides (R14). *Edit* opens the editor in the card, one menu at a time; Delete
+ * asks once more on the card and the page sends it.
  */
 @Component({
   selector: 'cc-published-menus',
-  imports: [ButtonComponent],
+  imports: [ButtonComponent, MenuEditorComponent],
   template: `
     @if (cards().length) {
       <ul class="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-2" aria-label="Published menus">
@@ -41,39 +43,45 @@ const DEACTIVATED = 'A deactivated dish';
               }
             </div>
 
-            <h4 class="mt-4 text-sm font-semibold text-fg-muted">Dishes, portions ordered of cooked</h4>
-            <ul class="mt-2 grid gap-1" [attr.aria-label]="'Dishes of ' + card.label">
-              @for (dish of card.dishes; track dish.menuItemId) {
-                <li class="flex items-baseline justify-between gap-3 text-sm text-fg">
-                  <span class="flex min-w-0 items-baseline gap-2">
-                    <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(dish.category)" aria-hidden="true"></span>
-                    <span class="min-w-0 break-words">{{ dish.name }}</span>
-                  </span>
-                  <span class="shrink-0 whitespace-nowrap"><span class="font-display font-semibold">{{ dish.ordered }}</span> of <span class="font-display">{{ dish.total }}</span></span>
-                </li>
-              }
-            </ul>
-
-            <h4 class="mt-4 text-sm font-semibold text-fg-muted">Pickup windows, places booked</h4>
-            <ul class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3" [attr.aria-label]="'Pickup windows of ' + card.label">
-              @for (slot of card.menu.slots; track slot.id) {
-                <li class="flex items-baseline justify-between gap-2 text-sm text-fg">
-                  <span class="font-display">{{ slot.start.slice(0, 5) }}</span>
-                  <span class="whitespace-nowrap"><span class="font-display font-semibold">{{ slot.booked }}</span> of <span class="font-display">{{ slot.capacity }}</span></span>
-                </li>
-              }
-            </ul>
-
-            @if (!card.locked) {
-              <div class="mt-auto flex flex-wrap items-center justify-end gap-2 pt-5">
-                @if (confirming() === card.menu.id) {
-                  <span class="text-sm font-semibold text-fg">Delete this menu for good?</span>
-                  <button ccButton variant="danger" type="button" [disabled]="busy() === card.menu.id" (click)="confirm(card.menu)" [attr.aria-label]="'Confirm delete of the menu of ' + card.label">Confirm delete</button>
-                  <button ccButton variant="quiet" type="button" (click)="confirming.set('')">Keep</button>
-                } @else {
-                  <button ccButton variant="quiet" type="button" [disabled]="busy() === card.menu.id" (click)="confirming.set(card.menu.id)" [attr.aria-label]="'Delete the menu of ' + card.label">Delete</button>
+            @if (editing() === card.menu.id) {
+              <cc-menu-editor [menu]="card.menu" [label]="card.label" [products]="products()" [defaultWindows]="defaultWindows()"
+                [defaultPortions]="defaultPortions()" [defaultCapacity]="defaultCapacity()" (saved)="done($event)" (cancelled)="editing.set('')" />
+            } @else {
+              <h4 class="mt-4 text-sm font-semibold text-fg-muted">Dishes, portions ordered of cooked</h4>
+              <ul class="mt-2 grid gap-1" [attr.aria-label]="'Dishes of ' + card.label">
+                @for (dish of card.dishes; track dish.menuItemId) {
+                  <li class="flex items-baseline justify-between gap-3 text-sm text-fg">
+                    <span class="flex min-w-0 items-baseline gap-2">
+                      <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(dish.category)" aria-hidden="true"></span>
+                      <span class="min-w-0 break-words">{{ dish.name }}</span>
+                    </span>
+                    <span class="shrink-0 whitespace-nowrap"><span class="font-display font-semibold">{{ dish.ordered }}</span> of <span class="font-display">{{ dish.total }}</span></span>
+                  </li>
                 }
-              </div>
+              </ul>
+
+              <h4 class="mt-4 text-sm font-semibold text-fg-muted">Pickup windows, places booked</h4>
+              <ul class="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3" [attr.aria-label]="'Pickup windows of ' + card.label">
+                @for (slot of card.menu.slots; track slot.id) {
+                  <li class="flex items-baseline justify-between gap-2 text-sm text-fg">
+                    <span class="font-display">{{ slot.start.slice(0, 5) }}</span>
+                    <span class="whitespace-nowrap"><span class="font-display font-semibold">{{ slot.booked }}</span> of <span class="font-display">{{ slot.capacity }}</span></span>
+                  </li>
+                }
+              </ul>
+
+              @if (!card.locked) {
+                <div class="mt-auto flex flex-wrap items-center justify-end gap-2 pt-5">
+                  @if (confirming() === card.menu.id) {
+                    <span class="text-sm font-semibold text-fg">Delete this menu for good?</span>
+                    <button ccButton variant="danger" type="button" [disabled]="busy() === card.menu.id" (click)="confirm(card.menu)" [attr.aria-label]="'Confirm delete of the menu of ' + card.label">Confirm delete</button>
+                    <button ccButton variant="quiet" type="button" (click)="confirming.set('')">Keep</button>
+                  } @else {
+                    <button ccButton variant="secondary" type="button" [disabled]="busy() === card.menu.id" (click)="edit(card.menu.id)" [attr.aria-label]="'Edit the menu of ' + card.label">Edit</button>
+                    <button ccButton variant="quiet" type="button" [disabled]="busy() === card.menu.id" (click)="confirming.set(card.menu.id)" [attr.aria-label]="'Delete the menu of ' + card.label">Delete</button>
+                  }
+                </div>
+              }
             }
           </li>
         }
@@ -92,7 +100,13 @@ export class PublishedMenusComponent {
   readonly loading = input(false);
   /** The menu whose delete is running. */
   readonly busy = input('');
+  /** For the editor: the default windows (D3) and the publish form's portions and places. */
+  readonly defaultWindows = input<PickupWindow[]>([]);
+  readonly defaultPortions = input(20);
+  readonly defaultCapacity = input(20);
   readonly delete = output<DailyMenu>();
+  /** A menu the editor saved, as the API returned it. */
+  readonly saved = output<DailyMenu>();
 
   /** The menu whose delete waits for a second click. */
   readonly confirming = signal('');
@@ -106,6 +120,19 @@ export class PublishedMenusComponent {
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];
+  }
+
+  /** The menu being edited: one at a time. */
+  readonly editing = signal('');
+
+  edit(id: string): void {
+    this.confirming.set('');
+    this.editing.set(id);
+  }
+
+  done(menu: DailyMenu): void {
+    this.editing.set('');
+    this.saved.emit(menu);
   }
 
   confirm(menu: DailyMenu): void {

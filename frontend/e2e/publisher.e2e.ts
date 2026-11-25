@@ -9,7 +9,8 @@ import { formatMenuDate } from '../src/app/core/time/canteen-time';
 // and the student seeing it. The forecast (UC-10) answers from the API's history: on a fresh database there is none, so
 // either outcome is accepted, as on Today, which shows today's menu only if one exists. The published menu is deleted
 // afterwards: the flow runs on two viewports, and the 14 days a student sees must last two runs on one database. A
-// menu published in Menus is also listed under Published menus and deleted there with the second click (R14).
+// menu published in Menus is also listed under Published menus, edited in its card and deleted there with the second
+// click (R14).
 test.describe('publisher', () => {
   let published = '';
   test.afterEach(async ({ request }) => {
@@ -92,7 +93,7 @@ test.describe('publisher', () => {
     await expect(page.getByRole('button', { name: `Edit ${stew}` })).toHaveCount(0);
   });
 
-  test('a menu published in Menus → listed under Published menus, deleted with the second click and gone', async ({ page, request }) => {
+  test('a menu published in Menus → listed under Published menus, edited in its card, deleted with the second click and gone', async ({ page, request }) => {
     await signInAsManager(request);
     const [date] = await freeMenuDates(request, 1);
     const salad = `Publisher salad ${runId}`;
@@ -109,6 +110,26 @@ test.describe('publisher', () => {
     const card = page.locator(`[data-menu-date="${date}"]`);
     await expect(card).toContainText(salad);
     await expect(card).toContainText('Open');
+
+    // Edit: fewer portions and the last window removed, saved; then that window added back with 6 places, saved.
+    const label = formatMenuDate(date);
+    const windowsOf = card.getByRole('list', { name: `Pickup windows of ${label}` });
+    await card.getByRole('button', { name: `Edit the menu of ${label}` }).click();
+    await card.getByLabel(`Portions of ${salad}`).fill('7');
+    await card.getByRole('button', { name: 'Remove the window at 14:45' }).click();
+    await card.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText(`The menu of ${label} is saved.`)).toBeVisible();
+    await expect(card.getByRole('list', { name: `Dishes of ${label}` })).toContainText('0 of 7');
+    await expect(windowsOf.getByRole('listitem')).toHaveCount(11);
+
+    await card.getByRole('button', { name: `Edit the menu of ${label}` }).click();
+    await card.getByLabel('Add a pickup window').selectOption({ label: '14:45 to 15:00' });
+    await card.getByRole('button', { name: 'Add window' }).click();
+    await card.getByLabel('Places at 14:45').fill('6');
+    await card.getByRole('button', { name: 'Save changes' }).click();
+    await expect(windowsOf.getByRole('listitem')).toHaveCount(12);
+    await expect(windowsOf.getByRole('listitem').last()).toHaveText(/14:45\s*0 of 6/);
+
     await card.getByRole('button', { name: `Delete the menu of ${formatMenuDate(date)}` }).click();
     await card.getByRole('button', { name: `Confirm delete of the menu of ${formatMenuDate(date)}` }).click();
     await expect(page.getByText(`The menu of ${formatMenuDate(date)} is deleted.`)).toBeVisible();

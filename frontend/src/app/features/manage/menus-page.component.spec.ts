@@ -263,6 +263,27 @@ describe('MenusPageComponent', () => {
       expect(fixture.nativeElement.querySelector('[role="status"]')).toBeNull();
     });
 
+    it('given a menu edited in its card, when saved, then a status above the list says so and the list is read again', async () => {
+      await open([soup, pasta], false, forecast(), [later]);
+
+      button('Edit the menu of Wed 4 Nov')!.click();
+      await fixture.whenStable();
+      const portions = fixture.nativeElement.querySelector('input[aria-label="Portions of Tomato soup"]') as HTMLInputElement;
+      portions.value = '12';
+      portions.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.trim() === 'Save changes')!.click();
+      const request = http.expectOne(r => r.url === `/api/v1/daily-menus/${MENU}` && r.method === 'PUT');
+      const updated = { ...later, entries: [entry(SOUP, { portionsTotal: 12, portionsLeft: 9 })] };
+      request.flush(updated);
+      answerMenus([updated]);
+      await fixture.whenStable();
+
+      expect(request.request.body.entries).toEqual([{ menuItemId: SOUP, portionsTotal: 12 }]);
+      expect(fixture.nativeElement.querySelector('#published-title').parentElement.querySelector('[role="status"]').textContent).toContain('The menu of Wed 4 Nov is saved.');
+      expect(fixture.nativeElement.querySelector('[data-menu-date="2026-11-04"]').textContent).toContain('3 of 12');
+    });
+
     it('given the menus fail to load, when opened, then the banner says so', async () => {
       fixture = TestBed.createComponent(MenusPageComponent);
       http.expectOne('/api/v1/canteen/settings').flush(settings());
