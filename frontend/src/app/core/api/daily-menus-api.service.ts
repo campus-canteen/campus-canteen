@@ -19,4 +19,9 @@ export class DailyMenusApiService {
   publish(request: PublishDailyMenuRequest): Observable<DailyMenu> {
     return this.http.post<DailyMenu>('/api/v1/daily-menus', request);
   }
+
+  /** Refused with `DailyMenu.Locked` once the menu's cutoff has passed and `DailyMenu.InUse` when it has orders (R14). */
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/v1/daily-menus/${id}`);
+  }
 }

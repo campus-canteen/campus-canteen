@@ -1,38 +1,41 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { ForecastApiService } from '../../core/api/forecast-api.service';
 import { problemMessage } from '../../core/api/api-error';
-import { DemandForecast, Product } from '../../core/models/api.models';
+import { DailyMenu, DemandForecast, Product } from '../../core/models/api.models';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
-import { formatMenuDate, PickupWindow, pickupWindows } from '../../core/time/canteen-time';
+import { addDays, formatMenuDate, PickupWindow, pickupWindows } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
-import { servingLine } from '../menu/serving-line';
+import { DAYS_AHEAD, servingLine } from '../menu/serving-line';
 import { splitForecast } from './forecast-split';
+import { PublishedMenusComponent } from './published-menus.component';
 
 /**
- * Publish a daily menu (UC-6): a date from the canteen's today on (D31), the active dishes picked by category, one
+ * Publish a daily menu (UC-6) and see the published ones (UC-15): a date from the canteen's today on (D31), the active dishes picked by category, one
  * portion count per dish and the places per pickup window, whose times come from the API's settings (D3). The forecast
  * of the day's total, split over the chosen dishes by how each has sold (D45), sits next to the portions as a
- * suggestion only (R10). Dishes are added and changed in Dishes.
+ * suggestion only (R10). Below, the menus published from today to 14 days ahead (D11), each deleted after a second
+ * click while its day is open (R14: the API refuses a locked menu or one with orders). Dishes are added and changed in Dishes.
  */
 @Component({
   selector: 'cc-menus-page',
-  imports: [FormsModule, DecimalPipe, RouterLink, ButtonComponent, FieldComponent, InputDirective],
+  imports: [FormsModule, DecimalPipe, NgTemplateOutlet, RouterLink, ButtonComponent, FieldComponent, InputDirective, PublishedMenusComponent],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Menus</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted">Choose a day and its dishes, set the portions and publish. @if (cutoff()) {Students can order until {{ cutoff() }} on the day.}</p>
 
-      <div aria-live="polite">
+      <ng-template #banner>
         @if (message()) { <p role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</p> }
         @if (error()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
-      </div>
+      </ng-template>
+      <div aria-live="polite">@if (bannerAt() === 'top') { <ng-container [ngTemplateOutlet]="banner" /> }</div>
 
       <div class="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_420px]">
         <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="dishes-title">
@@ -98,11 +101,20 @@ import { splitForecast } from './forecast-split';
           <button ccButton size="lg" (click)="publish()" [disabled]="saving() || selected().size === 0 || windows().length === 0 || !menuDate()" class="mt-5 w-full">Publish daily menu</button>
         </section>
       </div>
+
+      <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="published-title">
+        <h2 id="published-title" class="font-display text-2xl font-bold text-fg">Published menus</h2>
+        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">From today to 14 days ahead, as students see them. A menu can be deleted until its day closes for orders, and only while nobody has ordered from it.</p>
+        <div aria-live="polite">@if (bannerAt() === 'menus') { <ng-container [ngTemplateOutlet]="banner" /> }</div>
+        <cc-published-menus [menus]="menus()" [products]="products()" [day]="clock.day()" [loading]="menusLoading()" [busy]="deleting()" (delete)="remove($event)" />
+      </section>
     </main>
   `
 })
 export class MenusPageComponent {
   private readonly menusApi = inject(DailyMenusApiService);
+  private readonly forecastApi = inject(ForecastApiService);
+  protected readonly clock = inject(CanteenClockStore);
   protected readonly format = formatMenuDate;
 
   readonly products = signal<Product[]>([]);
@@ -120,7 +132,14 @@ export class MenusPageComponent {
   readonly saving = signal(false);
   readonly message = signal('');
   readonly error = signal('');
+  /** Where the banner shows: at the top, or above Published menus after a delete, so it is in view of the card clicked. */
+  readonly bannerAt = signal<'top' | 'menus'>('top');
   readonly forecast = signal<DemandForecast | null>(null);
+  /** The menus published from the canteen's today to 14 days ahead (D11). */
+  readonly menus = signal<DailyMenu[]>([]);
+  readonly menusLoading = signal(true);
+  /** The menu whose delete is running. */
+  readonly deleting = signal('');
 
   readonly groups = computed(() => {
     const query = this.search().trim().toLowerCase();
@@ -142,22 +161,22 @@ export class MenusPageComponent {
   });
 
   constructor() {
-    inject(CanteenClockStore).load().subscribe({
+    this.clock.load().subscribe({
       next: settings => {
         this.today.set(settings.today);
+        this.loadMenus();
         this.cutoff.set(settings.orderCutoffLocal.slice(0, 5));
         if (!this.menuDate()) this.menuDate.set(settings.today);
         this.windows.set(pickupWindows(settings));
         this.capacity.set(settings.maxOrdersPerWindow);
       },
-      error: (error: unknown) => this.notify('', problemMessage(error, 'The canteen settings could not be loaded.'))
+      error: (error: unknown) => { this.menusLoading.set(false); this.notify('', problemMessage(error, 'The canteen settings could not be loaded.')); }
     });
     inject(MenuItemsApiService).getProducts().subscribe({
       next: response => { this.products.set(response.items); this.loading.set(false); },
       error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, 'The dishes could not be loaded.')); }
     });
-    // Without a forecast the page still publishes: the hint says there is none.
-    inject(ForecastApiService).getForecast().subscribe({ next: forecast => this.forecast.set(forecast), error: () => this.forecast.set(null) });
+    this.loadForecast();
   }
 
   fill(category: string): string {
@@ -178,14 +197,47 @@ export class MenusPageComponent {
     const entries = this.products().filter(product => this.selected().has(product.id)).map(product => ({ menuItemId: product.id, portionsTotal: Number(this.portions()) }));
     const slots = this.windows().map(window => ({ ...window, capacity: Number(this.capacity()) }));
     this.menusApi.publish({ date, entries, slots }).subscribe({
-      next: () => { this.notify(`Daily menu for ${formatMenuDate(date)} published with ${entries.length} dish(es).`); this.saving.set(false); },
+      next: () => { this.notify(`Daily menu for ${formatMenuDate(date)} published with ${entries.length} dish(es).`); this.saving.set(false); this.loadMenus(); },
       error: (error: unknown) => { this.notify('', problemMessage(error, 'The menu could not be published.')); this.saving.set(false); }
     });
   }
 
+  /** Deletes a menu (the card asked twice); the list and the forecast hint are read again either way, so they match the API. */
+  remove(menu: DailyMenu): void {
+    this.deleting.set(menu.id);
+    this.notify('', '', 'menus');
+    this.menusApi.delete(menu.id).subscribe({
+      next: () => {
+        this.deleting.set('');
+        this.notify(`The menu of ${formatMenuDate(menu.date)} is deleted.`, '', 'menus');
+        this.loadMenus();
+        this.loadForecast();
+      },
+      error: (error: unknown) => {
+        this.deleting.set('');
+        this.notify('', problemMessage(error, 'The menu could not be deleted. Try again.'), 'menus');
+        this.loadMenus();
+      }
+    });
+  }
+
+  private loadMenus(): void {
+    const today = this.today();
+    this.menusApi.getRange(today, addDays(today, DAYS_AHEAD)).subscribe({
+      next: response => { this.menus.set(response.items); this.menusLoading.set(false); },
+      error: (error: unknown) => { this.menusLoading.set(false); this.notify('', problemMessage(error, 'The published menus could not be loaded.')); }
+    });
+  }
+
+  /** Without a forecast the page still publishes: the hint says there is none. */
+  private loadForecast(): void {
+    this.forecastApi.getForecast().subscribe({ next: forecast => this.forecast.set(forecast), error: () => this.forecast.set(null) });
+  }
+
   /** One banner at a time: a success clears the last error, and an error clears the last success. */
-  private notify(message: string, error = ''): void {
+  private notify(message: string, error = '', at: 'top' | 'menus' = 'top'): void {
     this.message.set(message);
     this.error.set(error);
+    this.bannerAt.set(at);
   }
 }

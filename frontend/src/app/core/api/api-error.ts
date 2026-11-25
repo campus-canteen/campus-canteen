@@ -14,6 +14,8 @@ const messages: Record<string, string> = {
   'DailyMenu.AlreadyPublished': 'A menu is already published for this date.',
   'DailyMenu.DateInPast': 'A menu can only be published for today or a later date.',
   'DailyMenu.EmptyEntries': 'Select at least one dish.',
+  'DailyMenu.Locked': 'This menu’s day has closed for orders, so the menu can no longer be changed or deleted.',
+  'DailyMenu.InUse': 'Students have ordered from this menu, so it cannot be deleted, and a dish or window with orders cannot be removed from it.',
   'DailyMenu.InvalidPortions': 'Portions per dish must be at least 1.',
   'PickupSlot.Full': 'That pickup window just filled up. Choose another one.',
   'PickupSlot.NotFound': 'That pickup window is not on this day’s menu.',

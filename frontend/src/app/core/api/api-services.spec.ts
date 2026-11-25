@@ -85,6 +85,12 @@ describe('API services', () => {
     expect(request.params.get('to')).toBe('2026-11-16');
   });
 
+  it('given DailyMenusApiService, when deleting a menu, then it sends DELETE to the menu\'s route', () => {
+    TestBed.inject(DailyMenusApiService).delete('menu-1').subscribe();
+
+    expect(http.expectOne('/api/v1/daily-menus/menu-1').request.method).toBe('DELETE');
+  });
+
   it('given MenuItemsApiService, when listing dishes, then it asks for active ones only', () => {
     TestBed.inject(MenuItemsApiService).getProducts().subscribe();
 
