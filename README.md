@@ -1190,7 +1190,7 @@ Items 1 and 2 were built step by step, one PR each, from a step plan (steps A1â€
 - [x] Sold-out refusals counted per dish and day, in the day report, with tests and Postman requests (D47, R19: the API, the weights and Evaluate #89; shown on Reports and Today)
 - [x] The hard-rule Postman demo: separate Newman cookie jars, overlapping last-portion requests, one 201 and one allowed 409, verified at zero stock
 - [x] The counter staff's screens: `GetDayOrders` (C1 #92: UC-19, the API with tests and Postman requests) and the `/counter` page (C2: today's orders by window, search, *Mark picked up* and *Mark no-show*, with specs and an end-to-end test of its sign-in and empty states)
-- [ ] The end-to-end flake found and fixed, or what was tried recorded (F1)
+- [x] The end-to-end flake found and fixed, or what was tried recorded (F1: the accounts test opened `/register` before the sign-out had answered, so a slow sign-out was cancelled; `signOut` now waits for the sign-in page)
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
 
 ### Brief backlog not yet assigned to a sprint
