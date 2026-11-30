@@ -10,7 +10,7 @@ const css = readFileSync('src/styles.css', 'utf-8');
 
 function theme(block: string): Theme {
   const values: Theme = {};
-  for (const [, name, r, g, b] of block.matchAll(/--([a-z-]+):\s*(\d+) (\d+) (\d+);/g)) values[name] = [+r, +g, +b];
+  for (const [, name, r, g, b] of block.matchAll(/--([a-z0-9-]+):\s*(\d+) (\d+) (\d+);/g)) values[name] = [+r, +g, +b];
   return values;
 }
 
@@ -40,7 +40,9 @@ const textPairs: [string, string][] = [
 const graphicPairs: [string, string][] = [
   ...grounds.map(ground => ['rim-strong', ground] as [string, string]),
   ...['soup', 'main', 'side', 'dessert'].flatMap(food => [[food, 'surface'], [food, 'sunken']] as [string, string][]),
-  ['action', 'canvas'], ['action', 'surface'], ['fg', 'canvas']
+  ['action', 'canvas'], ['action', 'surface'], ['fg', 'canvas'],
+  // Chart series sit on a panel (surface). The grid (chart-grid) is a recessive hairline on purpose: it carries no data.
+  ['chart-1', 'surface'], ['chart-2', 'surface']
 ];
 
 describe('the colour tokens', () => {
