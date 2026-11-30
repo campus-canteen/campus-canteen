@@ -27,7 +27,7 @@ Run after `efcore-sqlite-repositories` (the API must run on EF Core + SQLite).
 ## Project and packages
 
 - `tests/CampusCanteen.Api.IntegrationTests`, referencing `CampusCanteen.Api` and `CampusCanteen.Infrastructure`, added to `CampusCanteen.slnx`.
-- Packages: `Microsoft.AspNetCore.Mvc.Testing` **10.0.12** (same patch as EF Core), plus the unit-testing set (`xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `coverlet.collector`, `FluentAssertions` 7.\*). No mocking library.
+- Packages: `Microsoft.AspNetCore.Mvc.Testing` **11.0.0** (same patch as EF Core), plus the unit-testing set (`xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `coverlet.collector`, `FluentAssertions` 7.\*). No mocking library.
 - `tests/.editorconfig` already allows the `Given_When_Then` underscores (CA1707).
 
 ## The test host: `CanteenApiFactory`

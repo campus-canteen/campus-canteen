@@ -1,6 +1,6 @@
 # CampusCanteen: instructions for Claude
 
-University team project (5 people, .NET 10). `README.md` is the full plan; read the section you need instead of guessing.
+University team project (5 people, .NET 11). `README.md` is the full plan; read the section you need instead of guessing.
 
 ## Sources of truth
 

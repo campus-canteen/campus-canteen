@@ -12,7 +12,7 @@ namespace CampusCanteen.Api.Tests.Features.Forecast.GetDemandForecast;
 /// </summary>
 public sealed class GetDemandForecastHandlerTests
 {
-    private static readonly HostInfo Host = new("test host", "Test OS", "X64", "Test CPU", 8, 16_000, ".NET 10");
+    private static readonly HostInfo Host = new("test host", "Test OS", "X64", "Test CPU", 8, 16_000, ".NET 11");
 
     // Two working weeks, Mon 19 Oct to Fri 30 Oct: the second week is the one the baseline repeats.
     private static readonly DemandDay[] TwoWeeks =
@@ -105,7 +105,7 @@ public sealed class GetDemandForecastHandlerTests
             Cpu = "Test CPU",
             Cores = 8,
             MemoryMb = 16_000L,
-            Runtime = ".NET 10",
+            Runtime = ".NET 11",
         });
     }
 
