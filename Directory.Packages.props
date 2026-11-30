@@ -8,35 +8,47 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- Allows the floating "7.*" that Sprint 2 requires for FluentAssertions. -->
     <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
+    <!-- A version below also applies to the packages our packages depend on, so none stays on an older .NET line (D50). -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Every Microsoft.* package of the 10.0 line stays on one patch version (10.0.12 = installed runtime). -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.12" />
+    <!-- Every Microsoft.* package of the 11.0 line stays on one patch version (11.0.0 = installed runtime, D50). -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
     <!-- Design time only, for `dotnet ef migrations add` (M1 runs it, D23); referenced by CampusCanteen.Api. -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.12" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.12" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <!-- EF Core Design's Roslyn asks for System.Composition 10.0.1, the .NET 10 line: pinned to 11.0.0 (D50), design time only. -->
+    <PackageVersion Include="System.Composition" Version="11.0.0" />
+    <PackageVersion Include="System.Composition.AttributedModel" Version="11.0.0" />
+    <PackageVersion Include="System.Composition.Convention" Version="11.0.0" />
+    <PackageVersion Include="System.Composition.Hosting" Version="11.0.0" />
+    <PackageVersion Include="System.Composition.Runtime" Version="11.0.0" />
+    <PackageVersion Include="System.Composition.TypedParts" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The AI module (README §10.4, D35, Spike A): ML.NET 5.0.1 runs on .NET 10; SSA comes from TimeSeries. Its native
+    <!-- The AI module (README §10.4, D35, Spike A): ML.NET 6.0.0 runs on .NET 11 (D50); SSA comes from TimeSeries. Its native
          Intel MKL is x64 only: on another architecture the forecaster falls back to the baseline (risk 12). -->
-    <PackageVersion Include="Microsoft.ML" Version="5.0.1" />
-    <PackageVersion Include="Microsoft.ML.TimeSeries" Version="5.0.1" />
+    <PackageVersion Include="Microsoft.ML" Version="6.0.0" />
+    <PackageVersion Include="Microsoft.ML.TimeSeries" Version="6.0.0" />
     <!-- ML.NET's Linux MKL (libMklImports.so) needs Intel's OpenMP runtime, libiomp5.so, which ML.NET ships only for
          Windows (D40). Intel publishes it here (Intel Simplified Software License, THIRD-PARTY-NOTICES.md). -->
     <PackageVersion Include="intelopenmp.devel.linux" Version="2026.2.0.863" />
+    <!-- ML.NET 6.0.0 still asks for these at 9.0.4, the .NET 9 line, out of support since 10 Nov 2026. Pinned to the
+         .NET 11 line instead (D50); never referenced directly. -->
+    <PackageVersion Include="System.Numerics.Tensors" Version="11.0.0" />
+    <PackageVersion Include="System.CodeDom" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup>
     <!-- Sprint 2: FluentAssertions must stay on 7.x (Apache 2.0). Never upgrade to 8. -->
     <PackageVersion Include="FluentAssertions" Version="7.*" />
-    <!-- Tests (unit-testing skill): versions checked together on net10.0. No mocking library. -->
+    <!-- Tests (unit-testing skill): versions checked together on net11.0. No mocking library. -->
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageVersion Include="coverlet.collector" Version="10.1.0" />
-    <!-- Integration tests: same patch as EF Core and the installed runtime (10.0.12). -->
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.12" />
+    <!-- Integration tests: same patch as EF Core and the installed runtime (11.0.0). -->
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
   </ItemGroup>
 </Project>
