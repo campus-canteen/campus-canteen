@@ -182,7 +182,7 @@ Two faces, bundled from `@fontsource-variable` (OFL, no CDN), both with tabular 
 - **Phones first, from 360 px.** Tailwind's breakpoints: `sm` 640, `md` 768, `lg` 1024, `xl` 1280.
 - **Student shell:** a sticky top bar (the mark, today and the cutoff countdown); below 768 px a bottom bar of four (Menu, Week, Ticket, Me); from 768 px the same places plus My orders in the top bar. On the menu page the ticket is a side panel from 1024 px; below, a ticket bar above the bottom bar opens the `/ticket` page, where the same place holds the chosen window, the total and *Place pre-order* (the ticket's foot, pinned below 1024 px, so the primary action stays in thumb reach however many windows the list holds).
 - **Staff shell:** a side rail from 1024 px (the role's pages, then the account, *Sign out* and the theme at its foot); narrower, a top bar whose *Menu* button opens the rail over the page.
-- **Pages** start with an `h1` and one short intro, then their panels. Pans sit in a grid by category (one column on a phone, more as the width allows); the pickup windows are one strict column, like a timetable. Tables appear only from 1024 px (1280 px for the staff accounts); below that each row is a card. The counter (C2) groups orders under their pickup window's time as a headline; a window that has ended folds into one row on a panel (a `details` whose summary says what it still has to collect, with a chevron that turns when open), so what is still to hand out stays on top.
+- **Pages** start with an `h1` and one short intro, then their panels. Pans sit in a grid by category (one column on a phone, more as the width allows); the pickup windows are one strict column, like a timetable. Tables appear only from 1024 px (1280 px for the staff accounts); below that each row is a card. D51 replaces those cards with tables (*Data* below), page by page in Sprint 6 item 9; until a page is rebuilt, this sentence describes it. The counter (C2) groups orders under their pickup window's time as a headline; a window that has ended folds into one row on a panel (a `details` whose summary says what it still has to collect, with a chevron that turns when open), so what is still to hand out stays on top.
 - **Never covered:** `scroll-padding` keeps the sticky and fixed bars off what is focused or scrolled to.
 
 ## Elevation & Depth
@@ -225,6 +225,33 @@ All in `frontend/src/app/shared/ui/`; every interactive one is at least 44 px ta
 ### The ticket
 `cc-cart-panel`: the cart as a ticket on a lifted panel: the day ("Lunch today, Tue 24 Nov"), the cutoff line, the dishes with a food strip and a − / + stepper, the perforation, the pickup windows, the chosen time large, the total and *Place pre-order*. The order page is the ticket's stub.
 
+## Data
+
+The rules of D51 (README §15, `docs/adr/051-tables-charts-and-motion.md`), from the teacher's feedback of 30 Nov 2026 (too many cards, records as tables, statistics as charts). They are built in Sprint 6 item 9; each component's details join *Components* when it exists.
+
+### When a card, a table or a chart
+- **A card (a pan, a panel) is a thing a person picks or holds:** a dish on the student's menu, the ticket, the order's stub. Nothing else is a card.
+- **A table is a list of records** (orders, menus, dishes, accounts, a report's rows, a forecast per dish), at every width.
+- **A chart is a statistic** (portions, bookings, a status split, a forecast, a trend), and never alone: its numbers are also in text, in a table beside it or a summary sentence.
+
+### Tables
+- A semantic `<table>` named by its caption or heading; a sticky header; numbers right-aligned in the display face; hairlines between rows, no zebra stripes; actions in the last column, as buttons of their own.
+- Sortable headers only where a person sorts (Dishes, Reports), with `aria-sort`.
+- Below `md` a wide table scrolls sideways inside its own frame with the first column sticky; a short one (My orders, Staff accounts) becomes compact two-line rows. Never cards.
+- A toolbar above holds the table's filter and *Export CSV*.
+
+### Charts
+- Apache ECharts, drawn as **SVG**, only through `cc-chart` and the typed option builders in `shared/ui/charts/`; no component sets ECharts options of its own.
+- **Anatomy:** a title in words that says what is counted, the value axis from zero, the fewest grid lines that read (hairline `rim`), labels in the body face and numbers in the display face, a tooltip with the exact numbers, a legend only for two series or more. A horizontal bar for named things (dishes), a column for time slots and days, a stacked bar for a split, a line for a trend over days, the range as whiskers or a band.
+- **Colours from tokens, through the runtime theme** (rebuilt when the theme switches): steel and `action` for plain series; a food colour only when the series is a food category; a state colour only for a state (picked up `ok`, no-show `danger`, sold out `soldout`). A sold-out dish is also said in words. New chart tokens get both themes and a contrast pair.
+- **Accessible:** ECharts' `aria` description on; the same numbers as text, which is what the end-to-end tests read.
+
+### Motion with meaning
+Motion shows that something real changed or arrived, never decoration: a pan's fill eases to its new level, a dashboard's numbers count up when it opens, a chart grows in on first view, the ticket prints when an order is placed or changed, the cutoff countdown drains as a ring, a number that changed on a live page pulses once. The live pages (Today, the Counter) refresh themselves while open, never during an action.
+
+### Exports
+*Export CSV* in a table's toolbar, for staff and the administrator only, never on a student's page; UTF-8 with a BOM, RFC 4180, a header row in words, dates `yyyy-MM-dd`, a file name `campuscanteen-<what>-<date or range>.csv`. An export that holds student names (the Counter's) says so beside its button.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -233,11 +260,17 @@ All in `frontend/src/app/shared/ui/`; every interactive one is at least 44 px ta
 - **Do** show a state in words as well as colour (sold out is hatched and says so; a full window says *Full*).
 - **Do** keep controls at 44 px or more and the 2 px focus ring in the text colour, offset 2 px.
 - **Do** label SYNTHETIC data as SYNTHETIC.
-- **Do** keep motion to `duration-quick` (120 ms) and `duration-base` (200 ms) with the one ease-out curve; reduced motion turns all of it off, the page cross-fade too.
+- **Do** keep motion to the tokens, on the one ease-out curve: `duration-quick` (120 ms) and `duration-base` (200 ms) for controls; from D51, `reveal` (about 400 ms) for what arrives (a chart growing in, the ticket printing, a pan's fill) and `count` for a number counting up. Reduced motion turns all of it off: the page cross-fade, the count-up (the final number shows at once) and ECharts' own animation too.
+- **Do** give every chart its numbers in text as well.
+- **Do** show a list of records as a table, at every width (*Data*).
 
 ### Don't:
 - **Don't** use a food colour for a state, or a state colour for food.
 - **Don't** use a hard offset shadow, a radius above 8 px, gradient text, glass, or a coloured bar down one side of a box.
 - **Don't** put an eyebrow above a heading, set labels in capitals, or use emoji or Unicode arrows as icons (the icons are drawn SVG, `cc-icon`).
 - **Don't** read the browser's clock: today, the cutoff and the countdown come from the API (D31).
+- **Don't** make a card of a record: a card is a thing a person picks or holds (*Data*).
+- **Don't** animate for decoration, loop an animation, or delay an action behind one.
+- **Don't** write a colour or an ECharts option in a page: charts go through `cc-chart` and the option builders.
+- **Don't** put an export on a student's page.
 - **Don't** let a hover state repaint the current or chosen item (the staff rail's current page lost its text to hover before A5).
