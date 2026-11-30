@@ -4,6 +4,7 @@ using CampusCanteen.Api.Features.Orders.GetMyOrders;
 using CampusCanteen.Api.Features.Orders.MarkNoShow;
 using CampusCanteen.Api.Features.Orders.MarkPickedUp;
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
+using CampusCanteen.Api.Features.Orders.UpdateOrder;
 
 namespace CampusCanteen.Api.Features.Orders;
 
@@ -13,6 +14,7 @@ public static class OrdersEndpoints
     {
         var group = app.MapGroup("/orders").WithTags("Orders");
         PlaceOrderEndpoint.Map(group);
+        UpdateOrderEndpoint.Map(group);
         CancelOrderEndpoint.Map(group);
         MarkPickedUpEndpoint.Map(group);
         MarkNoShowEndpoint.Map(group);

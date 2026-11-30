@@ -174,6 +174,154 @@ public class OrderTests
     };
 
     [Fact]
+    public void Given_ValidLines_When_CheckingCanChange_Then_Succeeds()
+    {
+        NewOrderLine[] lines = [new(Soup, 2), new(Pasta, 1)];
+
+        var result = Order.CanChange(lines);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidChanges))]
+    public void Given_InvalidLines_When_CheckingCanChange_Then_ReturnsItsValidationError(NewOrderLine[] lines, string expectedCode)
+    {
+        var result = Order.CanChange(lines);
+
+        result.Error.Code.Should().Be(expectedCode);
+    }
+
+    [Fact]
+    public void Given_NullLines_When_CheckingCanChange_Then_Throws()
+    {
+        var check = () => Order.CanChange(null!);
+
+        check.Should().Throw<ArgumentNullException>();
+    }
+
+    public static TheoryData<NewOrderLine[], string> InvalidChanges() => new()
+    {
+        { [], "Order.EmptyLines" },
+        { [new(Soup, 1), new(Soup, 2)], "Order.DuplicateLine" },
+        { [new(Guid.Empty, 1)], "Order.MenuItemRequired" },
+        { [new(Soup, 0)], "Order.InvalidQuantity" },
+    };
+
+    [Fact]
+    [Trait("Rule", "R20")]
+    public void Given_PlacedOrderBeforeTheCutoff_When_CheckingCanBeChanged_Then_Succeeds()
+    {
+        var order = PlacedOrder();
+
+        var result = order.CanBeChanged(PlacedAt, Cutoff);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Theory]
+    [Trait("Rule", "R20")]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Given_CutoffReachedOrPassed_When_CheckingCanBeChanged_Then_ReturnsOrdersClosed(int secondsAfterCutoff)
+    {
+        var order = PlacedOrder();
+
+        var result = order.CanBeChanged(Cutoff.AddSeconds(secondsAfterCutoff), Cutoff);
+
+        result.Error.Code.Should().Be("Order.OrdersClosed");
+    }
+
+    [Fact]
+    [Trait("Rule", "R20")]
+    public void Given_CancelledOrder_When_CheckingCanBeChanged_Then_ReturnsInvalidTransition()
+    {
+        var order = PlacedOrder();
+        order.Cancel(PlacedAt, Cutoff);
+
+        var result = order.CanBeChanged(PlacedAt, Cutoff);
+
+        result.Error.Code.Should().Be("Order.InvalidTransition");
+    }
+
+    [Fact]
+    public void Given_LocalTime_When_CheckingCanBeChanged_Then_Throws()
+    {
+        var order = PlacedOrder();
+
+        var check = () => order.CanBeChanged(DateTime.SpecifyKind(PlacedAt, DateTimeKind.Local), Cutoff);
+
+        check.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    [Trait("Rule", "R20")]
+    public void Given_PlacedOrder_When_Changing_Then_KeepsTheLineOfAKeptDishAndReplacesTheRest()
+    {
+        var order = Order.Place(Student, MenuDate, Noon, PlacedAt, [new(Soup, 1), new(Pasta, 1)]).Value;
+        var soupLine = order.Lines[0].Id;
+        var salad = Guid.Parse("01a10000-0000-7000-8000-000000000003");
+
+        var result = order.Change([new(Soup, 3), new(salad, 2)], Noon, PlacedAt, Cutoff);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Lines.Should().HaveCount(2);
+        order.Lines.Should().ContainSingle(line => line.Id == soupLine && line.MenuItemId == Soup && line.Quantity == 3);
+        order.Lines.Should().ContainSingle(line => line.MenuItemId == salad && line.Quantity == 2);
+        order.Lines.Should().NotContain(line => line.MenuItemId == Pasta);
+    }
+
+    [Fact]
+    [Trait("Rule", "R20")]
+    public void Given_PlacedOrder_When_ChangingTheWindow_Then_HasTheNewWindowAndTheSameDate()
+    {
+        var order = PlacedOrder();
+        var later = PickupWindow.Create(new TimeOnly(12, 15), new TimeOnly(12, 30)).Value;
+
+        var result = order.Change([new(Soup, 1)], later, PlacedAt, Cutoff);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Pickup.Should().Be(later);
+        order.MenuDate.Should().Be(MenuDate);
+        order.Status.Should().Be(OrderStatus.Placed);
+    }
+
+    [Fact]
+    [Trait("Rule", "R20")]
+    public void Given_CutoffPassed_When_Changing_Then_ReturnsOrdersClosedAndLeavesTheOrderAsItWas()
+    {
+        var order = PlacedOrder();
+        var later = PickupWindow.Create(new TimeOnly(12, 15), new TimeOnly(12, 30)).Value;
+
+        var result = order.Change([new(Soup, 2)], later, Cutoff, Cutoff);
+
+        result.Error.Code.Should().Be("Order.OrdersClosed");
+        order.Lines.Should().ContainSingle(line => line.Quantity == 1);
+        order.Pickup.Should().Be(Noon);
+    }
+
+    [Fact]
+    public void Given_InvalidLine_When_Changing_Then_ReturnsItsErrorAndLeavesTheOrderAsItWas()
+    {
+        var order = PlacedOrder();
+
+        var result = order.Change([new(Soup, 2), new(Pasta, 0)], Noon, PlacedAt, Cutoff);
+
+        result.Error.Code.Should().Be("Order.InvalidQuantity");
+        order.Lines.Should().ContainSingle(line => line.MenuItemId == Soup && line.Quantity == 1);
+    }
+
+    [Fact]
+    public void Given_NoPickupWindow_When_Changing_Then_Throws()
+    {
+        var order = PlacedOrder();
+
+        var change = () => order.Change([new(Soup, 1)], null!, PlacedAt, Cutoff);
+
+        change.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
     [Trait("Rule", "R2")]
     public void Given_PlacedOrderBeforeTheCutoff_When_Cancelling_Then_IsCancelled()
     {

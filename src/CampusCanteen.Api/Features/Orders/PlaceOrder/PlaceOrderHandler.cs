@@ -1,5 +1,6 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
+using CampusCanteen.Api.Features.Orders.Shared;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
@@ -59,34 +60,14 @@ public sealed class PlaceOrderHandler(
             return OrderErrors.AlreadyExists;
         }
 
-        var items = await menuItems.GetByIdsAsync([.. command.Lines.Select(line => line.MenuItemId)], cancellationToken);
-        var dishes = CheckDishes(command.Lines, items);
+        List<Guid> ids = [.. command.Lines.Select(line => line.MenuItemId)];
+        var dishes = OrderedDishes.Check(ids, await menuItems.GetByIdsAsync(ids, cancellationToken));
         if (dishes.IsFailure)
         {
             return dishes.Error;
         }
 
         return await ReserveAndCommitAsync(menu.Value, command, cancellationToken);
-    }
-
-    /// <summary>Every ordered dish exists and is active; whether it is on the day's menu is the menu's own check.</summary>
-    private static Result CheckDishes(IReadOnlyList<NewOrderLine> lines, IReadOnlyList<MenuItem> items)
-    {
-        foreach (var line in lines)
-        {
-            var item = items.FirstOrDefault(candidate => candidate.Id == line.MenuItemId);
-            if (item is null)
-            {
-                return DailyMenuErrors.UnknownMenuItem(line.MenuItemId);
-            }
-
-            if (!item.IsActive)
-            {
-                return MenuItemErrors.Inactive(item.Id);
-            }
-        }
-
-        return Result.Success();
     }
 
     private async Task<Result<PlaceOrderResponse>> ReserveAndCommitAsync(

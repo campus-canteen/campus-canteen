@@ -14,7 +14,10 @@ public sealed class OrderLine
 
     public Guid MenuItemId { get; }
 
-    public int Quantity { get; }
+    public int Quantity { get; private set; }
+
+    /// <summary>Called by <see cref="Order.Change"/> with a quantity <see cref="Create"/> has already accepted.</summary>
+    internal void ChangeQuantity(int quantity) => Quantity = quantity;
 
     internal static Result<OrderLine> Create(NewOrderLine input)
     {

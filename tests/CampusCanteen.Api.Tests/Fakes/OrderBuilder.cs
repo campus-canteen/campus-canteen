@@ -20,6 +20,26 @@ public static class OrderBuilder
         return order;
     }
 
+    /// <summary>
+    /// An order of <paramref name="lines"/> in the menu's first slot, reserved and booked on the menu as <c>PlaceOrder</c>
+    /// leaves it.
+    /// </summary>
+    public static Order Placed(DailyMenu menu, TimeProvider clock, params NewOrderLine[] lines)
+    {
+        ArgumentNullException.ThrowIfNull(menu);
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(lines);
+
+        var order = Order.Place(Guid.CreateVersion7(), menu.Date, menu.Slots[0].Window, clock.GetUtcNow().UtcDateTime, lines).Value;
+        foreach (var line in lines)
+        {
+            menu.ReservePortions(line.MenuItemId, line.Quantity);
+        }
+
+        menu.BookSlot(menu.Slots[0].Window.Start);
+        return order;
+    }
+
     /// <summary>The same order, with nothing reserved on the menu (the menu no longer matches it).</summary>
     public static Order PlacedWithoutReservation(DailyMenu menu, Guid dishId, TimeProvider clock)
     {

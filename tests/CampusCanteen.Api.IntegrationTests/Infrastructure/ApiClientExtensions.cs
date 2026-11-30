@@ -5,6 +5,7 @@ using CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
 using CampusCanteen.Api.Features.DailyMenus.Shared;
 using CampusCanteen.Api.Features.MenuItems.CreateMenuItem;
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
+using CampusCanteen.Api.Features.Orders.UpdateOrder;
 
 namespace CampusCanteen.Api.IntegrationTests.Infrastructure;
 
@@ -63,6 +64,16 @@ public static class ApiClientExtensions
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<PlaceOrderResponse>())!;
     }
+
+    /// <summary><c>UpdateOrder</c> (R20): the order's window and its full new lines, each a dish and its quantity.</summary>
+    public static Task<HttpResponseMessage> UpdateOrderAsync(
+        this HttpClient client,
+        Guid orderId,
+        TimeOnly pickupStart,
+        params (Guid DishId, int Quantity)[] lines) =>
+        client.PutAsJsonAsync(
+            $"{Orders}/{orderId}",
+            new UpdateOrderRequest(pickupStart, [.. lines.Select(line => new UpdateOrderLineRequest(line.DishId, line.Quantity))]));
 
     public static Task<HttpResponseMessage> CancelOrderAsync(this HttpClient client, Guid orderId) =>
         client.PostAsync($"{Orders}/{orderId}/cancel", content: null);
