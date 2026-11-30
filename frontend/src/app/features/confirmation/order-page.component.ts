@@ -5,14 +5,15 @@ import { StudentOrder } from '../../core/models/api.models';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
-import { formatMenuDate } from '../../core/time/canteen-time';
+import { formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
 
 /**
  * One of the student's orders at `/orders/:id`, shown as the ticket's tear-off stub with the pickup time large (README
  * §8.5): where placing an order lands, and a URL that still works after a reload. The API has no route for one order,
- * so the page finds it among the student's orders (newest first, so a new order is on the first page).
+ * so the page finds it among the student's orders (newest first, so a new order is on the first page). After a change
+ * is saved (`?changed=1`) it says so; while the order can still change, Change order opens it on the menu (R20).
  */
 @Component({
   selector: 'cc-order-page',
@@ -26,7 +27,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
               <span class="grid h-12 w-12 shrink-0 place-items-center rounded bg-ok-soft text-ok"><cc-icon name="check" class="h-6 w-6" /></span>
             }
             <div>
-              <h1 class="font-display text-3xl font-bold leading-tight">{{ placed.status === 'Placed' ? 'Lunch is on its way.' : 'Order ' + number() }}</h1>
+              <h1 class="font-display text-3xl font-bold leading-tight">{{ placed.status !== 'Placed' ? 'Order ' + number() : changed() ? 'Order changed.' : 'Lunch is on its way.' }}</h1>
               <p class="text-sm text-fg-muted">
                 @if (placed.status === 'Placed') { Order <span class="font-display font-bold text-fg">{{ number() }}</span> is with the kitchen. }
                 @else { {{ statusText(placed.status) }} }
@@ -36,8 +37,12 @@ import { ButtonComponent } from '../../shared/ui/button.component';
           <div class="perforation -mx-6 mb-6 mt-7 md:-mx-10" aria-hidden="true"></div>
           <p class="text-sm font-semibold">Pick it up {{ day() }}</p>
           <p class="mt-1 font-display text-6xl font-bold leading-none md:text-7xl">{{ placed.pickupStart.slice(0, 5) }}</p>
-          @if (placed.status === 'Placed') {
-            <p class="mt-6 max-w-sm text-sm leading-6 text-fg-muted">Changed your mind? Cancel it in My orders{{ canteen() ? ' until ' + canteen()!.cutoff : '' }} {{ day() === 'today' ? 'today' : 'on ' + day() }}.</p>
+          <ul class="mt-6 flex flex-wrap gap-2" aria-label="Dishes">
+            @for (line of placed.lines; track line.menuItemId) { <li class="rounded border border-rim bg-canvas px-3 py-1 text-sm"><span class="font-display font-bold">{{ line.quantity }}</span> × {{ line.name || 'Menu item' }}</li> }
+          </ul>
+          @if (canChange()) {
+            <p class="mt-6 max-w-sm text-sm leading-6 text-fg-muted">Changed your mind? Change or cancel it{{ canteen() ? ' until ' + canteen()!.cutoff : '' }} {{ day() === 'today' ? 'today' : 'on ' + day() }}.</p>
+            <a ccButton variant="secondary" routerLink="/" [queryParams]="{ day: placed.menuDate, change: placed.id }" class="mt-4 no-underline">Change order</a>
           }
           <div class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <a ccButton variant="secondary" routerLink="/orders" class="no-underline">My orders</a>
@@ -59,6 +64,8 @@ export class OrderPageComponent {
   private readonly ordersApi = inject(OrdersApiService);
   /** From the URL (`withComponentInputBinding`). */
   readonly id = input('');
+  /** `?changed=1` after a change is saved (R20). */
+  readonly changed = input(false, { transform: (value: unknown) => !!value && value !== '0' && value !== 'false' });
   readonly order = signal<StudentOrder | null>(null);
   readonly canteen = this.clock.day;
   readonly loading = signal(true);
@@ -69,6 +76,12 @@ export class OrderPageComponent {
     return order.menuDate === this.canteen()?.today ? 'today' : formatMenuDate(order.menuDate);
   });
   readonly number = computed(() => `#${(this.order()?.id ?? '').slice(-6).toUpperCase()}`);
+  /** A hint only (R20): a placed order before its day's cutoff, from the API's clock. */
+  readonly canChange = computed(() => {
+    const order = this.order();
+    const canteen = this.canteen();
+    return !!order && order.status === 'Placed' && !!canteen && !isClosed(order.menuDate, canteen);
+  });
 
   constructor() {
     // Loads again when the id changes while the page stays (one order's page to another's).

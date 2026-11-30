@@ -60,4 +60,26 @@ describe('ProductCardComponent', () => {
 
     expect(added).toBe(1);
   });
+
+  it('given no portions left but two held by the order being changed, when one is in the cart, then it may add the second back', () => {
+    fixture.componentRef.setInput('portionsLeft', 0);
+    fixture.componentRef.setInput('ownPortions', 2);
+    fixture.componentRef.setInput('inCart', 1);
+
+    fixture.detectChanges();
+
+    expect(button().textContent).toContain('Add to cart');
+    expect(button().disabled).toBe(false);
+  });
+
+  it('given every portion the order holds back in the cart and none left, when shown, then it says they are all in the cart', () => {
+    fixture.componentRef.setInput('portionsLeft', 0);
+    fixture.componentRef.setInput('ownPortions', 2);
+    fixture.componentRef.setInput('inCart', 2);
+
+    fixture.detectChanges();
+
+    expect(button().textContent).toContain('All portions in your cart');
+    expect(button().disabled).toBe(true);
+  });
 });

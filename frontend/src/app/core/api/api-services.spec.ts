@@ -132,6 +132,16 @@ describe('API services', () => {
     expect(http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001/cancel').request.method).toBe('POST');
   });
 
+  it('given OrdersApiService, when changing an order, then it PUTs the window and the full lines to the order\'s route', () => {
+    const change = { pickupStart: '12:15:00', lines: [{ menuItemId: '0195d000-0000-7000-8000-000000000001', quantity: 2 }] };
+
+    TestBed.inject(OrdersApiService).updateOrder('0195b000-0000-7000-8000-000000000001', change).subscribe();
+
+    const request = http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001').request;
+    expect(request.method).toBe('PUT');
+    expect(request.body).toEqual(change);
+  });
+
   it('given OrdersApiService, when reading the orders of a day, then it GETs /api/v1/orders with the date', () => {
     TestBed.inject(OrdersApiService).getDay('2026-11-02').subscribe();
 

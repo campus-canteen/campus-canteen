@@ -85,4 +85,28 @@ describe('MyOrdersPageComponent', () => {
 
     expect(text()).toContain('You have no orders yet.');
   });
+
+  const changeLinks = () =>
+    (Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[]).filter(a => a.textContent!.includes('Change order'));
+
+  it('given a placed order on an open day, when loaded, then Change order opens its day on the menu to change it', () => {
+    const order = studentOrder({ menuDate: '2026-11-03' });
+
+    answerLoad(settings(), [order]);
+
+    expect(changeLinks().length).toBe(1);
+    expect(changeLinks()[0].getAttribute('href')).toBe(`/?day=2026-11-03&change=${order.id}`);
+  });
+
+  it('given a placed order on a closed day, when loaded, then it cannot be changed', () => {
+    answerLoad(settings({ todayOrdersClosed: true }), [studentOrder({ menuDate: '2026-11-02' })]);
+
+    expect(changeLinks().length).toBe(0);
+  });
+
+  it('given a cancelled order, when loaded, then it cannot be changed', () => {
+    answerLoad(settings(), [studentOrder({ menuDate: '2026-11-03', status: 'Cancelled' })]);
+
+    expect(changeLinks().length).toBe(0);
+  });
 });

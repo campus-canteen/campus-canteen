@@ -76,4 +76,43 @@ describe('OrderPageComponent', () => {
 
     expect(text()).toContain('Something broke on the server.');
   });
+
+  const changeLink = () =>
+    (Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[]).find(a => a.textContent!.includes('Change order'));
+
+  it('given a placed order on an open day, when shown, then its dishes are listed and Change order opens it on the menu', () => {
+    const order = studentOrder({ menuDate: '2026-11-03' });
+
+    show(order.id, settings(), [order]);
+
+    expect(text()).toContain('2 × Tomato soup');
+    expect(text()).toContain('Change or cancel it until 10:00 on Tue 3 Nov');
+    expect(changeLink()?.getAttribute('href')).toBe(`/?day=2026-11-03&change=${order.id}`);
+  });
+
+  it('given a change was just saved, when shown, then it says the order changed', () => {
+    const order = studentOrder({ menuDate: '2026-11-03' });
+    fixture.componentRef.setInput('changed', '1');
+
+    show(order.id, settings(), [order]);
+
+    expect(text()).toContain('Order changed.');
+    expect(text()).not.toContain('Lunch is on its way.');
+  });
+
+  it('given a placed order whose day has closed, when shown, then it cannot be changed', () => {
+    const order = studentOrder({ menuDate: '2026-11-02' });
+
+    show(order.id, settings({ todayOrdersClosed: true }), [order]);
+
+    expect(changeLink()).toBeUndefined();
+  });
+
+  it('given a picked-up order, when shown, then it cannot be changed', () => {
+    const order = studentOrder({ menuDate: '2026-11-03', status: 'PickedUp' });
+
+    show(order.id, settings(), [order]);
+
+    expect(changeLink()).toBeUndefined();
+  });
 });
