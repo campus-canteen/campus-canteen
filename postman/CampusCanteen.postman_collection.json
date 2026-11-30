@@ -257,6 +257,10 @@
     {
       "key": "changeOrderId2",
       "value": ""
+    },
+    {
+      "key": "forecastToday",
+      "value": ""
     }
   ],
   "item": [
@@ -5613,7 +5617,7 @@
     },
     {
       "name": "Forecast",
-      "description": "GetDemandForecast (UC-10, README §10, D36): GET /api/v1/menu/forecast and the brief's own route /api/menu/forecast. Read-only, needs no setup. Its answer depends on the database's finished working days with orders and on the real clock: on a fresh database (CI) there is no history, so the first request accepts 200 (and checks the forecast) or 422 Forecast.NotEnoughHistory; the exact numbers are tested in the integration tests (GetDemandForecastEndpointTests). With history, each day's published menu is checked to split the day (D45). Every request writes one ForecastLogs row (D37).",
+      "description": "GetDemandForecast (UC-10, README §10, D36): GET /api/v1/menu/forecast and the brief's own route /api/menu/forecast. Read-only, needs no setup. Its answer depends on the database's finished working days with orders and on the real clock: on a fresh database (CI) there is no history, so the first request accepts 200 (and checks the forecast) or 422 Forecast.NotEnoughHistory; the exact numbers are tested in the integration tests (GetDemandForecastEndpointTests). With history, each day's published menu is checked to split the day (D45). Every request writes one ForecastLogs row (D37). GetForecastLog then downloads the log as the administrator (CSV, D51): 403 for the manager, the file, and every Forecast.InvalidLogRange.",
       "item": [
         {
           "name": "Setup",
@@ -5776,6 +5780,185 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/menu/forecast?days=five"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetForecastLog",
+          "description": "GetForecastLog (README §7, §10.8, D37, D51): GET /api/v1/forecast/logs?from=&to=, the ForecastLogs table as a CSV download for the administrator only. Runs after GetDemandForecast, whose four requests each wrote a row on the API's today, so the happy path finds at least four rows there. Every code it returns is reached here.",
+          "item": [
+            {
+              "name": "Logs - as the manager -> 403",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.sendRequest(pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/canteen/settings', function (error, response) {",
+                      "  if (error || response.code !== 200) { throw new Error('Setup failed: canteen settings answered ' + (error || response.code)); }",
+                      "  pm.collectionVariables.set('forecastToday', response.json().today);",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                      "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/forecast/logs?from={{forecastToday}}&to={{forecastToday}}"
+              },
+              "description": "Still signed in as the manager from Setup: the log is the administrator's (R16). Also sets forecastToday, the API's today."
+            },
+            {
+              "name": "Setup - sign in as the administrator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Administrator', function () { pm.expect(pm.response.json().role).to.eql('Administrator'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"code\": \"{{adminCode}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Logs - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('it is a CSV in UTF-8', function () { pm.expect(pm.response.headers.get('Content-Type')).to.eql('text/csv; charset=utf-8'); });",
+                      "pm.test('it is a download named after its dates', function () { const day = pm.collectionVariables.get('forecastToday'); pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment').and.include('filename=campuscanteen-forecast-log-' + day + '-' + day + '.csv'); });",
+                      "pm.test('it starts with the UTF-8 byte-order mark', function () { const bytes = pm.response.stream; pm.expect([bytes[0], bytes[1], bytes[2]]).to.eql([0xEF, 0xBB, 0xBF]); });",
+                      "const lines = pm.response.text().replace(/^\\uFEFF/, '').split('\\r\\n');",
+                      "pm.test('the header names every ForecastLogs field', function () { pm.expect(lines[0]).to.eql('Id,AtUtc,Days,HistoryFrom,HistoryTo,HistoryDays,Provider,Model,Mode,FallbackReason,Outcome,TotalMs,ModelMs,Result,HostLabel,Os,Architecture,Cpu,Cores,MemoryMb,Runtime'); });",
+                      "pm.test('at least the four forecasts of this folder, every line ended by CRLF', function () { pm.expect(lines.length - 2).to.be.at.least(4); pm.expect(lines[lines.length - 1]).to.eql(''); });",
+                      "pm.test('rows are oldest first', function () { const times = lines.slice(1, -1).map(function (line) { return line.split(',')[1]; }); pm.expect(times).to.eql(times.slice().sort()); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/forecast/logs?from={{forecastToday}}&to={{forecastToday}}"
+              }
+            },
+            {
+              "name": "Logs - to missing -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Forecast.InvalidLogRange', function () { pm.expect(pm.response.json().code).to.eql('Forecast.InvalidLogRange'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/forecast/logs?from={{forecastToday}}"
+              }
+            },
+            {
+              "name": "Logs - from after to -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Forecast.InvalidLogRange', function () { pm.expect(pm.response.json().code).to.eql('Forecast.InvalidLogRange'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/forecast/logs?from=2026-11-03&to=2026-11-02"
+              }
+            },
+            {
+              "name": "Logs - more than 366 days -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Forecast.InvalidLogRange', function () { pm.expect(pm.response.json().code).to.eql('Forecast.InvalidLogRange'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/forecast/logs?from=2026-01-01&to=2027-01-02"
+              }
+            },
+            {
+              "name": "Logs - from not a date -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(pm.response.json().code).to.eql('Request.Malformed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/forecast/logs?from=2026-13-45&to=2026-11-02"
               }
             }
           ]

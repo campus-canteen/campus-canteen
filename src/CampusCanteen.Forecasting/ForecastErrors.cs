@@ -9,6 +9,13 @@ public static class ForecastErrors
     public static readonly Error InvalidDays = Error.Validation(
         "Forecast.InvalidDays", $"days must be between 1 and {MaxDays}.");
 
+    /// <summary>The most days one forecast log download covers, both ends counted (a leap year).</summary>
+    public const int MaxLogDays = 366;
+
+    public static readonly Error InvalidLogRange = Error.Validation(
+        "Forecast.InvalidLogRange",
+        $"from and to are both required (yyyy-MM-dd), from on or before to, and at most {MaxLogDays} days in all.");
+
     public static Error NotEnoughHistory(int have, int need) => Error.BusinessRule(
         "Forecast.NotEnoughHistory",
         $"The forecast needs at least {need} working days of orders; there are {have}.");
