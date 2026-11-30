@@ -4,14 +4,17 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { PublishedMenusComponent } from './published-menus.component';
 import { DailyMenu, Product } from '../../core/models/api.models';
 import { CanteenDay } from '../../core/time/canteen-time';
+import { SAVE_FILE } from '../../core/export/csv';
 import { entry, menu, product, slot } from '../../../testing/api-fakes';
+import { SavedFile, cellWords, csvLines, recordSaves, words } from '../../../testing/dom';
 
 const SOUP = '0195d000-0000-7000-8000-000000000001';
 const PASTA = '0195d000-0000-7000-8000-000000000002';
 const GONE = '0195d000-0000-7000-8000-000000000009';
 
-// The published menus' cards: in date order, dishes joined by name with ordered of cooked, windows with booked of
-// capacity, Open or Locked from the API's clock (a hint, R14), and a delete that asks twice.
+// The published menus' table (D51, UI4): a row group per menu in date order, dishes joined by name with ordered of
+// cooked, windows counted with places booked of those offered and each one listed, Open or Locked from the API's clock
+// (a hint, R14), the editor in an expanded row, a delete that asks twice, and the export of a row per menu and dish.
 describe('PublishedMenusComponent', () => {
   let fixture: ComponentFixture<PublishedMenusComponent>;
   const products: Product[] = [product({ id: SOUP, name: 'Tomato soup', category: 'Soup' }), product({ id: PASTA, name: 'Pasta', category: 'Main' })];
@@ -22,9 +25,13 @@ describe('PublishedMenusComponent', () => {
     id: 'later'
   };
   const card = (date: string) => fixture.nativeElement.querySelector(`[data-menu-date="${date}"]`) as HTMLElement;
-  const rows = (element: HTMLElement, label: string) => Array.from(element.querySelectorAll(`ul[aria-label^="${label}"] li`) as NodeListOf<HTMLElement>)
-    .map(item => Array.from(item.children).map(cell => cell.textContent!.replace(/\s+/g, ' ').trim()).join(' '));
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] }));
+  const rows = (element: HTMLElement, label: string) => Array.from(element.querySelectorAll(`ul[aria-label^="${label}"] li`) as NodeListOf<HTMLElement>).map(words);
+  const editButton = (date: string, label: string) => card(date).querySelector(`button[aria-label="Edit the menu of ${label}"]`) as HTMLButtonElement;
+  let saved: SavedFile[];
+  beforeEach(() => {
+    saved = [];
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SAVE_FILE, useValue: recordSaves(saved) }] });
+  });
 
   const show = async (menus: DailyMenu[], day: CanteenDay | null = { today: '2026-11-02', todayClosed: false, cutoff: '10:00' }) => {
     fixture = TestBed.createComponent(PublishedMenusComponent);
@@ -39,8 +46,21 @@ describe('PublishedMenusComponent', () => {
 
     const dates = Array.from(fixture.nativeElement.querySelectorAll('[data-menu-date]') as NodeListOf<HTMLElement>).map(item => item.dataset['menuDate']);
     expect(dates).toEqual(['2026-11-02', '2026-11-04']);
-    expect(card('2026-11-02').querySelector('h3')!.textContent).toBe('Today, Mon 2 Nov');
-    expect(card('2026-11-04').querySelector('h3')!.textContent).toBe('Wed 4 Nov');
+    expect(words(card('2026-11-02').querySelector('td')!)).toBe('Today, Mon 2 Nov');
+    expect(words(card('2026-11-04').querySelector('td')!)).toBe('Wed 4 Nov');
+  });
+
+  it('given menus, when shown, then the table has a column for the day, dishes, windows, state and the actions', async () => {
+    await show([later]);
+
+    expect(cellWords(fixture.nativeElement.querySelector('table[data-menus] thead tr'), 'th')).toEqual(['Day', 'Dishes, ordered of cooked', 'Pickup windows', 'State', 'Actions']);
+  });
+
+  it('given a dish partly ordered, when shown, then its bar is as long as the share ordered', async () => {
+    await show([later]);
+
+    const bars = Array.from(card('2026-11-04').querySelectorAll('ul[aria-label^="Dishes"] li [aria-hidden="true"] > span') as NodeListOf<HTMLElement>);
+    expect(bars.map(bar => bar.style.width)).toEqual(['0%', '40%', '0%']);
   });
 
   it('given a menu, when shown, then its dishes are named in serving-line order with portions ordered of cooked, a deactivated dish last', async () => {
@@ -49,10 +69,25 @@ describe('PublishedMenusComponent', () => {
     expect(rows(card('2026-11-04'), 'Dishes')).toEqual(['Tomato soup 0 of 20', 'Pasta 12 of 30', 'A deactivated dish 0 of 5']);
   });
 
-  it('given a menu, when shown, then each window shows places booked of its capacity', async () => {
+  it('given a menu, when shown, then its windows are counted with the places booked of those offered, each one listed', async () => {
     await show([later]);
 
+    const windows = card('2026-11-04').querySelectorAll('td')[2] as HTMLElement;
+    expect(words(windows)).toMatch(/^2 windows 4 of 30 places booked Each window/);
     expect(rows(card('2026-11-04'), 'Pickup windows')).toEqual(['12:00 4 of 20', '12:15 0 of 10']);
+  });
+
+  it('given a menu with one window, when shown, then it says window, not windows', async () => {
+    await show([{ ...later, slots: [slot('12:00', { booked: 1, capacity: 5 })] }]);
+
+    expect(words(card('2026-11-04').querySelectorAll('td')[2] as HTMLElement)).toMatch(/^1 window 1 of 5 places booked/);
+  });
+
+  it('given a menu without windows, when shown, then it has none to list', async () => {
+    await show([{ ...later, slots: [] }]);
+
+    expect(words(card('2026-11-04').querySelectorAll('td')[2] as HTMLElement)).toBe('0 windows 0 of 0 places booked');
+    expect(card('2026-11-04').querySelector('details')).toBeNull();
   });
 
   it('given today still open and a later day, when shown, then both are Open with Delete', async () => {
@@ -93,12 +128,16 @@ describe('PublishedMenusComponent', () => {
     expect(Array.from(card('2026-11-04').querySelectorAll('button')).every(b => b.disabled)).toBe(true);
   });
 
-  it('given an open menu, when Edit is clicked, then its card shows the editor, the others keep their lists, and Cancel closes it', async () => {
+  it('given an open menu, when Edit is clicked, then the editor opens in a row under its own, the others keep theirs, and Cancel closes it', async () => {
     await show([today, later]);
 
-    (card('2026-11-04').querySelector('button[aria-label="Edit the menu of Wed 4 Nov"]') as HTMLButtonElement).click();
+    editButton('2026-11-04', 'Wed 4 Nov').click();
     await fixture.whenStable();
-    expect(card('2026-11-04').querySelector('cc-menu-editor')).not.toBeNull();
+    const expanded = card('2026-11-04').querySelector('tr[data-menu-editor] td') as HTMLTableCellElement;
+    expect(expanded.colSpan).toBe(5);
+    expect(expanded.querySelector('cc-menu-editor')).not.toBeNull();
+    expect(editButton('2026-11-04', 'Wed 4 Nov').getAttribute('aria-expanded')).toBe('true');
+    expect(editButton('2026-11-02', 'Today, Mon 2 Nov').getAttribute('aria-expanded')).toBe('false');
     expect(card('2026-11-04').querySelector('button[aria-label^="Delete"]')).toBeNull();
     expect(card('2026-11-02').querySelector('cc-menu-editor')).toBeNull();
 
@@ -106,6 +145,35 @@ describe('PublishedMenusComponent', () => {
     await fixture.whenStable();
     expect(card('2026-11-04').querySelector('cc-menu-editor')).toBeNull();
     expect(rows(card('2026-11-04'), 'Dishes').length).toBe(3);
+  });
+
+  it('given the editor open, when Edit is clicked again, then it closes and Delete comes back', async () => {
+    await show([later]);
+    editButton('2026-11-04', 'Wed 4 Nov').click();
+    await fixture.whenStable();
+
+    editButton('2026-11-04', 'Wed 4 Nov').click();
+    await fixture.whenStable();
+
+    expect(card('2026-11-04').querySelector('cc-menu-editor')).toBeNull();
+    expect(editButton('2026-11-04', 'Wed 4 Nov').getAttribute('aria-expanded')).toBe('false');
+    expect(card('2026-11-04').querySelector('button[aria-label="Delete the menu of Wed 4 Nov"]')).not.toBeNull();
+  });
+
+  it('given menus, when Export CSV is clicked, then it saves a row per menu and dish, the menus by date, named for the dates', async () => {
+    await show([later, today]);
+
+    (Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(b => words(b) === 'Export CSV')!).click();
+
+    expect(saved.map(file => file.fileName)).toEqual(['campuscanteen-published-menus-2026-11-02-2026-11-04.csv']);
+    expect(await csvLines(saved[0])).toEqual([
+      'Date,Dish,Category,Ordered,Cooked',
+      '2026-11-02,Tomato soup,Soup,0,10',
+      '2026-11-04,Tomato soup,Soup,0,20',
+      '2026-11-04,Pasta,Main,12,30',
+      '2026-11-04,A deactivated dish,,0,5',
+      ''
+    ]);
   });
 
   it('given one menu in the editor, when Edit is clicked on another, then only that one is edited', async () => {
@@ -143,6 +211,12 @@ describe('PublishedMenusComponent', () => {
     await show([today], { today: '2026-11-02', todayClosed: true, cutoff: '10:00' });
 
     expect(card('2026-11-02').querySelector('button[aria-label^="Edit"]')).toBeNull();
+  });
+
+  it('given a dish with no portions cooked, when shown, then its bar is empty', async () => {
+    await show([{ ...later, entries: [entry(SOUP, { portionsTotal: 0, portionsLeft: 0 })] }]);
+
+    expect((card('2026-11-04').querySelector('ul[aria-label^="Dishes"] li [aria-hidden="true"] > span') as HTMLElement).style.width).toBe('0%');
   });
 
   it('given no menu, when loaded, then it says none is published; while loading it says nothing', async () => {

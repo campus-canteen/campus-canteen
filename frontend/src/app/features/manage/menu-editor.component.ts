@@ -17,18 +17,18 @@ interface WindowRow { start: string; end: string; capacity: number; booked: numb
 const DEACTIVATED = 'A deactivated dish';
 
 /**
- * Edits a published menu in its card (UC-15, `PUT /api/v1/daily-menus/{id}`): each dish's portions and each window's
+ * Edits a published menu in its expanded row under Published menus (UC-15, `PUT /api/v1/daily-menus/{id}`): each dish's portions and each window's
  * places, a dish or window removed, an active dish or a default window (D3) added. The date cannot change. Save sends
  * the full lists; dishes and windows kept keep their orders. The minimums and the disabled *Remove* are hints from the
- * menu the API returned: the API decides (R14) and its refusal shows here, in the card, with the editor still open.
+ * menu the API returned: the API decides (R14) and its refusal shows here, in the row, with the editor still open.
  */
 @Component({
   selector: 'cc-menu-editor',
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective],
   template: `
-    <form class="mt-4" (ngSubmit)="save()" [attr.aria-label]="'Edit the menu of ' + label()">
+    <form (ngSubmit)="save()" [attr.aria-label]="'Edit the menu of ' + label()">
       <h4 class="text-sm font-semibold text-fg-muted">Dishes, portions cooked</h4>
-      <ul class="mt-2 grid gap-2" aria-label="Dishes on the menu">
+      <ul class="mt-2 grid gap-x-8 gap-y-2 xl:grid-cols-2" aria-label="Dishes on the menu">
         @for (dish of dishes(); track dish.menuItemId) {
           <li class="flex flex-wrap items-center gap-x-3 gap-y-1" data-dish-row>
             <span class="min-w-0 flex-1 basis-full break-words text-sm text-fg sm:basis-40">{{ dish.name }}
@@ -54,7 +54,7 @@ const DEACTIVATED = 'A deactivated dish';
       }
 
       <h4 class="mt-5 text-sm font-semibold text-fg-muted">Pickup windows, places</h4>
-      <ul class="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2" aria-label="Pickup windows on the menu">
+      <ul class="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Pickup windows on the menu">
         @for (window of windows(); track window.start) {
           <li class="flex flex-wrap items-center gap-x-3 gap-y-1" data-window-row>
             <span class="min-w-0 flex-1 basis-16 text-sm text-fg"><span class="font-display">{{ window.start.slice(0, 5) }}</span>
@@ -93,7 +93,7 @@ export class MenuEditorComponent implements OnInit {
   private readonly api = inject(DailyMenusApiService);
 
   readonly menu = input.required<DailyMenu>();
-  /** The card's heading ("Thu 26 Nov"), for the form's name. */
+  /** The menu's day as its row says it ("Thu 26 Nov"), for the form's name. */
   readonly label = input('');
   /** The active dishes: names, and those that can be added. */
   readonly products = input.required<Product[]>();

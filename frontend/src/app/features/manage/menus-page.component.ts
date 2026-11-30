@@ -20,7 +20,7 @@ import { PublishedMenusComponent } from './published-menus.component';
  * Publish a daily menu (UC-6) and see the published ones (UC-15): a date from the canteen's today on (D31), the active dishes picked by category, one
  * portion count per dish and the places per pickup window, whose times come from the API's settings (D3). The forecast
  * of the day's total, split over the chosen dishes by how each has sold (D45), sits next to the portions as a
- * suggestion only (R10). Below, the menus published from today to 14 days ahead (D11), each edited in its card or deleted after a
+ * suggestion only (R10). Below, the menus published from today to 14 days ahead (D11), each edited in its row or deleted after a
  * second click while its day is open (R14: the API refuses a locked menu or one with orders). Dishes are added and changed in Dishes.
  */
 @Component({
@@ -133,7 +133,7 @@ export class MenusPageComponent {
   readonly saving = signal(false);
   readonly message = signal('');
   readonly error = signal('');
-  /** Where the banner shows: at the top, or above Published menus after a delete, so it is in view of the card clicked. */
+  /** Where the banner shows: at the top, or above Published menus after a delete, so it is in view of the row clicked. */
   readonly bannerAt = signal<'top' | 'menus'>('top');
   readonly forecast = signal<DemandForecast | null>(null);
   /** The menus published from the canteen's today to 14 days ahead (D11). */
@@ -203,7 +203,7 @@ export class MenusPageComponent {
     });
   }
 
-  /** Deletes a menu (the card asked twice); the list and the forecast hint are read again either way, so they match the API. */
+  /** Deletes a menu (the row asked twice); the list and the forecast hint are read again either way, so they match the API. */
   remove(menu: DailyMenu): void {
     this.deleting.set(menu.id);
     this.notify('', '', 'menus');

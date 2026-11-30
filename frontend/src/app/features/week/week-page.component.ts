@@ -5,23 +5,25 @@ import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { problemMessage } from '../../core/api/api-error';
-import { DailyMenu, IsoDate, Product } from '../../core/models/api.models';
+import { DailyMenu, IsoDate, MenuDish, Product } from '../../core/models/api.models';
 import { addDays, formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
-import { DAYS_AHEAD, DishGroup, dishesOf, servingLine } from '../menu/serving-line';
+import { DAYS_AHEAD, dishesOf, servingLine } from '../menu/serving-line';
 
-/** One published day of the week page. */
-interface WeekDay { menu: DailyMenu; line: DishGroup[] }
+/** One published day of the week page: its menu, and the portions left of each dish on it. */
+interface WeekDay { menu: DailyMenu; left: ReadonlyMap<string, number> }
 
 /**
  * The next published menus at a glance (D11: any published menu, until its own cutoff), from the canteen's today on, as
- * many as the menu page offers: per day its state (open or closed, from the API's clock, D31) and its dishes by category
- * with the portions left. Each day links to the menu page for that day (`/?day=`), where the student orders.
+ * many as the menu page offers, as one table (D51, UI4): a column per day, with its state (open or closed, from the API's
+ * clock, D31) and a link to the menu page for that day (`/?day=`), where the student orders; a row per dish of any of
+ * those menus, in serving-line order, with the portions left that day, *Sold out*, or a dash when the dish is not on it.
  */
 @Component({
   selector: 'cc-week-page',
-  imports: [RouterLink, ButtonComponent],
+  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">This week</h1>
@@ -31,48 +33,62 @@ interface WeekDay { menu: DailyMenu; line: DishGroup[] }
         <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status">Loading the menus…</div>
       } @else if (error()) {
         <div class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger" role="alert">{{ error() }}</div>
-      } @else {
-        <ol class="mt-8 space-y-4">
-          @for (day of days(); track day.menu.id) {
-            <li class="rounded-lg border border-rim bg-surface">
-              <article [attr.aria-label]="label(day.menu.date)">
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rim px-4 py-3 md:px-6">
-                  <h2 class="font-display text-xl font-bold text-fg">{{ label(day.menu.date) }}</h2>
-                  <span class="rounded border px-2 py-0.5 text-sm font-semibold" [class]="closed(day.menu.date) ? 'border-closed/40 bg-closed-soft text-closed' : 'border-ok/40 bg-ok-soft text-ok'">
-                    {{ closed(day.menu.date) ? 'Closed' : 'Open until ' + clock.day()?.cutoff }}
-                  </span>
-                </div>
-                <div class="grid gap-4 px-4 py-4 sm:grid-cols-2 md:px-6 lg:grid-cols-4">
-                  @for (group of day.line; track group.category) {
-                    <div>
-                      <h3 class="flex items-center gap-2 text-sm font-semibold text-fg-muted">
-                        <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(group.category)" aria-hidden="true"></span>{{ group.category }}
-                      </h3>
-                      <ul class="mt-2 space-y-1">
-                        @for (dish of group.dishes; track dish.id) {
-                          <li class="flex items-baseline justify-between gap-3 text-sm text-fg">
-                            <span class="min-w-0">{{ dish.name }}</span>
-                            <span class="shrink-0 font-display" [class]="dish.portionsLeft > 0 ? 'text-fg-muted' : 'font-bold text-soldout'">{{ dish.portionsLeft > 0 ? dish.portionsLeft + ' left' : 'Sold out' }}</span>
-                          </li>
-                        }
-                      </ul>
-                    </div>
+      } @else if (days().length) {
+        <cc-table-frame class="mt-8" label="Menus by day">
+          <table ccTable [stickyFirst]="true" data-week>
+            <thead>
+              <tr>
+                <th scope="col" class="align-bottom">Dish</th>
+                @for (day of days(); track day.menu.id) {
+                  <th scope="col" class="min-w-[9.5rem] align-top" [attr.data-day]="day.menu.date">
+                    <span class="block font-display text-base font-bold text-fg">{{ label(day.menu.date) }}</span>
+                    <span class="mt-1 inline-block rounded px-2 py-0.5 font-semibold" [class]="closed(day.menu.date) ? 'bg-closed-soft text-closed' : 'bg-ok-soft text-ok'">
+                      {{ closed(day.menu.date) ? 'Closed' : 'Open until ' + clock.day()?.cutoff }}
+                    </span>
+                    <!-- Its own block: the button's inline-flex would win over a flex class and sit beside the label. -->
+                    <span class="mt-2 block">
+                      <a ccButton [variant]="closed(day.menu.date) ? 'secondary' : 'primary'" [routerLink]="['/']" [queryParams]="{ day: day.menu.date }" class="w-full no-underline">
+                        {{ closed(day.menu.date) ? 'See the menu' : 'Order' }}<span class="sr-only">&#32;{{ orderFor(day.menu.date) }}</span>
+                      </a>
+                    </span>
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (dish of dishes(); track dish.id) {
+                <tr [attr.data-dish]="dish.id">
+                  <td class="min-w-[9rem]">
+                    <span class="flex items-baseline gap-2">
+                      <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(dish.category)" aria-hidden="true"></span>
+                      <span class="min-w-0">
+                        <span class="block font-semibold text-fg">{{ dish.name }}</span>
+                        <span class="block text-fg-muted">{{ dish.category }}</span>
+                      </span>
+                    </span>
+                  </td>
+                  @for (day of days(); track day.menu.id) {
+                    @let left = day.left.get(dish.id);
+                    <td class="font-display">
+                      @if (left === undefined) {
+                        <span class="text-fg-muted" aria-hidden="true">–</span><span class="sr-only">Not on this menu</span>
+                      } @else if (left > 0) {
+                        <span class="font-semibold text-fg">{{ left }}</span>&ngsp;<span class="text-fg-muted">left</span>
+                      } @else {
+                        <span class="font-bold text-soldout">Sold out</span>
+                      }
+                    </td>
                   }
-                </div>
-                <div class="px-4 pb-4 md:px-6">
-                  <a ccButton [variant]="closed(day.menu.date) ? 'secondary' : 'primary'" [routerLink]="['/']" [queryParams]="{ day: day.menu.date }" class="w-full no-underline sm:w-auto">
-                    {{ closed(day.menu.date) ? 'See the menu' : day.menu.date === clock.day()?.today ? 'Order for today' : 'Order for ' + formatDate(day.menu.date) }}
-                  </a>
-                </div>
-              </article>
-            </li>
-          } @empty {
-            <li class="rounded-lg border border-dashed border-rim-strong p-10 text-center">
-              <p class="font-display text-xl font-bold text-fg">No menu published yet</p>
-              <p class="mt-1 text-sm text-fg-muted">The canteen has not published a menu for the next two weeks. Check again later.</p>
-            </li>
-          }
-        </ol>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cc-table-frame>
+      } @else {
+        <div class="mt-8 rounded-lg border border-dashed border-rim-strong p-10 text-center">
+          <p class="font-display text-xl font-bold text-fg">No menu published yet</p>
+          <p class="mt-1 text-sm text-fg-muted">The canteen has not published a menu for the next two weeks. Check again later.</p>
+        </div>
       }
     </main>
   `
@@ -82,9 +98,10 @@ export class WeekPageComponent {
   private readonly productsApi = inject(MenuItemsApiService);
   readonly clock = inject(CanteenClockStore);
   readonly days = signal<WeekDay[]>([]);
+  /** Every dish on any of the days, once, in serving-line order (the table's rows). */
+  readonly dishes = signal<MenuDish[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
-  readonly formatDate = formatMenuDate;
 
   constructor() {
     this.clock.load().pipe(
@@ -97,14 +114,21 @@ export class WeekPageComponent {
         return of({ menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] } });
       })
     ).subscribe(({ menus, products }) => {
-      this.days.set([...menus.items].sort((a, b) => a.date.localeCompare(b.date))
-        .map(menu => ({ menu, line: servingLine(dishesOf(menu, products.items)) })));
+      const sorted = [...menus.items].sort((a, b) => a.date.localeCompare(b.date));
+      const dishes = new Map(sorted.flatMap(menu => dishesOf(menu, products.items)).map(dish => [dish.id, dish]));
+      this.dishes.set(servingLine([...dishes.values()]).flatMap(group => group.dishes));
+      this.days.set(sorted.map(menu => ({ menu, left: new Map(dishesOf(menu, products.items).map(dish => [dish.id, dish.portionsLeft])) })));
       this.loading.set(false);
     });
   }
 
   label(date: IsoDate): string {
     return date === this.clock.day()?.today ? `Today, ${formatMenuDate(date)}` : formatMenuDate(date);
+  }
+
+  /** The link's full name, for a screen reader: "for today" or "for Tue 3 Nov". */
+  orderFor(date: IsoDate): string {
+    return date === this.clock.day()?.today ? 'for today' : `for ${formatMenuDate(date)}`;
   }
 
   closed(date: IsoDate): boolean {

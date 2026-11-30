@@ -5,11 +5,14 @@ import { provideRouter } from '@angular/router';
 import { MyOrdersPageComponent } from './my-orders-page.component';
 import { CanteenSettings, StudentOrder } from '../../core/models/api.models';
 import { problem, settings, studentOrder } from '../../../testing/api-fakes';
+import { words } from '../../../testing/dom';
 
 describe('MyOrdersPageComponent', () => {
   let fixture: ComponentFixture<MyOrdersPageComponent>;
   let http: HttpTestingController;
   const text = () => fixture.nativeElement.textContent as string;
+  /** A cell's words, its text nodes joined with spaces (Angular drops the whitespace between elements). */
+  const cellText = (cell: HTMLElement) => words(cell);
   const cancelButtons = () =>
     (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).filter(b => b.textContent!.includes('Cancel order'));
 
@@ -28,14 +31,22 @@ describe('MyOrdersPageComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('given the signed-in student has orders, when loaded, then each shows its day, window, lines and status', () => {
+  it('given the signed-in student has orders, when loaded, then each is a row with its day, window, lines and status', () => {
     answerLoad(settings(), [studentOrder({ menuDate: '2026-11-03', status: 'PickedUp' })]);
 
-    expect(text()).toContain('Tue 3 Nov');
-    expect(text()).toContain('12:15until 12:30');
-    expect(text()).toContain('Tomato soup');
-    expect(text()).toContain('2 × Tomato soup');
-    expect(text()).toContain('Picked up');
+    const headers = Array.from(fixture.nativeElement.querySelectorAll('table[data-orders] th') as NodeListOf<HTMLElement>).map(words);
+    const cells = Array.from(fixture.nativeElement.querySelectorAll('table[data-orders] tbody td') as NodeListOf<HTMLElement>).map(words);
+    expect(headers).toEqual(['Day', 'Pickup', 'Dishes', 'Status', 'Actions']);
+    expect(cells.slice(0, 4)).toEqual([expect.stringMatching(/^Tue 3 Nov Order #/), '12:15 to 12:30', '2 × Tomato soup', 'Picked up']);
+    // As rendered (words() would add the space between the two times even if the page lost it).
+    expect(fixture.nativeElement.querySelectorAll('table[data-orders] tbody td')[1].textContent.trim()).toBe('12:15 to 12:30');
+  });
+
+  it('given two orders, when loaded, then each is its own row in the API\'s order, newest first', () => {
+    answerLoad(settings(), [studentOrder({ id: 'b', menuDate: '2026-11-04' }), studentOrder({ id: 'a', menuDate: '2026-11-03' })]);
+
+    const rows = Array.from(fixture.nativeElement.querySelectorAll('table[data-orders] tbody tr') as NodeListOf<HTMLElement>);
+    expect(rows.map(row => row.getAttribute('data-order-date'))).toEqual(['2026-11-04', '2026-11-03']);
   });
 
   it('given a placed order on an open day, when loaded, then it can be cancelled', () => {
@@ -78,6 +89,23 @@ describe('MyOrdersPageComponent', () => {
     answerLoad(settings(), [order]);
 
     expect(text()).toContain('This order can no longer be cancelled');
+  });
+
+  it('given a no-show order, when loaded, then its status reads No-show', () => {
+    answerLoad(settings(), [studentOrder({ status: 'NoShow' })]);
+
+    expect(words(fixture.nativeElement.querySelectorAll('table[data-orders] tbody td')[3])).toBe('No-show');
+  });
+
+  it('given the orders cannot be loaded, when opened, then the API\'s message shows and no empty state', () => {
+    const error = problem('Server.Unexpected', 500, 'Something broke on the server.');
+
+    http.expectOne('/api/v1/canteen/settings').flush(settings());
+    http.expectOne(r => r.url === '/api/v1/me/orders').flush(error.body, error.init);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Something broke on the server.');
+    expect(text()).not.toContain('You have no orders yet.');
   });
 
   it('given no orders, when loaded, then it says so', () => {

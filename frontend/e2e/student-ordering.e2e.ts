@@ -48,7 +48,7 @@ test.describe('student ordering', () => {
 
     await goTo(page, 'My orders');
     await expect(page).toHaveURL(/\/orders$/);
-    const order = page.locator('article', { hasText: formatMenuDate(date) });
+    const order = page.getByRole('row').filter({ hasText: formatMenuDate(date) });
     await expect(order).toContainText(soup.name);
     await order.getByRole('button', { name: 'Cancel order' }).click();
     await expect(page.getByText('Its portions went back to the menu.')).toBeVisible();
@@ -68,10 +68,10 @@ test.describe('student ordering', () => {
 
     await registerNewStudent(page);
     await goTo(page, 'Week');
-    const day = page.getByRole('article', { name: formatMenuDate(date) });
-    await expect(day).toContainText(soup.name);
-    await expect(day).toContainText('3 left');
-    await day.getByRole('link', { name: `Order for ${formatMenuDate(date)}` }).click();
+    // A row per dish, a column per day (UI4): the dish's row says what is left on its one day.
+    await expect(page.getByRole('columnheader', { name: formatMenuDate(date) })).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: soup.name })).toContainText('3 left');
+    await page.getByRole('link', { name: `Order for ${formatMenuDate(date)}` }).click();
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Menu for ${formatMenuDate(date)}`);
     await expect(dishCard(page, soup.name)).toContainText('3 left');

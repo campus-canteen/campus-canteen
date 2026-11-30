@@ -137,17 +137,23 @@ p { text-wrap: pretty; }
    the rows into cards, and its first column stays put (`cc-table-sticky-first`). The header sticks inside the frame,
    so a long table gives its frame a max height. Numbers right-aligned in the display face (`cc-num`); hairlines
    between rows, no stripes. The frame is `relative`, so positioned text in a cell (`sr-only`) scrolls with it
-   instead of widening the page (UI3's phone shots: a 390 px page became 669 px wide). */
+   instead of widening the page (UI3's phone shots: a 390 px page became 669 px wide). A table may group its rows in
+   one `tbody` each (a published menu and its editor), so only the last group's last row loses its hairline. An
+   expanded row (`td.cc-expanded`, spanning every column: a row's editor) keeps its form inside the frame's visible
+   width while the table scrolls: the frame is a size container and `.cc-expanded-body` is as wide as the frame
+   (`cqw`) and sticks to its left edge (UI4: on a phone a form as wide as the table had to be scrolled to). */
 @layer components {
-  .cc-table-frame { @apply relative overflow-x-auto rounded border border-rim bg-surface; }
+  .cc-table-frame { @apply relative overflow-x-auto rounded border border-rim bg-surface; container-type: inline-size; }
   .cc-table { @apply w-full border-separate border-spacing-0 text-left text-sm text-fg; }
   .cc-table caption { @apply px-3 pb-2 pt-3 text-left font-display text-lg font-bold; }
   .cc-table th { @apply sticky top-0 z-10 whitespace-nowrap border-b border-rim-strong bg-surface px-3 py-2 align-middle font-semibold text-fg-muted; }
   .cc-table td { @apply border-b border-rim bg-surface px-3 py-2 align-top; }
-  .cc-table tbody tr:last-child td { @apply border-b-0; }
+  .cc-table tbody:last-child tr:last-child td { @apply border-b-0; }
   .cc-table .cc-num { @apply whitespace-nowrap text-right font-display; }
   .cc-table-sticky-first th:first-child, .cc-table-sticky-first td:first-child { @apply sticky left-0 border-r border-r-rim; }
   .cc-table-sticky-first th:first-child { @apply z-20; }
+  .cc-table td.cc-expanded { @apply static border-r-0 bg-sunken py-4; }
+  .cc-expanded-body { @apply sticky left-3; width: calc(100cqw - 1.5rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {

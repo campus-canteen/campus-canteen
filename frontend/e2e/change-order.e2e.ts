@@ -54,7 +54,7 @@ test.describe('change order', () => {
     await expect(page.getByRole('list', { name: 'Dishes' })).toContainText(`1 × ${pasta.name}`);
 
     await goTo(page, 'My orders');
-    const order = page.locator('article', { hasText: formatMenuDate(date) });
+    const order = page.getByRole('row').filter({ hasText: formatMenuDate(date) });
     await expect(order).toContainText('12:15');
     await expect(order).toContainText(`2 × ${soup.name}`);
     await expect(order).toContainText(`1 × ${pasta.name}`);

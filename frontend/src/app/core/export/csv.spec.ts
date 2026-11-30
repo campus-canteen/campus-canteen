@@ -63,6 +63,12 @@ describe('csvFileName', () => {
 
     expect(name).toBe('campuscanteen-report-2026-12-01.csv');
   });
+
+  it('given no date, when named, then the file is campuscanteen-<what>.csv', () => {
+    const name = csvFileName('dishes');
+
+    expect(name).toBe('campuscanteen-dishes.csv');
+  });
 });
 
 describe('csvBlob', () => {
