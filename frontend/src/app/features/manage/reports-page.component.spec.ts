@@ -2,14 +2,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ReportsPageComponent } from './reports-page.component';
+import { SAVE_FILE } from '../../core/export/csv';
+import { CHART_FACTORY, ChartHandle } from '../../shared/ui/charts/echarts';
 import { problem, report, settings } from '../../../testing/api-fakes';
 
 const SOUP = '0195d000-0000-7000-8000-000000000001';
 
-// The day report of any day: today's on open, another date on Show report, and a day without a menu said in words.
+// The day report of any day (UI3, D51): today's on open, another date on Show report, a day without a menu said in
+// words; the totals as KPI tiles, the dishes and the windows as charts with their numbers in tables, each exported.
 describe('ReportsPageComponent', () => {
   let fixture: ComponentFixture<ReportsPageComponent>;
   let http: HttpTestingController;
+  let saved: { fileName: string; blob: Blob }[];
   const text = () => fixture.nativeElement.textContent as string;
   const words = (element: Element) => {
     const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -17,7 +21,12 @@ describe('ReportsPageComponent', () => {
     while (walker.nextNode()) parts.push(walker.currentNode.textContent!.trim());
     return parts.filter(Boolean).join(' ');
   };
-  const rows = () => Array.from(fixture.nativeElement.querySelectorAll('cc-day-report tbody tr') as NodeListOf<HTMLElement>).map(words);
+  const all = (selector: string) => Array.from(fixture.nativeElement.querySelectorAll(selector) as NodeListOf<HTMLElement>);
+  const rows = (table: string) => all(`table[${table}] tbody tr`).map(words);
+  const kpis = () => all('cc-kpi').map(kpi => `${kpi.querySelector('p')!.textContent!.trim()} ${words(kpi.querySelector('[data-kpi-value]')!.parentElement!).replace(/^(\d+) \1/, '$1')}`);
+  const summaries = () => all('cc-chart [role="img"]').map(chart => chart.getAttribute('aria-label'));
+  const header = (name: string) => all('table[data-dishes] th').find(th => th.textContent!.trim() === name)!;
+  const exportButton = (section: string) => fixture.nativeElement.querySelector(`[aria-labelledby="${section}"] cc-export-csv button`) as HTMLButtonElement;
   const reportRequest = (date: string) => {
     const request = http.expectOne(r => r.url === '/api/v1/reports/daily');
     expect(request.request.params.get('date')).toBe(date);
@@ -29,16 +38,23 @@ describe('ReportsPageComponent', () => {
     (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
   };
   const day = report({
-    date: '2026-11-02', turnedAway: 4,
+    date: '2026-11-02', portionsTotal: 25, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 4,
     dishes: [
-      { menuItemId: SOUP, name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 4 },
-      { menuItemId: '0195d000-0000-7000-8000-000000000002', name: null, portionsTotal: 5, portionsLeft: 5, portionsOrdered: 0, toCollect: 0, pickedUp: 0, noShow: 0, turnedAway: 0 }
+      { menuItemId: '0195d000-0000-7000-8000-000000000002', name: null, portionsTotal: 5, portionsLeft: 5, portionsOrdered: 0, toCollect: 0, pickedUp: 0, noShow: 0, turnedAway: 0 },
+      { menuItemId: SOUP, name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 4 }
     ],
-    slots: [{ start: '12:00:00', end: '12:15:00', capacity: 20, booked: 3 }]
+    slots: [{ start: '12:15:00', end: '12:30:00', capacity: 20, booked: 20 }, { start: '12:00:00', end: '12:15:00', capacity: 20, booked: 3 }]
   });
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    saved = [];
+    const fake = { setOption: () => {}, resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), { provide: CHART_FACTORY, useValue: () => fake },
+        { provide: SAVE_FILE, useValue: (fileName: string, blob: Blob) => saved.push({ fileName, blob }) }
+      ]
+    });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ReportsPageComponent);
     http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
@@ -60,21 +76,72 @@ describe('ReportsPageComponent', () => {
     expect(late.nativeElement.textContent).toContain('Thu 5 Nov');
   });
 
-  it('given the API\'s today, when opened, then today\'s report shows with its totals', () => {
+  it('given the API\'s today, when opened, then today\'s report shows with its totals as tiles', () => {
     expect(fixture.componentInstance.date()).toBe('2026-11-02');
     expect(text()).toContain('Mon 2 Nov');
-    expect(words(fixture.nativeElement.querySelector('cc-day-report dl'))).toBe('Cooked 20 Ordered 3 To collect 1 Picked up 1 No-show 1 Turned away 4');
+    expect(kpis()).toEqual(['Ordered 3 of 25', 'To collect 1', 'Picked up 1', 'No-show 1', 'Turned away 4']);
   });
 
-  it('given a report, when shown, then each dish is a row by name with its seven numbers, turned away sold out last, an unnamed one said so', () => {
-    expect(rows()).toEqual([
-      'Tomato soup Cooked 20 Left 17 Ordered 3 To collect 1 Picked up 1 No-show 1 Turned away 4',
-      'Unnamed dish Cooked 5 Left 5 Ordered 0 To collect 0 Picked up 0 No-show 0 Turned away 0'
+  it('given a report, when shown, then each dish is a row by name with its seven numbers, an unnamed one said so', () => {
+    expect(rows('data-dishes')).toEqual([
+      'Tomato soup 20 17 3 1 1 1 4',
+      'Unnamed dish 5 5 0 0 0 0 0'
     ]);
   });
 
-  it('given a report, when shown, then its pickup windows show their orders', () => {
-    expect(words(fixture.nativeElement.querySelector('cc-window-load'))).toBe('12:00 to 12:15 3 of 20');
+  it('given a report, when shown, then the dish chart says where each dish\'s portions stand', () => {
+    expect(summaries()[0]).toBe('Portions per dish: Tomato soup: picked up 1, to collect 1, no-show 1, left 17; Unnamed dish: picked up 0, to collect 0, no-show 0, left 5.');
+  });
+
+  it('given the dish table, when a number\'s header is pressed, then the rows sort by it and the header says so; again, the other way', async () => {
+    header('Left').querySelector('button')!.click();
+    await fixture.whenStable();
+
+    expect(rows('data-dishes').map(row => row.split(' ')[0])).toEqual(['Unnamed', 'Tomato']);
+    expect(header('Left').getAttribute('aria-sort')).toBe('ascending');
+    expect(header('Dish').getAttribute('aria-sort')).toBe('none');
+
+    header('Left').querySelector('button')!.click();
+    await fixture.whenStable();
+
+    expect(rows('data-dishes').map(row => row.split(' ')[0])).toEqual(['Tomato', 'Unnamed']);
+    expect(header('Left').getAttribute('aria-sort')).toBe('descending');
+  });
+
+  it('given the dish table, when the name\'s header is pressed twice, then the dishes run from Z to A', async () => {
+    header('Dish').querySelector('button')!.click();
+    await fixture.whenStable();
+    header('Dish').querySelector('button')!.click();
+    await fixture.whenStable();
+
+    expect(rows('data-dishes').map(row => row.split(' ')[0])).toEqual(['Unnamed', 'Tomato']);
+  });
+
+  it('given a report, when shown, then the windows run by start time with their bookings, a full one said so, and as columns', () => {
+    expect(rows('data-windows')).toEqual(['12:00 to 12:15 3 20', '12:15 to 12:30 Full, 20 20']);
+    expect(summaries()[1]).toBe('Orders booked per pickup window: 12:00 3 of 20, 12:15 20 of 20.');
+  });
+
+  it('given the dish table sorted, when Export CSV is pressed, then the day\'s file holds the table\'s header and rows in its order', async () => {
+    header('Left').querySelector('button')!.click();
+    await fixture.whenStable();
+
+    exportButton('report-dishes-heading').click();
+
+    expect(saved.map(file => file.fileName)).toEqual(['campuscanteen-report-dishes-2026-11-02.csv']);
+    expect((await saved[0].blob.text()).split('\r\n')).toEqual([
+      'Dish,Cooked,Left,Ordered,To collect,Picked up,No-show,Turned away',
+      'Unnamed dish,5,5,0,0,0,0,0',
+      'Tomato soup,20,17,3,1,1,1,4',
+      ''
+    ]);
+  });
+
+  it('given the windows, when their Export CSV is pressed, then the file holds each window with its bookings and places', async () => {
+    exportButton('report-windows-heading').click();
+
+    expect(saved[0].fileName).toBe('campuscanteen-report-windows-2026-11-02.csv');
+    expect((await saved[0].blob.text()).split('\r\n')).toEqual(['Window,Booked,Places', '12:00 to 12:15,3,20', '12:15 to 12:30,20,20', '']);
   });
 
   it('given another date, when Show report is pressed, then that day\'s report replaces it', async () => {
@@ -105,13 +172,15 @@ describe('ReportsPageComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Your account cannot do this.');
   });
 
-  it('given an empty menu, when shown, then the report says it has no dishes and no windows', async () => {
+  it('given an empty menu, when shown, then the report says it has no dishes and no windows, with no chart or export', async () => {
     await showReport('2026-11-04');
     reportRequest('2026-11-04').flush({ ...day, dishes: [], slots: [] });
     await fixture.whenStable();
 
     expect(text()).toContain('This menu has no dishes.');
     expect(text()).toContain('This menu has no pickup windows.');
+    expect(all('cc-chart')).toHaveLength(0);
+    expect(all('cc-export-csv')).toHaveLength(0);
   });
 });
 
