@@ -14,6 +14,15 @@ public sealed class ForecastErrorsTests
     }
 
     [Fact]
+    public void Given_InvalidLogRange_When_Reading_Then_ItIsAValidationErrorNamingTheLongestRange()
+    {
+        var error = ForecastErrors.InvalidLogRange;
+
+        (error.Code, error.Type).Should().Be(("Forecast.InvalidLogRange", ErrorType.Validation));
+        error.Message.Should().Contain("366 days");
+    }
+
+    [Fact]
     public void Given_ModelUnavailable_When_Reading_Then_ItNamesTheReasonAndTheBaseline()
     {
         var error = ForecastErrors.ModelUnavailable("DllNotFoundException");

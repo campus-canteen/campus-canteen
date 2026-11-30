@@ -42,10 +42,11 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         // The demand forecast (README §8.4, D37, D45): the daily series and the menus' dishes over the D6 query, and the
-        // telemetry log.
+        // telemetry log and its reader (the administrator's CSV download).
         services.AddScoped<IDemandSeriesSource, EfDemandSeriesSource>();
         services.AddScoped<IDishDemandSource, EfDishDemandSource>();
         services.AddScoped<IForecastLog, EfForecastLog>();
+        services.AddScoped<IForecastLogReader, EfForecastLogReader>();
 
         return services;
     }

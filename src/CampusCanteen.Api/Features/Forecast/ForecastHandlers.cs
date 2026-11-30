@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Forecast.GetDemandForecast;
+using CampusCanteen.Api.Features.Forecast.GetForecastLog;
 using CampusCanteen.Forecasting;
 
 using Microsoft.Extensions.Options;
@@ -47,6 +48,7 @@ public static class ForecastHandlers
         services.AddSingleton(provider => HostInfo.Capture(provider.GetRequiredService<IOptions<AiOptions>>().Value.HostLabel));
 
         services.AddScoped<IQueryHandler<GetDemandForecastQuery, GetDemandForecastResponse>, GetDemandForecastHandler>();
+        services.AddScoped<IQueryHandler<GetForecastLogQuery, GetForecastLogResponse>, GetForecastLogHandler>();
         return services;
     }
 }

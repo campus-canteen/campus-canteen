@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.Forecast.GetDemandForecast;
+using CampusCanteen.Api.Features.Forecast.GetForecastLog;
 
 namespace CampusCanteen.Api.Features.Forecast;
 
@@ -13,6 +14,19 @@ public static class ForecastEndpoints
         var group = app.MapGroup("/menu").WithTags("Forecast");
 
         GetDemandForecastEndpoint.Map(group, routeName);
+
+        return app;
+    }
+
+    /// <summary>
+    /// The forecast log under <c>/forecast</c> in the version group only (<c>/api/v1/forecast/logs</c>): the brief's
+    /// <c>/api</c> alias is for the forecast itself.
+    /// </summary>
+    public static IEndpointRouteBuilder MapForecastLogEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/forecast").WithTags("Forecast");
+
+        GetForecastLogEndpoint.Map(group);
 
         return app;
     }

@@ -81,6 +81,7 @@ v1.MapOrdersEndpoints();
 v1.MapReportsEndpoints();
 v1.MapCanteenEndpoints();
 v1.MapForecastEndpoints();
+v1.MapForecastLogEndpoints();
 v1.MapAccountsEndpoints();
 v1.MapAuthEndpoints();
 
