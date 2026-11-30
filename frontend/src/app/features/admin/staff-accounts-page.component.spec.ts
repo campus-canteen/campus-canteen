@@ -3,7 +3,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { StaffAccountsPageComponent } from './staff-accounts-page.component';
 import { StaffAccount } from '../../core/models/api.models';
+import { SAVE_FILE } from '../../core/export/csv';
 import { problem, staffAccount } from '../../../testing/api-fakes';
+import { SavedFile, cellWords, csvLines, recordSaves, words } from '../../../testing/dom';
 
 const STAFF = '/api/v1/accounts/staff';
 
@@ -19,13 +21,6 @@ describe('StaffAccountsPageComponent', () => {
     .find(field => field.querySelector('span')!.textContent!.trim() === label)!.querySelector('input') as HTMLInputElement;
   const fieldMessage = (label: string) => Array.from(page().querySelectorAll('cc-field'))
     .find(field => field.querySelector('span')!.textContent!.trim() === label)!.querySelector('p')?.textContent ?? '';
-  /** A row's text as read aloud: every piece of text, separated by a space (cells and their labels run together otherwise). */
-  const words = (element: Element) => {
-    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const parts: string[] = [];
-    while (walker.nextNode()) parts.push(walker.currentNode.textContent!.trim());
-    return parts.filter(Boolean).join(' ');
-  };
   const rows = () => Array.from(page().querySelectorAll('tbody tr')).map(words);
   const status = () => page().querySelector('[role="status"]')?.textContent ?? '';
   const alert = () => page().querySelector('[role="alert"]')?.textContent ?? '';
@@ -49,8 +44,11 @@ describe('StaffAccountsPageComponent', () => {
   const manager = staffAccount({ id: '0195f100-0000-7000-8000-000000000001', name: 'Maria Manager (SYNTHETIC)', email: 'maria@canteen.example' });
   const counter = staffAccount({ id: '0195f100-0000-7000-8000-000000000002', name: 'Ion Counter (SYNTHETIC)', email: 'ion@canteen.example', role: 'CounterStaff', isActive: false });
 
+  let saved: SavedFile[];
+
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    saved = [];
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SAVE_FILE, useValue: recordSaves(saved) }] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(StaffAccountsPageComponent);
     fixture.detectChanges();
@@ -65,15 +63,30 @@ describe('StaffAccountsPageComponent', () => {
     http.expectOne(STAFF).flush([]);
   });
 
-  it('given staff accounts, when loaded, then each shows its name, email, role and status, and the count of active ones', async () => {
+  it('given staff accounts, when loaded, then each is a row with its name, email, role and status, and the count of active ones', async () => {
     await answerLoad([manager, counter]);
 
-    expect(rows()).toEqual([
-      expect.stringMatching(/Maria Manager \(SYNTHETIC\) maria@canteen\.example Role Manager Status Active/),
-      expect.stringMatching(/Ion Counter \(SYNTHETIC\) ion@canteen\.example Role Counter staff Status Deactivated/)
+    const cells = Array.from(page().querySelectorAll('table[data-staff] tbody tr')).map(row => cellWords(row).slice(0, 4));
+    expect(cells).toEqual([
+      ['Maria Manager (SYNTHETIC)', 'maria@canteen.example', 'Manager', 'Active'],
+      ['Ion Counter (SYNTHETIC)', 'ion@canteen.example', 'Counter staff', 'Deactivated']
     ]);
     expect(text()).toContain('(1 active of 2)');
-    expect(page().querySelectorAll('th[scope="col"]').length).toBe(4);
+    expect(cellWords(page().querySelector('table[data-staff] thead tr')!, 'th')).toEqual(['Name', 'Email', 'Role', 'Status', 'Actions']);
+  });
+
+  it('given staff accounts, when Export CSV is clicked, then it saves what the table shows, in a file without a date', async () => {
+    await answerLoad([manager, counter]);
+
+    button('Export CSV').click();
+
+    expect(saved.map(file => file.fileName)).toEqual(['campuscanteen-staff-accounts.csv']);
+    expect(await csvLines(saved[0])).toEqual([
+      'Name,Email,Role,Status',
+      'Maria Manager (SYNTHETIC),maria@canteen.example,Manager,Active',
+      'Ion Counter (SYNTHETIC),ion@canteen.example,Counter staff,Deactivated',
+      ''
+    ]);
   });
 
   it('given an active manager and a deactivated counter, when loaded, then each row offers the other role and the opposite of its status', async () => {
@@ -193,7 +206,7 @@ describe('StaffAccountsPageComponent', () => {
 
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({ role: 'CounterStaff' });
-    expect(rows()[0]).toContain('Role Counter staff');
+    expect(rows()[0]).toContain('Counter staff Active');
     expect(status()).toContain('Maria Manager (SYNTHETIC) is now counter staff. They sign in again to continue.');
   });
 
@@ -206,7 +219,7 @@ describe('StaffAccountsPageComponent', () => {
     await fixture.whenStable();
 
     expect(request.request.body).toEqual({ isActive: false });
-    expect(rows()[0]).toContain('Status Deactivated');
+    expect(rows()[0]).toContain('Manager Deactivated');
     expect(button('Reactivate Maria Manager (SYNTHETIC)')).toBeTruthy();
     expect(status()).toContain('is deactivated and signed out.');
     expect(text()).toContain('(0 active of 1)');
@@ -221,7 +234,7 @@ describe('StaffAccountsPageComponent', () => {
     await fixture.whenStable();
 
     expect(request.request.body).toEqual({ isActive: true });
-    expect(rows()[0]).toContain('Status Active');
+    expect(rows()[0]).toContain('Counter staff Active');
     expect(status()).toContain('Ion Counter (SYNTHETIC) is active again and can sign in.');
   });
 

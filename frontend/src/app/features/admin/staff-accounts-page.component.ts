@@ -3,7 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
 import { StaffAccount, StaffRole } from '../../core/models/api.models';
+import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
+import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { ChipComponent } from '../../shared/ui/chip.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 
@@ -11,6 +14,13 @@ type Field = 'name' | 'email' | 'password';
 
 /** How each staff role reads on the page. */
 export const STAFF_ROLE_LABEL: Readonly<Record<StaffRole, string>> = { Manager: 'Manager', CounterStaff: 'Counter staff' };
+
+const STAFF_CSV: readonly CsvColumn<StaffAccount>[] = [
+  { header: 'Name', value: account => account.name },
+  { header: 'Email', value: account => account.email },
+  { header: 'Role', value: account => STAFF_ROLE_LABEL[account.role] },
+  { header: 'Status', value: account => (account.isActive ? 'Active' : 'Deactivated') }
+];
 
 /** The field a create error belongs to (`Account.Email*` to the email, and so on); anything else is a banner. */
 function fieldOf(code: string): Field | null {
@@ -37,11 +47,12 @@ function messageOf(error: unknown, fallback: string): string {
  * The administrator's one page (R18, UC-18): the canteen's staff accounts, active or not, with a form to add one, and
  * per account a role switch and deactivate or reactivate. Students and administrators are not listed: the API serves
  * only staff here. A change takes effect at the person's next request (their session ends), so no confirmation is asked
- * for: every change can be undone from the same row.
+ * for: every change can be undone from the same row. The accounts are one table at every width (D51, UI4), scrolling
+ * sideways on a phone with the name in view, and *Export CSV* saves what it shows (no password: the API never sends one).
  */
 @Component({
   selector: 'cc-staff-accounts-page',
-  imports: [FormsModule, ButtonComponent, ChipComponent, FieldComponent, InputDirective],
+  imports: [FormsModule, ButtonComponent, ChipComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Staff accounts</h1>
@@ -90,52 +101,50 @@ function messageOf(error: unknown, fallback: string): string {
             <p class="mt-1 text-sm text-fg-muted">Add the canteen manager and the counter staff above.</p>
           </div>
         } @else {
-          <!-- A table from 1280 px; below, each row is a card with its labels (no sideways scrolling on a phone). -->
-          <table class="mt-4 block w-full xl:table xl:border-collapse" aria-labelledby="list-heading">
-            <thead class="hidden xl:table-header-group">
-              <tr class="border-b border-rim-strong text-left text-sm text-fg-muted">
-                <th scope="col" class="py-2 pr-6 font-semibold">Account</th>
-                <th scope="col" class="py-2 pr-6 font-semibold">Role</th>
-                <th scope="col" class="py-2 pr-6 font-semibold">Status</th>
-                <th scope="col" class="py-2 text-right font-semibold">Change</th>
-              </tr>
-            </thead>
-            <tbody class="grid gap-3 md:grid-cols-2 xl:table-row-group">
-              @for (account of staff(); track account.id) {
-                <tr class="flex flex-col rounded border border-rim bg-surface p-4 xl:table-row xl:rounded-none xl:border-0 xl:border-b xl:bg-transparent xl:p-0"
-                    [class.text-fg-muted]="!account.isActive">
-                  <td class="block xl:table-cell xl:py-3 xl:pr-6">
-                    <span class="block font-semibold" [class.text-fg]="account.isActive">{{ account.name }}</span>
-                    <span class="block break-all text-sm">{{ account.email }}</span>
-                  </td>
-                  <td class="mt-3 flex items-center justify-between gap-4 text-sm xl:mt-0 xl:table-cell xl:whitespace-nowrap xl:py-3 xl:pr-6">
-                    <span class="text-fg-muted xl:hidden">Role</span> {{ label(account.role) }}
-                  </td>
-                  <td class="mt-1 flex items-center justify-between gap-4 text-sm xl:mt-0 xl:table-cell xl:whitespace-nowrap xl:py-3 xl:pr-6">
-                    <span class="text-fg-muted xl:hidden">Status</span>
-                    @if (account.isActive) {
-                      <span class="rounded border border-ok/40 bg-ok-soft px-2 py-0.5 font-semibold text-ok">Active</span>
-                    } @else {
-                      <span class="rounded border border-rim-strong bg-sunken px-2 py-0.5 font-semibold text-fg-muted">Deactivated</span>
-                    }
-                  </td>
-                  <td class="mt-auto block pt-4 xl:table-cell xl:w-px xl:whitespace-nowrap xl:py-3">
-                    <div class="flex flex-wrap gap-2 xl:flex-nowrap xl:justify-end">
-                      <button ccButton variant="secondary" type="button" [disabled]="busy() === account.id" (click)="switchRole(account)"
-                              [attr.aria-label]="'Make ' + account.name + ' ' + label(otherRole(account)).toLowerCase()">Make {{ label(otherRole(account)).toLowerCase() }}</button>
-                      @if (account.isActive) {
-                        <button ccButton variant="danger" type="button" [disabled]="busy() === account.id" (click)="setActive(account, false)"
-                                [attr.aria-label]="'Deactivate ' + account.name">Deactivate</button>
-                      } @else {
-                        <button ccButton variant="secondary" type="button" [disabled]="busy() === account.id" (click)="setActive(account, true)"
-                                [attr.aria-label]="'Reactivate ' + account.name">Reactivate</button>
-                      }
-                    </div>
-                  </td>
+          <cc-table-frame class="mt-4" label="Staff accounts">
+            <cc-export-csv ccTableToolbar class="ml-auto" [table]="csv()" />
+            <table ccTable [stickyFirst]="true" data-staff>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (account of staff(); track account.id) {
+                  <tr [class.text-fg-muted]="!account.isActive">
+                    <td class="min-w-[8rem] font-semibold" [class.text-fg]="account.isActive">{{ account.name }}</td>
+                    <!-- An email never breaks: the frame scrolls instead (at 768 px the old table broke them mid-word). -->
+                    <td class="whitespace-nowrap">{{ account.email }}</td>
+                    <td class="whitespace-nowrap">{{ label(account.role) }}</td>
+                    <td class="whitespace-nowrap">
+                      @if (account.isActive) {
+                        <span class="rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok">Active</span>
+                      } @else {
+                        <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg-muted">Deactivated</span>
+                      }
+                    </td>
+                    <td class="w-px">
+                      <div class="flex flex-nowrap justify-end gap-2">
+                        <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="switchRole(account)"
+                                [attr.aria-label]="'Make ' + account.name + ' ' + label(otherRole(account)).toLowerCase()">Make {{ label(otherRole(account)).toLowerCase() }}</button>
+                        @if (account.isActive) {
+                          <button ccButton variant="danger" type="button" [disabled]="busy() === account.id" (click)="setActive(account, false)"
+                                  [attr.aria-label]="'Deactivate ' + account.name">Deactivate</button>
+                        } @else {
+                          <button ccButton variant="secondary" type="button" [disabled]="busy() === account.id" (click)="setActive(account, true)"
+                                  [attr.aria-label]="'Reactivate ' + account.name">Reactivate</button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cc-table-frame>
         }
       </section>
     </main>
@@ -147,6 +156,8 @@ export class StaffAccountsPageComponent {
 
   readonly staff = signal<StaffAccount[]>([]);
   readonly activeCount = computed(() => this.staff().filter(account => account.isActive).length);
+  /** What the table shows, in its order (a list, not a day's: the file has no date). */
+  readonly csv = computed(() => csvTable(csvFileName('staff-accounts'), STAFF_CSV, this.staff()));
   readonly loading = signal(false);
   /** The account whose change is running: its buttons are disabled meanwhile. */
   readonly busy = signal('');

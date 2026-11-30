@@ -4,7 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
 import { Product, UpdateMenuItemRequest } from '../../core/models/api.models';
+import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
+import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 
@@ -17,6 +20,13 @@ export function dishFieldOf(code: string): Field | null {
   return null;
 }
 
+const DISH_CSV: readonly CsvColumn<Product>[] = [
+  { header: 'Dish', value: dish => dish.name },
+  { header: 'Category', value: dish => dish.category },
+  { header: 'Price (RON)', value: dish => dish.price },
+  { header: 'Status', value: dish => (dish.isActive ? 'Active' : 'Deactivated') }
+];
+
 /** A dish form's values as typed. */
 interface DishDraft { name: string; category: string; price: number | null }
 
@@ -24,11 +34,12 @@ interface DishDraft { name: string; category: string; price: number | null }
  * The manager's dish list (UC-1 to UC-5): every dish, active or not, with a form to add one, and per dish edit,
  * deactivate or reactivate, and delete. Only an inactive dish stays off new menus; a dish already on a menu cannot be
  * deleted (R13), which the API says and the page explains. Delete asks once more on the row, since it cannot be undone.
- * The dishes are a table from 1024 px and a card each below it.
+ * The dishes are one table at every width (D51, UI4), scrolling sideways on a phone with the name in view; a dish being
+ * edited becomes an expanded row holding its form. *Export CSV* saves the rows the table shows, in its order.
  */
 @Component({
   selector: 'cc-dishes-page',
-  imports: [FormsModule, DecimalPipe, ButtonComponent, FieldComponent, InputDirective],
+  imports: [FormsModule, DecimalPipe, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
     <main class="mx-auto max-w-[1200px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Dishes</h1>
@@ -70,67 +81,71 @@ interface DishDraft { name: string; category: string; price: number | null }
         } @else if (!shown().length) {
           <p class="mt-4 text-sm text-fg-muted">No dish matches “{{ search() }}”.</p>
         } @else {
-          <table class="mt-4 block w-full lg:table lg:border-collapse" aria-labelledby="list-heading">
-            <thead class="hidden lg:table-header-group">
-              <tr class="border-b border-rim-strong text-left text-sm text-fg-muted">
-                <th scope="col" class="py-2 pr-6 font-semibold">Dish</th>
-                <th scope="col" class="py-2 pr-6 font-semibold">Category</th>
-                <th scope="col" class="py-2 pr-6 text-right font-semibold">Price</th>
-                <th scope="col" class="py-2 pr-6 font-semibold">Status</th>
-                <th scope="col" class="py-2 text-right font-semibold">Change</th>
-              </tr>
-            </thead>
-            <tbody class="grid gap-3 md:grid-cols-2 lg:table-row-group">
-              @for (dish of shown(); track dish.id) {
-                <tr class="flex flex-col rounded border border-rim bg-surface p-4 lg:table-row lg:rounded-none lg:border-0 lg:border-b lg:bg-transparent lg:p-0"
-                    [class.text-fg-muted]="!dish.isActive">
-                  @if (editing() === dish.id) {
-                    <td colspan="5" class="block lg:table-cell lg:py-4">
-                      <form (ngSubmit)="save(dish)" novalidate [attr.aria-label]="'Edit ' + dish.name"
-                            class="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem_auto]">
-                        <cc-field label="Name" [error]="editError().name ?? ''"><input ccInput name="editName" autocomplete="off" [(ngModel)]="editName"></cc-field>
-                        <cc-field label="Category"><input ccInput name="editCategory" autocomplete="off" list="dish-categories" [(ngModel)]="editCategory"></cc-field>
-                        <cc-field label="Price (RON)" [error]="editError().price ?? ''"><input ccInput name="editPrice" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="editPrice"></cc-field>
-                        <div class="flex gap-2 lg:mt-6">
-                          <button ccButton type="submit" [disabled]="busy() === dish.id || !editComplete()">{{ busy() === dish.id ? 'Saving' : 'Save' }}</button>
-                          <button ccButton variant="quiet" type="button" (click)="editing.set('')">Cancel</button>
-                        </div>
-                      </form>
-                    </td>
-                  } @else {
-                    <th scope="row" class="block text-left font-semibold lg:table-cell lg:py-3 lg:pr-6" [class.text-fg]="dish.isActive">{{ dish.name }}</th>
-                    <td class="mt-2 flex items-center gap-2 text-sm lg:mt-0 lg:table-cell lg:py-3 lg:pr-6">
-                      <span class="inline-block h-2.5 w-2.5 shrink-0 rounded-sm lg:mr-2" [class]="fill(dish.category)" aria-hidden="true"></span>{{ dish.category }}
-                    </td>
-                    <td class="mt-1 font-display text-base lg:mt-0 lg:table-cell lg:whitespace-nowrap lg:py-3 lg:pr-6 lg:text-right">{{ dish.price | number:'1.2-2' }} RON</td>
-                    <td class="mt-2 text-sm lg:mt-0 lg:table-cell lg:whitespace-nowrap lg:py-3 lg:pr-6">
-                      @if (dish.isActive) { <span class="rounded border border-ok/40 bg-ok-soft px-2 py-0.5 font-semibold text-ok">Active</span> }
-                      @else { <span class="rounded border border-rim-strong bg-sunken px-2 py-0.5 font-semibold text-fg-muted">Deactivated</span> }
-                    </td>
-                    <td class="mt-auto block pt-4 lg:table-cell lg:w-px lg:whitespace-nowrap lg:py-3">
-                      @if (confirming() === dish.id) {
-                        <div class="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end">
-                          <span class="text-sm font-semibold text-fg">Delete for good?</span>
-                          <button ccButton variant="danger" type="button" [disabled]="busy() === dish.id" (click)="remove(dish)" [attr.aria-label]="'Delete ' + dish.name + ' for good'">Delete</button>
-                          <button ccButton variant="quiet" type="button" (click)="confirming.set('')">Keep</button>
-                        </div>
-                      } @else {
-                        <div class="flex flex-wrap gap-2 lg:flex-nowrap lg:justify-end">
-                          <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="edit(dish)" [attr.aria-label]="'Edit ' + dish.name">Edit</button>
-                          @if (dish.isActive) {
-                            <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, false)" [attr.aria-label]="'Deactivate ' + dish.name">Deactivate</button>
-                          } @else {
-                            <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, true)" [attr.aria-label]="'Reactivate ' + dish.name">Reactivate</button>
-                          }
-                          <button ccButton variant="quiet" type="button" [disabled]="busy() === dish.id" (click)="confirming.set(dish.id)" [attr.aria-label]="'Delete ' + dish.name">Delete</button>
-                        </div>
-                      }
-                    </td>
-                  }
+          <cc-table-frame class="mt-4" label="All dishes">
+            <cc-export-csv ccTableToolbar class="ml-auto" [table]="csv()" />
+            <table ccTable [stickyFirst]="true" data-dishes>
+              <thead>
+                <tr>
+                  <th scope="col">Dish</th>
+                  <th scope="col">Category</th>
+                  <th scope="col" class="text-right">Price</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (dish of shown(); track dish.id) {
+                  @if (editing() === dish.id) {
+                    <tr data-dish-editor>
+                      <td colspan="5" class="cc-expanded">
+                        <form (ngSubmit)="save(dish)" novalidate [attr.aria-label]="'Edit ' + dish.name"
+                              class="cc-expanded-body grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem_auto]">
+                          <cc-field label="Name" [error]="editError().name ?? ''"><input ccInput name="editName" autocomplete="off" [(ngModel)]="editName"></cc-field>
+                          <cc-field label="Category"><input ccInput name="editCategory" autocomplete="off" list="dish-categories" [(ngModel)]="editCategory"></cc-field>
+                          <cc-field label="Price (RON)" [error]="editError().price ?? ''"><input ccInput name="editPrice" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="editPrice"></cc-field>
+                          <div class="flex gap-2 lg:mt-6">
+                            <button ccButton type="submit" [disabled]="busy() === dish.id || !editComplete()">{{ busy() === dish.id ? 'Saving' : 'Save' }}</button>
+                            <button ccButton variant="quiet" type="button" (click)="editing.set('')">Cancel</button>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
+                  } @else {
+                    <tr [class.text-fg-muted]="!dish.isActive">
+                      <td class="min-w-[9rem] font-semibold" [class.text-fg]="dish.isActive">{{ dish.name }}</td>
+                      <td class="whitespace-nowrap">
+                        <span class="mr-2 inline-block h-2.5 w-2.5 rounded-sm" [class]="fill(dish.category)" aria-hidden="true"></span>{{ dish.category }}
+                      </td>
+                      <td class="cc-num">{{ dish.price | number:'1.2-2' }} RON</td>
+                      <td class="whitespace-nowrap">
+                        @if (dish.isActive) { <span class="rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok">Active</span> }
+                        @else { <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg-muted">Deactivated</span> }
+                      </td>
+                      <td class="w-px">
+                        @if (confirming() === dish.id) {
+                          <div class="flex flex-nowrap items-center justify-end gap-2">
+                            <span class="whitespace-nowrap font-semibold text-fg">Delete for good?</span>
+                            <button ccButton variant="danger" type="button" [disabled]="busy() === dish.id" (click)="remove(dish)" [attr.aria-label]="'Delete ' + dish.name + ' for good'">Delete</button>
+                            <button ccButton variant="quiet" type="button" (click)="confirming.set('')">Keep</button>
+                          </div>
+                        } @else {
+                          <div class="flex flex-nowrap justify-end gap-2">
+                            <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="edit(dish)" [attr.aria-label]="'Edit ' + dish.name">Edit</button>
+                            @if (dish.isActive) {
+                              <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, false)" [attr.aria-label]="'Deactivate ' + dish.name">Deactivate</button>
+                            } @else {
+                              <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, true)" [attr.aria-label]="'Reactivate ' + dish.name">Reactivate</button>
+                            }
+                            <button ccButton variant="quiet" type="button" [disabled]="busy() === dish.id" (click)="confirming.set(dish.id)" [attr.aria-label]="'Delete ' + dish.name">Delete</button>
+                          </div>
+                        }
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </cc-table-frame>
         }
       </section>
     </main>
@@ -152,6 +167,8 @@ export class DishesPageComponent {
       .sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name));
   });
   readonly activeCount = computed(() => this.dishes().filter(dish => dish.isActive).length);
+  /** What the table shows, in its order (a list, not a day's: the file has no date). */
+  readonly csv = computed(() => csvTable(csvFileName('dishes'), DISH_CSV, this.shown()));
   /** The categories in use, offered while typing one. */
   readonly categories = computed(() => [...new Set(this.dishes().map(dish => dish.category))].sort((a, b) => a.localeCompare(b)));
 

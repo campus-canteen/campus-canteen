@@ -3,14 +3,17 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DishesPageComponent, dishFieldOf } from './dishes-page.component';
 import { Product } from '../../core/models/api.models';
+import { SAVE_FILE } from '../../core/export/csv';
 import { problem, product } from '../../../testing/api-fakes';
+import { SavedFile, cellWords, csvLines, recordSaves, words } from '../../../testing/dom';
 
 const SOUP = '0195d000-0000-7000-8000-000000000001';
 const PASTA = '0195d000-0000-7000-8000-000000000002';
 const CAKE = '0195d000-0000-7000-8000-000000000003';
 const ITEMS = '/api/v1/menu-items';
 
-// The dish list (UC-1 to UC-5): every dish, add, edit, deactivate and reactivate, delete with a second click (R13).
+// The dish list (UC-1 to UC-5): every dish as a table row (D51, UI4), add, edit in an expanded row, deactivate and
+// reactivate, delete with a second click (R13), and the export of what the table shows.
 describe('DishesPageComponent', () => {
   let fixture: ComponentFixture<DishesPageComponent>;
   let http: HttpTestingController;
@@ -21,12 +24,6 @@ describe('DishesPageComponent', () => {
   const text = () => page().textContent ?? '';
   const button = (name: string) => Array.from(page().querySelectorAll('button'))
     .find(b => (b.getAttribute('aria-label') ?? b.textContent!.trim()) === name) as HTMLButtonElement;
-  const words = (element: Element) => {
-    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const parts: string[] = [];
-    while (walker.nextNode()) parts.push(walker.currentNode.textContent!.trim());
-    return parts.filter(Boolean).join(' ');
-  };
   const rows = () => Array.from(page().querySelectorAll('tbody tr')).map(words);
   const status = () => page().querySelector('[role="status"]')?.textContent ?? '';
   const alert = () => page().querySelector('[role="alert"]')?.textContent ?? '';
@@ -41,9 +38,11 @@ describe('DishesPageComponent', () => {
     await fixture.whenStable();
   };
   const fail = (code: string, status: number) => problem(code, status);
+  let saved: SavedFile[];
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    saved = [];
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SAVE_FILE, useValue: recordSaves(saved) }] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(DishesPageComponent);
     fixture.detectChanges();
@@ -65,6 +64,28 @@ describe('DishesPageComponent', () => {
       'Apple cake Dessert 9.00 RON Deactivated Edit Reactivate Delete'
     ]);
     expect(text()).toContain('(2 active of 3)');
+  });
+
+  it('given dishes, when loaded, then the table names its columns, the actions for a screen reader only', async () => {
+    await load();
+
+    expect(cellWords(page().querySelector('table[data-dishes] thead tr')!, 'th')).toEqual(['Dish', 'Category', 'Price', 'Status', 'Actions']);
+  });
+
+  it('given a search, when Export CSV is clicked, then it saves the rows the table shows, in its order, in a file without a date', async () => {
+    await load();
+    fixture.componentInstance.search.set('ma');
+    fixture.detectChanges();
+
+    button('Export CSV').click();
+
+    expect(saved.map(file => file.fileName)).toEqual(['campuscanteen-dishes.csv']);
+    expect(await csvLines(saved[0])).toEqual([
+      'Dish,Category,Price (RON),Status',
+      'Pasta,Main,22,Active',
+      'Tomato soup,Soup,12.5,Active',
+      ''
+    ]);
   });
 
   it('given no dishes, when loaded, then it says how to add the first', async () => {
@@ -151,6 +172,9 @@ describe('DishesPageComponent', () => {
     it('given Edit, when saved, then it PUTs the new values and the row shows them', async () => {
       button('Edit Pasta').click();
       fixture.detectChanges();
+      const expanded = page().querySelector('tr[data-dish-editor] td') as HTMLTableCellElement;
+      expect(expanded.colSpan).toBe(5);
+      expect(expanded.querySelector('form')!.getAttribute('aria-label')).toBe('Edit Pasta');
       fixture.componentInstance.editPrice.set(23.5);
       fixture.detectChanges();
 

@@ -243,6 +243,8 @@ All in `frontend/src/app/shared/ui/`; every interactive one is at least 44 px ta
 ### Tables (D51)
 `cc-table-frame` around a `table[ccTable]`: the toolbar (`[ccTableToolbar]`: a filter, *Export CSV*) above a 4 px frame that scrolls sideways and is a named region a keyboard can scroll. The header is the muted label face on steel with a control-rim rule below, sticky inside the frame (a long table gives the frame `maxHeight`); rows are parted by hairlines, numbers right-aligned in the display face (`td.cc-num`); `stickyFirst` keeps the first column in view with a hairline at its edge. A sortable header is `button[ccSortHeader]` in a `th` with `aria-sort`: the header's words and a chevron that shows only once the column is sorted.
 
+An **expanded row** holds a row's editor (a published menu's, a dish's): one cell spanning every column (`td.cc-expanded`) on the sunken steel, under the row it edits, which keeps its numbers in view. Its form (`.cc-expanded-body`) is exactly as wide as the frame and sticks to the frame's left edge, so on a phone it fits the screen while the table beside it scrolls (the frame is a size container; `cqw`). The *Edit* that opens it says so with `aria-expanded` and closes it again.
+
 ### Charts (D51)
 `cc-chart` draws a spec from the option builders in `shared/ui/charts/` as SVG. Marks: bars and columns at most 24 px with a 2 px rounded free end, square at the baseline; a stacked bar square throughout; lines 2 px with 8 px dots ringed in the panel colour; a 2 px gap in the panel colour between stacked parts; the range as a whisker with caps in the text colour, or as a 12 % wash of `chart-1`. Text: dish names and dates in the body face, every value and tick in the display face, all in text colours; a value at a bar's tip or on a column's cap, at a column's foot when whiskers are drawn over it. A legend only for two series or more, in HTML above the plot (not ECharts'): it wraps like text on a phone and pushes the plot down, and each key is drawn as its series is (a 12 px square with 2 px corners for bars, a line or a dashed line, a band, a whisker), so identity never rests on colour alone. The tooltip has 4 px corners. The tooltip is a steel panel with a control rim. Beside horizontal bars a long name breaks onto a second line.
 
@@ -263,8 +265,8 @@ The rules of D51 (README §15, `docs/adr/051-tables-charts-and-motion.md`), from
 
 ### Tables
 - A semantic `<table>` named by its caption or heading; a sticky header; numbers right-aligned in the display face; hairlines between rows, no zebra stripes; actions in the last column, as buttons of their own.
-- Sortable headers only where a person sorts (Dishes, Reports), with `aria-sort`.
-- Below `md` a wide table scrolls sideways inside its own frame with the first column sticky; a short one (My orders, Staff accounts) becomes compact two-line rows. Never cards.
+- Sortable headers only where a person sorts (Reports' dishes), with `aria-sort`; other tables keep one fixed order (Dishes: active first, then by name).
+- Below `md` a wide table scrolls sideways inside its own frame with the first column sticky; every list does so since UI4, short ones too (My orders, Staff accounts: compact two-line rows were planned, but one table at every width keeps one markup and reads the same). Never cards.
 - A toolbar above holds the table's filter and *Export CSV*.
 
 ### Charts
@@ -277,7 +279,7 @@ The rules of D51 (README §15, `docs/adr/051-tables-charts-and-motion.md`), from
 Motion shows that something real changed or arrived, never decoration: a pan's fill eases to its new level, a dashboard's numbers count up when it opens, a chart grows in on first view, the ticket prints when an order is placed or changed, the cutoff countdown drains as a ring, a number that changed on a live page pulses once. The live pages (Today, the Counter) refresh themselves while open, never during an action.
 
 ### Exports
-*Export CSV* in a table's toolbar, for staff and the administrator only, never on a student's page; UTF-8 with a BOM, RFC 4180, a header row in words, dates `yyyy-MM-dd`, a file name `campuscanteen-<what>-<date or range>.csv`. An export that holds student names (the Counter's) says so beside its button.
+*Export CSV* in a table's toolbar, for staff and the administrator only, never on a student's page; UTF-8 with a BOM, RFC 4180, a header row in words, dates `yyyy-MM-dd`, a file name `campuscanteen-<what>-<date or range>.csv`, or `campuscanteen-<what>.csv` for a list that is not a day's (dishes, staff accounts). An export that holds student names (the Counter's) says so beside its button.
 
 ## Do's and Don'ts
 

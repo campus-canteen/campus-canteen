@@ -225,12 +225,12 @@ describe('MenusPageComponent', () => {
 
       button('Delete the menu of Wed 4 Nov')!.click();
       fixture.detectChanges();
-      expect(text()).toContain('Delete this menu for good?');
+      expect(text()).toContain('Delete for good?');
 
       keep()!.click();
       fixture.detectChanges();
       expect(button('Delete the menu of Wed 4 Nov')).not.toBeNull();
-      expect(text()).not.toContain('Delete this menu for good?');
+      expect(text()).not.toContain('Delete for good?');
     });
 
     it('given an open menu, when deleted with the second click, then the list and the forecast are read again and a status says so', async () => {

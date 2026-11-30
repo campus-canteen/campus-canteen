@@ -3,23 +3,19 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CounterPageComponent } from './counter-page.component';
 import { DayOrder } from '../../core/models/api.models';
+import { SAVE_FILE } from '../../core/export/csv';
 import { dayOrder, menu, problem, settings, slot } from '../../../testing/api-fakes';
+import { SavedFile, cellWords, csvLines, recordSaves, words } from '../../../testing/dom';
 
 const TODAY = '2026-11-02';
 
-// The counter: today's orders by pickup window, the window being served first, Picked up and No-show from the API's answers.
+// The counter: today's orders by pickup window, the window being served first, each window a table of its orders with
+// its progress in its header (D51, UI4), Picked up and No-show from the API's answers, and the day's orders as CSV.
 describe('CounterPageComponent', () => {
   let fixture: ComponentFixture<CounterPageComponent>;
   let http: HttpTestingController;
   const page = () => fixture.nativeElement as HTMLElement;
   const text = () => page().textContent!.replace(/\s+/g, ' ');
-  /** An element's text as read aloud: every piece of text separated by a space. */
-  const words = (element: Element) => {
-    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const parts: string[] = [];
-    while (walker.nextNode()) parts.push(walker.currentNode.textContent!.trim());
-    return parts.filter(Boolean).join(' ');
-  };
   const windows = () => Array.from(page().querySelectorAll('[data-window]'));
   const card = (name: string) => Array.from(page().querySelectorAll<HTMLElement>('[data-order]')).find(order => order.textContent!.includes(name))!;
   const button = (scope: HTMLElement, name: string) =>
@@ -50,8 +46,11 @@ describe('CounterPageComponent', () => {
     await fixture.whenStable();
   };
 
+  let saved: SavedFile[];
+
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    saved = [];
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SAVE_FILE, useValue: recordSaves(saved) }] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CounterPageComponent);
   });
@@ -64,7 +63,7 @@ describe('CounterPageComponent', () => {
     expect(text()).toContain('Mon 2 Nov');
     const heads = windows().map(window => words(window.firstElementChild!));
     expect(heads).toEqual([
-      '12:15 to 12:30 Now 1 to collect',
+      '12:15 to 12:30 Now 1 to collect 1 of 2 done',
       '12:30 to 12:45 0 to collect',
       '12:00 to 12:15 Ended, 1 still to collect'
     ]);
@@ -87,8 +86,54 @@ describe('CounterPageComponent', () => {
   it('given an order, when shown, then it has the student, the dishes with quantities and its status in words', async () => {
     await answer([stefan, bob]);
 
-    expect(words(card('Ștefan'))).toContain('Ștefan Ionescu (SYNTHETIC) To collect 2 Pasta 1 A dish no longer on the list');
+    expect(cellWords(card('Ștefan')).slice(0, 3)).toEqual(['Ștefan Ionescu (SYNTHETIC)', '2 Pasta 1 A dish no longer on the list', 'To collect']);
     expect(card('Bob').textContent).toContain('Picked up');
+  });
+
+  it('given a window with orders, when shown, then its table names the columns, the actions for a screen reader only', async () => {
+    await answer([stefan, bob]);
+
+    expect(cellWords(windows()[0].querySelector('thead tr')!, 'th')).toEqual(['Student', 'Dishes', 'Status', 'Actions']);
+  });
+
+  it('given a window with one order of two done, when shown, then its progress bar is half full and says so', async () => {
+    await answer([stefan, bob]);
+
+    const progress = windows()[0].querySelector('[data-progress]')!;
+    expect((progress.querySelector('[aria-hidden="true"] > span') as HTMLElement).style.width).toBe('50%');
+    expect(words(progress)).toBe('1 of 2 done');
+  });
+
+  it('given a window without orders, when shown, then it has no progress bar and says it has no orders', async () => {
+    await answer([stefan, bob]);
+
+    expect(windows()[1].querySelector('[data-progress]')).toBeNull();
+    expect(windows()[1].textContent).toContain('No orders in this window.');
+  });
+
+  it('given the day\'s orders, when Export CSV is clicked, then it saves every order by window, named for today, its note beside the button', async () => {
+    await answer([stefan, ana, bob]);
+    await search('bob');
+
+    (Array.from(page().querySelectorAll('button')).find(b => words(b) === 'Export CSV') as HTMLButtonElement).click();
+
+    expect(page().textContent).toContain('Holds students’ names: keep it inside the canteen.');
+    expect(saved.map(file => file.fileName)).toEqual(['campuscanteen-counter-2026-11-02.csv']);
+    expect(await csvLines(saved[0])).toEqual([
+      'Window,Student,Dishes,Status',
+      '12:00 to 12:15,Ana Pop (SYNTHETIC),1 × Tomato soup,To collect',
+      '12:15 to 12:30,Ștefan Ionescu (SYNTHETIC),2 × Pasta; 1 × A dish no longer on the list,To collect',
+      '12:15 to 12:30,Bob Rusu (SYNTHETIC),1 × Tomato soup,Picked up',
+      ''
+    ]);
+  });
+
+  it('given an order whose student has no name, when exported, then its row says Unknown student', async () => {
+    await answer([dayOrder({ studentName: null })]);
+
+    (Array.from(page().querySelectorAll('button')).find(b => words(b) === 'Export CSV') as HTMLButtonElement).click();
+
+    expect((await csvLines(saved[0]))[1]).toBe('12:00 to 12:15,Unknown student,1 × Tomato soup,To collect');
   });
 
   it('given a placed order in the window being served, when shown, then it offers Mark picked up but not Mark no-show', async () => {

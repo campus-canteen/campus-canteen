@@ -20,9 +20,10 @@ export interface CsvTable {
   rows: readonly (readonly CsvCell[])[];
 }
 
-/** `campuscanteen-<what>-<date>.csv`, or `-<from>-<to>` for a range. */
-export function csvFileName(what: string, from: string, to?: string): string {
-  return `campuscanteen-${what}-${from}${to && to !== from ? `-${to}` : ''}.csv`;
+/** `campuscanteen-<what>-<date>.csv`, `-<from>-<to>` for a range, or no date for a list that is not a day's (dishes). */
+export function csvFileName(what: string, from?: string, to?: string): string {
+  const dates = from ? `-${from}${to && to !== from ? `-${to}` : ''}` : '';
+  return `campuscanteen-${what}${dates}.csv`;
 }
 
 export function csvTable<T>(fileName: string, columns: readonly CsvColumn<T>[], rows: readonly T[]): CsvTable {

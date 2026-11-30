@@ -7,14 +7,16 @@ import { problemMessage } from '../../core/api/api-error';
 import { formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { StudentOrder } from '../../core/models/api.models';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 
 /**
  * The student's orders, newest first (UC-08), with Change order (UC-20, R20) and Cancel order (UC-05, R2) while an order
- * can still be changed or cancelled.
+ * can still be changed or cancelled. A table at every width (D51, UI4): day, pickup window, dishes, status and the
+ * actions, scrolling sideways on a phone with the day in view.
  */
 @Component({
   selector: 'cc-my-orders-page',
-  imports: [RouterLink, ButtonComponent],
+  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4 md:gap-8">
@@ -26,40 +28,51 @@ import { ButtonComponent } from '../../shared/ui/button.component';
       </div>
       @if (message()) { <div class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</div> }
       @if (error()) { <div class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
-      <div class="mt-8 space-y-4">
-        @for (order of orders(); track order.id) {
-          <article class="flex overflow-hidden rounded border border-rim bg-surface">
-            <div class="flex w-24 shrink-0 sm:w-36 flex-col justify-center border-r border-dashed border-rim-strong bg-sunken px-3 py-4 text-fg sm:px-5">
-              <p class="text-sm text-fg-muted">Pickup</p>
-              <p class="font-display text-3xl font-bold leading-tight">{{ order.pickupStart.slice(0, 5) }}</p>
-              <p class="text-sm text-fg-muted">until {{ order.pickupEnd.slice(0, 5) }}</p>
-            </div>
-            <div class="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5">
-              <div class="min-w-0">
-                <a [routerLink]="['/orders', order.id]" class="font-display text-xl font-bold text-fg">{{ dateLabel(order.menuDate) }}</a>
-                <p class="mt-1 text-sm text-fg-muted">Order <span class="font-display font-bold">#{{ order.id.slice(-6).toUpperCase() }}</span></p>
-                <ul class="mt-3 flex flex-wrap gap-2">
-                  @for (line of order.lines; track line.menuItemId) { <li class="rounded border border-rim bg-canvas px-3 py-1 text-sm text-fg">{{ line.quantity }} × {{ line.name || 'Menu item' }}</li> }
-                </ul>
-              </div>
-              <div class="flex shrink-0 flex-wrap items-center gap-3">
-                <span class="rounded border px-2 py-0.5 text-sm font-semibold" [class]="statusClass(order.status)">{{ statusText(order.status) }}</span>
-                @if (canCancel(order)) {
-                  <a ccButton variant="secondary" routerLink="/" [queryParams]="{ day: order.menuDate, change: order.id }" class="whitespace-nowrap no-underline">Change order</a>
-                  <button (click)="cancel(order)" [disabled]="cancelling() === order.id" ccButton variant="danger" class="whitespace-nowrap">{{ cancelling() === order.id ? 'Cancelling…' : 'Cancel order' }}</button>
-                }
-              </div>
-            </div>
-          </article>
-        } @empty {
-          @if (!loading() && !error()) {
-            <div class="rounded border border-dashed border-rim-strong p-16 text-center">
-              <p class="font-display text-xl font-bold text-fg">You have no orders yet.</p>
-              <p class="mt-1 text-sm text-fg-muted">Pick a dish and a pickup window on the menu; your order shows up here.</p>
-            </div>
-          }
-        }
-      </div>
+      @if (orders().length) {
+        <cc-table-frame class="mt-8" label="My orders">
+          <table ccTable [stickyFirst]="true" data-orders>
+            <thead>
+              <tr>
+                <th scope="col">Day</th>
+                <th scope="col">Pickup</th>
+                <th scope="col">Dishes</th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (order of orders(); track order.id) {
+                <tr [attr.data-order-date]="order.menuDate">
+                  <td class="min-w-[8.5rem]">
+                    <a [routerLink]="['/orders', order.id]" class="font-display text-base font-bold text-fg">{{ dateLabel(order.menuDate) }}</a>
+                    <span class="block text-fg-muted">Order <span class="font-display font-semibold">#{{ order.id.slice(-6).toUpperCase() }}</span></span>
+                  </td>
+                  <td class="whitespace-nowrap font-display"><span class="text-base font-bold">{{ order.pickupStart.slice(0, 5) }}</span>&ngsp;<span class="text-fg-muted">to {{ order.pickupEnd.slice(0, 5) }}</span></td>
+                  <td class="min-w-[10rem]">
+                    <ul class="space-y-0.5">
+                      @for (line of order.lines; track line.menuItemId) { <li><span class="font-display font-semibold">{{ line.quantity }}</span> × {{ line.name || 'Menu item' }}</li> }
+                    </ul>
+                  </td>
+                  <td class="whitespace-nowrap"><span class="rounded px-2 py-0.5 font-semibold" [class]="statusClass(order.status)">{{ statusText(order.status) }}</span></td>
+                  <td class="w-px">
+                    @if (canCancel(order)) {
+                      <div class="flex flex-nowrap justify-end gap-2">
+                        <a ccButton variant="secondary" routerLink="/" [queryParams]="{ day: order.menuDate, change: order.id }" class="whitespace-nowrap no-underline">Change order</a>
+                        <button (click)="cancel(order)" [disabled]="cancelling() === order.id" ccButton variant="danger" class="whitespace-nowrap">{{ cancelling() === order.id ? 'Cancelling…' : 'Cancel order' }}</button>
+                      </div>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cc-table-frame>
+      } @else if (!loading() && !error()) {
+        <div class="mt-8 rounded border border-dashed border-rim-strong p-16 text-center">
+          <p class="font-display text-xl font-bold text-fg">You have no orders yet.</p>
+          <p class="mt-1 text-sm text-fg-muted">Pick a dish and a pickup window on the menu; your order shows up here.</p>
+        </div>
+      }
     </main>
   `
 })
@@ -110,7 +123,7 @@ export class MyOrdersPageComponent {
   }
 
   statusClass(status: string): string {
-    return status === 'Placed' ? 'border-rim bg-sunken text-fg' : status === 'PickedUp' ? 'border-ok/40 bg-ok-soft text-ok'
-      : status === 'NoShow' ? 'border-danger/40 bg-danger-soft text-danger' : 'border-rim bg-canvas text-fg-muted';
+    return status === 'Placed' ? 'bg-sunken text-fg' : status === 'PickedUp' ? 'bg-ok-soft text-ok'
+      : status === 'NoShow' ? 'bg-danger-soft text-danger' : 'bg-sunken text-fg-muted';
   }
 }
