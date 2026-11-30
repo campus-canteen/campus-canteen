@@ -81,7 +81,7 @@ src/CampusCanteen.Infrastructure/
   - `Order`: a status changed by another request since it was read (its `Version`) is a `Concurrency.Conflict`.
 
   Never write "when another request changed it" for an aggregate without a token. When the mapping and an interface doc disagree, correct the doc in `CampusCanteen.Domain` in the same change (XML docs only; no domain code).
-- A repository **never calls `SaveChangesAsync`**. `AddAsync` checks what the interface promises (e.g. `AnyAsync(m => m.Date == menu.Date)` → `DailyMenu.AlreadyPublished`), then `context.Add`. `UpdateAsync` confirms the entity is tracked or exists. `DeleteAsync` finds and removes.
+- A repository **never calls `SaveChangesAsync`**. `AddAsync` checks what the interface promises (e.g. `AnyAsync(m => m.Date == menu.Date)` → `DailyMenu.AlreadyPublished`), then `context.Add`. `UpdateAsync` confirms the entity is tracked or exists. `DeleteAsync` finds and removes. **An aggregate whose children can change without its own columns** (an order's lines, R20) is set `Modified` by its `UpdateAsync` when it is tracked `Unchanged` (`EfOrderRepository`): otherwise EF Core writes only the child rows, the root's `Version` is never compared, and two concurrent changes of one order both save.
 - Reads used by commands (`GetByIdAsync`, `GetByDateAsync`) are **tracked** and `Include` the children. Lists for queries (`GetAllAsync`) use `AsNoTracking()` and keep the ordering the interface states.
 - `EfUnitOfWork.SaveChangesAsync`:
   - `DbUpdateConcurrencyException` → `ConcurrencyErrors.Conflict` (R5, 409);

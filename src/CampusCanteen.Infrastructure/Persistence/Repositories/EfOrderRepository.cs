@@ -37,10 +37,18 @@ public sealed class EfOrderRepository(CampusCanteenDbContext context) : IOrderRe
     {
         ArgumentNullException.ThrowIfNull(order);
 
-        if (context.Entry(order).State == EntityState.Detached &&
+        var entry = context.Entry(order);
+        if (entry.State == EntityState.Detached &&
             !await context.Orders.AnyAsync(existing => existing.Id == order.Id, cancellationToken))
         {
             return OrderErrors.NotFound(order.Id);
+        }
+
+        // An order whose lines changed but not its own columns (UpdateOrder, R20) is still saved under its Version, so
+        // two changes of one order cannot both save (D14): the row is updated, and its token checked, every time.
+        if (entry.State == EntityState.Unchanged)
+        {
+            entry.State = EntityState.Modified;
         }
 
         return order;

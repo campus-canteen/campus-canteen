@@ -233,6 +233,30 @@
     {
       "key": "staffAccountId",
       "value": ""
+    },
+    {
+      "key": "changeDishId",
+      "value": ""
+    },
+    {
+      "key": "changeDate",
+      "value": ""
+    },
+    {
+      "key": "changeStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "changeOtherEmail",
+      "value": ""
+    },
+    {
+      "key": "changeOrderId",
+      "value": ""
+    },
+    {
+      "key": "changeOrderId2",
+      "value": ""
     }
   ],
   "item": [
@@ -4121,6 +4145,899 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/me/orders?page=0"
+              }
+            }
+          ]
+        },
+        {
+          "name": "UpdateOrder",
+          "description": "R20: a student changes their own placed order on its own menu (`changeDate`, two days after the latest menu, so `orderNoMenuDate` stays free). Not here: `Order.OrdersClosed` needs the clock past the cutoff and `Concurrency.Conflict` parallel requests; `DailyMenu.NotFound`, `DailyMenu.ReleaseExceedsReserved` and `PickupSlot.NotBooked` need a menu that no longer matches its orders, which the API never leaves. The integration and handler tests cover them.",
+          "item": [
+            {
+              "name": "Setup - sign in as the manager again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - create the dish to change to",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('changeDishId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/menu-items",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Change pasta {{runId}}\",\n  \"category\": \"Soup\",\n  \"price\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - publish the change menu",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Two days after the latest menu, so the day after orderDate (orderNoMenuDate) stays without a menu.",
+                      "const baseUrl = pm.variables.replaceIn('{{baseUrl}}');",
+                      "const day = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };",
+                      "const today = new Date().toISOString().slice(0, 10);",
+                      "pm.sendRequest(baseUrl + '/api/v1/daily-menus?from=' + day(today, 30), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    const latest = res.json().items.map(m => m.date).sort().pop();",
+                      "    pm.collectionVariables.set('changeDate', latest ? day(latest, 2) : day(today, 31));",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.test('entries has 2 item(s)', function () { pm.expect(pm.response.json().entries).to.have.lengthOf(2); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/daily-menus",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{changeDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"portionsTotal\": 10\n    },\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"portionsTotal\": 10\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    },\n    {\n      \"start\": \"12:15\",\n      \"end\": \"12:30\",\n      \"capacity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - sign in as the change student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run: registering does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "pm.collectionVariables.set('changeStudentEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{changeStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - place the order to change",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('changeOrderId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{changeDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('same order', function () { pm.expect(body.id).to.eql(pm.collectionVariables.get('changeOrderId')); });",
+                      "pm.test('same date', function () { pm.expect(body.menuDate).to.eql(pm.collectionVariables.get('changeDate')); });",
+                      "pm.test('3 portions of the dish', function () { pm.expect(body.lines).to.eql([{ menuItemId: pm.collectionVariables.get('orderDishId'), quantity: 3 }]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 3\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - another dish instead -> 200",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('only the new dish', function () { pm.expect(pm.response.json().lines).to.eql([{ menuItemId: pm.collectionVariables.get('changeDishId'), quantity: 2 }]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"quantity\": 2\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - another window -> 200",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('pickup at 12:15', function () { pm.expect(pm.response.json().pickupStart).to.eql('12:15:00'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"quantity\": 2\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - nothing changes -> 200",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('the order as it is', function () { pm.expect(pm.response.json().lines).to.have.lengthOf(1); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"quantity\": 2\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - more than is left -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is DailyMenu.SoldOut', function () { pm.expect(pm.response.json().code).to.eql('DailyMenu.SoldOut'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"quantity\": 99\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - dish not on the menu -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is DailyMenu.ItemNotOnMenu', function () { pm.expect(pm.response.json().code).to.eql('DailyMenu.ItemNotOnMenu'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{offMenuDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - inactive dish -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is MenuItem.Inactive', function () { pm.expect(pm.response.json().code).to.eql('MenuItem.Inactive'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{inactiveDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - unknown dish -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is DailyMenu.UnknownMenuItem', function () { pm.expect(pm.response.json().code).to.eql('DailyMenu.UnknownMenuItem'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"01a10000-0000-7000-8000-00000000dead\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - window not on the menu -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is PickupSlot.NotFound', function () { pm.expect(pm.response.json().code).to.eql('PickupSlot.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"13:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"quantity\": 2\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - no lines -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Order.EmptyLines', function () { pm.expect(pm.response.json().code).to.eql('Order.EmptyLines'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - quantity 0 -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Order.InvalidQuantity', function () { pm.expect(pm.response.json().code).to.eql('Order.InvalidQuantity'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"quantity\": 0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - same dish twice -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Order.DuplicateLine', function () { pm.expect(pm.response.json().code).to.eql('Order.DuplicateLine'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"quantity\": 1\n    },\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"quantity\": 2\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - line without a dish -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Order.MenuItemRequired', function () { pm.expect(pm.response.json().code).to.eql('Order.MenuItemRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"00000000-0000-0000-0000-000000000000\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - unknown order -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Order.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Order.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/00000000-0000-0000-0000-000000000099",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - sign in as a second change student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run: registering does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "pm.collectionVariables.set('changeOtherEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{changeOtherEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - another student's order -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Order.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Order.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - place the second order",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('changeOrderId2', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{changeDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update - 12:15 window full -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is PickupSlot.Full', function () { pm.expect(pm.response.json().code).to.eql('PickupSlot.Full'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId2}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:15:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - cancel the second order",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId2}}/cancel"
+              }
+            },
+            {
+              "name": "Update - cancelled order -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is Order.InvalidTransition', function () { pm.expect(pm.response.json().code).to.eql('Order.InvalidTransition'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId2}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 2\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               }
             }
           ]

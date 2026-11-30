@@ -34,6 +34,7 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("GET", "/api/v1/menu/forecast?days=5", nameof(AccountRole.Manager)),
         ("GET", "/api/menu/forecast?days=5", nameof(AccountRole.Manager)),
         ("POST", "/api/v1/orders", nameof(AccountRole.Student)),
+        ("PUT", $"/api/v1/orders/{Id}", nameof(AccountRole.Student)),
         ("POST", $"/api/v1/orders/{Id}/cancel", nameof(AccountRole.Student)),
         ("GET", "/api/v1/me/orders", nameof(AccountRole.Student)),
         ("GET", "/api/v1/orders?date=2026-11-02", nameof(AccountRole.CounterStaff)),

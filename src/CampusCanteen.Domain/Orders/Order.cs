@@ -37,7 +37,7 @@ public sealed class Order
 
     public DateOnly MenuDate { get; }
 
-    public PickupWindow Pickup { get; }
+    public PickupWindow Pickup { get; private set; }
 
     public OrderStatus Status { get; private set; }
 
@@ -81,6 +81,59 @@ public sealed class Order
 
         var newLines = CreateLines(studentId, menuDate, lines);
         return newLines.IsFailure ? newLines.Error : Result.Success();
+    }
+
+    /// <summary>
+    /// The checks of <see cref="Change"/> that need only the request: at least one valid line per dish (UC-20 step 1).
+    /// A handler runs it before reading anything stored, so a malformed request is always a 400.
+    /// </summary>
+    public static Result CanChange(IEnumerable<NewOrderLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+
+        var newLines = CreateLines([.. lines]);
+        return newLines.IsFailure ? newLines.Error : Result.Success();
+    }
+
+    /// <summary>R20: only a <c>Placed</c> order, and only before the order cutoff of its menu date (the same moment as R2).</summary>
+    public Result CanBeChanged(DateTime nowUtc, DateTime cutoffUtc)
+    {
+        EnsureUtc(nowUtc, nameof(nowUtc));
+        EnsureUtc(cutoffUtc, nameof(cutoffUtc));
+
+        if (Status != OrderStatus.Placed)
+        {
+            return OrderErrors.InvalidTransition(Status, OrderStatus.Placed);
+        }
+
+        return nowUtc >= cutoffUtc ? OrderErrors.OrdersClosed : Result.Success();
+    }
+
+    /// <summary>
+    /// R20: replaces the dishes, their quantities and the pickup window; the menu date never changes. A dish kept keeps
+    /// its line (and its id) with the new quantity, a dish left out loses its line, a new dish gets one. All-or-nothing:
+    /// on any error the order is left as it was. Stock and the window booking are the menu's, so the handler's job.
+    /// </summary>
+    public Result Change(IEnumerable<NewOrderLine> lines, PickupWindow pickup, DateTime nowUtc, DateTime cutoffUtc)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(pickup);
+
+        var allowed = CanBeChanged(nowUtc, cutoffUtc);
+        if (allowed.IsFailure)
+        {
+            return allowed.Error;
+        }
+
+        var newLines = CreateLines([.. lines]);
+        if (newLines.IsFailure)
+        {
+            return newLines.Error;
+        }
+
+        ReplaceLines(newLines.Value);
+        Pickup = pickup;
+        return Result.Success();
     }
 
     /// <summary>R2: only a <c>Placed</c> order, and only before the order cutoff of its menu date.</summary>
@@ -142,23 +195,43 @@ public sealed class Order
 
     private static Result<IReadOnlyList<OrderLine>> CreateLines(Guid studentId, DateOnly menuDate, IEnumerable<NewOrderLine> lines)
     {
-        var lineInputs = lines.ToList();
-        var valid = ValidatePlace(studentId, menuDate, lineInputs);
-        return valid.IsFailure ? valid.Error : ResultList.CreateAll(lineInputs, OrderLine.Create);
-    }
-
-    private static Result ValidatePlace(Guid studentId, DateOnly menuDate, List<NewOrderLine> lines)
-    {
         if (studentId == Guid.Empty)
         {
             return OrderErrors.StudentRequired;
         }
 
-        if (menuDate == default)
-        {
-            return OrderErrors.MenuDateRequired;
-        }
+        return menuDate == default ? OrderErrors.MenuDateRequired : CreateLines([.. lines]);
+    }
 
+    private static Result<IReadOnlyList<OrderLine>> CreateLines(List<NewOrderLine> lines)
+    {
+        var valid = ValidateLines(lines);
+        return valid.IsFailure ? valid.Error : ResultList.CreateAll(lines, OrderLine.Create);
+    }
+
+    /// <summary>
+    /// Keeps the line of every dish still ordered (its quantity changed in place, so EF Core updates the same row), drops
+    /// the others and adds the new ones.
+    /// </summary>
+    private void ReplaceLines(IReadOnlyList<OrderLine> newLines)
+    {
+        _lines.RemoveAll(line => !newLines.Any(newLine => newLine.MenuItemId == line.MenuItemId));
+        foreach (var newLine in newLines)
+        {
+            var kept = _lines.Find(line => line.MenuItemId == newLine.MenuItemId);
+            if (kept is null)
+            {
+                _lines.Add(newLine);
+            }
+            else
+            {
+                kept.ChangeQuantity(newLine.Quantity);
+            }
+        }
+    }
+
+    private static Result ValidateLines(List<NewOrderLine> lines)
+    {
         if (lines.Count == 0)
         {
             return OrderErrors.EmptyLines;
