@@ -138,7 +138,7 @@ p { text-wrap: pretty; }
    so a long table gives its frame a max height. Numbers right-aligned in the display face (`cc-num`); hairlines
    between rows, no stripes. */
 @layer components {
-  .cc-table-frame { @apply overflow-x-auto rounded-lg border border-rim bg-surface; }
+  .cc-table-frame { @apply overflow-x-auto rounded border border-rim bg-surface; }
   .cc-table { @apply w-full border-separate border-spacing-0 text-left text-sm text-fg; }
   .cc-table caption { @apply px-3 pb-2 pt-3 text-left font-display text-lg font-bold; }
   .cc-table th { @apply sticky top-0 z-10 whitespace-nowrap border-b border-rim-strong bg-surface px-3 py-2 align-middle font-semibold text-fg-muted; }

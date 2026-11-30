@@ -1,22 +1,23 @@
 import { InjectionToken } from '@angular/core';
 import { BarChart, CustomChart, LineChart } from 'echarts/charts';
 import type { BarSeriesOption, CustomSeriesOption, LineSeriesOption } from 'echarts/charts';
-import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
-import type { AriaComponentOption, GridComponentOption, LegendComponentOption, TooltipComponentOption } from 'echarts/components';
+import { AriaComponent, GridComponent, TooltipComponent } from 'echarts/components';
+import type { AriaComponentOption, GridComponentOption, TooltipComponentOption } from 'echarts/components';
 import { init, use } from 'echarts/core';
 import type { ComposeOption } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
 
 /**
  * The only file that loads ECharts (D51): Apache ECharts 6.1.0, tree-shaken to the series and components our option
- * builders use, drawn as SVG. A chart type or component not registered here does not draw.
+ * builders use, drawn as SVG. A chart type or component not registered here does not draw. The legend is ours, in HTML
+ * (`cc-chart`), so ECharts' legend component is not loaded.
  */
-use([BarChart, LineChart, CustomChart, GridComponent, TooltipComponent, LegendComponent, AriaComponent, SVGRenderer]);
+use([BarChart, LineChart, CustomChart, GridComponent, TooltipComponent, AriaComponent, SVGRenderer]);
 
 /** Every option an option builder may return: only the registered series and components. */
 export type ChartOptions = ComposeOption<
   BarSeriesOption | LineSeriesOption | CustomSeriesOption |
-  GridComponentOption | TooltipComponentOption | LegendComponentOption | AriaComponentOption
+  GridComponentOption | TooltipComponentOption | AriaComponentOption
 >;
 
 /** What `cc-chart` needs of a chart: an ECharts instance, or a fake in a spec. */

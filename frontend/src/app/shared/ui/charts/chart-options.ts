@@ -8,15 +8,30 @@ import type { ChartOptions } from './echarts';
  * The option builders (D51): pure functions from our data and the chart theme to ECharts options, with the sentence
  * that says the same numbers in words. They and echarts.ts are the only code that knows ECharts; a page builds a
  * `ChartSpec` here and hands it to `cc-chart`. The anatomy follows DESIGN.md *Data*: the value axis from zero, a
- * hairline grid, thin marks (24 px at most) with a 4 px rounded end, a 2 px gap between stacked parts, labels in the
- * text colour (never a series colour), numbers in the display face, a legend only for two series or more.
+ * hairline grid, thin marks (24 px at most) with a 2 px rounded free end and square where they meet the baseline or
+ * each other, a 2 px gap between stacked parts, labels in the text colour (never a series colour), numbers in the
+ * display face, a legend only for two series or more.
  */
 export interface ChartSpec {
   options: ChartOptions;
   /** The chart's numbers in words: its accessible name and ECharts' aria description. */
   summary: string;
-  /** A height that fits the chart's rows (horizontal bars); `cc-chart` falls back to its own. */
+  /** A height that fits the chart's plot (horizontal bars); `cc-chart` falls back to its own. */
   height?: string;
+  /**
+   * The legend, for two series or more: drawn by `cc-chart` in HTML above the plot, so it wraps like text on a phone
+   * instead of covering the plot or scrolling (ECharts' own legend cannot tell the plot how tall it wrapped).
+   */
+  legend?: LegendItem[];
+}
+
+/** How a legend key is drawn: a square (bars), a line or a dashed line (lines), a band (a likely range), a whisker. */
+export type LegendMark = 'square' | 'line' | 'dashed' | 'band' | 'whisker';
+
+export interface LegendItem {
+  name: string;
+  color: string;
+  mark: LegendMark;
 }
 
 /** What a series is coloured by: a plain series step, the neutral reference, a food category or a state. */
@@ -40,36 +55,32 @@ export function withMotion(options: ChartOptions, reduced: boolean): ChartOption
   return { ...options, animation: !reduced };
 }
 
-/** The height of a horizontal bar chart with `rows` bars: 2.5 rem a row plus its axis, at least 8 rem. */
-export function rowsHeight(rows: number, legend = false): string {
-  return `${Math.max(8, rows * 2.5 + 3 + (legend ? 2 : 0))}rem`;
+/** The height of a horizontal bar chart's plot with `rows` bars: 2.5 rem a row plus its axis, at least 8 rem. */
+export function rowsHeight(rows: number): string {
+  return `${Math.max(8, rows * 2.5 + 3)}rem`;
 }
 
-function base(theme: ChartTheme, summary: string, legend: boolean): ChartOptions {
+/** The radius of a mark's free end: 2 px, a touch off square (DESIGN.md *Shapes*); where it meets the baseline it is square. */
+export const MARK_RADIUS = 2;
+
+function base(theme: ChartTheme, summary: string): ChartOptions {
   return {
     animationDuration: MOTION.reveal,
     animationDurationUpdate: MOTION.base,
     animationEasing: 'cubicOut',
     aria: { enabled: true, label: { description: summary } },
     textStyle: { fontFamily: theme.font, fontSize: 14, color: theme.muted },
-    grid: { left: 8, right: 32, top: legend ? 44 : 16, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+    grid: { left: 8, right: 32, top: 16, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
     tooltip: {
       trigger: 'axis',
       confine: true,
       backgroundColor: theme.surface,
       borderColor: theme.axis,
       borderWidth: 1,
+      borderRadius: 4,
       textStyle: { color: theme.text, fontFamily: theme.font, fontSize: 14 },
       axisPointer: { type: 'shadow', shadowStyle: { color: theme.grid, opacity: 0.6 } }
-    },
-    ...(legend ? {
-      legend: {
-        // One line that scrolls on a phone, so a wrapped legend never covers the plot.
-        type: 'scroll', top: 0, left: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 12, itemGap: 16,
-        pageTextStyle: { color: theme.muted }, pageIconColor: theme.text, pageIconInactiveColor: theme.grid,
-        textStyle: { color: theme.text, fontFamily: theme.font, fontSize: 14 }
-      }
-    } : {})
+    }
   };
 }
 
@@ -120,14 +131,14 @@ export function barChart(config: { title: string; data: BarDatum[]; theme: Chart
     summary,
     height: rowsHeight(data.length),
     options: {
-      ...base(theme, summary, false),
+      ...base(theme, summary),
       xAxis: valueAxis(theme),
       yAxis: categoryAxis(theme, data.map(named), true),
       series: [{
         type: 'bar',
         name: title,
         barMaxWidth: BAR_MAX,
-        itemStyle: { borderRadius: [0, 4, 4, 0] },
+        itemStyle: { borderRadius: [0, MARK_RADIUS, MARK_RADIUS, 0] },
         label: valueLabel(theme, 'right'),
         data: data.map(datum => ({ value: datum.value, itemStyle: { color: toneColor(theme, datum.tone ?? 'series-1') } }))
       }]
@@ -143,16 +154,22 @@ export interface Range {
 
 /**
  * Time slots or days as columns, left to right. Optional: each column's likely range as a whisker; a capacity drawn
- * as the track behind each column (booked of capacity); one column marked (`highlight`, the window now) in the strong
- * step while the rest take the light one.
+ * as the track behind each column (booked of capacity); one column marked (`highlight`, the window now, named in the
+ * legend by `highlightName`) in the strong step while the rest take the light one.
  */
 export function columnChart(config: {
   title: string; valueName: string; categories: string[]; values: number[]; theme: ChartTheme;
-  ranges?: (Range | null)[]; capacity?: number[]; highlight?: number;
+  ranges?: (Range | null)[]; capacity?: number[]; highlight?: number; highlightName?: string;
 }): ChartSpec {
-  const { title, valueName, categories, values, theme, ranges, capacity, highlight } = config;
+  const { title, valueName, categories, values, theme, ranges, capacity, highlight, highlightName = 'Now' } = config;
   const whiskers = (ranges ?? []).flatMap((range, index) => (range && range.lower < range.upper ? [[index, range.lower, range.upper]] : []));
-  const legend = !!capacity || whiskers.length > 0;
+  const marked = highlight !== undefined;
+  const legend: LegendItem[] = [
+    ...(capacity ? [{ name: 'Capacity', color: theme.grid, mark: 'square' as const }] : []),
+    { name: valueName, color: marked ? theme.series[1] : theme.series[0], mark: 'square' },
+    ...(marked ? [{ name: highlightName, color: theme.series[0], mark: 'square' as const }] : []),
+    ...(whiskers.length ? [{ name: 'Likely range', color: theme.text, mark: 'whisker' as const }] : [])
+  ];
   const summary = `${title}: ${categories.map((category, index) => {
     const range = ranges?.[index];
     const of = capacity ? ` of ${capacity[index]}` : '';
@@ -162,18 +179,19 @@ export function columnChart(config: {
   const colour = (index: number) => toneColor(theme, highlight === undefined || highlight === index ? 'series-1' : 'series-2');
   return {
     summary,
+    ...(legend.length > 1 ? { legend } : {}),
     options: {
-      ...base(theme, summary, legend),
+      ...base(theme, summary),
       xAxis: categoryAxis(theme, categories),
       yAxis: valueAxis(theme),
       series: [
         ...(capacity ? [{
           type: 'bar' as const, name: 'Capacity', data: capacity, barMaxWidth: BAR_MAX, barGap: '-100%', z: 1,
-          itemStyle: { color: theme.grid, borderRadius: [4, 4, 0, 0] }
+          itemStyle: { color: theme.grid, borderRadius: [MARK_RADIUS, MARK_RADIUS, 0, 0] }
         }] : []),
         {
           type: 'bar' as const, name: valueName, barMaxWidth: BAR_MAX, z: 2,
-          itemStyle: { color: theme.series[0], borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: theme.series[0], borderRadius: [MARK_RADIUS, MARK_RADIUS, 0, 0] },
           // With whiskers over the columns, the value sits at the column's foot, clear of the whisker.
           label: whiskers.length ? valueLabel(theme, 'insideBottom', true) : valueLabel(theme, 'top'),
           data: values.map((value, index) => ({ value, itemStyle: { color: colour(index) } }))
@@ -223,9 +241,10 @@ export function stackedBar(config: { title: string; categories: string[]; series
     `${category}: ${series.map(part => `${part.name.toLowerCase()} ${part.values[index] ?? 0}`).join(', ')}`).join('; ')}.`;
   return {
     summary,
-    height: rowsHeight(categories.length, true),
+    height: rowsHeight(categories.length),
+    legend: series.map(part => ({ name: part.name, color: toneColor(theme, part.tone), mark: 'square' as const })),
     options: {
-      ...base(theme, summary, true),
+      ...base(theme, summary),
       xAxis: valueAxis(theme),
       yAxis: categoryAxis(theme, categories, true),
       series: series.map(part => ({
@@ -233,8 +252,9 @@ export function stackedBar(config: { title: string; categories: string[]; series
         name: part.name,
         stack: 'total',
         barMaxWidth: BAR_MAX,
-        // The 2 px gap between parts is the panel's own colour (dataviz: the surface gap, never a drawn border).
-        itemStyle: { color: toneColor(theme, part.tone), borderColor: theme.surface, borderWidth: 2 },
+        // The 2 px gap between parts is the panel's own colour (dataviz: the surface gap, never a drawn border). The parts
+        // stay square, where they meet each other and at the ends, so the bar reads as one whole and no part as a pill.
+        itemStyle: { color: toneColor(theme, part.tone), borderColor: theme.surface, borderWidth: 2, borderRadius: 0 },
         data: part.values
       }))
     }
@@ -256,16 +276,20 @@ export function lineChart(config: {
     { type: 'line' as const, name: `${band.name} (low)`, stack: 'band', data: band.lower, symbol: 'none', silent: true,
       lineStyle: { opacity: 0 }, tooltip: { show: false } },
     { type: 'line' as const, name: band.name, stack: 'band', data: band.upper.map((upper, index) => upper - band.lower[index]),
-      symbol: 'none', silent: true, lineStyle: { opacity: 0 }, itemStyle: { color: theme.series[0] },
+      symbol: 'none', silent: true, lineStyle: { opacity: 0 },
       areaStyle: { color: theme.series[0], opacity: 0.12 }, tooltip: { show: false } }
   ] : [];
-  const options = base(theme, summary, true);
+  const options = base(theme, summary);
+  const legend: LegendItem[] = [
+    ...series.map(line => ({ name: line.name, color: toneColor(theme, line.tone), mark: line.dashed ? 'dashed' as const : 'line' as const })),
+    ...(band ? [{ name: band.name, color: theme.series[0], mark: 'band' as const }] : [])
+  ];
   return {
     summary,
+    ...(legend.length > 1 ? { legend } : {}),
     options: {
       ...options,
       tooltip: { ...options.tooltip, axisPointer: { type: 'line', lineStyle: { color: theme.axis, width: 1 } } },
-      legend: { ...options.legend, data: [...series.map(line => line.name), ...(band ? [band.name] : [])] },
       xAxis: { ...categoryAxis(theme, categories), boundaryGap: false },
       yAxis: valueAxis(theme, false),
       series: [

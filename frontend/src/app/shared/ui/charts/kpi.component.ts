@@ -17,7 +17,7 @@ export type DeltaSense = 'up-good' | 'up-bad' | 'neutral';
   selector: 'cc-kpi',
   imports: [ChartComponent],
   template: `
-    <div class="flex h-full flex-col gap-1 rounded-lg border border-rim bg-surface p-4">
+    <div class="flex h-full flex-col gap-1 rounded border border-rim bg-surface p-4">
       <p class="text-sm font-semibold text-fg-muted">{{ label() }}</p>
       <p class="flex flex-wrap items-baseline gap-x-2 font-display text-fg">
         <span class="text-4xl font-bold leading-none" aria-hidden="true" data-kpi-value>{{ shown() }}</span>

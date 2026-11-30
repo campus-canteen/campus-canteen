@@ -10,15 +10,43 @@ import { CHART_FACTORY, ChartHandle } from './echarts';
  * animates only without reduced motion, and disposes the chart with the component. Works zoneless: everything it
  * reads is a signal. Its accessible name is the spec's summary, the same numbers in words; the page also shows them as
  * text (a table or a sentence beside the chart).
+ *
+ * The legend (two series or more) is HTML above the plot, not ECharts': it wraps like any text on a phone and pushes
+ * the plot down instead of covering it. Each key is drawn as its series is (a square for bars, a line or a dashed line,
+ * a band, a whisker), so identity never rests on colour alone. The height is the plot's; the legend adds to it.
  */
 @Component({
   selector: 'cc-chart',
-  template: `<div #canvas class="h-full w-full" role="img" [attr.aria-label]="spec().summary"></div>`,
-  host: { class: 'block w-full', '[style.height]': 'shownHeight()' }
+  template: `
+    @if (spec().legend; as legend) {
+      <ul class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg" data-legend>
+        @for (item of legend; track item.name) {
+          <li class="flex items-center gap-2">
+            @switch (item.mark) {
+              @case ('square') { <span class="h-3 w-3 shrink-0 rounded-sm" [style.background-color]="item.color" aria-hidden="true"></span> }
+              @case ('line') { <span class="h-0.5 w-4 shrink-0" [style.background-color]="item.color" aria-hidden="true"></span> }
+              @case ('dashed') { <span class="w-4 shrink-0 border-t-2 border-dashed" [style.border-top-color]="item.color" aria-hidden="true"></span> }
+              @case ('band') { <span class="h-3 w-4 shrink-0 opacity-25" [style.background-color]="item.color" aria-hidden="true"></span> }
+              @case ('whisker') {
+                <span class="flex h-3 w-3 shrink-0 flex-col items-center justify-between" aria-hidden="true">
+                  <span class="h-0.5 w-full" [style.background-color]="item.color"></span>
+                  <span class="w-0.5 flex-1" [style.background-color]="item.color"></span>
+                  <span class="h-0.5 w-full" [style.background-color]="item.color"></span>
+                </span>
+              }
+            }
+            {{ item.name }}
+          </li>
+        }
+      </ul>
+    }
+    <div #canvas class="w-full" role="img" [attr.aria-label]="spec().summary" [style.height]="shownHeight()"></div>
+  `,
+  host: { class: 'block w-full' }
 })
 export class ChartComponent {
   readonly spec = input.required<ChartSpec>();
-  /** The height when the spec gives none (a column or line chart). */
+  /** The plot's height when the spec gives none (a column or line chart); a legend adds its own lines above it. */
   readonly height = input('16rem');
 
   private readonly factory = inject(CHART_FACTORY);

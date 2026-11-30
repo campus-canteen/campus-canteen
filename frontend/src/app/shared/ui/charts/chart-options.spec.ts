@@ -49,10 +49,10 @@ describe('rowsHeight', () => {
     expect(height).toBe('8rem');
   });
 
-  it('given many rows and a legend, when sized, then each row gets 2.5 rem plus the axis and the legend', () => {
-    const height = rowsHeight(10, true);
+  it('given many rows, when sized, then each row gets 2.5 rem plus the axis (a legend adds its own lines above the plot)', () => {
+    const height = rowsHeight(10);
 
-    expect(height).toBe('30rem');
+    expect(height).toBe('28rem');
   });
 });
 
@@ -87,9 +87,16 @@ describe('barChart', () => {
     expect(bars['barMaxWidth']).toBe(BAR_MAX);
   });
 
+  it('given bars, when built, then only the free end is rounded, by 2 px, and the end at the baseline is square', () => {
+    const [bars] = series(spec.options);
+
+    expect(bars['itemStyle'].borderRadius).toEqual([0, 2, 2, 0]);
+  });
+
   it('given one series, when built, then there is no legend, labels are in the text colour and ECharts reads the summary', () => {
     const options = spec.options as Loose;
 
+    expect(spec.legend).toBeUndefined();
     expect(options['legend']).toBeUndefined();
     expect(series(options)[0]['label'].color).toBe('rgb(1, 1, 1)');
     expect(options['aria'].label.description).toBe(spec.summary);
@@ -110,7 +117,10 @@ describe('columnChart', () => {
     expect(whiskers['type']).toBe('custom');
     expect(whiskers['data']).toEqual([[0, 100, 140]]);
     expect(columns['label'].position).toBe('insideBottom');
-    expect((spec.options as Loose)['legend']).toBeDefined();
+    expect(spec.legend).toEqual([
+      { name: 'Portions', color: 'rgb(7, 7, 7)', mark: 'square' }, { name: 'Likely range', color: 'rgb(1, 1, 1)', mark: 'whisker' }
+    ]);
+    expect((spec.options as Loose)['legend']).toBeUndefined();
   });
 
   it('given a capacity, when built, then it is the track behind each column and the summary says booked of capacity', () => {
@@ -122,15 +132,28 @@ describe('columnChart', () => {
     expect(track['data']).toEqual([20, 20]);
     expect(track['barGap']).toBe('-100%');
     expect(track['itemStyle'].color).toBe('rgb(5, 5, 5)');
+    expect(track['itemStyle'].borderRadius).toEqual([2, 2, 0, 0]);
     expect(booked['name']).toBe('Booked');
+    expect(booked['itemStyle'].borderRadius).toEqual([2, 2, 0, 0]);
+    expect(spec.legend).toEqual([
+      { name: 'Capacity', color: 'rgb(5, 5, 5)', mark: 'square' }, { name: 'Booked', color: 'rgb(7, 7, 7)', mark: 'square' }
+    ]);
   });
 
-  it('given a highlighted column, when built, then it takes the strong step and the others the light one', () => {
+  it('given a highlighted column, when built, then it takes the strong step, the others the light one, and the legend names both', () => {
     const spec = columnChart({ title: 'Windows', valueName: 'Booked', theme, categories: ['12:00', '12:15', '12:30'], values: [1, 2, 3], highlight: 1 });
 
     const [columns] = series(spec.options);
     expect(columns['data'].map((datum: Loose) => datum['itemStyle'].color)).toEqual(['rgb(8, 8, 8)', 'rgb(7, 7, 7)', 'rgb(8, 8, 8)']);
-    expect((spec.options as Loose)['legend']).toBeUndefined();
+    expect(spec.legend).toEqual([
+      { name: 'Booked', color: 'rgb(8, 8, 8)', mark: 'square' }, { name: 'Now', color: 'rgb(7, 7, 7)', mark: 'square' }
+    ]);
+  });
+
+  it('given one plain series, when built, then there is no legend', () => {
+    const spec = columnChart({ title: 'Days', valueName: 'Portions', theme, categories: ['Mon'], values: [3] });
+
+    expect(spec.legend).toBeUndefined();
   });
 });
 
@@ -149,12 +172,15 @@ describe('stackedBar', () => {
     expect(parts.map(part => part['itemStyle'].color)).toEqual(['rgb(13, 13, 13)', 'rgb(14, 14, 14)']);
   });
 
-  it('given parts, when built, then the parts are parted by a 2 px gap in the panel colour, with a legend', () => {
+  it('given parts, when built, then the parts are parted by a 2 px gap in the panel colour and stay square, with a legend', () => {
     const parts = series(spec.options);
 
     expect(parts[0]['itemStyle'].borderColor).toBe('rgb(3, 3, 3)');
     expect(parts[0]['itemStyle'].borderWidth).toBe(2);
-    expect((spec.options as Loose)['legend']).toBeDefined();
+    expect(parts[0]['itemStyle'].borderRadius).toBe(0);
+    expect(spec.legend).toEqual([
+      { name: 'Picked up', color: 'rgb(13, 13, 13)', mark: 'square' }, { name: 'No-show', color: 'rgb(14, 14, 14)', mark: 'square' }
+    ]);
   });
 
   it('given parts, when built, then the summary gives every dish its parts, a missing value as 0', () => {
@@ -180,7 +206,6 @@ describe('lineChart', () => {
     expect(band['data']).toEqual([30, 30]);
     expect(band['areaStyle'].color).toBe('rgb(7, 7, 7)');
     expect(band['tooltip'].show).toBe(false);
-    expect(band['itemStyle'].color).toBe('rgb(7, 7, 7)');
   });
 
   it('given lines, when built, then the value axis starts near the data instead of at zero, unlike bars', () => {
@@ -200,10 +225,13 @@ describe('lineChart', () => {
     expect(ordered['itemStyle'].borderColor).toBe('rgb(3, 3, 3)');
   });
 
-  it('given lines and a band, when built, then the legend names the lines and the band only', () => {
-    const legend = (spec.options as Loose)['legend'];
+  it('given lines and a band, when built, then the legend names the lines (a reference dashed) and the band only', () => {
+    const legend = spec.legend;
 
-    expect(legend.data).toEqual(['Ordered', 'Baseline', 'Likely range']);
+    expect(legend).toEqual([
+      { name: 'Ordered', color: 'rgb(7, 7, 7)', mark: 'line' }, { name: 'Baseline', color: 'rgb(6, 6, 6)', mark: 'dashed' },
+      { name: 'Likely range', color: 'rgb(7, 7, 7)', mark: 'band' }
+    ]);
   });
 
   it('given a missing value, when built, then the summary says none for it', () => {

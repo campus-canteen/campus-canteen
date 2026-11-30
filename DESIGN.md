@@ -202,7 +202,14 @@ Flat steel with one lift. Panels and pans are separated by a hairline rim and a 
 
 ## Shapes
 
-Tight radii, as on a gastronorm pan: 4 px (`rounded`) for pans, chips, controls and window slots; 8 px (`rounded-lg`) for panels and the ticket; 2 px for marks and fill bars. Tailwind's radii are replaced, so a soft round card cannot creep in. The ticket has a perforation: a dashed rule with a half-circle notch cut into each edge, and the stub on My orders is set off by a dashed rim.
+Tight radii, as on a gastronorm pan: 4 px (`rounded`) for pans, chips, controls, window slots, KPI tiles and a table's frame; 8 px (`rounded-lg`) only for panels and the ticket; 2 px (`rounded-sm`) for marks, fill bars and legend keys. Tailwind's radii are replaced, so a soft round card cannot creep in.
+
+**Not every corner is rounded** (M1, 30 Nov 2026). A radius is chosen per corner, and the default is the smallest that reads:
+
+- **Square** where an edge meets something: a bar or column at its baseline, the parts of a stacked bar (each other and the bar's ends, so the bar reads as one whole and no part as a pill), table cells, a sticky column's edge, a header's rule, a strip that runs to its container's edge.
+- **2 px** on the free end of a mark (a bar's tip, a column's cap, a capacity track's top) and on small keys and marks: a touch off square, never a pill.
+- **4 px** on what a person presses or reads as one thing (controls, pans, KPI tiles, a table's frame, the tooltip); **8 px** only on panels and the ticket, the few things that sit on the counter on their own.
+- Never a radius bigger than the thing's own corner calls for, and never `rounded-full` except a dot. The ticket has a perforation: a dashed rule with a half-circle notch cut into each edge, and the stub on My orders is set off by a dashed rim.
 
 ## Components
 
@@ -234,13 +241,13 @@ All in `frontend/src/app/shared/ui/`; every interactive one is at least 44 px ta
 `cc-cart-panel`: the cart as a ticket on a lifted panel: the day ("Lunch today, Tue 24 Nov"), the cutoff line, the dishes with a food strip and a − / + stepper, the perforation, the pickup windows, the chosen time large, the total and *Place pre-order*. The order page is the ticket's stub.
 
 ### Tables (D51)
-`cc-table-frame` around a `table[ccTable]`: the toolbar (`[ccTableToolbar]`: a filter, *Export CSV*) above an 8 px panel frame that scrolls sideways and is a named region a keyboard can scroll. The header is the muted label face on steel with a control-rim rule below, sticky inside the frame (a long table gives the frame `maxHeight`); rows are parted by hairlines, numbers right-aligned in the display face (`td.cc-num`); `stickyFirst` keeps the first column in view with a hairline at its edge. A sortable header is `button[ccSortHeader]` in a `th` with `aria-sort`: the header's words and a chevron that shows only once the column is sorted.
+`cc-table-frame` around a `table[ccTable]`: the toolbar (`[ccTableToolbar]`: a filter, *Export CSV*) above a 4 px frame that scrolls sideways and is a named region a keyboard can scroll. The header is the muted label face on steel with a control-rim rule below, sticky inside the frame (a long table gives the frame `maxHeight`); rows are parted by hairlines, numbers right-aligned in the display face (`td.cc-num`); `stickyFirst` keeps the first column in view with a hairline at its edge. A sortable header is `button[ccSortHeader]` in a `th` with `aria-sort`: the header's words and a chevron that shows only once the column is sorted.
 
 ### Charts (D51)
-`cc-chart` draws a spec from the option builders in `shared/ui/charts/` as SVG. Marks: bars and columns at most 24 px with a 4 px rounded end, square at the baseline; lines 2 px with 8 px dots ringed in the panel colour; a 2 px gap in the panel colour between stacked parts; the range as a whisker with caps in the text colour, or as a 12 % wash of `chart-1`. Text: dish names and dates in the body face, every value and tick in the display face, all in text colours; a value at a bar's tip or on a column's cap, at a column's foot when whiskers are drawn over it. A legend (12 px rounded squares, one line that scrolls on a phone) only for two series or more. The tooltip is a steel panel with a control rim. Beside horizontal bars a long name breaks onto a second line.
+`cc-chart` draws a spec from the option builders in `shared/ui/charts/` as SVG. Marks: bars and columns at most 24 px with a 2 px rounded free end, square at the baseline; a stacked bar square throughout; lines 2 px with 8 px dots ringed in the panel colour; a 2 px gap in the panel colour between stacked parts; the range as a whisker with caps in the text colour, or as a 12 % wash of `chart-1`. Text: dish names and dates in the body face, every value and tick in the display face, all in text colours; a value at a bar's tip or on a column's cap, at a column's foot when whiskers are drawn over it. A legend only for two series or more, in HTML above the plot (not ECharts'): it wraps like text on a phone and pushes the plot down, and each key is drawn as its series is (a 12 px square with 2 px corners for bars, a line or a dashed line, a band, a whisker), so identity never rests on colour alone. The tooltip has 4 px corners. The tooltip is a steel panel with a control rim. Beside horizontal bars a long name breaks onto a second line.
 
 ### The KPI tile
-`cc-kpi`: a figure, not a record, on a panel: the label in the muted label face, the number in the display face at 2.25rem (counting up as it arrives), "of N" muted beside it, a change signed in words ("+3 since the last refresh"), `ok` or `danger` only by whether that direction is good, and a sparkline (a muted 2 px line, its last point in `chart-1`).
+`cc-kpi`: a figure, not a record, on a tile with 4 px corners: the label in the muted label face, the number in the display face at 2.25rem (counting up as it arrives), "of N" muted beside it, a change signed in words ("+3 since the last refresh"), `ok` or `danger` only by whether that direction is good, and a sparkline (a muted 2 px line, its last point in `chart-1`).
 
 ### Export CSV
 `cc-export-csv`: a secondary button with the download icon, disabled while the table is empty, and an optional note before it in muted text when the file holds something to know (student names).
