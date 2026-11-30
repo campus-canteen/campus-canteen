@@ -2,7 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  DayOrdersResponse, IsoDate, PlaceOrderRequest, PlaceOrderResponse, StudentOrdersResponse
+  DayOrdersResponse, Guid, IsoDate, PlaceOrderRequest, PlaceOrderResponse, StudentOrdersResponse, UpdateOrderRequest,
+  UpdateOrderResponse
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -11,6 +12,11 @@ export class OrdersApiService {
 
   placeOrder(request: PlaceOrderRequest): Observable<PlaceOrderResponse> {
     return this.http.post<PlaceOrderResponse>('/api/v1/orders', request);
+  }
+
+  /** The student changes their own placed order before the cutoff (R20): the full new lines and the window. */
+  updateOrder(orderId: Guid, request: UpdateOrderRequest): Observable<UpdateOrderResponse> {
+    return this.http.put<UpdateOrderResponse>(`/api/v1/orders/${orderId}`, request);
   }
 
   /** The signed-in student's orders (D42): the API reads the student from the sign-in cookie. */

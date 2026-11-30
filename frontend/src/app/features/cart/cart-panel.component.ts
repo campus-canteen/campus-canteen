@@ -12,7 +12,8 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
  * the pickup windows as a timetable column (R3, full ones disabled from the API's numbers), and the chosen pickup time
  * set large. The dishes and the window live in `CartStore`; the page that shows the ticket places the order on
  * `checkout`. On a desktop it is the menu's side panel; on a phone or tablet it is the ticket page, where `pinned` puts
- * the chosen window, the total and Place pre-order in a bar above the bottom bar.
+ * the chosen window, the total and Place pre-order in a bar above the bottom bar. While it changes a placed order (R20),
+ * it says which one, offers Discard changes (the order stays as it was) and saves instead of placing.
  */
 @Component({
   selector: 'cc-cart-panel',
@@ -26,6 +27,12 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
         </div>
         <span class="grid h-9 min-w-9 place-items-center rounded bg-action px-2 font-display font-bold text-on-action" aria-hidden="true">{{ cart.count() }}</span>
       </div>
+      @if (cart.changing(); as change) {
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded border border-rim bg-sunken px-3 py-2" data-changing>
+          <p class="text-sm font-semibold">Changing order <span class="font-display">#{{ change.orderId.slice(-6).toUpperCase() }}</span></p>
+          <button ccButton variant="secondary" (click)="cart.clear()" [disabled]="placing()">Discard changes</button>
+        </div>
+      }
       @if (deadline()) {
         <p class="mt-4 flex items-center gap-2 rounded border px-3 py-2 text-sm font-semibold"
           [class]="closed() ? 'border-closed/40 bg-closed-soft text-closed' : 'border-rim bg-sunken text-fg'">
@@ -35,8 +42,13 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
       @if (cart.items().length === 0) {
         <div class="my-10 text-center">
           <div class="mx-auto grid h-12 w-12 place-items-center rounded border border-rim bg-sunken text-fg-muted"><cc-icon name="bag"></cc-icon></div>
-          <p class="mt-4 font-semibold">Your ticket is empty</p>
-          <p class="mt-1 text-sm text-fg-muted">Add a dish from the menu to start it.</p>
+          @if (cart.changing()) {
+            <p class="mt-4 font-semibold">Every dish is off this order</p>
+            <p class="mt-1 text-sm text-fg-muted">Add a dish from the menu, or discard the changes and cancel the order in My orders.</p>
+          } @else {
+            <p class="mt-4 font-semibold">Your ticket is empty</p>
+            <p class="mt-1 text-sm text-fg-muted">Add a dish from the menu to start it.</p>
+          }
         </div>
       } @else {
         <ul class="mt-6 space-y-3" aria-label="Dishes on the ticket">
@@ -57,7 +69,7 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 
         <p class="text-sm font-semibold" id="pickup-title">Pickup window</p>
         <div class="mt-3 flex max-h-80 flex-col gap-1.5 overflow-y-auto pr-1" role="group" aria-labelledby="pickup-title">
-          @for (slot of slots(); track slot.id) {
+          @for (slot of shownSlots(); track slot.id) {
             <button ccWindowSlot [start]="slot.start" [end]="slot.end" [capacity]="slot.capacity" [booked]="slot.booked"
               [selected]="slot.start === cart.pickupStart()" (click)="cart.choosePickup(slot.start)"></button>
           }
@@ -75,7 +87,7 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
             </div>
 
             <button ccButton [size]="pinned() ? 'md' : 'lg'" (click)="checkout.emit()" [disabled]="closed() || placing() || !chosen()"
-              [class]="pinned() ? 'shrink-0 sm:h-14 sm:px-6 sm:font-display sm:text-base sm:font-bold lg:mt-6 lg:w-full' : 'mt-6 w-full'">{{ placing() ? 'Placing…' : 'Place pre-order' }}</button>
+              [class]="pinned() ? 'shrink-0 sm:h-14 sm:px-6 sm:font-display sm:text-base sm:font-bold lg:mt-6 lg:w-full' : 'mt-6 w-full'">{{ actionText() }}</button>
           </div>
         </div>
       }
@@ -109,7 +121,12 @@ export class CartPanelComponent {
   readonly pinnedBar = 'fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-rim bg-surface px-4 py-3 shadow-lift ' +
     'md:bottom-0 md:px-8 lg:static lg:border-0 lg:p-0 lg:shadow-none';
   readonly checkout = output<void>();
-  readonly chosen = computed(() => this.slots().find(slot => slot.start === this.cart.pickupStart()) ?? null);
+  /** The windows as this ticket sees them: a changed order's own place is free for it (`CartStore.slotsFor`). */
+  readonly shownSlots = computed(() => this.cart.slotsFor(this.slots()));
+  readonly chosen = computed(() => this.shownSlots().find(slot => slot.start === this.cart.pickupStart()) ?? null);
+  readonly actionText = computed(() => this.cart.changing()
+    ? (this.placing() ? 'Saving…' : 'Save changes')
+    : (this.placing() ? 'Placing…' : 'Place pre-order'));
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];

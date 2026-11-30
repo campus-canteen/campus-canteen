@@ -74,6 +74,13 @@ export interface PlaceOrderResponse {
   pickupStart: IsoTime;
   lines: { menuItemId: Guid; quantity: number }[];
 }
+/** `PUT /api/v1/orders/{id}` (R20): the window and the full new list of dishes; the date never changes. */
+export interface UpdateOrderRequest {
+  pickupStart: IsoTime;
+  lines: { menuItemId: Guid; quantity: number }[];
+}
+/** The order after the change, in `PlaceOrder`'s shape. */
+export type UpdateOrderResponse = PlaceOrderResponse;
 export interface StudentOrder {
   id: Guid;
   menuDate: IsoDate;

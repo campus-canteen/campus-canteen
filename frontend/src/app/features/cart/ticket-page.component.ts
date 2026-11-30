@@ -4,7 +4,6 @@ import { catchError, map, of, switchMap } from 'rxjs';
 import { CartStore } from '../../core/state/cart.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
-import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { DailyMenu, IsoDate } from '../../core/models/api.models';
 import { formatMenuDate, isClosed, orderDeadline } from '../../core/time/canteen-time';
@@ -16,7 +15,7 @@ import { CartPanelComponent } from './cart-panel.component';
  * `CartStore`, the cutoff with its countdown, the cart day's pickup windows with the API's live numbers, and placing the
  * order. Below 1024 px the chosen window, the total and Place pre-order are pinned in a bar above the bottom bar (the
  * panel's `pinned`), so the primary action stays in thumb reach below a long list of windows. On a desktop the same
- * ticket is also the menu's side panel.
+ * ticket is also the menu's side panel. While the cart changes a placed order (R20), the same ticket saves the change.
  */
 @Component({
   selector: 'cc-ticket-page',
@@ -24,7 +23,7 @@ import { CartPanelComponent } from './cart-panel.component';
   template: `
     <main class="mx-auto max-w-xl px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:pb-10">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Your ticket</h1>
-      @if (cart.items().length === 0) {
+      @if (cart.items().length === 0 && !cart.changing()) {
         <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-6">
           <p class="font-display text-xl font-bold text-fg">Your ticket is empty</p>
           <p class="mt-1 text-sm text-fg-muted">Add a dish from the menu to start it.</p>
@@ -48,7 +47,6 @@ import { CartPanelComponent } from './cart-panel.component';
 })
 export class TicketPageComponent {
   private readonly menusApi = inject(DailyMenusApiService);
-  private readonly ordersApi = inject(OrdersApiService);
   private readonly router = inject(Router);
   private readonly clock = inject(CanteenClockStore);
   readonly cart = inject(CartStore);
@@ -71,18 +69,22 @@ export class TicketPageComponent {
   });
 
   constructor() {
-    if (this.cart.items().length) this.load(this.cart.date());
+    if (this.cart.items().length || this.cart.changing()) this.load(this.cart.date());
   }
 
+  /** Places the order, or saves the change to the order being changed; either way the order's page shows the result. */
   placeOrder(): void {
     if (!this.menu() || !this.cart.pickupStart()) return;
     this.error.set('');
     this.placing.set(true);
-    this.ordersApi.placeOrder(this.cart.toOrder()).subscribe({
-      next: order => { this.placing.set(false); this.cart.clear(); void this.router.navigate(['/orders', order.id]); },
+    this.cart.checkout().subscribe({
+      next: ({ orderId, changed }) => {
+        this.placing.set(false);
+        void (changed ? this.router.navigate(['/orders', orderId], { queryParams: { changed: 1 } }) : this.router.navigate(['/orders', orderId]));
+      },
       error: (error: unknown) => {
         this.placing.set(false);
-        this.error.set(problemMessage(error, 'This order could not be placed. Please check availability and try again.'));
+        this.error.set(problemMessage(error, 'This order could not be saved. Please check availability and try again.'));
         this.load(this.cart.date());
       }
     });

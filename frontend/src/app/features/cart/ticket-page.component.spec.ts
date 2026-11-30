@@ -5,7 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { TicketPageComponent } from './ticket-page.component';
 import { CartStore } from '../../core/state/cart.store';
 import { CanteenSettings, DailyMenu } from '../../core/models/api.models';
-import { dish, entry, menu, placedOrder, problem, settings, slot } from '../../../testing/api-fakes';
+import { dish, entry, menu, placedOrder, problem, settings, slot, studentOrder } from '../../../testing/api-fakes';
 
 describe('TicketPageComponent', () => {
   let fixture: ComponentFixture<TicketPageComponent>;
@@ -142,5 +142,32 @@ describe('TicketPageComponent', () => {
 
     expect(text()).toContain('That pickup window just filled up. Choose another one.');
     expect(cart.count()).toBe(1);
+  });
+
+  it('given an order being changed, when saving, then it sends PUT and opens the order as changed', () => {
+    cart.startChange(studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 1 }] }), [soup]);
+    fixture = TestBed.createComponent(TicketPageComponent);
+    fixture.detectChanges();
+    answerLoad(settings(), [tomorrow]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    buttonWith('Save changes').click();
+
+    const request = http.expectOne('/api/v1/orders/order-1');
+    expect(request.request.method).toBe('PUT');
+    request.flush(placedOrder({ id: 'order-1' }));
+    expect(navigate).toHaveBeenCalledWith(['/orders', 'order-1'], { queryParams: { changed: 1 } });
+  });
+
+  it('given every dish taken off an order being changed, when shown, then the ticket stays to add one or discard', () => {
+    cart.startChange(studentOrder({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 1 }] }), [soup]);
+    cart.decrement(soup.id);
+    fixture = TestBed.createComponent(TicketPageComponent);
+    fixture.detectChanges();
+
+    answerLoad(settings(), [tomorrow]);
+
+    expect(text()).toContain('Every dish is off this order');
+    expect(buttonWith('Discard changes').disabled).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { StudentMenuPageComponent } from './student-menu-page.component';
 import { CanteenSettings, DailyMenu, Product } from '../../core/models/api.models';
 import { CartStore } from '../../core/state/cart.store';
-import { entry, menu, placedOrder, problem, product, settings, slot } from '../../../testing/api-fakes';
+import { entry, menu, placedOrder, problem, product, settings, slot, studentOrder } from '../../../testing/api-fakes';
 
 describe('StudentMenuPageComponent', () => {
   let fixture: ComponentFixture<StudentMenuPageComponent>;
@@ -210,5 +210,79 @@ describe('StudentMenuPageComponent', () => {
 
     expect(text()).toContain('You already have an order for this day.');
     expect(text()).toContain('Menu for Tue 3 Nov');
+  });
+
+  describe('?change= (R20)', () => {
+    const order = studentOrder({ menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 2 }] });
+
+    /** Answers the first load, then opens `?day=` and `?change=` and answers the load they start, with the orders. */
+    function openChange(orders: ReturnType<typeof studentOrder>[], products: Product[] = [soup, pasta]): void {
+      answerLoad(settings(), [today, tomorrow], [soup, pasta]);
+      fixture.componentRef.setInput('day', '2026-11-03');
+      fixture.componentRef.setInput('change', order.id);
+      fixture.detectChanges();
+      http.expectOne('/api/v1/canteen/settings').flush(settings());
+      http.expectOne(r => r.url === '/api/v1/daily-menus').flush({ items: [today, tomorrow] });
+      http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: products });
+      http.expectOne(r => r.url === '/api/v1/me/orders').flush({ items: orders, page: 1, pageSize: 20, totalCount: orders.length });
+      fixture.detectChanges();
+    }
+
+    it('given a placed order, when opened to change it, then the ticket holds its dishes and window and saves instead of placing', () => {
+      openChange([order]);
+
+      expect(text()).toContain('Changing order #' + order.id.slice(-6).toUpperCase());
+      expect(TestBed.inject(CartStore).quantityOf(soup.id)).toBe(2);
+      expect(TestBed.inject(CartStore).pickupStart()).toBe('12:00:00');
+      expect(buttonWith('Save changes').disabled).toBe(false);
+      expect(text()).toContain('You can change or cancel it in My orders');
+    });
+
+    it('given a change, when saving it, then it sends PUT with the new lines and opens the order as changed', () => {
+      openChange([order]);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      buttons().filter(b => b.textContent!.includes('Add to cart'))[1].click();
+      fixture.detectChanges();
+
+      buttonWith('Save changes').click();
+
+      const request = http.expectOne(`/api/v1/orders/${order.id}`);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({
+        pickupStart: '12:00:00',
+        lines: [{ menuItemId: soup.id, quantity: 2 }, { menuItemId: pasta.id, quantity: 1 }]
+      });
+      request.flush(placedOrder({ id: order.id }));
+      expect(navigate).toHaveBeenCalledWith(['/orders', order.id], { queryParams: { changed: 1 } });
+    });
+
+    it('given a change the API refuses, when saving it, then the refusal shows and the change stays in the ticket', () => {
+      openChange([order]);
+      const full = problem('PickupSlot.Full', 409);
+
+      buttonWith('Save changes').click();
+      http.expectOne(`/api/v1/orders/${order.id}`).flush(full.body, full.init);
+      http.expectOne('/api/v1/canteen/settings').flush(settings());
+      http.expectOne(r => r.url === '/api/v1/daily-menus').flush({ items: [today, tomorrow] });
+      http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup, pasta] });
+      fixture.detectChanges();
+
+      expect(text()).toContain('That pickup window just filled up. Choose another one.');
+      expect(TestBed.inject(CartStore).changing()?.orderId).toBe(order.id);
+    });
+
+    it('given an order no longer placed, when opened to change it, then the page says so and the ticket is not started', () => {
+      openChange([{ ...order, status: 'Cancelled' }]);
+
+      expect(text()).toContain('This order can no longer be changed.');
+      expect(TestBed.inject(CartStore).changing()).toBeNull();
+    });
+
+    it('given a dish of the order no longer offered, when opened to change it, then the page says saving drops it', () => {
+      openChange([order], [pasta]);
+
+      expect(text()).toContain('A dish of this order is no longer offered');
+      expect(TestBed.inject(CartStore).changing()?.orderId).toBe(order.id);
+    });
   });
 });

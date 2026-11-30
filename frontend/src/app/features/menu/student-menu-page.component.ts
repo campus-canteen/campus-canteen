@@ -15,7 +15,7 @@ import { problemMessage } from '../../core/api/api-error';
 import { CartStore } from '../../core/state/cart.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { addDays, formatMenuDate, isClosed, orderDeadline } from '../../core/time/canteen-time';
-import { DailyMenu, IsoDate, Product } from '../../core/models/api.models';
+import { DailyMenu, Guid, IsoDate, Product, StudentOrder, StudentOrdersResponse } from '../../core/models/api.models';
 import { DAYS_AHEAD, dishesOf, servingLine } from './serving-line';
 
 /**
@@ -24,7 +24,8 @@ import { DAYS_AHEAD, dishesOf, servingLine } from './serving-line';
  * panel, where the order is placed; on a phone or tablet a ticket bar above the bottom bar opens the ticket page. It
  * loads everything each time it is shown, so a menu published by the manager, or an order just placed, is always
  * visible. Today, the cutoff and its countdown come from the API (D31). `?day=` (from the week page) chooses the day;
- * otherwise the cart's day, otherwise the first open one.
+ * otherwise the cart's day, otherwise the first open one. `?change=<order id>` (Change order in My orders and on the
+ * order's page) starts changing that placed order (R20): its day, its dishes in the ticket and its window chosen.
  */
 @Component({
   selector: 'cc-student-menu-page',
@@ -34,7 +35,7 @@ import { DAYS_AHEAD, dishesOf, servingLine } from './serving-line';
       <section aria-labelledby="menu-title">
         <h1 id="menu-title" class="font-display text-3xl font-bold leading-[1.05] text-fg md:text-5xl">{{ menuDate() ? heading(menuDate()) : 'Lunch menus' }}</h1>
         @if (clock.day(); as canteen) {
-          <p class="mt-3 max-w-prose text-base text-fg-muted">One order per day. You can cancel it in My orders until {{ canteen.cutoff }} on its day.</p>
+          <p class="mt-3 max-w-prose text-base text-fg-muted">One order per day. You can change or cancel it in My orders until {{ canteen.cutoff }} on its day.</p>
         }
 
         @if (loading()) {
@@ -77,7 +78,7 @@ import { DAYS_AHEAD, dishesOf, servingLine } from './serving-line';
               </h2>
               <div class="mt-3 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
                 @for (dish of group.dishes; track dish.id) {
-                  <cc-product-card [product]="dish" [portionsLeft]="dish.portionsLeft" [portionsTotal]="dish.portionsTotal" [inCart]="cart.quantityOf(dish.id)" [closed]="closed(menuDate())" (add)="cart.add(dish)"></cc-product-card>
+                  <cc-product-card [product]="dish" [portionsLeft]="dish.portionsLeft" [portionsTotal]="dish.portionsTotal" [inCart]="cart.quantityOf(dish.id)" [ownPortions]="cart.ownPortions(dish.id)" [closed]="closed(menuDate())" (add)="cart.add(dish)"></cc-product-card>
                 }
               </div>
             </section>
@@ -98,10 +99,10 @@ import { DAYS_AHEAD, dishesOf, servingLine } from './serving-line';
       }
     </main>
 
-    @if (cart.count()) {
+    @if (cart.count() || cart.changing()) {
       <div class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-rim bg-surface px-4 py-3 shadow-lift md:bottom-0 md:px-8 lg:hidden">
         <a routerLink="/ticket" class="mx-auto flex min-h-tap max-w-2xl items-center justify-between gap-4 rounded bg-action px-4 font-semibold text-on-action no-underline">
-          <span>Ticket, {{ cart.count() }} {{ cart.count() === 1 ? 'dish' : 'dishes' }}</span>
+          <span>{{ cart.changing() ? 'Changing order' : 'Ticket' }}, {{ cart.count() }} {{ cart.count() === 1 ? 'dish' : 'dishes' }}</span>
           <span class="flex items-center gap-3"><span class="font-display font-bold">{{ cart.total() | currency:'RON ':'symbol':'1.2-2' }}</span><span class="hidden sm:inline">Choose a window</span></span>
         </a>
       </div>
@@ -117,6 +118,8 @@ export class StudentMenuPageComponent {
   readonly cart = inject(CartStore);
   /** `?day=yyyy-MM-dd` (`withComponentInputBinding`): the day the week page asked for. */
   readonly day = input('');
+  /** `?change=<order id>`: the student's placed order to change (R20). */
+  readonly change = input('');
   /** The search box, bound with [(ngModel)]. */
   readonly search = signal('');
 
@@ -143,10 +146,11 @@ export class StudentMenuPageComponent {
   });
 
   constructor() {
-    // Loads again when `?day=` changes while the page stays.
+    // Loads again when `?day=` or `?change=` changes while the page stays.
     effect(() => {
       const day = this.day();
-      untracked(() => this.load(day || undefined));
+      const change = this.change();
+      untracked(() => this.load(day || undefined, change || undefined));
     });
   }
 
@@ -176,37 +180,45 @@ export class StudentMenuPageComponent {
     this.cart.keepPickupIn(this.selectedMenu()?.slots ?? []);
   }
 
+  /** Places the order, or saves the change to the order being changed; either way the order's page shows the result. */
   placeOrder(): void {
     const menu = this.selectedMenu();
     if (!menu || !this.cart.items().length || !this.cart.pickupStart()) return;
     this.checkoutError.set('');
     this.placing.set(true);
-    this.ordersApi.placeOrder(this.cart.toOrder()).subscribe({
-      next: order => { this.placing.set(false); this.cart.clear(); void this.router.navigate(['/orders', order.id]); },
+    this.cart.checkout().subscribe({
+      next: ({ orderId, changed }) => {
+        this.placing.set(false);
+        void (changed ? this.router.navigate(['/orders', orderId], { queryParams: { changed: 1 } }) : this.router.navigate(['/orders', orderId]));
+      },
       error: (error: unknown) => {
         this.placing.set(false);
-        this.checkoutError.set(problemMessage(error, 'This order could not be placed. Please check availability and try again.'));
+        this.checkoutError.set(problemMessage(error, 'This order could not be saved. Please check availability and try again.'));
         this.load(menu.date);
       }
     });
   }
 
   /**
-   * Loads the canteen's clock, then the menus from its today on and the active dishes. It keeps `keepDate` (the asked
-   * day, else the cart's day) when that is published; otherwise it chooses the first open day.
+   * Loads the canteen's clock, then the menus from its today on and the active dishes, and the student's orders when
+   * `changeId` asks to change one. It keeps `keepDate` (the asked day, else the cart's day) when that is published;
+   * otherwise it chooses the first open day. Then it starts the change, when the order is still placed and its day is
+   * shown.
    */
-  private load(keepDate?: IsoDate): void {
-    const wanted = keepDate ?? (this.cart.items().length ? this.cart.date() : undefined);
+  private load(keepDate?: IsoDate, changeId?: Guid): void {
+    const wanted = keepDate ?? (this.cart.items().length || this.cart.changing() ? this.cart.date() : undefined);
+    const noOrders: StudentOrdersResponse = { items: [], page: 1, pageSize: 0, totalCount: 0 };
     this.clock.load().pipe(
       switchMap(settings => forkJoin({
         menus: this.menusApi.getRange(settings.today, addDays(settings.today, DAYS_AHEAD)),
-        products: this.productsApi.getProducts()
+        products: this.productsApi.getProducts(),
+        orders: changeId ? this.ordersApi.getMyOrders() : of(noOrders)
       })),
       catchError((error: unknown) => {
         this.error.set(problemMessage(error, 'The menus could not be loaded. Please try again.'));
-        return of({ menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] } });
+        return of({ menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] }, orders: noOrders });
       })
-    ).subscribe(({ menus, products }) => {
+    ).subscribe(({ menus, products, orders }) => {
       this.loading.set(false);
       this.menus.set(menus.items);
       this.products.set(products.items);
@@ -214,7 +226,23 @@ export class StudentMenuPageComponent {
       const date = wanted && dates.includes(wanted) ? wanted : dates.find(d => !this.closed(d)) ?? dates[0] ?? '';
       this.cart.forDate(date);
       this.menuDate.set(date);
+      if (changeId) this.startChange(orders.items.find(order => order.id === changeId), date);
       this.cart.keepPickupIn(this.selectedMenu()?.slots ?? []);
     });
+  }
+
+  /**
+   * Fills the ticket with `order` to change it (R20). A hint only: an order no longer placed, or whose day is not shown
+   * or closed, is not started and the page says so; the API decides when the change is saved.
+   */
+  private startChange(order: StudentOrder | undefined, date: IsoDate): void {
+    const menu = this.selectedMenu();
+    if (!order || order.status !== 'Placed' || order.menuDate !== date || !menu || this.closed(date)) {
+      this.error.set('This order can no longer be changed. My orders shows where it stands.');
+      return;
+    }
+
+    const left = this.cart.startChange(order, dishesOf(menu, this.products()));
+    if (left) this.error.set('A dish of this order is no longer offered, so saving the change takes it off the order.');
   }
 }

@@ -22,10 +22,10 @@ export async function goToStaffPage(page: Page, area: 'Manager' | 'Counter staff
 
 /**
  * The ticket with its pickup windows: the menu's side panel on a desktop (nothing to do), the ticket page below 1024 px,
- * opened from the ticket bar above the bottom bar.
+ * opened from the ticket bar above the bottom bar (which reads "Changing order, …" while an order is changed, R20).
  */
 export async function openTicket(page: Page): Promise<void> {
   if ((page.viewportSize()?.width ?? 1600) >= 1024) return;
-  await page.getByRole('link', { name: /^Ticket, \d+ dish.*RON/ }).click();
+  await page.getByRole('link', { name: /^(Ticket|Changing order), \d+ dish.*RON/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your ticket');
 }

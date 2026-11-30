@@ -1,12 +1,20 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CartStore } from './cart.store';
-import { dish, slot } from '../../../testing/api-fakes';
+import { dish, placedOrder, problem, slot, studentOrder } from '../../../testing/api-fakes';
 
 describe('CartStore', () => {
   let cart: CartStore;
+  let http: HttpTestingController;
 
   beforeEach(() => {
-    cart = new CartStore();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    cart = TestBed.inject(CartStore);
+    http = TestBed.inject(HttpTestingController);
   });
+
+  afterEach(() => http.verify());
 
   it('given two portions left, when adding the dish three times, then the cart holds two', () => {
     const soup = dish({ portionsLeft: 2 });
@@ -129,5 +137,136 @@ describe('CartStore', () => {
     const order = cart.toOrder();
 
     expect(order).toEqual({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', quantity: 2 }, { menuItemId: 'pasta', quantity: 1 }] });
+  });
+
+  describe('changing a placed order (R20)', () => {
+    const soup = dish({ id: 'soup', portionsLeft: 0 });
+    const pasta = dish({ id: 'pasta', portionsLeft: 3 });
+    const order = studentOrder({
+      id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00',
+      lines: [{ menuItemId: 'soup', name: 'Tomato soup', quantity: 2 }]
+    });
+
+    it('given a placed order, when starting to change it, then the cart holds its day, dishes and window', () => {
+      const left = cart.startChange(order, [soup, pasta]);
+
+      expect(left).toBe(0);
+      expect(cart.date()).toBe('2026-11-03');
+      expect(cart.pickupStart()).toBe('12:15:00');
+      expect(cart.quantityOf('soup')).toBe(2);
+      expect(cart.changing()?.orderId).toBe('order-1');
+    });
+
+    it('given a dish of the order no longer offered, when starting the change, then it is left out and counted', () => {
+      const left = cart.startChange(order, [pasta]);
+
+      expect(left).toBe(1);
+      expect(cart.items()).toEqual([]);
+    });
+
+    it('given a sold-out dish the order holds, when adding it back after taking one off, then the order may keep its own portions', () => {
+      cart.startChange(order, [soup, pasta]);
+      cart.decrement('soup');
+
+      cart.add(soup);
+      cart.add(soup);
+
+      expect(cart.quantityOf('soup')).toBe(2);
+      expect(cart.ownPortions('soup')).toBe(2);
+      expect(cart.canAdd(soup)).toBe(false);
+    });
+
+    it('given the order holds the last place of its window, when seen by the cart, then that window has a place for it', () => {
+      cart.startChange(order, [soup]);
+
+      const slots = cart.slotsFor([slot('12:00', { capacity: 1, booked: 1 }), slot('12:15', { capacity: 1, booked: 1 })]);
+
+      expect(slots.map(window => window.booked)).toEqual([1, 0]);
+    });
+
+    it('given the order holds the last place of its window, when keeping the window, then it stays chosen', () => {
+      cart.startChange(order, [soup]);
+
+      cart.keepPickupIn([slot('12:00', { capacity: 5, booked: 0 }), slot('12:15', { capacity: 1, booked: 1 })]);
+
+      expect(cart.pickupStart()).toBe('12:15:00');
+    });
+
+    it('given no change, when seen by the cart, then the windows are the API numbers', () => {
+      const slots = [slot('12:15', { capacity: 1, booked: 1 })];
+
+      expect(cart.slotsFor(slots)).toBe(slots);
+    });
+
+    it('given a change, when making it, then it carries the window and the full new lines, not the day', () => {
+      cart.startChange(order, [soup, pasta]);
+      cart.add(pasta);
+      cart.choosePickup('12:00:00');
+
+      const change = cart.toUpdate();
+
+      expect(change).toEqual({ pickupStart: '12:00:00', lines: [{ menuItemId: 'soup', quantity: 2 }, { menuItemId: 'pasta', quantity: 1 }] });
+    });
+
+    it('given a change, when the cart moves to another day, then the change ends and the cart is empty', () => {
+      cart.startChange(order, [soup]);
+
+      cart.forDate('2026-11-04');
+
+      expect(cart.changing()).toBeNull();
+      expect(cart.items()).toEqual([]);
+    });
+
+    it('given a change, when clearing it, then the change ends', () => {
+      cart.startChange(order, [soup]);
+
+      cart.clear();
+
+      expect(cart.changing()).toBeNull();
+      expect(cart.ownPortions('soup')).toBe(0);
+    });
+
+    it('given a change, when checking out, then it sends PUT with the change and empties the cart', () => {
+      cart.startChange(order, [soup, pasta]);
+      let result: { orderId: string; changed: boolean } | undefined;
+
+      cart.checkout().subscribe(sent => result = sent);
+      const request = http.expectOne('/api/v1/orders/order-1');
+      request.flush(placedOrder({ id: 'order-1' }));
+
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', quantity: 2 }] });
+      expect(result).toEqual({ orderId: 'order-1', changed: true });
+      expect(cart.changing()).toBeNull();
+      expect(cart.items()).toEqual([]);
+    });
+
+    it('given a change the API refuses, when checking out, then the cart keeps the change', () => {
+      cart.startChange(order, [soup, pasta]);
+      const refusal = problem('PickupSlot.Full', 409);
+      let failed = false;
+
+      cart.checkout().subscribe({ error: () => failed = true });
+      http.expectOne('/api/v1/orders/order-1').flush(refusal.body, refusal.init);
+
+      expect(failed).toBe(true);
+      expect(cart.changing()?.orderId).toBe('order-1');
+      expect(cart.quantityOf('soup')).toBe(2);
+    });
+  });
+
+  it('given a new order, when checking out, then it sends POST and names the order as not changed', () => {
+    cart.forDate('2026-11-03');
+    cart.add(dish({ id: 'soup' }));
+    cart.choosePickup('12:00:00');
+    let result: { orderId: string; changed: boolean } | undefined;
+
+    cart.checkout().subscribe(sent => result = sent);
+    const request = http.expectOne('/api/v1/orders');
+    request.flush(placedOrder({ id: 'new-order' }));
+
+    expect(request.request.method).toBe('POST');
+    expect(result).toEqual({ orderId: 'new-order', changed: false });
+    expect(cart.items()).toEqual([]);
   });
 });

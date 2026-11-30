@@ -8,7 +8,10 @@ import { formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { StudentOrder } from '../../core/models/api.models';
 import { ButtonComponent } from '../../shared/ui/button.component';
 
-/** The student's orders, newest first (UC-08), with a cancel button while an order can still be cancelled (UC-05, R2). */
+/**
+ * The student's orders, newest first (UC-08), with Change order (UC-20, R20) and Cancel order (UC-05, R2) while an order
+ * can still be changed or cancelled.
+ */
 @Component({
   selector: 'cc-my-orders-page',
   imports: [RouterLink, ButtonComponent],
@@ -17,7 +20,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
       <div class="flex flex-wrap items-end justify-between gap-4 md:gap-8">
         <div>
           <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">My orders</h1>
-          <p class="mt-3 text-base text-fg-muted">Newest first. @if (day(); as canteen) {An order can be cancelled until {{ canteen.cutoff }} on its menu day.}</p>
+          <p class="mt-3 text-base text-fg-muted">Newest first. @if (day(); as canteen) {An order can be changed or cancelled until {{ canteen.cutoff }} on its menu day.}</p>
         </div>
         <a ccButton variant="secondary" routerLink="/" class="no-underline">Back to menu</a>
       </div>
@@ -42,6 +45,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
               <div class="flex shrink-0 flex-wrap items-center gap-3">
                 <span class="rounded border px-2 py-0.5 text-sm font-semibold" [class]="statusClass(order.status)">{{ statusText(order.status) }}</span>
                 @if (canCancel(order)) {
+                  <a ccButton variant="secondary" routerLink="/" [queryParams]="{ day: order.menuDate, change: order.id }" class="whitespace-nowrap no-underline">Change order</a>
                   <button (click)="cancel(order)" [disabled]="cancelling() === order.id" ccButton variant="danger" class="whitespace-nowrap">{{ cancelling() === order.id ? 'Cancelling…' : 'Cancel order' }}</button>
                 }
               </div>
@@ -81,7 +85,7 @@ export class MyOrdersPageComponent {
     });
   }
 
-  /** A hint only (R2): the API refuses a late cancel with Order.CancelWindowClosed. */
+  /** A hint only (R2, R20): the API refuses a late cancel or change with Order.CancelWindowClosed or Order.OrdersClosed. */
   canCancel(order: StudentOrder): boolean {
     const day = this.day();
     return order.status === 'Placed' && !!day && !isClosed(order.menuDate, day);

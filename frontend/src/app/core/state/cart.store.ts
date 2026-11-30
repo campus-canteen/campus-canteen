@@ -1,21 +1,37 @@
-import { Injectable, computed, signal } from '@angular/core';
-import { CartItem, IsoDate, IsoTime, MenuDish, PickupSlot, PlaceOrderRequest } from '../models/api.models';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, map } from 'rxjs';
+import { OrdersApiService } from '../api/orders-api.service';
+import {
+  CartItem, Guid, IsoDate, IsoTime, MenuDish, PickupSlot, PlaceOrderRequest, StudentOrder, UpdateOrderRequest
+} from '../models/api.models';
+
+/** The placed order the cart is changing (R20): what it held when the change started. */
+export interface OrderChange {
+  orderId: Guid;
+  pickupStart: IsoTime;
+  lines: { menuItemId: Guid; quantity: number }[];
+}
 
 /**
  * The student's cart for one menu day, with the pickup window chosen for it. It never holds more of a dish than the
  * portions left (R4). It lives at the root, so it survives moving between pages (the menu, the ticket); choosing another
- * day empties it.
+ * day empties it. While it changes a placed order (`startChange`, R20), the order's own portions and its place in its
+ * window count as available, since the order gives them back when it changes; the API decides.
  */
 @Injectable({ providedIn: 'root' })
 export class CartStore {
+  private readonly ordersApi = inject(OrdersApiService);
   private readonly itemsState = signal<CartItem[]>([]);
   private readonly dateState = signal<IsoDate>('');
   private readonly pickupState = signal<IsoTime | ''>('');
+  private readonly changeState = signal<OrderChange | null>(null);
   readonly items = this.itemsState.asReadonly();
   /** The chosen pickup window's start; empty when none is chosen. */
   readonly pickupStart = this.pickupState.asReadonly();
   /** The menu day the cart is for; empty before a day is chosen. */
   readonly date = this.dateState.asReadonly();
+  /** The placed order being changed, or null when the cart makes a new order. */
+  readonly changing = this.changeState.asReadonly();
   readonly count = computed(() => this.itemsState().reduce((sum, item) => sum + item.quantity, 0));
   readonly total = computed(() => this.itemsState().reduce((sum, item) => sum + item.product.price * item.quantity, 0));
 
@@ -23,8 +39,13 @@ export class CartStore {
     return this.itemsState().find(item => item.product.id === dishId)?.quantity ?? 0;
   }
 
+  /** The portions of `dishId` the order being changed already holds: they are the student's to keep. */
+  ownPortions(dishId: string): number {
+    return this.changeState()?.lines.find(line => line.menuItemId === dishId)?.quantity ?? 0;
+  }
+
   canAdd(dish: MenuDish): boolean {
-    return this.quantityOf(dish.id) < dish.portionsLeft;
+    return this.quantityOf(dish.id) < dish.portionsLeft + this.ownPortions(dish.id);
   }
 
   add(dish: MenuDish): void {
@@ -43,38 +64,93 @@ export class CartStore {
       .filter(item => item.quantity > 0));
   }
 
-  /** Makes the cart the one for `date`: the same day keeps its dishes and window, another day starts empty. */
+  /**
+   * Makes the cart the one for `date`: the same day keeps its dishes and window, another day starts empty (and stops
+   * changing an order, which stays as it was).
+   */
   forDate(date: IsoDate): void {
     if (date === this.dateState()) return;
     this.dateState.set(date);
     this.itemsState.set([]);
     this.pickupState.set('');
+    this.changeState.set(null);
+  }
+
+  /**
+   * Starts changing `order` (R20): its day, its dishes as they are on the menu (`dishes`, the API's numbers) and its
+   * window. A dish no longer among `dishes` (deactivated since) is left out, and saving would drop it from the order:
+   * the answer is how many lines were left out, so the page can say so.
+   */
+  startChange(order: StudentOrder, dishes: MenuDish[]): number {
+    this.dateState.set(order.menuDate);
+    this.pickupState.set(order.pickupStart);
+    this.changeState.set({
+      orderId: order.id,
+      pickupStart: order.pickupStart,
+      lines: order.lines.map(line => ({ menuItemId: line.menuItemId, quantity: line.quantity }))
+    });
+    const items = order.lines.flatMap(line => {
+      const dish = dishes.find(candidate => candidate.id === line.menuItemId);
+      return dish ? [{ product: dish, quantity: line.quantity }] : [];
+    });
+    this.itemsState.set(items);
+    return order.lines.length - items.length;
   }
 
   choosePickup(start: IsoTime): void { this.pickupState.set(start); }
+
+  /**
+   * The menu's `slots` as this cart sees them: while an order is changed, the place it holds in its own window is free
+   * for it (the API's numbers count it as booked).
+   */
+  slotsFor(slots: PickupSlot[]): PickupSlot[] {
+    const own = this.changeState()?.pickupStart;
+    return own ? slots.map(slot => slot.start === own ? { ...slot, booked: slot.booked - 1 } : slot) : slots;
+  }
 
   /**
    * Keeps the chosen window when it still has a free place in the menu's `slots` (the API's numbers, R3), else chooses
    * the first window with one, else none.
    */
   keepPickupIn(slots: PickupSlot[]): void {
-    const free = slots.filter(slot => slot.booked < slot.capacity);
+    const free = this.slotsFor(slots).filter(slot => slot.booked < slot.capacity);
     if (free.some(slot => slot.start === this.pickupState())) return;
     this.pickupState.set(free[0]?.start ?? '');
   }
 
   /** The order this cart makes for its day: what `POST /api/v1/orders` receives (the API takes the student from the sign-in). */
   toOrder(): PlaceOrderRequest {
+    return { menuDate: this.dateState(), ...this.toUpdate() };
+  }
+
+  /** The change this cart makes to the order it is changing: what `PUT /api/v1/orders/{id}` receives. */
+  toUpdate(): UpdateOrderRequest {
     return {
-      menuDate: this.dateState(),
       pickupStart: this.pickupState(),
       lines: this.itemsState().map(item => ({ menuItemId: item.product.id, quantity: item.quantity }))
     };
   }
 
-  /** Empties the cart and forgets the window, for the same day (after an order is placed, or on sign-out). */
+  /**
+   * Sends the ticket: places a new order, or saves the change to the order being changed. On success the cart is
+   * emptied; the answer names the order and whether it was a change, for the page that shows it.
+   */
+  checkout(): Observable<{ orderId: Guid; changed: boolean }> {
+    const change = this.changeState();
+    const sent = change ? this.ordersApi.updateOrder(change.orderId, this.toUpdate()) : this.ordersApi.placeOrder(this.toOrder());
+    return sent.pipe(map(order => {
+      this.clear();
+      return { orderId: order.id, changed: !!change };
+    }));
+  }
+
+  /**
+   * Empties the cart, forgets the window and stops changing an order, for the same day (after an order is placed or
+   * changed, when a change is discarded, or on sign-out).
+   */
   clear(): void {
     this.itemsState.set([]);
     this.pickupState.set('');
+    this.changeState.set(null);
   }
 }

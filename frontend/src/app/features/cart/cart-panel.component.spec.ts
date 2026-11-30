@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CartPanelComponent } from './cart-panel.component';
 import { CartStore } from '../../core/state/cart.store';
-import { dish, slot } from '../../../testing/api-fakes';
+import { dish, slot, studentOrder } from '../../../testing/api-fakes';
 
 describe('CartPanelComponent', () => {
   let fixture: ComponentFixture<CartPanelComponent>;
@@ -160,5 +160,47 @@ describe('CartPanelComponent', () => {
     buttonWith('Place pre-order').click();
 
     expect(checkouts).toBe(1);
+  });
+
+  describe('changing a placed order (R20)', () => {
+    const soup = dish({ id: 'soup', name: 'Tomato soup' });
+    const order = studentOrder({ id: '0195b000-0000-7000-8000-00000000abcd', menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: 'soup', name: 'Tomato soup', quantity: 1 }] });
+
+    beforeEach(() => cart.startChange(order, [soup]));
+
+    it('given a change, when shown, then it names the order and its action saves', () => {
+      fixture.detectChanges();
+
+      expect(text()).toContain('Changing order #00ABCD');
+      expect(buttonWith('Save changes').disabled).toBe(false);
+      expect(buttons().some(b => b.textContent!.includes('Place pre-order'))).toBe(false);
+    });
+
+    it('given the order holds the last place of its window, when shown, then that window is not full for it', () => {
+      fixture.detectChanges();
+
+      const noon = buttons().find(b => b.textContent!.includes('12:00'))!;
+      expect(noon.disabled).toBe(false);
+      expect(noon.textContent).toContain('1 left');
+    });
+
+    it('given a change being saved, when shown, then the action reads Saving and Discard changes is disabled', () => {
+      fixture.componentRef.setInput('placing', true);
+
+      fixture.detectChanges();
+
+      expect(buttonWith('Saving').disabled).toBe(true);
+      expect(buttonWith('Discard changes').disabled).toBe(true);
+    });
+
+    it('given a change, when discarding it, then the ticket is empty and no longer changes the order', () => {
+      fixture.detectChanges();
+
+      buttonWith('Discard changes').click();
+      fixture.detectChanges();
+
+      expect(cart.changing()).toBeNull();
+      expect(text()).toContain('Your ticket is empty');
+    });
   });
 });
