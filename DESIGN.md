@@ -176,7 +176,7 @@ Two faces, bundled from `@fontsource-variable` (OFL, no CDN), both with tabular 
 
 ### Hierarchy
 - **Display** (Archivo 700, 2.25rem, 3rem from 768 px, line-height 1): the page's `h1`; the chosen pickup time on the ticket and the stub (3.75rem; 4.5rem on the stub from 768 px).
-- **Headline** (Archivo 700, 1.5rem): section headings (`Portions left`, `Pickup windows`, `Add a dish`).
+- **Headline** (Archivo 700, 1.5rem): section headings (`Portions per dish`, `Pickup windows`, `Add a dish`).
 - **Title** (Archivo 700, 1.125rem): a dish's name in a pan, a day in the week page.
 - **Body** (Public Sans 400, 1rem, line-height 1.5; 0.875rem for secondary text): intros are held to `max-w-prose`.
 - **Label** (Public Sans 600, 0.875rem): field labels, buttons, chips.

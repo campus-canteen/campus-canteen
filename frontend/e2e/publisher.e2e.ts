@@ -73,7 +73,7 @@ test.describe('publisher', () => {
     await signInThroughPage(page, 'staff', staff.manager);
 
     await expect(heading(page)).toHaveText('Today');
-    await expect(page.getByText(/No menu is published for today\.|Portions left/).first()).toBeVisible();
+    await expect(page.getByText('No menu is published for today.').or(page.getByRole('heading', { name: 'Portions per dish' }))).toBeVisible();
 
     await goToStaffPage(page, 'Manager', 'Forecast');
     // Only the API's answer: the alert when there is too little history, else the history the forecast read. A
