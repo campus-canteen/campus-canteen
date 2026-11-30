@@ -1,86 +1,185 @@
-import { Component, computed, input } from '@angular/core';
-import { DailyReport } from '../../core/models/api.models';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { DailyReport, DailyReportDish, DailyReportSlot } from '../../core/models/api.models';
+import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { formatMenuDate } from '../../core/time/canteen-time';
-import { WindowLoadComponent } from './window-load.component';
+import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
+import { SortHeaderComponent, SortState, TableComponent, TableFrameComponent, ariaSort, nextSort, sortRows } from '../../shared/ui/table.component';
+import { ChartComponent } from '../../shared/ui/charts/chart.component';
+import { ChartThemeStore } from '../../shared/ui/charts/chart-theme';
+import { ChartSpec, columnChart, stackedBar } from '../../shared/ui/charts/chart-options';
+import { KpiComponent } from '../../shared/ui/charts/kpi.component';
 
-/**
- * One day's report (UC-17) as the Reports page shows it: the day's totals, then per dish the portions cooked, left,
- * ordered, to collect, picked up, not collected and turned away sold out (R19, D47), then the orders per pickup window.
- * The dishes are a table from 1024 px (eight columns fit) and a card per dish below it. Dishes by name (the API promises no order).
- */
 const UNNAMED = 'Unnamed dish';
 
+/** The dish table's number columns, in the order they show and export. */
+const DISH_COLUMNS = [
+  { key: 'portionsTotal', label: 'Cooked' },
+  { key: 'portionsLeft', label: 'Left' },
+  { key: 'portionsOrdered', label: 'Ordered' },
+  { key: 'toCollect', label: 'To collect' },
+  { key: 'pickedUp', label: 'Picked up' },
+  { key: 'noShow', label: 'No-show' },
+  { key: 'turnedAway', label: 'Turned away' }
+] as const;
+
+type DishNumber = (typeof DISH_COLUMNS)[number]['key'];
+export type DishSortKey = 'name' | DishNumber;
+
+const nameOf = (dish: DailyReportDish) => dish.name || UNNAMED;
+const windowOf = (slot: DailyReportSlot) => `${slot.start.slice(0, 5)} to ${slot.end.slice(0, 5)}`;
+
+const DISH_CSV: readonly CsvColumn<DailyReportDish>[] = [
+  { header: 'Dish', value: nameOf },
+  ...DISH_COLUMNS.map(column => ({ header: column.label, value: (dish: DailyReportDish) => dish[column.key] }))
+];
+
+const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
+  { header: 'Window', value: windowOf },
+  { header: 'Booked', value: slot => slot.booked },
+  { header: 'Places', value: slot => slot.capacity }
+];
+
+/**
+ * One day's report (UC-17) as the Reports page shows it (D51, step UI3): the day's totals as KPI tiles, then each dish
+ * as a stacked bar of where its portions stand (picked up, to collect, no-show, left) with a sortable table of its seven
+ * numbers (turned away sold out among them, R19, D47) at every width, then the pickup windows as columns of bookings
+ * over places with their table. Each table exports what it shows as CSV. Dishes by name until a header is sorted (the
+ * API promises no order), windows by start time.
+ */
 @Component({
   selector: 'cc-day-report',
-  imports: [WindowLoadComponent],
+  imports: [KpiComponent, ChartComponent, TableFrameComponent, TableComponent, SortHeaderComponent, ExportCsvComponent],
   template: `
     <h2 class="font-display text-2xl font-bold text-fg">{{ format(report().date) }}</h2>
-    <dl class="mt-4 grid grid-cols-2 overflow-hidden rounded-lg border border-rim bg-surface sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-rim">
-      @for (total of totals(); track total.label) {
-        <div class="border-b border-rim p-4 lg:border-b-0"><dt class="text-sm text-fg-muted">{{ total.label }}</dt><dd class="mt-1 font-display text-2xl font-bold text-fg">{{ total.value }}</dd></div>
-      }
-    </dl>
+    <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="The day in numbers">
+      <li class="col-span-2 sm:col-span-1"><cc-kpi label="Ordered" [value]="report().portionsOrdered" [of]="report().portionsTotal" /></li>
+      <li><cc-kpi label="To collect" [value]="report().toCollect" /></li>
+      <li><cc-kpi label="Picked up" [value]="report().pickedUp" /></li>
+      <li><cc-kpi label="No-show" [value]="report().noShow" /></li>
+      <li><cc-kpi label="Turned away" [value]="report().turnedAway" /></li>
+    </ul>
 
-    <h3 class="mt-8 font-display text-lg font-bold text-fg">Dishes</h3>
-    <table class="mt-3 block w-full lg:table lg:border-collapse">
-      <caption class="sr-only">Portions per dish on {{ format(report().date) }}</caption>
-      <thead class="hidden lg:table-header-group">
-        <tr class="border-b border-rim-strong text-left text-sm text-fg-muted">
-          <th scope="col" class="py-2 pr-6 font-semibold">Dish</th>
-          @for (column of columns; track column.label) { <th scope="col" class="whitespace-nowrap py-2 pl-4 text-right font-semibold">{{ column.label }}</th> }
-        </tr>
-      </thead>
-      <tbody class="grid gap-3 sm:grid-cols-2 lg:table-row-group">
-        @for (dish of dishes(); track dish.menuItemId) {
-          <tr class="block rounded border border-rim bg-surface p-4 lg:table-row lg:rounded-none lg:border-0 lg:border-b lg:bg-transparent lg:p-0">
-            <th scope="row" class="block text-left font-semibold text-fg lg:table-cell lg:py-3 lg:pr-6">{{ dish.name || unnamed }}</th>
-            @for (column of columns; track column.label) {
-              <td class="mt-1 flex justify-between gap-4 font-display text-base text-fg lg:mt-0 lg:table-cell lg:py-3 lg:pl-4 lg:text-right">
-                <span class="font-sans text-sm text-fg-muted lg:hidden">{{ column.label }}</span>{{ dish[column.key] }}
-              </td>
-            }
-          </tr>
-        } @empty {
-          <tr class="block"><td class="block py-3 text-sm text-fg-muted">This menu has no dishes.</td></tr>
-        }
-      </tbody>
-    </table>
-
-    <h3 class="mt-8 font-display text-lg font-bold text-fg">Pickup windows</h3>
-    <ol class="mt-3 max-w-xl rounded-lg border border-rim bg-surface">
-      @for (window of report().slots; track window.start) {
-        <li class="border-b border-rim px-4 py-2 last:border-b-0"><cc-window-load [start]="window.start" [end]="window.end" [booked]="window.booked" [capacity]="window.capacity" /></li>
-      } @empty {
-        <li class="p-4 text-sm text-fg-muted">This menu has no pickup windows.</li>
+    <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-dishes-heading">
+      <h3 id="report-dishes-heading" class="font-display text-xl font-bold text-fg">Dishes</h3>
+      @if (dishes().length) {
+        <p class="mt-1 text-sm text-fg-muted">Each dish’s portions cooked, by where they stand.</p>
+        <cc-chart class="mt-4" [spec]="dishSpec()" />
+        <cc-table-frame class="mt-4" label="Portions per dish">
+          <cc-export-csv ccTableToolbar class="ml-auto" [table]="dishCsv()" />
+          <table ccTable [stickyFirst]="true" data-dishes>
+            <thead>
+              <tr>
+                <th scope="col" [attr.aria-sort]="sortOf('name')"><button ccSortHeader [direction]="sortOf('name')" (sort)="sortBy('name')">Dish</button></th>
+                @for (column of columns; track column.key) {
+                  <th scope="col" class="whitespace-nowrap text-right" [attr.aria-sort]="sortOf(column.key)">
+                    <button ccSortHeader [direction]="sortOf(column.key)" (sort)="sortBy(column.key)">{{ column.label }}</button>
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (dish of sortedDishes(); track dish.menuItemId) {
+                <tr>
+                  <td class="min-w-[9rem]">{{ name(dish) }}</td>
+                  @for (column of columns; track column.key) { <td class="cc-num">{{ dish[column.key] }}</td> }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </cc-table-frame>
+      } @else {
+        <p class="mt-2 text-sm text-fg-muted">This menu has no dishes.</p>
       }
-    </ol>
+    </section>
+
+    <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-windows-heading">
+      <h3 id="report-windows-heading" class="font-display text-xl font-bold text-fg">Pickup windows</h3>
+      @if (windows().length) {
+        <p class="mt-1 text-sm text-fg-muted">Orders booked in each window, of its places.</p>
+        <div class="mt-4 grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <cc-chart [spec]="windowSpec()" />
+          <!-- A day has up to 12 windows: the frame stops at about 7 rows and scrolls, its header in view. -->
+          <cc-table-frame label="Pickup windows" maxHeight="20rem">
+            <cc-export-csv ccTableToolbar class="ml-auto" [table]="windowCsv()" />
+            <table ccTable data-windows>
+              <thead><tr><th scope="col">Window</th><th scope="col" class="text-right">Booked</th><th scope="col" class="text-right">Places</th></tr></thead>
+              <tbody>
+                @for (window of windows(); track window.start) {
+                  <tr>
+                    <td class="whitespace-nowrap font-display">{{ windowLabel(window) }}</td>
+                    <td class="cc-num">{{ window.booked >= window.capacity ? 'Full, ' + window.booked : window.booked }}</td>
+                    <td class="cc-num">{{ window.capacity }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cc-table-frame>
+        </div>
+      } @else {
+        <p class="mt-2 text-sm text-fg-muted">This menu has no pickup windows.</p>
+      }
+    </section>
   `,
   host: { class: 'block' }
 })
 export class DayReportComponent {
   readonly report = input.required<DailyReport>();
+  private readonly themes = inject(ChartThemeStore);
   protected readonly format = formatMenuDate;
-  protected readonly unnamed = UNNAMED;
-  protected readonly columns = [
-    { key: 'portionsTotal', label: 'Cooked' },
-    { key: 'portionsLeft', label: 'Left' },
-    { key: 'portionsOrdered', label: 'Ordered' },
-    { key: 'toCollect', label: 'To collect' },
-    { key: 'pickedUp', label: 'Picked up' },
-    { key: 'noShow', label: 'No-show' },
-    { key: 'turnedAway', label: 'Turned away' }
-  ] as const;
+  protected readonly columns = DISH_COLUMNS;
+  protected readonly name = nameOf;
+  protected readonly windowLabel = windowOf;
 
-  readonly dishes = computed(() => [...this.report().dishes].sort((a, b) => (a.name || UNNAMED).localeCompare(b.name || UNNAMED)));
-  readonly totals = computed(() => {
-    const report = this.report();
-    return [
-      { label: 'Cooked', value: report.portionsTotal },
-      { label: 'Ordered', value: report.portionsOrdered },
-      { label: 'To collect', value: report.toCollect },
-      { label: 'Picked up', value: report.pickedUp },
-      { label: 'No-show', value: report.noShow },
-      { label: 'Turned away', value: report.turnedAway }
-    ];
+  /** The table's order: none (by name) until the manager sorts a column. */
+  readonly sort = signal<SortState<DishSortKey> | null>(null);
+
+  /** The dishes by name (the API promises no order); the chart keeps this order whatever the table's. */
+  readonly dishes = computed(() => sortRows(this.report().dishes, nameOf, 'ascending'));
+  readonly sortedDishes = computed(() => {
+    const sort = this.sort();
+    if (!sort) return this.dishes();
+    return sortRows(this.dishes(), dish => (sort.key === 'name' ? nameOf(dish) : dish[sort.key]), sort.direction);
   });
+  /** The windows by start time (the API returns them so; sorted again, rule 6). */
+  readonly windows = computed(() => [...this.report().slots].sort((a, b) => a.start.localeCompare(b.start)));
+
+  /** Each dish as one bar of its portions cooked: picked up, to collect, no-show, left. */
+  readonly dishSpec = computed<ChartSpec>(() => {
+    const dishes = this.dishes();
+    return stackedBar({
+      title: 'Portions per dish',
+      categories: dishes.map(nameOf),
+      series: [
+        { name: 'Picked up', values: dishes.map(dish => dish.pickedUp), tone: 'ok' },
+        { name: 'To collect', values: dishes.map(dish => dish.toCollect), tone: 'series-1' },
+        { name: 'No-show', values: dishes.map(dish => dish.noShow), tone: 'danger' },
+        { name: 'Left', values: dishes.map(dish => Math.max(0, dish.portionsLeft)), tone: 'series-2' }
+      ],
+      theme: this.themes.theme()
+    });
+  });
+  /** Each window as a column of its bookings over its places. */
+  readonly windowSpec = computed<ChartSpec>(() => {
+    const windows = this.windows();
+    return columnChart({
+      title: 'Orders booked per pickup window',
+      valueName: 'Booked',
+      categories: windows.map(window => window.start.slice(0, 5)),
+      values: windows.map(window => window.booked),
+      capacity: windows.map(window => window.capacity),
+      theme: this.themes.theme()
+    });
+  });
+
+  /** What each table shows, in its order, ready for *Export CSV*. */
+  readonly dishCsv = computed(() => csvTable(csvFileName('report-dishes', this.report().date), DISH_CSV, this.sortedDishes()));
+  readonly windowCsv = computed(() => csvTable(csvFileName('report-windows', this.report().date), WINDOW_CSV, this.windows()));
+
+  sortOf(key: DishSortKey) {
+    return ariaSort(this.sort(), key);
+  }
+
+  sortBy(key: DishSortKey): void {
+    this.sort.update(state => nextSort(state, key));
+  }
 }

@@ -2,9 +2,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ForecastApiService } from '../../core/api/forecast-api.service';
 import { problemMessage } from '../../core/api/api-error';
-import { DemandForecast } from '../../core/models/api.models';
+import { DemandForecast, ForecastDay, ForecastDish, Guid, IsoDate } from '../../core/models/api.models';
+import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { formatMenuDate } from '../../core/time/canteen-time';
-import { ForecastChartComponent } from './forecast-chart.component';
+import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
+import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
+import { ChartComponent } from '../../shared/ui/charts/chart.component';
+import { ChartThemeStore } from '../../shared/ui/charts/chart-theme';
+import { ChartSpec, columnChart } from '../../shared/ui/charts/chart-options';
 
 export const MODE_LABELS: Readonly<Record<DemandForecast['mode'], string>> = {
   ml: 'SSA model (ML.NET)',
@@ -12,14 +17,39 @@ export const MODE_LABELS: Readonly<Record<DemandForecast['mode'], string>> = {
   fake: 'Test forecaster'
 };
 
+/** A dish of the published menus with its forecast on each day it is served (by date). */
+export interface DishRow {
+  menuItemId: Guid;
+  name: string;
+  byDate: ReadonlyMap<IsoDate, ForecastDish>;
+}
+
+const hasRange = (value: { lower: number; upper: number }) => value.lower < value.upper;
+
+const DAY_CSV: readonly CsvColumn<ForecastDay>[] = [
+  { header: 'Date', value: day => day.date },
+  { header: 'Portions', value: day => day.portions },
+  { header: 'Likely low', value: day => day.lower },
+  { header: 'Likely high', value: day => day.upper }
+];
+
+const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
+  { header: 'Date', value: dish => dish.date },
+  { header: 'Dish', value: dish => dish.name },
+  { header: 'Portions', value: dish => dish.portions },
+  { header: 'Likely low', value: dish => dish.lower },
+  { header: 'Likely high', value: dish => dish.upper }
+];
+
 /**
- * The AI module's answer for the kitchen (UC-10, README §10): the total portions for each of the next 5 working days,
- * as bars and as a table, each published menu's share per dish (D45), with which forecaster answered and the history it
- * read. A suggestion only: it never fills in a form or changes stock (R10); the manager sets the portions in Menus.
+ * The AI module's answer for the kitchen (UC-10, README §10; D51, step UI3): the total portions for each of the next
+ * 5 working days as columns with the likely range as whiskers and as a table, then *Per dish*, one table of the
+ * published menus' dishes by day (D45), with which forecaster answered and the history it read. Both tables export as
+ * CSV. A suggestion only: it never fills in a form or changes stock (R10); the manager sets the portions in Menus.
  */
 @Component({
   selector: 'cc-forecast-page',
-  imports: [RouterLink, ForecastChartComponent],
+  imports: [RouterLink, ChartComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Forecast</h1>
@@ -30,48 +60,62 @@ export const MODE_LABELS: Readonly<Record<DemandForecast['mode'], string>> = {
       } @else if (forecast(); as result) {
         <section aria-labelledby="chart-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6">
           <h2 id="chart-heading" class="font-display text-2xl font-bold text-fg">Portions per day, next {{ result.days.length }} working days</h2>
-          <cc-forecast-chart class="mt-6" [days]="result.days" />
-          <table class="mt-8 w-full border-collapse text-left">
-            <caption class="sr-only">Forecast portions per working day</caption>
-            <thead><tr class="border-b border-rim-strong text-sm text-fg-muted">
-              <th scope="col" class="py-2 pr-4 font-semibold">Day</th>
-              <th scope="col" class="py-2 pr-4 text-right font-semibold">Portions</th>
-              <th scope="col" class="py-2 text-right font-semibold">Likely range</th>
-            </tr></thead>
-            <tbody>
-              @for (day of result.days; track day.date) {
-                <tr class="border-b border-rim last:border-b-0">
-                  <th scope="row" class="py-2 pr-4 font-display font-semibold text-fg">{{ format(day.date) }}</th>
-                  <td class="py-2 pr-4 text-right font-display text-fg">{{ day.portions }}</td>
-                  <td class="py-2 text-right font-display text-fg-muted">{{ day.lower < day.upper ? day.lower + ' to ' + day.upper : 'No range' }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <cc-chart class="mt-4" [spec]="daySpec()" />
+          <cc-table-frame class="mt-6" label="Forecast portions per working day">
+            <cc-export-csv ccTableToolbar class="ml-auto" [table]="dayCsv()" />
+            <table ccTable data-days>
+              <thead><tr><th scope="col">Day</th><th scope="col" class="text-right">Portions</th><th scope="col" class="text-right">Likely range</th></tr></thead>
+              <tbody>
+                @for (day of result.days; track day.date) {
+                  <tr>
+                    <td class="whitespace-nowrap font-display font-semibold">{{ format(day.date) }}</td>
+                    <td class="cc-num">{{ day.portions }}</td>
+                    <td class="cc-num text-fg-muted">{{ range(day) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </cc-table-frame>
         </section>
+
         <section aria-labelledby="dishes-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 md:p-6" data-per-dish>
           <h2 id="dishes-heading" class="font-display text-2xl font-bold text-fg">Per dish</h2>
           <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">Each published menu shares out its day by how each dish has sold beside the others on past menus.</p>
-          <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            @for (day of result.days; track day.date) {
-              <article class="rounded border border-rim bg-canvas p-3" [attr.aria-labelledby]="'dish-day-' + day.date">
-                <h3 [id]="'dish-day-' + day.date" class="font-display text-lg font-semibold text-fg">{{ format(day.date) }}</h3>
-                @if (day.dishes.length > 0) {
-                  <ul class="mt-2 grid gap-1.5 text-sm">
-                    @for (dish of day.dishes; track dish.menuItemId) {
-                      <li class="flex items-baseline justify-between gap-3">
-                        <span class="text-fg">{{ dish.name }}</span>
-                        <span class="shrink-0 text-right"><span class="font-display font-semibold text-fg">{{ dish.portions }}</span>
-                          @if (dish.lower < dish.upper) { <span class="font-display text-fg-muted"> ({{ dish.lower }} to {{ dish.upper }})</span> }</span>
-                      </li>
+          @if (unpublished().length) {
+            <p class="mt-2 max-w-[65ch] text-sm text-fg" data-unpublished>No menu published yet for {{ unpublished().join(', ') }}. <a routerLink="/manage/menus" class="font-semibold text-fg underline underline-offset-2">Menus</a> shares out the total over the dishes you choose.</p>
+          }
+          @if (dishRows().length) {
+            <cc-table-frame class="mt-4" label="Forecast portions per dish and day">
+              <cc-export-csv ccTableToolbar class="ml-auto" [table]="dishCsv()" />
+              <table ccTable [stickyFirst]="true" data-dish-days>
+                <thead>
+                  <tr>
+                    <th scope="col">Dish</th>
+                    @for (day of result.days; track day.date) {
+                      <th scope="col" class="whitespace-nowrap text-right">{{ format(day.date) }}@if (!day.dishes.length) {<span class="block font-normal">No menu yet</span>}</th>
                     }
-                  </ul>
-                } @else {
-                  <p class="mt-2 text-sm text-fg-muted">No menu published yet. <a routerLink="/manage/menus" class="font-semibold text-fg underline underline-offset-2">Menus</a> shares out the total over the dishes you choose.</p>
-                }
-              </article>
-            }
-          </div>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of dishRows(); track row.menuItemId) {
+                    <tr>
+                      <td class="min-w-[9rem]">{{ row.name }}</td>
+                      @for (day of result.days; track day.date) {
+                        <td class="cc-num">
+                          @if (row.byDate.get(day.date); as dish) {
+                            <span class="block font-semibold">{{ dish.portions }}</span>
+                            @if (hasRange(dish)) { <span class="block whitespace-nowrap text-fg-muted">{{ dish.lower }} to {{ dish.upper }}</span> }
+                          } @else {
+                            <span aria-hidden="true" class="text-fg-muted">–</span><span class="sr-only">Not on this menu</span>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </cc-table-frame>
+          }
         </section>
         <dl class="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
           <div><dt class="text-fg-muted">Forecaster</dt><dd class="mt-0.5 font-semibold text-fg">{{ modeLabel() }}</dd></div>
@@ -85,6 +129,7 @@ export const MODE_LABELS: Readonly<Record<DemandForecast['mode'], string>> = {
   `
 })
 export class ForecastPageComponent {
+  private readonly themes = inject(ChartThemeStore);
   readonly forecast = signal<DemandForecast | null>(null);
   readonly error = signal('');
   readonly modeLabel = computed(() => {
@@ -92,11 +137,53 @@ export class ForecastPageComponent {
     return result ? MODE_LABELS[result.mode] : '';
   });
   protected readonly format = formatMenuDate;
+  protected readonly hasRange = hasRange;
+
+  private readonly days = computed(() => this.forecast()?.days ?? []);
+
+  /** Each day as a column of its portions, its likely range as a whisker when the forecaster gives one (SSA). */
+  readonly daySpec = computed<ChartSpec>(() => columnChart({
+    title: 'Portions forecast per working day',
+    valueName: 'Portions',
+    categories: this.days().map(day => formatMenuDate(day.date)),
+    values: this.days().map(day => day.portions),
+    ranges: this.days().map(day => (hasRange(day) ? { lower: day.lower, upper: day.upper } : null)),
+    theme: this.themes.theme()
+  }));
+
+  /** Every dish of the days' published menus, by name, with its forecast on each day it is served (D45). */
+  readonly dishRows = computed<DishRow[]>(() => {
+    const rows = new Map<Guid, { menuItemId: Guid; name: string; byDate: Map<IsoDate, ForecastDish> }>();
+    for (const day of this.days()) {
+      for (const dish of day.dishes) {
+        const row = rows.get(dish.menuItemId) ?? { menuItemId: dish.menuItemId, name: dish.name, byDate: new Map() };
+        row.byDate.set(day.date, dish);
+        rows.set(dish.menuItemId, row);
+      }
+    }
+    return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+  });
+  /** The days without a published menu, as the page names them. */
+  readonly unpublished = computed(() => this.days().filter(day => !day.dishes.length).map(day => formatMenuDate(day.date)));
+
+  readonly dayCsv = computed(() => csvTable(this.fileName('forecast'), DAY_CSV, this.days()));
+  /** One row per day and dish, by day then by name. */
+  readonly dishCsv = computed(() => csvTable(this.fileName('forecast-per-dish'), DISH_CSV,
+    this.days().flatMap(day => [...day.dishes].sort((a, b) => a.name.localeCompare(b.name)).map(dish => ({ ...dish, date: day.date })))));
 
   constructor() {
     inject(ForecastApiService).getForecast().subscribe({
       next: forecast => this.forecast.set(forecast),
       error: (error: unknown) => this.error.set(problemMessage(error, 'The forecast could not be loaded.'))
     });
+  }
+
+  range(day: ForecastDay): string {
+    return hasRange(day) ? `${day.lower} to ${day.upper}` : 'No range';
+  }
+
+  private fileName(what: string): string {
+    const days = this.days();
+    return csvFileName(what, days[0]?.date ?? '', days.at(-1)?.date);
   }
 }

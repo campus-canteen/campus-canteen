@@ -4,20 +4,41 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { ForecastPageComponent } from './forecast-page.component';
 import { DemandForecast } from '../../core/models/api.models';
+import { SAVE_FILE } from '../../core/export/csv';
+import { CHART_FACTORY, ChartHandle } from '../../shared/ui/charts/echarts';
 import { forecast, problem } from '../../../testing/api-fakes';
 
-// The forecast page (UC-10): the next working days as bars and as a table, which forecaster answered, the note (R10).
+const PIE = { menuItemId: 'pie', name: 'Apple pie', portions: 150, lower: 131, upper: 172 };
+const SOUP = { menuItemId: 'soup', name: 'Tomato soup', portions: 250, lower: 219, upper: 288 };
+
+// The forecast page (UC-10, UI3): the next working days as columns with whiskers and as a table, Per dish as one
+// table of dishes by day (D45), each exported as CSV, which forecaster answered, the note (R10).
 describe('ForecastPageComponent', () => {
   let fixture: ComponentFixture<ForecastPageComponent>;
   let http: HttpTestingController;
+  let saved: { fileName: string; blob: Blob }[];
   const text = () => fixture.nativeElement.textContent as string;
-  const dishRows = () => Array.from(fixture.nativeElement.querySelectorAll('[data-per-dish] li') as NodeListOf<HTMLElement>)
-    .map(item => Array.from(item.children).map(cell => cell.textContent!.replace(/\s+/g, ' ').trim()).join(' '));
-  const rows = () => Array.from(fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLElement>)
-    .map(row => Array.from(row.children).map(cell => cell.textContent!.trim()));
+  const words = (element: Element) => {
+    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const parts: string[] = [];
+    while (walker.nextNode()) parts.push(walker.currentNode.textContent!.trim());
+    return parts.filter(Boolean).join(' ');
+  };
+  const all = (selector: string) => Array.from(fixture.nativeElement.querySelectorAll(selector) as NodeListOf<HTMLElement>);
+  const rows = (table: string) => all(`table[${table}] tbody tr`).map(words);
+  const headers = (table: string) => all(`table[${table}] thead th`).map(words);
+  const summary = () => fixture.nativeElement.querySelector('cc-chart [role="img"]').getAttribute('aria-label') as string;
+  const exportButton = (table: string) => all('cc-table-frame').find(frame => frame.querySelector(`table[${table}]`))!.querySelector('cc-export-csv button') as HTMLButtonElement;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    saved = [];
+    const fake = { setOption: () => {}, resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: CHART_FACTORY, useValue: () => fake },
+        { provide: SAVE_FILE, useValue: (fileName: string, blob: Blob) => saved.push({ fileName, blob }) }
+      ]
+    });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ForecastPageComponent);
     fixture.detectChanges();
@@ -31,6 +52,10 @@ describe('ForecastPageComponent', () => {
     request.flush(body);
     await fixture.whenStable();
   };
+  const twoDays = forecast({ mode: 'ml', days: [
+    { date: '2026-11-03', portions: 400, lower: 350, upper: 460, dishes: [SOUP, PIE] },
+    { date: '2026-11-04', portions: 380, lower: 380, upper: 380, dishes: [{ ...SOUP, portions: 380, lower: 380, upper: 380 }] }
+  ] });
 
   it('given nothing yet, when opened, then it says the forecast is loading', () => {
     expect(text()).toContain('Loading the forecast.');
@@ -40,45 +65,77 @@ describe('ForecastPageComponent', () => {
   it('given a baseline forecast, when loaded, then the chart, the table, the forecaster, the history and the note show', async () => {
     await answer(forecast());
 
-    expect(fixture.nativeElement.querySelector('cc-forecast-chart')).not.toBeNull();
+    expect(summary()).toBe('Portions forecast per working day: Tue 3 Nov 412, Wed 4 Nov 398, Thu 5 Nov 377, Fri 6 Nov 318, Mon 9 Nov 455.');
     expect(text()).toContain('Portions per day, next 5 working days');
-    expect(rows()[0]).toEqual(['Tue 3 Nov', '412', 'No range']);
+    expect(rows('data-days')[0]).toBe('Tue 3 Nov 412 No range');
     expect(text()).toContain('Baseline: the same weekday last week');
     expect(text()).toContain('20 working days, Mon 5 Oct to Fri 30 Oct');
     expect(text()).toContain('Suggestion only. Stock is never changed automatically.');
   });
 
-  it('given an SSA forecast with intervals, when loaded, then the table gives each likely range', async () => {
+  it('given an SSA forecast with intervals, when loaded, then the chart and the table give each likely range', async () => {
     await answer(forecast({ mode: 'ml', model: 'ssa-w10', days: [{ date: '2026-11-03', portions: 400, lower: 350, upper: 460, dishes: [] }] }));
 
-    expect(rows()).toEqual([['Tue 3 Nov', '400', '350 to 460']]);
+    expect(summary()).toBe('Portions forecast per working day: Tue 3 Nov 400 (likely 350 to 460).');
+    expect(rows('data-days')).toEqual(['Tue 3 Nov 400 350 to 460']);
     expect(text()).toContain('SSA model (ML.NET)');
   });
 
-  it('given a published menu on a day, when loaded, then Per dish lists its dishes with their ranges (D45)', async () => {
-    await answer(forecast({ days: [{ date: '2026-11-03', portions: 400, lower: 350, upper: 460, dishes: [
-      { menuItemId: 'pie', name: 'Apple pie', portions: 150, lower: 131, upper: 172 },
-      { menuItemId: 'soup', name: 'Tomato soup', portions: 250, lower: 219, upper: 288 }
-    ] }] }));
+  it('given published menus, when loaded, then Per dish is one table of dishes by name and days, a dish not served marked', async () => {
+    await answer(twoDays);
 
-    expect(dishRows()).toEqual(['Apple pie 150 (131 to 172)', 'Tomato soup 250 (219 to 288)']);
+    expect(headers('data-dish-days')).toEqual(['Dish', 'Tue 3 Nov', 'Wed 4 Nov']);
+    expect(rows('data-dish-days')).toEqual([
+      'Apple pie 150 131 to 172 – Not on this menu',
+      'Tomato soup 250 219 to 288 380'
+    ]);
+    expect(fixture.nativeElement.querySelector('[data-unpublished]')).toBeNull();
   });
 
-  it('given a dish without a range, when loaded, then only its portions show', async () => {
-    await answer(forecast({ days: [{ date: '2026-11-03', portions: 412, lower: 412, upper: 412, dishes: [
-      { menuItemId: 'soup', name: 'Tomato soup', portions: 412, lower: 412, upper: 412 }
-    ] }] }));
+  it('given some days without a menu, when loaded, then their columns say so and a sentence names them with a link to Menus', async () => {
+    await answer(forecast({ days: [
+      { date: '2026-11-03', portions: 400, lower: 400, upper: 400, dishes: [SOUP] },
+      { date: '2026-11-04', portions: 398, lower: 398, upper: 398, dishes: [] },
+      { date: '2026-11-05', portions: 377, lower: 377, upper: 377, dishes: [] }
+    ] }));
 
-    expect(dishRows()).toEqual(['Tomato soup 412']);
+    expect(headers('data-dish-days')).toEqual(['Dish', 'Tue 3 Nov', 'Wed 4 Nov No menu yet', 'Thu 5 Nov No menu yet']);
+    const sentence = fixture.nativeElement.querySelector('[data-unpublished]') as HTMLElement;
+    expect(words(sentence)).toBe('No menu published yet for Wed 4 Nov, Thu 5 Nov. Menus shares out the total over the dishes you choose.');
+    expect(sentence.querySelector('a')!.getAttribute('href')).toBe('/manage/menus');
   });
 
-  it('given a day without a published menu, when loaded, then Per dish says so and links to Menus', async () => {
+  it('given no published menu at all, when loaded, then Per dish has the sentence and no table', async () => {
     await answer(forecast());
 
-    const day = fixture.nativeElement.querySelector('[data-per-dish] article') as HTMLElement;
-    expect(day.querySelector('h3')!.textContent).toBe('Tue 3 Nov');
-    expect(day.querySelector('p')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('No menu published yet. Menus shares out the total over the dishes you choose.');
-    expect(day.querySelector('a')!.getAttribute('href')).toBe('/manage/menus');
+    expect(words(fixture.nativeElement.querySelector('[data-unpublished]'))).toContain('No menu published yet for Tue 3 Nov, Wed 4 Nov, Thu 5 Nov, Fri 6 Nov, Mon 9 Nov.');
+    expect(fixture.nativeElement.querySelector('table[data-dish-days]')).toBeNull();
+  });
+
+  it('given a forecast, when the days\' Export CSV is pressed, then the file of the range holds each day with its range', async () => {
+    await answer(twoDays);
+
+    exportButton('data-days').click();
+
+    expect(saved[0].fileName).toBe('campuscanteen-forecast-2026-11-03-2026-11-04.csv');
+    expect((await saved[0].blob.text()).split('\r\n')).toEqual([
+      'Date,Portions,Likely low,Likely high', '2026-11-03,400,350,460', '2026-11-04,380,380,380', ''
+    ]);
+  });
+
+  it('given published menus, when Per dish\'s Export CSV is pressed, then the file has a row per day and dish, by day then name', async () => {
+    await answer(twoDays);
+
+    exportButton('data-dish-days').click();
+
+    expect(saved[0].fileName).toBe('campuscanteen-forecast-per-dish-2026-11-03-2026-11-04.csv');
+    expect((await saved[0].blob.text()).split('\r\n')).toEqual([
+      'Date,Dish,Portions,Likely low,Likely high',
+      '2026-11-03,Apple pie,150,131,172',
+      '2026-11-03,Tomato soup,250,219,288',
+      '2026-11-04,Tomato soup,380,380,380',
+      ''
+    ]);
   });
 
   it('given too little history, when loaded, then the API\'s refusal is explained', async () => {
@@ -87,6 +144,6 @@ describe('ForecastPageComponent', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Not enough order history for a forecast yet');
-    expect(fixture.nativeElement.querySelector('cc-forecast-chart')).toBeNull();
+    expect(fixture.nativeElement.querySelector('cc-chart')).toBeNull();
   });
 });

@@ -136,9 +136,10 @@ p { text-wrap: pretty; }
 /* Tables (D51): every list of records, at every width. A frame scrolls sideways on a narrow screen instead of turning
    the rows into cards, and its first column stays put (`cc-table-sticky-first`). The header sticks inside the frame,
    so a long table gives its frame a max height. Numbers right-aligned in the display face (`cc-num`); hairlines
-   between rows, no stripes. */
+   between rows, no stripes. The frame is `relative`, so positioned text in a cell (`sr-only`) scrolls with it
+   instead of widening the page (UI3's phone shots: a 390 px page became 669 px wide). */
 @layer components {
-  .cc-table-frame { @apply overflow-x-auto rounded border border-rim bg-surface; }
+  .cc-table-frame { @apply relative overflow-x-auto rounded border border-rim bg-surface; }
   .cc-table { @apply w-full border-separate border-spacing-0 text-left text-sm text-fg; }
   .cc-table caption { @apply px-3 pb-2 pt-3 text-left font-display text-lg font-bold; }
   .cc-table th { @apply sticky top-0 z-10 whitespace-nowrap border-b border-rim-strong bg-surface px-3 py-2 align-middle font-semibold text-fg-muted; }

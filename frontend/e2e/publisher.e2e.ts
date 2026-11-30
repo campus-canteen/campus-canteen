@@ -59,8 +59,9 @@ test.describe('publisher', () => {
     await page.getByLabel('Report date').fill(date);
     await page.getByRole('button', { name: 'Show report' }).click();
     await expect(page.getByRole('heading', { name: formatMenuDate(date), level: 2 })).toBeVisible();
-    const row = page.locator('cc-day-report tbody tr', { hasText: soup });
-    await expect(row.locator('td')).toHaveText(['Cooked3', 'Left3', 'Ordered0', 'To collect0', 'Picked up0', 'No-show0', 'Turned away0']);
+    const row = page.locator('table[data-dishes] tbody tr', { hasText: soup });
+    // Dish, then cooked, left, ordered, to collect, picked up, no-show and turned away (UI3: a table at every width).
+    await expect(row.locator('td')).toHaveText([soup, '3', '3', '0', '0', '0', '0', '0']);
 
     await signOut(page, 'staff');
     await registerNewStudent(page);
