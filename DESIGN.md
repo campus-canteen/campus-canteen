@@ -23,6 +23,9 @@ colors:
   closed-soft: "#DFE4EE"
   soldout: "#4A535D"
   soldout-soft: "#E9ECEF"
+  chart-1: "#1E3F66"
+  chart-2: "#5A86B6"
+  chart-grid: "#D3D9DF"
 typography:
   display:
     fontFamily: "Archivo Variable, ui-sans-serif, system-ui, sans-serif"
@@ -155,6 +158,11 @@ Every colour is a CSS variable stored as RGB channels (Tailwind's opacity modifi
 - **Control rim** (`rim-strong`, `#69737E` / `#7F8994`): the border of anything you can press or type in (3:1).
 - **Graphite text** (`fg`, `#1B2026` / `#EEECE7`) and **muted text** (`fg-muted`, `#4A535D` / `#AAB1B9`).
 
+### Charts (D51)
+- **Chart steel blue** (`chart-1`, `#1E3F66` / `#A9CBF0`; `chart-2`, `#5A86B6` / `#4A78AA`): two steps of one muted steel blue for plain series, the strong step first (in dark the light step is the strong one). They are told apart by lightness (colour-blind ΔE about 24 in both themes, checked with the `dataviz` skill's validator), by the legend and by their labels, never by hue: the food colours are the only saturated ones, so a chart never borrows them for a series that is not food. Both are at 3:1 or more on `surface`, where charts sit.
+- **Chart grid** (`chart-grid`, `#D3D9DF` / `#2C3238`): the grid's hairlines and the track behind a column (a window's capacity); recessive on purpose, so it carries no data and has no contrast pair.
+- A neutral reference series (the baseline) is `rim-strong`, drawn dashed.
+
 ### Named rules
 - **Food means food.** The four food colours are the only saturated colours and appear only where a dish or its category is shown. A state is never shown in a food colour, and a food colour never shows a state.
 - **One strong fill per decision.** `action` marks the primary action or the chosen option; nothing else uses it.
@@ -225,9 +233,21 @@ All in `frontend/src/app/shared/ui/`; every interactive one is at least 44 px ta
 ### The ticket
 `cc-cart-panel`: the cart as a ticket on a lifted panel: the day ("Lunch today, Tue 24 Nov"), the cutoff line, the dishes with a food strip and a − / + stepper, the perforation, the pickup windows, the chosen time large, the total and *Place pre-order*. The order page is the ticket's stub.
 
+### Tables (D51)
+`cc-table-frame` around a `table[ccTable]`: the toolbar (`[ccTableToolbar]`: a filter, *Export CSV*) above an 8 px panel frame that scrolls sideways and is a named region a keyboard can scroll. The header is the muted label face on steel with a control-rim rule below, sticky inside the frame (a long table gives the frame `maxHeight`); rows are parted by hairlines, numbers right-aligned in the display face (`td.cc-num`); `stickyFirst` keeps the first column in view with a hairline at its edge. A sortable header is `button[ccSortHeader]` in a `th` with `aria-sort`: the header's words and a chevron that shows only once the column is sorted.
+
+### Charts (D51)
+`cc-chart` draws a spec from the option builders in `shared/ui/charts/` as SVG. Marks: bars and columns at most 24 px with a 4 px rounded end, square at the baseline; lines 2 px with 8 px dots ringed in the panel colour; a 2 px gap in the panel colour between stacked parts; the range as a whisker with caps in the text colour, or as a 12 % wash of `chart-1`. Text: dish names and dates in the body face, every value and tick in the display face, all in text colours; a value at a bar's tip or on a column's cap, at a column's foot when whiskers are drawn over it. A legend (12 px rounded squares, one line that scrolls on a phone) only for two series or more. The tooltip is a steel panel with a control rim. Beside horizontal bars a long name breaks onto a second line.
+
+### The KPI tile
+`cc-kpi`: a figure, not a record, on a panel: the label in the muted label face, the number in the display face at 2.25rem (counting up as it arrives), "of N" muted beside it, a change signed in words ("+3 since the last refresh"), `ok` or `danger` only by whether that direction is good, and a sparkline (a muted 2 px line, its last point in `chart-1`).
+
+### Export CSV
+`cc-export-csv`: a secondary button with the download icon, disabled while the table is empty, and an optional note before it in muted text when the file holds something to know (student names).
+
 ## Data
 
-The rules of D51 (README §15, `docs/adr/051-tables-charts-and-motion.md`), from the teacher's feedback of 30 Nov 2026 (too many cards, records as tables, statistics as charts). They are built in Sprint 6 item 9; each component's details join *Components* when it exists.
+The rules of D51 (README §15, `docs/adr/051-tables-charts-and-motion.md`), from the teacher's feedback of 30 Nov 2026 (too many cards, records as tables, statistics as charts). The components that carry them are under *Components* (step UI1); the pages move onto them in the steps after.
 
 ### When a card, a table or a chart
 - **A card (a pan, a panel) is a thing a person picks or holds:** a dish on the student's menu, the ticket, the order's stub. Nothing else is a card.

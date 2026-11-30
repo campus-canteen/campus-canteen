@@ -31,7 +31,9 @@ module.exports = {
       danger: { DEFAULT: token('danger'), soft: token('danger-soft') },
       ok: { DEFAULT: token('ok'), soft: token('ok-soft') },
       closed: { DEFAULT: token('closed'), soft: token('closed-soft') },
-      soldout: { DEFAULT: token('soldout'), soft: token('soldout-soft') }
+      soldout: { DEFAULT: token('soldout'), soft: token('soldout-soft') },
+      /** Charts (D51): two steps of one steel blue for plain series, and the grid's hairline. Read by the chart theme. */
+      chart: { 1: token('chart-1'), 2: token('chart-2'), grid: token('chart-grid') }
     },
     /** Tight radii, as on a gastronorm pan: 4 px for pans, chips and controls, 8 px for panels. */
     borderRadius: { none: '0', sm: '2px', DEFAULT: '4px', md: '6px', lg: '8px', full: '9999px' },
@@ -45,9 +47,15 @@ module.exports = {
       height: { tap: '2.75rem' },
       minHeight: { tap: '2.75rem' },
       minWidth: { tap: '2.75rem' },
-      /** Motion: quick feedback and one confident ease-out; reduced motion switches all of it off (styles.css). */
-      transitionDuration: { quick: '120ms', base: '200ms' },
-      transitionTimingFunction: { out: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+      /**
+       * Motion (D43, D51): quick feedback, base for a control's change, reveal for what arrives, count for a number
+       * counting up; one confident ease-out. The values are styles.css's --motion-* and shared/ui/motion.ts's MOTION;
+       * reduced motion switches all of it off (styles.css).
+       */
+      transitionDuration: { quick: '120ms', base: '200ms', reveal: '400ms', count: '800ms' },
+      transitionTimingFunction: { out: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      keyframes: { reveal: { from: { opacity: '0', transform: 'translateY(6px)' }, to: { opacity: '1', transform: 'none' } } },
+      animation: { reveal: 'reveal 400ms cubic-bezier(0.16, 1, 0.3, 1) both' }
     }
   },
   plugins: []

@@ -1,0 +1,35 @@
+import { InjectionToken } from '@angular/core';
+import { BarChart, CustomChart, LineChart } from 'echarts/charts';
+import type { BarSeriesOption, CustomSeriesOption, LineSeriesOption } from 'echarts/charts';
+import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
+import type { AriaComponentOption, GridComponentOption, LegendComponentOption, TooltipComponentOption } from 'echarts/components';
+import { init, use } from 'echarts/core';
+import type { ComposeOption } from 'echarts/core';
+import { SVGRenderer } from 'echarts/renderers';
+
+/**
+ * The only file that loads ECharts (D51): Apache ECharts 6.1.0, tree-shaken to the series and components our option
+ * builders use, drawn as SVG. A chart type or component not registered here does not draw.
+ */
+use([BarChart, LineChart, CustomChart, GridComponent, TooltipComponent, LegendComponent, AriaComponent, SVGRenderer]);
+
+/** Every option an option builder may return: only the registered series and components. */
+export type ChartOptions = ComposeOption<
+  BarSeriesOption | LineSeriesOption | CustomSeriesOption |
+  GridComponentOption | TooltipComponentOption | LegendComponentOption | AriaComponentOption
+>;
+
+/** What `cc-chart` needs of a chart: an ECharts instance, or a fake in a spec. */
+export interface ChartHandle {
+  setOption(options: ChartOptions, settings: { notMerge: boolean }): void;
+  resize(): void;
+  dispose(): void;
+}
+
+export type ChartFactory = (element: HTMLElement) => ChartHandle;
+
+/** Creates a chart in an element: ECharts with the SVG renderer. Specs provide a fake. */
+export const CHART_FACTORY = new InjectionToken<ChartFactory>('CHART_FACTORY', {
+  providedIn: 'root',
+  factory: () => element => init(element, null, { renderer: 'svg' })
+});
