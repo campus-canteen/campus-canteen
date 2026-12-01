@@ -189,7 +189,7 @@ Two faces, bundled from `@fontsource-variable` (OFL, no CDN), both with tabular 
 
 - **Phones first, from 360 px.** Tailwind's breakpoints: `sm` 640, `md` 768, `lg` 1024, `xl` 1280.
 - **Student shell:** a sticky top bar (the mark, today and the cutoff countdown); below 768 px a bottom bar of four (Menu, Week, Ticket, Me); from 768 px the same places plus My orders in the top bar. On the menu page the ticket is a side panel from 1024 px; below, a ticket bar above the bottom bar opens the `/ticket` page, where the same place holds the chosen window, the total and *Place pre-order* (the ticket's foot, pinned below 1024 px, so the primary action stays in thumb reach however many windows the list holds).
-- **Staff shell:** a side rail from 1024 px (the role's pages, then the account, *Sign out* and the theme at its foot); narrower, a top bar whose *Menu* button opens the rail over the page.
+- **Staff shell:** a side rail from 1024 px (the role's pages, then the account, *Sign out*, the theme and *Hide menu* at its foot); *Hide menu* folds it to a 56 px strip of the pages' icons with *Show menu* at its top, and the page gets the width; remembered on the device. Narrower, a top bar whose *Menu* button slides the rail in over the page.
 - **Pages** start with an `h1` and one short intro, then their panels. Pans sit in a grid by category (one column on a phone, more as the width allows); the pickup windows are one strict column, like a timetable. Tables appear only from 1024 px (1280 px for the staff accounts); below that each row is a card. D51 replaces those cards with tables (*Data* below), page by page in Sprint 6 item 9; until a page is rebuilt, this sentence describes it. The counter (C2) groups orders under their pickup window's time as a headline; a window that has ended folds into one row on a panel (a `details` whose summary says what it still has to collect, with a chevron that turns when open), so what is still to hand out stays on top.
 - **Never covered:** `scroll-padding` keeps the sticky and fixed bars off what is focused or scrolled to.
 
@@ -230,7 +230,7 @@ All in `frontend/src/app/shared/ui/`; every interactive one is at least 44 px ta
 
 ### Navigation
 - **Student:** top links and the bottom bar; the current place is a steel-well tab with `aria-current="page"`; the Ticket item carries the cart's count.
-- **Staff rail:** each page a 44 px row with its icon; the current page is the `action` fill, and only the other rows react to hover.
+- **Staff rail:** each page a 44 px row with its icon; the current page is the `action` fill, and only the other rows react to hover. Folded to the strip, each row is a 44 px icon whose name shows beside it on hover and keyboard focus in a small `surface` panel with the `rim-strong` hairline and the lift (never `title`); the link's own text stays its name for screen readers.
 
 ### The pan (signature)
 `cc-pan`: a rectangular steel pan with a header strip (the category's food square and its name), the dish's name and price, a `meter` of the portions left out of those cooked filled in the food colour, then "N left" and "of M". At 20 % or less it says "Only N left"; at zero the track is **hatched** and it says "Sold out". Every state reads without colour. The fill eases in from empty when the pan arrives and to its new level when the portions change (`reveal`, UI5).
@@ -280,7 +280,7 @@ The rules of D51 (README §15, `docs/adr/051-tables-charts-and-motion.md`), from
 - **Accessible:** ECharts' `aria` description on; the same numbers as text, which is what the end-to-end tests read.
 
 ### Motion with meaning
-Motion shows that something real changed or arrived, never decoration: a pan's fill eases to its new level, a dashboard's numbers count up when it opens, a chart grows in on first view, the ticket prints when an order is placed or changed, the cutoff countdown drains as a ring, a number that changed on a live page pulses once. The live pages (Today, the Counter) refresh themselves while open, never during an action.
+Motion shows that something real changed or arrived, never decoration: a pan's fill eases to its new level, a dashboard's numbers count up when it opens, a chart grows in on first view, the ticket prints when an order is placed or changed, the cutoff countdown drains as a ring, a number that changed on a live page pulses once, the staff rail folds and unfolds (texts fade before the column narrows and after it widens, so nothing wraps on the way), the staff drawer slides in from the left over a fading backdrop. The live pages (Today, the Counter) refresh themselves while open, never during an action.
 
 ### Exports
 *Export CSV* in a table's toolbar, for staff and the administrator only, never on a student's page; UTF-8 with a BOM, RFC 4180, a header row in words, dates `yyyy-MM-dd`, a file name `campuscanteen-<what>-<date or range>.csv`, or `campuscanteen-<what>.csv` for a list that is not a day's (dishes, staff accounts). An export that holds student names (the Counter's) says so beside its button.
