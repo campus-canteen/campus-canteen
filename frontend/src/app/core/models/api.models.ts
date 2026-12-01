@@ -141,6 +141,49 @@ export interface DailyReportSlot {
   booked: number;
 }
 
+/** `GET /api/v1/reports/period?from=&to=` (route 30): the day reports of a period added up, both dates included. */
+export interface PeriodReport {
+  from: IsoDate;
+  to: IsoDate;
+  totals: PeriodReportTotals;
+  /** Only the days with a menu, oldest first. */
+  days: PeriodReportDay[];
+  /** Every dish on a menu in the period, by name. */
+  dishes: PeriodReportDish[];
+}
+
+export interface PeriodReportTotals {
+  daysWithMenu: number;
+  cooked: number;
+  ordered: number;
+  pickedUp: number;
+  noShow: number;
+  turnedAway: number;
+  /** No-shows of the orders picked up or missed, 0 to 1, rounded to 4 decimals by the API. */
+  noShowRate: number;
+}
+
+export interface PeriodReportDay {
+  date: IsoDate;
+  cooked: number;
+  ordered: number;
+  pickedUp: number;
+  noShow: number;
+  turnedAway: number;
+}
+
+export interface PeriodReportDish {
+  menuItemId: Guid;
+  name: string | null;
+  category: string | null;
+  daysOnMenu: number;
+  cooked: number;
+  ordered: number;
+  pickedUp: number;
+  noShow: number;
+  turnedAway: number;
+}
+
 /** `GET /api/v1/menu/forecast` (UC-10, README §10.5): a suggestion for the next working days, never applied to stock (R10). */
 export interface DemandForecast {
   /** `ml` (SSA), `baseline` (the same weekday last week, also when SSA falls back) or `fake` (tests). */

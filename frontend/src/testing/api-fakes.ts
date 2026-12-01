@@ -1,6 +1,6 @@
 // Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
 import {
-  Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, MenuDish, MenuEntry, PickupSlot, PlaceOrderResponse, Product, StaffAccount, StudentOrder
+  Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product, StaffAccount, StudentOrder
 } from '../app/core/models/api.models';
 
 let next = 0;
@@ -61,6 +61,23 @@ export function report(overrides: Partial<DailyReport> = {}): DailyReport {
     menuId: id('0195a000'), date: '2026-11-02', portionsTotal: 20, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 0,
     dishes: [{ menuItemId: id('0195d000'), name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 0 }],
     slots: [], ...overrides
+  };
+}
+
+/** A period report for Tue 27 Oct to Mon 2 Nov 2026 with two menus (route 30). */
+export function periodReport(overrides: Partial<PeriodReport> = {}): PeriodReport {
+  return {
+    from: '2026-10-27', to: '2026-11-02',
+    totals: { daysWithMenu: 2, cooked: 45, ordered: 30, pickedUp: 24, noShow: 2, turnedAway: 3, noShowRate: 0.0769 },
+    days: [
+      { date: '2026-10-30', cooked: 25, ordered: 18, pickedUp: 16, noShow: 2, turnedAway: 3 },
+      { date: '2026-11-02', cooked: 20, ordered: 12, pickedUp: 8, noShow: 0, turnedAway: 0 }
+    ],
+    dishes: [
+      { menuItemId: id('0195d000'), name: 'Tomato soup', category: 'Soup', daysOnMenu: 2, cooked: 30, ordered: 21, pickedUp: 17, noShow: 1, turnedAway: 3 },
+      { menuItemId: id('0195d000'), name: 'Apple pie', category: 'Dessert', daysOnMenu: 1, cooked: 15, ordered: 9, pickedUp: 7, noShow: 1, turnedAway: 0 }
+    ],
+    ...overrides
   };
 }
 
