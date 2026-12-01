@@ -84,6 +84,47 @@ describe('SignInPageComponent', () => {
     expect(input('Password').type).toBe('password');
   });
 
+  it.each(['/sign-in', '/staff/sign-in', '/admin/sign-in'])('given %s, when Show password is pressed, then the password shows and it says Hide password', async path => {
+    harness = await RouterTestingHarness.create(path);
+    const reveal = doc().querySelector('button[aria-controls="' + input('Password').id + '"]') as HTMLButtonElement;
+    expect(reveal.getAttribute('aria-label')).toBe('Show password');
+
+    reveal.click();
+    harness.detectChanges();
+
+    expect(input('Password').type).toBe('text');
+    expect(reveal.getAttribute('aria-label')).toBe('Hide password');
+    expect(reveal.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('given the administrator page, when shown, then the code is hidden like the password and its own button shows it', async () => {
+    harness = await RouterTestingHarness.create('/admin/sign-in');
+    const code = input('Authenticator code');
+    const reveal = doc().querySelector('button[aria-controls="' + code.id + '"]') as HTMLButtonElement;
+    expect(code.type).toBe('password');
+    expect(reveal.getAttribute('aria-label')).toBe('Show code');
+
+    reveal.click();
+    harness.detectChanges();
+
+    expect(code.type).toBe('text');
+    expect(input('Password').type).toBe('password');
+    expect(reveal.getAttribute('aria-label')).toBe('Hide code');
+  });
+
+  it('given the password shown, when signing in is refused, then it is hidden again', async () => {
+    harness = await RouterTestingHarness.create('/sign-in');
+    (doc().querySelector('button[aria-label="Show password"]') as HTMLButtonElement).click();
+    harness.detectChanges();
+
+    await fillAndSubmit();
+    http.expectOne('/api/v1/auth/sign-in').flush(problem('Account.InvalidCredentials', 401).body, problem('Account.InvalidCredentials', 401).init);
+    await harness.fixture.whenStable();
+
+    expect(input('Password').type).toBe('password');
+    expect(doc().querySelector('button[aria-label="Show password"]')).not.toBeNull();
+  });
+
   it('given a student, when signing in, then the API gets the trimmed email and the menu opens with the student signed in', async () => {
     harness = await RouterTestingHarness.create('/sign-in');
 

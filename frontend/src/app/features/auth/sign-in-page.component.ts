@@ -8,6 +8,7 @@ import { SIGN_IN_PAGE_OF, SIGN_IN_PATH, SignInPage, landingFor } from '../../cor
 import { SessionStore } from '../../core/state/session.store';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
+import { RevealButtonComponent, SecretInputDirective } from '../../shared/ui/reveal.component';
 import { AuthFrameComponent } from './auth-frame.component';
 
 /** What each of the three sign-in pages says (ADR-042 *Sign-in pages*). */
@@ -26,7 +27,7 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
  */
 @Component({
   selector: 'cc-sign-in-page',
-  imports: [FormsModule, RouterLink, AuthFrameComponent, ButtonComponent, FieldComponent, InputDirective],
+  imports: [FormsModule, RouterLink, AuthFrameComponent, ButtonComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective],
   template: `
     <cc-auth-frame>
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">{{ copy().heading }}</h1>
@@ -47,12 +48,15 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
           <input ccInput type="email" name="email" autocomplete="username" spellcheck="false" [(ngModel)]="email">
         </cc-field>
         <cc-field label="Password">
-          <input ccInput type="password" name="password" autocomplete="current-password" [(ngModel)]="password">
+          <input ccInput ccSecret #secret="ccSecret" type="password" name="password" autocomplete="current-password" [(ngModel)]="password">
+          <button ccReveal [secret]="secret"></button>
         </cc-field>
         @if (page() === 'admin') {
           <cc-field label="Authenticator code" hint="The 6 digits your authenticator app shows now.">
-            <!-- A number, so the display face with tabular figures (rule 13), spaced for reading six digits off a phone. -->
-            <input ccInput class="font-display text-lg tracking-[0.2em]" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false" [(ngModel)]="code">
+            <!-- A number, so the display face with tabular figures (rule 13), spaced for reading six digits off a phone;
+                 hidden like the password until its button shows it. -->
+            <input ccInput ccSecret #codeSecret="ccSecret" class="font-display text-lg tracking-[0.2em]" type="password" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false" [(ngModel)]="code">
+            <button ccReveal [secret]="codeSecret" noun="code"></button>
           </cc-field>
         }
         <button ccButton size="lg" type="submit" [disabled]="busy() || !complete()">{{ busy() ? 'Signing in' : 'Sign in' }}</button>

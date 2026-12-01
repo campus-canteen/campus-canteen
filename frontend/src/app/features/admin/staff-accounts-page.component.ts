@@ -9,6 +9,7 @@ import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { ChipComponent } from '../../shared/ui/chip.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
+import { RevealButtonComponent, SecretInputDirective } from '../../shared/ui/reveal.component';
 import { ForecastLogComponent } from './forecast-log.component';
 
 type Field = 'name' | 'email' | 'password';
@@ -54,7 +55,7 @@ function messageOf(error: unknown, fallback: string): string {
  */
 @Component({
   selector: 'cc-staff-accounts-page',
-  imports: [FormsModule, ButtonComponent, ChipComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
+  imports: [FormsModule, ButtonComponent, ChipComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Staff accounts</h1>
@@ -75,7 +76,9 @@ function messageOf(error: unknown, fallback: string): string {
             <input ccInput type="email" name="email" autocomplete="off" spellcheck="false" [(ngModel)]="email">
           </cc-field>
           <cc-field label="First password" hint="8 characters or more. Tell it to the person; they sign in at Staff sign-in." [error]="fieldError().password ?? ''">
-            <input ccInput type="text" name="password" autocomplete="new-password" spellcheck="false" [(ngModel)]="password">
+            <!-- Hidden like every password; the administrator shows it to read it out (item 10). -->
+            <input ccInput ccSecret #secret="ccSecret" type="password" name="password" autocomplete="new-password" spellcheck="false" [(ngModel)]="password">
+            <button ccReveal [secret]="secret"></button>
           </cc-field>
           <fieldset>
             <legend class="text-sm font-semibold text-fg">Role</legend>

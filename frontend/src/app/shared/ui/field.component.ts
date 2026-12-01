@@ -5,14 +5,18 @@ let nextId = 0;
 /**
  * A labelled field: the label, the projected `<input ccInput>`, and a hint or an error under it. The label wraps the
  * input, and the input points at the message with `aria-describedby` and says `aria-invalid` when there is an error.
+ * A secret field's reveal button (`button[ccReveal]`) goes beside the label, not in it, over the input's right edge.
  */
 @Component({
   selector: 'cc-field',
   template: `
-    <label class="block">
-      <span class="block text-sm font-semibold text-fg">{{ label() }}</span>
-      <span class="mt-1 block"><ng-content /></span>
-    </label>
+    <div class="relative">
+      <label class="block">
+        <span class="block text-sm font-semibold text-fg">{{ label() }}</span>
+        <span class="mt-1 block"><ng-content /></span>
+      </label>
+      <ng-content select="[ccReveal]" />
+    </div>
     @if (error()) {
       <p [id]="messageId" class="mt-1 text-sm font-semibold text-danger">{{ error() }}</p>
     } @else if (hint()) {

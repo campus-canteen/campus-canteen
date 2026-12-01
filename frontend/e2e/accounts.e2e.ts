@@ -16,7 +16,13 @@ test.describe('accounts', () => {
 
     await page.getByRole('link', { name: 'Create an account' }).click();
     await expect(heading(page)).toHaveText('Create an account');
-    const student = await register(page);
+    const student = await register(page, undefined, 'not-the-same-password');
+    await expect(page.getByText('The passwords do not match.')).toBeVisible();
+    await expect(page.getByLabel('Confirm password', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+    await expect(page).toHaveURL(/\/register$/);
+    await page.getByRole('button', { name: 'Show password' }).first().click();
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
+    await register(page, student);
     await expect(page).toHaveURL(/\/$/);
 
     await page.goto('/manage');

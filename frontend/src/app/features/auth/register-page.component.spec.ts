@@ -28,10 +28,12 @@ describe('RegisterPageComponent', () => {
     type('Name', ' Ana Pop (SYNTHETIC) ');
     type('Email', ' ana.pop@student.example ');
     type('Password', 'correct horse');
+    type('Confirm password', 'correct horse');
     harness.detectChanges();
     submit().click();
     await harness.fixture.whenStable();
   };
+  const reveal = (label: string) => field(label).querySelector('button[ccReveal]') as HTMLButtonElement;
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
@@ -51,6 +53,7 @@ describe('RegisterPageComponent', () => {
     expect(input('Name').getAttribute('autocomplete')).toBe('name');
     expect(input('Email').getAttribute('autocomplete')).toBe('email');
     expect(input('Password').getAttribute('autocomplete')).toBe('new-password');
+    expect(input('Confirm password').getAttribute('autocomplete')).toBe('new-password');
     expect(doc().querySelector('a[href="/sign-in"]')!.textContent).toContain('Sign in');
   });
 
@@ -113,6 +116,73 @@ describe('RegisterPageComponent', () => {
 
     expect(alert()!.textContent).toContain('The canteen server is not reachable');
   });
+
+  it('given both password fields, when shown, then each is hidden with its own Show password button', () => {
+    for (const label of ['Password', 'Confirm password']) {
+      expect(input(label).type).toBe('password');
+      expect(reveal(label).getAttribute('aria-label')).toBe('Show password');
+      expect(reveal(label).getAttribute('aria-controls')).toBe(input(label).id);
+    }
+
+    reveal('Confirm password').click();
+    harness.detectChanges();
+
+    expect(input('Confirm password').type).toBe('text');
+    expect(input('Password').type).toBe('password');
+  });
+
+  it('given the passwords differ, when creating the account, then the message shows under Confirm password and nothing is sent', async () => {
+    type('Name', 'Ana Pop (SYNTHETIC)');
+    type('Email', 'ana.pop@student.example');
+    type('Password', 'correct horse');
+    type('Confirm password', 'correct hose');
+    harness.detectChanges();
+
+    submit().click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    http.expectNone('/api/v1/accounts/register');
+    expect(field('Confirm password').textContent).toContain('The passwords do not match.');
+    expect(input('Confirm password').getAttribute('aria-invalid')).toBe('true');
+    expect(input('Password').getAttribute('aria-invalid')).toBeNull();
+    expect(alert()).toBeNull();
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('given Confirm password left empty, when creating the account, then it counts as a mismatch and nothing is sent', async () => {
+    type('Name', 'Ana Pop (SYNTHETIC)');
+    type('Email', 'ana.pop@student.example');
+    type('Password', 'correct horse');
+    harness.detectChanges();
+    expect(submit().disabled).toBe(false);
+
+    submit().click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    http.expectNone('/api/v1/accounts/register');
+    expect(field('Confirm password').textContent).toContain('The passwords do not match.');
+  });
+
+  for (const changed of ['Password', 'Confirm password']) {
+    it(`given the mismatch shown, when ${changed} changes, then the message goes`, async () => {
+      type('Name', 'Ana Pop (SYNTHETIC)');
+      type('Email', 'ana.pop@student.example');
+      type('Password', 'correct horse');
+      type('Confirm password', 'correct hose');
+      harness.detectChanges();
+      submit().click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      type(changed, 'correct horse!');
+      harness.detectChanges();
+
+      expect(field('Confirm password').textContent).not.toContain('The passwords do not match.');
+      expect(input('Confirm password').getAttribute('aria-invalid')).toBeNull();
+    });
+  }
 
   it('given the hint, when the password has no error, then it says how long a password must be', () => {
     expect(field('Password').textContent).toContain('8 characters or more.');
