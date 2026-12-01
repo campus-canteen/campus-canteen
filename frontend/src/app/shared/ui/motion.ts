@@ -1,4 +1,4 @@
-import { DestroyRef, InjectionToken, Signal, inject, signal } from '@angular/core';
+import { DestroyRef, InjectionToken, Injector, Signal, afterNextRender, effect, inject, signal, untracked } from '@angular/core';
 
 /**
  * The motion tokens in milliseconds (D43, D51), for motion driven from script (a number counting up, ECharts' own
@@ -47,6 +47,54 @@ export const animationFrames: FrameScheduler = callback => {
 /** The motion tokens' ease-out curve, cubic-bezier(0.16, 1, 0.3, 1), close enough for a count: an ease-out quint. */
 export function easeOut(progress: number): number {
   return 1 - (1 - progress) ** 5;
+}
+
+/**
+ * A number that counts up to `source()` whenever it changes (from 0 the first time, then from what it showed), over
+ * the count duration; under reduced motion it follows `source()` at once. Call it in an injection context (a field
+ * initialiser): the count stops with its component. What it returns is for the eyes only (`aria-hidden`); a screen
+ * reader gets the final number beside it.
+ */
+export function counted(source: () => number, frames: FrameScheduler = animationFrames): Signal<number> {
+  const reduced = inject(REDUCED_MOTION);
+  const shown = signal(0);
+  let stop = () => {};
+  inject(DestroyRef).onDestroy(() => stop());
+  effect(() => {
+    const target = source();
+    const still = reduced();
+    stop();
+    if (still) {
+      shown.set(target);
+      return;
+    }
+    stop = countUp(untracked(shown), target, MOTION.count, value => shown.set(value), frames);
+  });
+  return shown.asReadonly();
+}
+
+/**
+ * Turns true on the frame after the component has rendered with its content (`ready()`, true by default): what grows
+ * in on arrival (a pan's fill, the cutoff ring, the hero's bar) starts from its empty state and transitions to its value
+ * once this is true. Content that arrives after the component (the menu loading under the hero band) passes `ready`,
+ * so its elements exist, empty, for a frame before they fill. Under reduced motion it is true from the start, so
+ * nothing waits for a frame.
+ */
+export function arrived(ready: () => boolean = () => true, frames: FrameScheduler = animationFrames): Signal<boolean> {
+  const reduced = inject(REDUCED_MOTION);
+  const injector = inject(Injector);
+  const state = signal(untracked(reduced));
+  if (!state()) {
+    let cancel = () => {};
+    let scheduled = false;
+    inject(DestroyRef).onDestroy(() => cancel());
+    effect(() => {
+      if (scheduled || !ready()) return;
+      scheduled = true;
+      afterNextRender(() => { cancel = frames(() => state.set(true)); }, { injector });
+    });
+  }
+  return state.asReadonly();
 }
 
 /**

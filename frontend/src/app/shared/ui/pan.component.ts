@@ -1,6 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { FOOD_FILL, foodTone } from './food';
+import { arrived } from './motion';
 
 export type PanState = 'full' | 'low' | 'soldout';
 
@@ -16,7 +17,8 @@ export function panState(left: number, total: number): PanState {
  * The pan: one dish on the serving line, the signature of D43. Its fill bar is the portions left out of the portions
  * cooked (R4 made visible), in the category's food colour. Every state also reads without colour: the words
  * ("12 left", "Only 2 left", "Sold out"), the bar's length, and hatching for an empty pan. The action (add to the
- * ticket) is projected, so the pan only shows.
+ * ticket) is projected, so the pan only shows. The fill eases in from empty when the pan arrives and to its new level
+ * when the portions change (the reveal duration, D51); under reduced motion it stands at its level at once.
  */
 @Component({
   selector: 'cc-pan',
@@ -35,7 +37,7 @@ export function panState(left: number, total: number): PanState {
         <div class="mt-auto">
           <div role="meter" aria-label="Portions left" [attr.aria-valuenow]="shownLeft()" aria-valuemin="0" [attr.aria-valuemax]="total()"
             [attr.aria-valuetext]="label()" class="h-3 overflow-hidden rounded-sm bg-sunken" [class.hatch]="state() === 'soldout'">
-            <div class="h-full transition-[width] duration-base ease-out" [class]="fill()" [style.width.%]="percent()"></div>
+            <div class="h-full transition-[width] duration-reveal ease-out" [class]="fill()" [style.width.%]="shownPercent()" data-pan-fill></div>
           </div>
           <p class="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 font-display text-base">
             <span class="font-bold" [class]="state() === 'soldout' ? 'text-soldout' : 'text-fg'">{{ label() }}</span>
@@ -59,6 +61,9 @@ export class PanComponent {
   readonly state = computed(() => panState(this.left(), this.total()));
   readonly fill = computed(() => FOOD_FILL[foodTone(this.category())]);
   readonly percent = computed(() => (this.total() > 0 ? Math.min(100, (this.shownLeft() / this.total()) * 100) : 0));
+  private readonly arrived = arrived();
+  /** The fill drawn: empty until the pan has arrived, then the portions left. */
+  readonly shownPercent = computed(() => (this.arrived() ? this.percent() : 0));
   readonly label = computed(() => {
     const state = this.state();
     return state === 'soldout' ? 'Sold out' : state === 'low' ? `Only ${this.left()} left` : `${this.left()} left`;

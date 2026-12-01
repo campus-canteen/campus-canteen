@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { REDUCED_MOTION } from './motion';
 import { PanComponent, panState } from './pan.component';
 
 describe('panState', () => {
@@ -74,5 +76,26 @@ describe('PanComponent', () => {
     fixture.detectChanges();
 
     expect(fill().classList).toContain('bg-rim-strong');
+  });
+});
+
+describe('PanComponent with motion', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('given motion, when the pan arrives, then its fill starts empty and moves to the portions left a frame later', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    TestBed.configureTestingModule({ providers: [{ provide: REDUCED_MOTION, useValue: signal(false) }] });
+    const fixture = TestBed.createComponent(PanComponent);
+    for (const [name, value] of Object.entries({ name: 'Pasta', category: 'Main', price: 20, left: 5, total: 20 })) fixture.componentRef.setInput(name, value);
+    const fill = () => fixture.nativeElement.querySelector('[data-pan-fill]') as HTMLElement;
+
+    fixture.detectChanges();
+    const before = fill().style.width;
+    vi.advanceTimersByTime(100);
+    fixture.detectChanges();
+
+    expect(before).toBe('0%');
+    expect(fill().style.width).toBe('25%');
+    expect(fixture.nativeElement.querySelector('[role="meter"]').getAttribute('aria-valuenow')).toBe('5');
   });
 });

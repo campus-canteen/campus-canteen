@@ -115,4 +115,22 @@ describe('OrderPageComponent', () => {
 
     expect(changeLink()).toBeUndefined();
   });
+
+  const printed = () => fixture.nativeElement.querySelector('section').hasAttribute('data-printed') as boolean;
+  const flags: [string, Record<string, unknown>, boolean][] = [
+    ['just placed (?placed=1)', { placed: '1' }, true],
+    ['just changed (?changed=1)', { changed: '1' }, true],
+    ['opened from My orders', {}, false],
+    ['opened with ?placed=0', { placed: '0' }, false]
+  ];
+  for (const [when, inputs, prints] of flags) {
+    it(`given an order ${when}, when shown, then the ticket ${prints ? 'prints' : 'does not print'}`, () => {
+      const order = studentOrder();
+      for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+
+      show(order.id, settings(), [order]);
+
+      expect(printed()).toBe(prints);
+    });
+  }
 });

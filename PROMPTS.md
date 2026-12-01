@@ -810,6 +810,13 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Result:** a *Forecast log* section on `/admin` (`ForecastLogComponent`): *From* and *To* default to the last 30 days up to the API's today, and *Download CSV* fetches route 29 with the sign-in cookie (`ForecastApiService.getLog`, a blob), saves it under the API's `Content-Disposition` name (`attachmentName`) through `SAVE_FILE`, and shows a refusal in the section. The plan said "a link the browser downloads", but a bare link cannot show `Forecast.InvalidLogRange` on the page (the browser would save or open the problem JSON), so the file is fetched and saved like every other export. A blob download's refusal is a blob too: `withProblemFromBlob` reads it back for `problemMessage`. The message stays the API's detail, which names the 366-day limit the API sets (rule 3's exception). Every export checked again: e2e downloads Reports' two, Dishes', Published menus', Staff accounts' and the forecast log, comparing the header and a row with the table (`e2e/support/download.ts`); Forecast's two and the Counter's need history or orders today, which a fresh e2e database cannot have, so a temporary script checked them on a SYNTHETIC copy of the dev database and was deleted. Build clean (initial 328 kB / 89 kB, unchanged); 718 specs in 48 files; e2e 16 tests = 33 runs, green twice on one database.
 - **Skill change:** `frontend-testing` *Context*: the first spec run failed, because the refusal's blob is read with a real `Blob.text()` that `whenStable` does not wait for; the skill now says to wait with `vi.waitFor`, to stub a child section that sends its own requests, and names the download helpers. `angular-frontend` *Context*: `getLog`, `DownloadedFile`, `withProblemFromBlob`, `attachmentName` and the admin page's section, and that a file the API builds is fetched as a blob, not offered as a link.
 
+### 72 · 2026-12-01 · The WOW pass: the student's hero band, pans that fill, the ticket that prints, a live pulse (Sprint 6 item 9, step UI5, D51)
+
+- **Asked:** "start UI5".
+- **Skills:** `angular-frontend`, then `frontend-testing`; `PRODUCT.md`, `.impeccable/surfaces/app.md` and `DESIGN.md` read as the plan asks (the `impeccable` engine is not installed: guidance only).
+- **Result:** `cc-menu-hero` on the student menu (the cutoff ring for today, the day's state, the portions left across the menu counting up with one bar by category); `cc-pan`'s fill grows in and eases to a new level; the order page prints the ticket on `?placed=1` / `?changed=1` (`animate-print`); Today's KPI tiles pulse once when a refresh changes their number (`pulse`, `animate-pulse-once`); `counted()` and `arrived()` in `motion.ts` (the KPI's count moved onto `counted()`); `cutoffShare`, `portionsByCategory`. KPI count-up and charts growing in were already there from UI1. `npm run build` clean, `npm test` 750 in 49 files, `npm run e2e` 33 runs green twice on one database (the ordering flow now checks the hero's portions and the printed ticket); shots of every page at 390, 820, 1024 and 1440 px, both themes, with and without reduced motion, on a SYNTHETIC shots database.
+- **Skill change:** `angular-frontend` *Context* (the hero band, the print, the pulse, `counted`/`arrived`) and a lesson: the first `arrived()` turned true on the frame after the component rendered, but the hero band receives its menu later, so the ring and bar were created already full and never grew in; the shots' mid-motion frame showed it, and `arrived(ready)` now waits for the content. `frontend-testing` *Context*: one hand-run scheduler per motion helper, and set `REDUCED_MOTION` before creating the fixture (the first hero spec created it in `beforeEach` and saw no motion). Before/after: improvement 12.
+
 <!--
 Template for the next entries:
 
@@ -1116,4 +1123,21 @@ dotnet build 0 warnings · 415/415 tests · coverage 100% (1096/1096, 360/360)
 ```text
 cart-panel.component.spec.ts: + "the ticket sets its start large with its end and the total", + "every window full"
 npm test 94/94
+```
+
+### 12 · `angular-frontend`: what grows in waits for its content
+
+**Before** (*Context*, `motion.ts`): `countUp` only; UI5's first `arrived()` was "true on the frame after the component first renders".
+
+**Bad output it produced.** The hero band is created before the menu loads; `arrived()` turned true at once, so when the menu came the ring and the bar were drawn at their values and nothing grew in. The specs passed (they set every input before the first render); the mid-motion shot at 1440 px showed the pans filling but the ring and the bar already full.
+
+**After:**
+
+> "`arrived(ready?)`, true on the frame after the component rendered with its content … content a component receives after it is created (the hero band's menu) passes `ready`, or its elements are created already full and nothing grows in."
+
+**Re-run:**
+
+```text
+motion.spec.ts: + "given motion and content that is not there yet, when it comes, then the thing arrives on the frame after it renders"
+npm test 750/750; mid-motion shot: the ring part-way round, the bar part-way across
 ```

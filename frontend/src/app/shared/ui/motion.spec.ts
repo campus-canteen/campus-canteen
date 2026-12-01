@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { FrameScheduler, MOTION, REDUCED_MOTION, animationFrames, countUp, easeOut, mediaSignal } from './motion';
+import { Component, signal } from '@angular/core';
+import { FrameScheduler, MOTION, REDUCED_MOTION, animationFrames, arrived, countUp, counted, easeOut, mediaSignal } from './motion';
 
 /** Frames a spec runs by hand: `run(now)` calls the waiting callback with that time. */
 function manualFrames() {
@@ -144,5 +145,96 @@ describe('animationFrames', () => {
     vi.advanceTimersToNextFrame();
 
     expect(ran).toEqual(['kept']);
+  });
+});
+
+describe('counted and arrived', () => {
+  const reduced = signal(true);
+  let counts: ReturnType<typeof manualFrames>;
+  let arrivals: ReturnType<typeof manualFrames>;
+
+  @Component({ selector: 'cc-motion-host', template: '{{ shown() }} {{ here() }}' })
+  class MotionHost {
+    readonly value = signal(40);
+    readonly shown = counted(() => this.value(), counts.frames);
+    readonly content = signal(true);
+    readonly here = arrived(() => this.content(), arrivals.frames);
+  }
+
+  function create() {
+    TestBed.configureTestingModule({ providers: [{ provide: REDUCED_MOTION, useValue: reduced }] });
+    const fixture = TestBed.createComponent(MotionHost);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  beforeEach(() => {
+    reduced.set(true);
+    counts = manualFrames();
+    arrivals = manualFrames();
+  });
+
+  it('given reduced motion, when created, then the number is its value and the thing has arrived at once, with no frame asked', () => {
+    const fixture = create();
+
+    expect(fixture.componentInstance.shown()).toBe(40);
+    expect(fixture.componentInstance.here()).toBe(true);
+    expect(counts.pending() || arrivals.pending()).toBe(false);
+  });
+
+  it('given motion, when created, then the number starts at 0 and the thing arrives on the next frame', () => {
+    reduced.set(false);
+    const fixture = create();
+    const before = [fixture.componentInstance.shown(), fixture.componentInstance.here()];
+
+    arrivals.run(0);
+
+    expect(before).toEqual([0, false]);
+    expect(fixture.componentInstance.here()).toBe(true);
+  });
+
+  it('given motion and content that is not there yet, when it comes, then the thing arrives on the frame after it renders', () => {
+    reduced.set(false);
+    TestBed.configureTestingModule({ providers: [{ provide: REDUCED_MOTION, useValue: reduced }] });
+    const fixture = TestBed.createComponent(MotionHost);
+    fixture.componentInstance.content.set(false);
+    fixture.detectChanges();
+    const waiting = arrivals.pending();
+
+    fixture.componentInstance.content.set(true);
+    fixture.detectChanges();
+    arrivals.run(0);
+
+    expect(waiting).toBe(false);
+    expect(fixture.componentInstance.here()).toBe(true);
+  });
+
+  it('given motion and a count at its end, when the value changes, then it counts from what it showed to the new value', () => {
+    reduced.set(false);
+    const fixture = create();
+    counts.run(0);
+    counts.run(MOTION.count);
+    const reached = fixture.componentInstance.shown();
+
+    fixture.componentInstance.value.set(50);
+    fixture.detectChanges();
+    counts.run(1000);
+    const start = fixture.componentInstance.shown();
+    counts.run(1000 + MOTION.count);
+
+    expect(reached).toBe(40);
+    expect(start).toBe(40);
+    expect(fixture.componentInstance.shown()).toBe(50);
+  });
+
+  it('given motion, when the host is destroyed before it arrives or ends its count, then both frames are cancelled', () => {
+    reduced.set(false);
+    const fixture = create();
+    counts.run(0);
+
+    fixture.destroy();
+
+    expect(counts.cancelled()).toBeGreaterThan(0);
+    expect(arrivals.cancelled()).toBe(1);
   });
 });

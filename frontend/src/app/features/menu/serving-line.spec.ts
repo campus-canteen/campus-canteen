@@ -1,4 +1,4 @@
-import { dishesOf, servingLine } from './serving-line';
+import { dishesOf, portionsByCategory, servingLine } from './serving-line';
 import { dish, entry, menu, product } from '../../../testing/api-fakes';
 
 describe('serving-line', () => {
@@ -32,5 +32,19 @@ describe('serving-line', () => {
 
   it('given no dishes, when making the line, then it is empty', () => {
     expect(servingLine([])).toEqual([]);
+  });
+});
+
+describe('portionsByCategory', () => {
+  it('given the serving line, when summed, then each category has its portions left and cooked in line order, a sold-out dish counting 0', () => {
+    const line = servingLine([
+      dish({ name: 'Pasta', category: 'Main', portionsLeft: 4, portionsTotal: 10 }),
+      dish({ name: 'Tomato soup', category: 'Soup', portionsLeft: 0, portionsTotal: 8 }),
+      dish({ name: 'Stew', category: 'Main', portionsLeft: -1, portionsTotal: 5 })
+    ]);
+
+    const parts = portionsByCategory(line);
+
+    expect(parts).toEqual([{ category: 'Soup', left: 0, total: 8 }, { category: 'Main', left: 4, total: 15 }]);
   });
 });

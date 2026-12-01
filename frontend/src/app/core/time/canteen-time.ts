@@ -79,3 +79,12 @@ export function orderDeadline(menuDate: IsoDate, day: CanteenDay, countdown: str
   if (menuDate === day.today) return `Orders close today at ${day.cutoff}.`;
   return `Orders close at ${day.cutoff} on ${formatMenuDate(menuDate)}.`;
 }
+
+/**
+ * The share of today's ordering time still left, for the cutoff ring (UI5): the seconds to the cutoff over the seconds
+ * from midnight to the cutoff, between 0 and 1. Both come from the API's clock (D31); a cutoff at midnight gives 0.
+ */
+export function cutoffShare(secondsToCutoff: number, cutoff: IsoTime | string): number {
+  const span = secondsOfDay(cutoff);
+  return span > 0 ? Math.min(1, Math.max(0, secondsToCutoff / span)) : 0;
+}

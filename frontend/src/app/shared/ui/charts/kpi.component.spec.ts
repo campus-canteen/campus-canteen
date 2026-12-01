@@ -120,4 +120,57 @@ describe('KpiComponent', () => {
       expect(vi.getTimerCount()).toBe(0);
     });
   });
+
+  describe('pulse', () => {
+    const tile = () => element().querySelector('div')!;
+    afterEach(() => vi.useRealTimers());
+
+    function changeOnce(pulse: boolean): void {
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+      reduced.set(false);
+      if (pulse) fixture.componentRef.setInput('pulse', true);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(1000);
+      fixture.componentRef.setInput('value', 45);
+      fixture.detectChanges();
+    }
+
+    it('given a live tile with motion, when it first shows, then it does not pulse', () => {
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+      reduced.set(false);
+      fixture.componentRef.setInput('pulse', true);
+
+      fixture.detectChanges();
+
+      expect(tile().hasAttribute('data-pulse')).toBe(false);
+    });
+
+    it('given a live tile with motion, when its number changes, then it pulses once, and stops when the pulse ends', () => {
+      changeOnce(true);
+      const during = tile().hasAttribute('data-pulse');
+
+      tile().dispatchEvent(new Event('animationend'));
+      fixture.detectChanges();
+
+      expect(during).toBe(true);
+      expect(tile().classList).not.toContain('animate-pulse-once');
+      expect(tile().hasAttribute('data-pulse')).toBe(false);
+    });
+
+    it('given a tile that is not live, when its number changes, then it does not pulse', () => {
+      changeOnce(false);
+
+      expect(tile().hasAttribute('data-pulse')).toBe(false);
+    });
+
+    it('given a live tile under reduced motion, when its number changes, then it does not pulse', () => {
+      fixture.componentRef.setInput('pulse', true);
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('value', 45);
+      fixture.detectChanges();
+
+      expect(tile().hasAttribute('data-pulse')).toBe(false);
+    });
+  });
 });
