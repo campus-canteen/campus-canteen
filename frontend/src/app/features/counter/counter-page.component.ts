@@ -1,5 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, catchError, forkJoin, of, throwError } from 'rxjs';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
@@ -16,6 +16,9 @@ import { FieldComponent, InputDirective } from '../../shared/ui/field.component'
 import { IconComponent } from '../../shared/icon.component';
 import { CounterWindow, STATUS_LABEL, counterWindows, matchesStudent } from './counter';
 
+/** How often the counter asks the API again while it is open and seen (D51: a live page refreshes itself, CR1). */
+export const COUNTER_REFRESH_MS = 30_000;
+
 /** The day's orders as the export holds them: one row per order, its dishes in one cell. */
 const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
   { header: 'Window', value: order => `${order.pickupStart.slice(0, 5)} to ${order.pickupEnd.slice(0, 5)}` },
@@ -31,7 +34,9 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
  * the API decides (R6, R7) and its refusal is shown. After every action the list is read again, so two counters see
  * each other's work on their next refresh. Each window is a table of its orders (D51, UI4), with its progress (orders
  * done, of its orders) as a bar in its header; *Export CSV* saves the whole day's orders by window, whatever the search
- * shows, and says beside the button that the file holds students' names.
+ * shows, and says beside the button that the file holds students' names. Every 30 s, while the tab is seen, the page
+ * reads the day again quietly (CR1), but never while an action or another read runs or while someone types in the
+ * search; *Updated* says when the list was last read, by the API's clock.
  */
 @Component({
   selector: 'cc-counter-page',
@@ -47,7 +52,10 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
             </p>
           }
         </div>
-        <button ccButton variant="secondary" type="button" (click)="load()" [disabled]="loading()">{{ loading() ? 'Refreshing' : 'Refresh' }}</button>
+        <div class="flex flex-wrap items-center gap-3">
+          @if (updatedAt()) { <p class="text-sm text-fg-muted" data-updated>Updated <span class="font-display">{{ updatedAt() }}</span>, refreshes every 30 seconds</p> }
+          <button ccButton variant="secondary" type="button" (click)="load()" [disabled]="loading()">{{ loading() ? 'Refreshing' : 'Refresh' }}</button>
+        </div>
       </div>
 
       @if (error()) { <p role="alert" class="mt-6 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
@@ -70,7 +78,7 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
             <p class="font-display text-xl font-bold text-fg">No orders for today yet.</p>
             <p class="mt-1 max-w-prose text-sm text-fg-muted">
               @if (clock.day()?.todayClosed) { Ordering for today has closed, and nobody ordered. }
-              @else { Students can still order. Refresh to see new orders. }
+              @else { Students can still order. New orders show here by themselves. }
             </p>
           </div>
         } @else {
@@ -80,7 +88,7 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
 
           <div class="mt-6 flex flex-wrap items-end justify-between gap-4">
             <cc-field label="Find a student" hint="Type part of a name." class="block w-full max-w-md">
-              <input ccInput type="search" name="search" autocomplete="off" [(ngModel)]="search" />
+              <input ccInput type="search" name="search" autocomplete="off" [(ngModel)]="search" (focus)="typing.set(true)" (blur)="typing.set(false)" />
             </cc-field>
             <cc-export-csv [table]="csv()" note="Holds students’ names: keep it inside the canteen." />
           </div>
@@ -195,6 +203,16 @@ export class CounterPageComponent {
   /** The search box, bound with [(ngModel)]. */
   readonly search = signal('');
   readonly searching = computed(() => this.search().trim() !== '');
+  /** The search box has focus: someone is typing a name, so the 30 s refresh waits. */
+  readonly typing = signal(false);
+  /** When the list was last read, by the API's clock ("12:41"). */
+  readonly updatedAt = signal('');
+  private readonly document = inject(DOCUMENT);
+  /** Reads sent and not yet answered; only the last one sent may change the list. */
+  private reads = 0;
+  private lastRead = 0;
+  /** The message of a failed read, cleared by the next read that succeeds. */
+  private readError = '';
 
   readonly windows = computed<CounterWindow[]>(() => counterWindows(this.menu()?.slots ?? [], this.orders() ?? [], this.clock.nowSeconds()));
   /** While searching, only the windows holding a match (ended ones open too). */
@@ -205,7 +223,20 @@ export class CounterPageComponent {
     return csvTable(csvFileName('counter', this.clock.day()?.today), ORDER_CSV, orders);
   });
 
-  constructor() { this.load(); }
+  constructor() {
+    this.load();
+    const timer = setInterval(() => this.refresh(), COUNTER_REFRESH_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  /**
+   * The 30 s refresh: a quiet read (the button keeps saying Refresh, the banners stay), skipped while the tab is
+   * hidden, an action or another read runs, or the search box has focus.
+   */
+  refresh(): void {
+    if (this.document.visibilityState === 'hidden' || this.reads > 0 || this.busy() !== null || this.typing()) return;
+    this.read(() => undefined, false);
+  }
 
   visible(window: CounterWindow): DayOrder[] {
     return window.orders.filter(order => matchesStudent(order, this.search()));
@@ -245,20 +276,35 @@ export class CounterPageComponent {
     });
   }
 
-  private read(after: () => void = () => undefined): void {
-    this.loading.set(true);
+  /**
+   * Reads the day. `shown` (Refresh, an action, the first load) makes the button say it is refreshing; the 30 s read is
+   * quiet. An answer to a read that a later one overtook changes nothing, so it never undoes what an action showed.
+   */
+  private read(after: () => void = () => undefined, shown = true): void {
+    const id = ++this.lastRead;
+    this.reads++;
+    if (shown) this.loading.set(true);
+    const finish = () => {
+      this.reads--;
+      if (this.reads === 0) this.loading.set(false);
+      after();
+    };
     this.clock.load().subscribe({
       next: settings => forkJoin([this.menuOf(settings.today), this.ordersApi.getDay(settings.today)]).subscribe({
         next: ([menu, day]) => {
-          this.menu.set(menu);
-          this.noMenu.set(menu === null && !day.items.length);
-          this.orders.set(day.items);
-          this.loading.set(false);
-          after();
+          if (id === this.lastRead) {
+            this.menu.set(menu);
+            this.noMenu.set(menu === null && !day.items.length);
+            this.orders.set(day.items);
+            this.updatedAt.set(settings.nowLocal.slice(0, 5));
+            if (this.readError && this.error() === this.readError) this.error.set('');
+            this.readError = '';
+          }
+          finish();
         },
-        error: (error: unknown) => this.failed(error, 'Today’s orders could not be loaded. Try Refresh.', after)
+        error: (error: unknown) => this.failed(id, error, 'Today’s orders could not be loaded. Try Refresh.', finish)
       }),
-      error: (error: unknown) => this.failed(error, 'The canteen settings could not be loaded. Try Refresh.', after)
+      error: (error: unknown) => this.failed(id, error, 'The canteen settings could not be loaded. Try Refresh.', finish)
     });
   }
 
@@ -268,10 +314,13 @@ export class CounterPageComponent {
       catchError((error: unknown) => problemCode(error) === 'DailyMenu.NotFound' ? of(null) : throwError(() => error)));
   }
 
-  private failed(error: unknown, fallback: string, after: () => void): void {
-    this.loading.set(false);
-    this.notify('', problemMessage(error, fallback));
-    after();
+  /** A failed read keeps the list already shown, under the message. */
+  private failed(id: number, error: unknown, fallback: string, finish: () => void): void {
+    if (id === this.lastRead) {
+      this.readError = problemMessage(error, fallback);
+      this.notify('', this.readError);
+    }
+    finish();
   }
 
   private nameOf(order: DayOrder): string { return order.studentName ?? 'The order'; }
