@@ -23,6 +23,7 @@ test.describe('student ordering', () => {
     await registerNewStudent(page);
     await chooseDay(page, date);
     await expect(dishCard(page, soup.name)).toContainText('2 left');
+    await expect(page.locator('[data-hero-portions]').getByText('of 4 portions left on this menu')).toBeVisible();
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
     await expect(dishCard(page, soup.name).getByRole('button')).toHaveText(/All portions in your cart/);
@@ -35,11 +36,13 @@ test.describe('student ordering', () => {
     await expect(page.getByText('Lunch is on its way.')).toBeVisible();
     await expect(page.getByText(`Pick it up ${formatMenuDate(date)}`)).toBeVisible();
     await expect(page.getByText('12:15', { exact: true })).toBeVisible();
-    await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}\?placed=1$/);
+    await expect(page.locator('section[data-printed]')).toBeVisible();
 
     await page.getByRole('link', { name: 'Back to menu' }).click();
     await chooseDay(page, date);
     await expect(dishCard(page, soup.name)).toContainText('Sold out');
+    await expect(page.locator('[data-hero-portions]')).toContainText('1 dish sold out');
     await dishCard(page, pasta.name).getByRole('button', { name: 'Add to cart' }).click();
     await openTicket(page);
     await expect(page.locator('cc-cart-panel').getByRole('button', { name: /^12:15/ })).toBeDisabled();

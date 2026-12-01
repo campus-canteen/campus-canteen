@@ -26,3 +26,15 @@ export function servingLine(dishes: MenuDish[]): DishGroup[] {
     .map(([category, list]) => ({ category, dishes: [...list].sort((a, b) => a.name.localeCompare(b.name)) }))
     .sort((a, b) => LINE_ORDER.indexOf(foodTone(a.category)) - LINE_ORDER.indexOf(foodTone(b.category)) || a.category.localeCompare(b.category));
 }
+
+/** One category's portions on a menu, for the menu's hero band (UI5). */
+export interface CategoryPortions { category: string; left: number; total: number }
+
+/** The portions left and cooked per category, in serving-line order (`groups` from `servingLine`); a sold-out dish counts 0 left. */
+export function portionsByCategory(groups: DishGroup[]): CategoryPortions[] {
+  return groups.map(group => ({
+    category: group.category,
+    left: group.dishes.reduce((sum, dish) => sum + Math.max(0, dish.portionsLeft), 0),
+    total: group.dishes.reduce((sum, dish) => sum + dish.portionsTotal, 0)
+  }));
+}

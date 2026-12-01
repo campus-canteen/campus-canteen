@@ -80,7 +80,7 @@ export class TicketPageComponent {
     this.cart.checkout().subscribe({
       next: ({ orderId, changed }) => {
         this.placing.set(false);
-        void (changed ? this.router.navigate(['/orders', orderId], { queryParams: { changed: 1 } }) : this.router.navigate(['/orders', orderId]));
+        void this.router.navigate(['/orders', orderId], { queryParams: changed ? { changed: 1 } : { placed: 1 } });
       },
       error: (error: unknown) => {
         this.placing.set(false);

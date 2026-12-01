@@ -127,7 +127,7 @@ describe('TicketPageComponent', () => {
     expect(request.request.body).toEqual({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, quantity: 1 }] });
     const order = placedOrder();
     request.flush(order);
-    expect(navigate).toHaveBeenCalledWith(['/orders', order.id]);
+    expect(navigate).toHaveBeenCalledWith(['/orders', order.id], { queryParams: { placed: 1 } });
     expect(cart.count()).toBe(0);
   });
 

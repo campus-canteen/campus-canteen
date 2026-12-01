@@ -1,5 +1,5 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { MOTION, REDUCED_MOTION, animationFrames, countUp } from '../motion';
+import { Component, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { REDUCED_MOTION, counted } from '../motion';
 import { ChartThemeStore } from './chart-theme';
 import { ChartComponent } from './chart.component';
 import { sparkline } from './chart-options';
@@ -11,13 +11,16 @@ export type DeltaSense = 'up-good' | 'up-bad' | 'neutral';
  * A KPI tile (D51): a figure, not a card of a record. The label, the number in the display face (counting up when it
  * arrives, at once under reduced motion), an optional "of N", an optional change against a named point ("+3 since
  * 10:00"), signed so it reads without colour and coloured by whether that direction is good, and an optional
- * sparkline. Screen readers get the final number only, never the count.
+ * sparkline. Screen readers get the final number only, never the count. On a live page (`pulse`, Today) a number that
+ * changes after it first showed pulses once, a ring that widens and fades from the tile (D51), never under reduced
+ * motion.
  */
 @Component({
   selector: 'cc-kpi',
   imports: [ChartComponent],
   template: `
-    <div class="flex h-full flex-col gap-1 rounded border border-rim bg-surface p-4">
+    <div class="flex h-full flex-col gap-1 rounded border border-rim bg-surface p-4" [class.animate-pulse-once]="pulsing()"
+      [attr.data-pulse]="pulsing() ? '' : null" (animationend)="pulsing.set(false)">
       <p class="text-sm font-semibold text-fg-muted">{{ label() }}</p>
       <p class="flex flex-wrap items-baseline gap-x-2 font-display text-fg">
         <span class="text-4xl font-bold leading-none" aria-hidden="true" data-kpi-value>{{ shown() }}</span>
@@ -43,10 +46,13 @@ export class KpiComponent {
   readonly deltaLabel = input('');
   readonly sense = input<DeltaSense>('neutral');
   readonly trend = input<number[]>([]);
+  /** A live page's tile: a later change of `value` pulses once. */
+  readonly pulse = input(false, { transform: booleanAttribute });
 
   private readonly reduced = inject(REDUCED_MOTION);
   private readonly themes = inject(ChartThemeStore);
-  readonly shown = signal(0);
+  readonly shown = counted(() => this.value());
+  readonly pulsing = signal(false);
 
   readonly deltaText = computed(() => {
     const delta = this.delta() ?? 0;
@@ -64,17 +70,12 @@ export class KpiComponent {
     : null));
 
   constructor() {
-    let stop = () => {};
-    inject(DestroyRef).onDestroy(() => stop());
+    let previous: number | null = null;
     effect(() => {
-      const target = this.value();
-      const reduced = this.reduced();
-      stop();
-      if (reduced) {
-        this.shown.set(target);
-        return;
-      }
-      stop = countUp(untracked(this.shown), target, MOTION.count, value => this.shown.set(value), animationFrames);
+      const value = this.value();
+      const changed = previous !== null && previous !== value;
+      previous = value;
+      if (changed && this.pulse() && !untracked(this.reduced)) this.pulsing.set(true);
     });
   }
 }

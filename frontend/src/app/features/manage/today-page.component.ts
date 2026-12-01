@@ -62,11 +62,11 @@ interface TodayDish extends MenuDish {
         </div>
       } @else if (report(); as today) {
         <ul class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="Today in numbers">
-          <li class="col-span-2 sm:col-span-1"><cc-kpi label="Ordered" [value]="today.portionsOrdered" [of]="today.portionsTotal" /></li>
-          <li><cc-kpi label="To collect" [value]="today.toCollect" /></li>
-          <li><cc-kpi label="Picked up" [value]="today.pickedUp" /></li>
-          <li><cc-kpi label="No-show" [value]="today.noShow" /></li>
-          <li><cc-kpi label="Turned away" [value]="today.turnedAway" /></li>
+          <li class="col-span-2 sm:col-span-1"><cc-kpi label="Ordered" pulse [value]="today.portionsOrdered" [of]="today.portionsTotal" /></li>
+          <li><cc-kpi label="To collect" pulse [value]="today.toCollect" /></li>
+          <li><cc-kpi label="Picked up" pulse [value]="today.pickedUp" /></li>
+          <li><cc-kpi label="No-show" pulse [value]="today.noShow" /></li>
+          <li><cc-kpi label="Turned away" pulse [value]="today.turnedAway" /></li>
         </ul>
 
         <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="split-heading">

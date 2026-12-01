@@ -1,4 +1,4 @@
-import { addDays, canteenDay, formatCountdown, formatMenuDate, isClosed, orderDeadline, pickupWindows, secondsOfDay } from './canteen-time';
+import { addDays, canteenDay, cutoffShare, formatCountdown, formatMenuDate, isClosed, orderDeadline, pickupWindows, secondsOfDay } from './canteen-time';
 import { settings } from '../../../testing/api-fakes';
 
 describe('canteen-time', () => {
@@ -84,4 +84,15 @@ describe('canteen-time', () => {
   it('given a later day, when writing its deadline, then it names that day\'s cutoff', () => {
     expect(orderDeadline('2026-11-04', openDay, '12 min')).toBe('Orders close at 10:00 on Wed 4 Nov.');
   });
+});
+
+describe('cutoffShare', () => {
+  const cases: [number, string, number][] = [[3600, '10:00:00', 0.1], [36000, '10:00', 1], [0, '10:00:00', 0], [90000, '10:00:00', 1], [60, '00:00:00', 0]];
+  for (const [seconds, cutoff, share] of cases) {
+    it(`given ${seconds} s to a cutoff at ${cutoff}, when asked, then ${share} of the day before the cutoff is left`, () => {
+      const result = cutoffShare(seconds, cutoff);
+
+      expect(result).toBeCloseTo(share);
+    });
+  }
 });

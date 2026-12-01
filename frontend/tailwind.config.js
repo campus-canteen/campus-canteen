@@ -54,8 +54,27 @@ module.exports = {
        */
       transitionDuration: { quick: '120ms', base: '200ms', reveal: '400ms', count: '800ms' },
       transitionTimingFunction: { out: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-      keyframes: { reveal: { from: { opacity: '0', transform: 'translateY(6px)' }, to: { opacity: '1', transform: 'none' } } },
-      animation: { reveal: 'reveal 400ms cubic-bezier(0.16, 1, 0.3, 1) both' }
+      /**
+       * reveal: what arrives. print (UI5): the order's ticket slides down out of the counter's slot when an order is
+       * placed or changed, its clip widening past the panel so the lift shadow shows at the end. pulse-once (UI5): a
+       * number that changed on a live page, a ring in the action colour that widens from the tile and fades, once.
+       */
+      keyframes: {
+        reveal: { from: { opacity: '0', transform: 'translateY(6px)' }, to: { opacity: '1', transform: 'none' } },
+        print: {
+          from: { clipPath: 'inset(-3rem -3rem 100% -3rem)', transform: 'translateY(-2rem)' },
+          to: { clipPath: 'inset(-3rem -3rem -3rem -3rem)', transform: 'none' }
+        },
+        'pulse-once': {
+          from: { boxShadow: '0 0 0 0 rgb(var(--action) / .45)' },
+          to: { boxShadow: '0 0 0 10px rgb(var(--action) / 0)' }
+        }
+      },
+      animation: {
+        reveal: 'reveal 400ms cubic-bezier(0.16, 1, 0.3, 1) both',
+        print: 'print 800ms cubic-bezier(0.16, 1, 0.3, 1) both',
+        'pulse-once': 'pulse-once 800ms cubic-bezier(0.16, 1, 0.3, 1) 1'
+      }
     }
   },
   plugins: []

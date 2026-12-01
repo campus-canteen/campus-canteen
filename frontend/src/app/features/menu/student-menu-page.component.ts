@@ -16,7 +16,8 @@ import { CartStore } from '../../core/state/cart.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { addDays, formatMenuDate, isClosed, orderDeadline } from '../../core/time/canteen-time';
 import { DailyMenu, Guid, IsoDate, Product, StudentOrder, StudentOrdersResponse } from '../../core/models/api.models';
-import { DAYS_AHEAD, dishesOf, servingLine } from './serving-line';
+import { DAYS_AHEAD, dishesOf, portionsByCategory, servingLine } from './serving-line';
+import { MenuHeroComponent } from './menu-hero.component';
 
 /**
  * The student's menu (D43's serving line): the published menus from the canteen's today on as day chips, the chosen
@@ -24,19 +25,19 @@ import { DAYS_AHEAD, dishesOf, servingLine } from './serving-line';
  * panel, where the order is placed; on a phone or tablet a ticket bar above the bottom bar opens the ticket page. It
  * loads everything each time it is shown, so a menu published by the manager, or an order just placed, is always
  * visible. Today, the cutoff and its countdown come from the API (D31). `?day=` (from the week page) chooses the day;
- * otherwise the cart's day, otherwise the first open one. `?change=<order id>` (Change order in My orders and on the
+ * otherwise the cart's day, otherwise the first open one. The page opens on the hero band (`cc-menu-hero`, UI5): the
+ * day, the cutoff ring and the portions left across the menu. `?change=<order id>` (Change order in My orders and on the
  * order's page) starts changing that placed order (R20): its day, its dishes in the ticket and its window chosen.
  */
 @Component({
   selector: 'cc-student-menu-page',
-  imports: [CurrencyPipe, FormsModule, RouterLink, ProductCardComponent, CartPanelComponent, ChipComponent, IconComponent],
+  imports: [CurrencyPipe, FormsModule, RouterLink, ProductCardComponent, MenuHeroComponent, CartPanelComponent, ChipComponent, IconComponent],
   template: `
     <main class="mx-auto grid max-w-[1560px] grid-cols-1 gap-8 px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-12 xl:px-12">
       <section aria-labelledby="menu-title">
-        <h1 id="menu-title" class="font-display text-3xl font-bold leading-[1.05] text-fg md:text-5xl">{{ menuDate() ? heading(menuDate()) : 'Lunch menus' }}</h1>
-        @if (clock.day(); as canteen) {
-          <p class="mt-3 max-w-prose text-base text-fg-muted">One order per day. You can change or cancel it in My orders until {{ canteen.cutoff }} on its day.</p>
-        }
+        <cc-menu-hero [heading]="menuDate() ? heading(menuDate()) : 'Lunch menus'" [cutoff]="clock.day()?.cutoff ?? ''" [deadline]="deadline()"
+          [today]="!!menuDate() && menuDate() === clock.day()?.today" [closed]="closed(menuDate())" [secondsToCutoff]="clock.secondsToCutoff()"
+          [countdown]="clock.countdown()" [dayLabel]="menuDate() ? label(menuDate()) : ''" [portions]="portions()" [soldOut]="soldOut()" />
 
         @if (loading()) {
           <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status">Loading the menus…</div>
@@ -53,13 +54,6 @@ import { DAYS_AHEAD, dishesOf, servingLine } from './serving-line';
               </button>
             }
           </div>
-
-          @if (deadline(); as line) {
-            <p class="mt-5 flex items-center gap-2 rounded border px-4 py-3 text-sm font-semibold"
-              [class]="closed(menuDate()) ? 'border-closed/40 bg-closed-soft text-closed' : 'border-rim bg-surface text-fg'">
-              <cc-icon name="clock" class="shrink-0" />{{ line }}@if (closed(menuDate())) {<span class="font-normal"> You can still look, or pick a later day.</span>}
-            </p>
-          }
 
           <label class="relative mt-5 block sm:w-72">
             <span class="sr-only">Search this menu</span>
@@ -140,6 +134,9 @@ export class StudentMenuPageComponent {
     const query = this.search().trim().toLowerCase();
     return servingLine(this.dishes().filter(dish => dish.name.toLowerCase().includes(query)));
   });
+  /** The chosen menu's portions per category for the hero band, whatever the search shows. */
+  readonly portions = computed(() => portionsByCategory(servingLine(this.dishes())));
+  readonly soldOut = computed(() => this.dishes().filter(dish => dish.portionsLeft <= 0).length);
   readonly deadline = computed(() => {
     const day = this.clock.day();
     return day && this.menuDate() ? orderDeadline(this.menuDate(), day, this.clock.countdown()) : '';
@@ -189,7 +186,7 @@ export class StudentMenuPageComponent {
     this.cart.checkout().subscribe({
       next: ({ orderId, changed }) => {
         this.placing.set(false);
-        void (changed ? this.router.navigate(['/orders', orderId], { queryParams: { changed: 1 } }) : this.router.navigate(['/orders', orderId]));
+        void this.router.navigate(['/orders', orderId], { queryParams: changed ? { changed: 1 } : { placed: 1 } });
       },
       error: (error: unknown) => {
         this.placing.set(false);

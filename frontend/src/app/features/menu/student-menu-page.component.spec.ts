@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { StudentMenuPageComponent } from './student-menu-page.component';
 import { CanteenSettings, DailyMenu, Product } from '../../core/models/api.models';
 import { CartStore } from '../../core/state/cart.store';
+import { words } from '../../../testing/dom';
 import { entry, menu, placedOrder, problem, product, settings, slot, studentOrder } from '../../../testing/api-fakes';
 
 describe('StudentMenuPageComponent', () => {
@@ -51,6 +52,19 @@ describe('StudentMenuPageComponent', () => {
     expect(text()).toContain('Menu for Tue 3 Nov');
     expect(buttonWith('Today, Mon 2 Nov').textContent).toContain('closed');
     expect(text()).toContain('2 left');
+  });
+
+  it('given a menu and a search, when loaded, then the hero band counts the portions left across the whole menu and its sold-out dishes', () => {
+    const lean = menu('2026-11-03', [entry(soup.id, { portionsLeft: 0 }), entry(pasta.id, { portionsLeft: 7 })]);
+    answerLoad(settings({ todayOrdersClosed: true }), [today, lean], [soup, pasta]);
+
+    fixture.componentInstance.search.set('pasta');
+    fixture.detectChanges();
+
+    const hero = fixture.nativeElement.querySelector('[data-hero-portions]') as HTMLElement;
+    expect(words(hero)).toContain('7 of 20 portions left on this menu');
+    expect(words(hero)).toContain('Soup 0 Main 7');
+    expect(hero.textContent).toContain('1 dish sold out');
   });
 
   it('given today open, when loaded, then the heading names today\'s menu', () => {
@@ -106,7 +120,7 @@ describe('StudentMenuPageComponent', () => {
     });
     const order = placedOrder();
     request.flush(order);
-    expect(navigate).toHaveBeenCalledWith(['/orders', order.id]);
+    expect(navigate).toHaveBeenCalledWith(['/orders', order.id], { queryParams: { placed: 1 } });
     expect(TestBed.inject(CartStore).count()).toBe(0);
   });
 

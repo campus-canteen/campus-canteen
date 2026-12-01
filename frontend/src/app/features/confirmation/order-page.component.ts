@@ -13,15 +13,23 @@ import { ButtonComponent } from '../../shared/ui/button.component';
  * One of the student's orders at `/orders/:id`, shown as the ticket's tear-off stub with the pickup time large (README
  * §8.5): where placing an order lands, and a URL that still works after a reload. The API has no route for one order,
  * so the page finds it among the student's orders (newest first, so a new order is on the first page). After a change
- * is saved (`?changed=1`) it says so; while the order can still change, Change order opens it on the menu (R20).
+ * is saved (`?changed=1`) it says so; while the order can still change, Change order opens it on the menu (R20). When
+ * the page opens straight after the order was placed (`?placed=1`) or changed, the ticket prints: it slides down out of
+ * the counter (D51, `animate-print`), never under reduced motion (styles.css turns every animation off).
  */
+/** A query flag such as `?changed=1`: present and not `0` or `false`. */
+function flag(value: unknown): boolean {
+  return !!value && value !== '0' && value !== 'false';
+}
+
 @Component({
   selector: 'cc-order-page',
   imports: [RouterLink, IconComponent, ButtonComponent],
   template: `
     <main class="grid place-items-center px-4 py-10 md:min-h-[calc(100vh-4rem)] md:px-12 md:py-16">
       @if (order(); as placed) {
-        <section class="w-full max-w-[520px] rounded-lg border border-rim bg-surface p-6 text-fg shadow-lift md:p-10">
+        <section class="w-full max-w-[520px] rounded-lg border border-rim bg-surface p-6 text-fg shadow-lift md:p-10"
+          [class.animate-print]="printed()" [attr.data-printed]="printed() ? '' : null">
           <div class="flex items-center gap-4">
             @if (placed.status === 'Placed') {
               <span class="grid h-12 w-12 shrink-0 place-items-center rounded bg-ok-soft text-ok"><cc-icon name="check" class="h-6 w-6" /></span>
@@ -65,7 +73,11 @@ export class OrderPageComponent {
   /** From the URL (`withComponentInputBinding`). */
   readonly id = input('');
   /** `?changed=1` after a change is saved (R20). */
-  readonly changed = input(false, { transform: (value: unknown) => !!value && value !== '0' && value !== 'false' });
+  readonly changed = input(false, { transform: flag });
+  /** `?placed=1` straight after the order was placed. */
+  readonly placed = input(false, { transform: flag });
+  /** The ticket prints when the page opens from placing or changing the order. */
+  readonly printed = computed(() => this.placed() || this.changed());
   readonly order = signal<StudentOrder | null>(null);
   readonly canteen = this.clock.day;
   readonly loading = signal(true);
