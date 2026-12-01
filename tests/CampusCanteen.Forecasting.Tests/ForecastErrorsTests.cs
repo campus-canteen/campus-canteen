@@ -14,6 +14,15 @@ public sealed class ForecastErrorsTests
     }
 
     [Fact]
+    public void Given_InvalidAccuracyDays_When_Reading_Then_ItIsAValidationErrorNamingTheRange()
+    {
+        var error = ForecastErrors.InvalidAccuracyDays;
+
+        (error.Code, error.Type).Should().Be(("Forecast.InvalidAccuracyDays", ErrorType.Validation));
+        error.Message.Should().Contain("5 and 20");
+    }
+
+    [Fact]
     public void Given_InvalidLogRange_When_Reading_Then_ItIsAValidationErrorNamingTheLongestRange()
     {
         var error = ForecastErrors.InvalidLogRange;
