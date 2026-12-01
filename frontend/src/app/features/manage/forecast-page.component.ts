@@ -1,8 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ForecastApiService } from '../../core/api/forecast-api.service';
-import { problemMessage } from '../../core/api/api-error';
-import { DemandForecast, ForecastDay, ForecastDish, Guid, IsoDate } from '../../core/models/api.models';
+import { problemCode, problemDetail, problemMessage } from '../../core/api/api-error';
+import { DemandForecast, ForecastAccuracy, ForecastDay, ForecastDish, Guid, IsoDate } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { formatMenuDate } from '../../core/time/canteen-time';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
@@ -10,12 +10,8 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
 import { ChartComponent } from '../../shared/ui/charts/chart.component';
 import { ChartThemeStore } from '../../shared/ui/charts/chart-theme';
 import { ChartSpec, columnChart } from '../../shared/ui/charts/chart-options';
-
-export const MODE_LABELS: Readonly<Record<DemandForecast['mode'], string>> = {
-  ml: 'SSA model (ML.NET)',
-  baseline: 'Baseline: the same weekday last week',
-  fake: 'Test forecaster'
-};
+import { ForecastAccuracyComponent } from './forecast-accuracy.component';
+import { MODE_LABELS } from './forecast-labels';
 
 /** A dish of the published menus with its forecast on each day it is served (by date). */
 export interface DishRow {
@@ -44,12 +40,13 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
 /**
  * The AI module's answer for the kitchen (UC-10, README §10; D51, step UI3): the total portions for each of the next
  * 5 working days as columns with the likely range as whiskers and as a table, then *Per dish*, one table of the
- * published menus' dishes by day (D45), with which forecaster answered and the history it read. Both tables export as
- * CSV. A suggestion only: it never fills in a form or changes stock (R10); the manager sets the portions in Menus.
+ * published menus' dishes by day (D45), with which forecaster answered and the history it read; then *How accurate it
+ * has been* (route 31, D52, step FA2), loaded on its own so either answer shows without the other. Every table exports
+ * as CSV. A suggestion only: it never fills in a form or changes stock (R10); the manager sets the portions in Menus.
  */
 @Component({
   selector: 'cc-forecast-page',
-  imports: [RouterLink, ChartComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
+  imports: [RouterLink, ChartComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Forecast</h1>
@@ -125,6 +122,23 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
       } @else {
         <p class="mt-8 text-sm text-fg-muted">Loading the forecast.</p>
       }
+
+      <section aria-labelledby="accuracy-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" data-accuracy>
+        <h2 id="accuracy-heading" class="font-display text-2xl font-bold text-fg">How accurate it has been</h2>
+        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">The last working days with orders, each forecast the way it would have been the working day before, from the orders until then, against the portions ordered.</p>
+        @if (accuracyError()) {
+          <p role="alert" class="mt-4 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ accuracyError() }}</p>
+        } @else if (accuracyShort()) {
+          <div class="mt-4 rounded border border-dashed border-rim-strong p-6" data-accuracy-short>
+            <p class="font-display text-xl font-bold text-fg">Not enough days with orders to check it yet.</p>
+            <p class="mt-1 text-sm text-fg-muted">{{ accuracyShort() }}</p>
+          </div>
+        } @else if (accuracy(); as checked) {
+          <cc-forecast-accuracy [accuracy]="checked" />
+        } @else {
+          <p class="mt-4 text-sm text-fg-muted">Checking the forecast against past orders.</p>
+        }
+      </section>
     </main>
   `
 })
@@ -132,6 +146,10 @@ export class ForecastPageComponent {
   private readonly themes = inject(ChartThemeStore);
   readonly forecast = signal<DemandForecast | null>(null);
   readonly error = signal('');
+  readonly accuracy = signal<ForecastAccuracy | null>(null);
+  readonly accuracyError = signal('');
+  /** The API's reason when there are too few days with orders to check (`Forecast.NotEnoughHistory`): an empty state. */
+  readonly accuracyShort = signal('');
   readonly modeLabel = computed(() => {
     const result = this.forecast();
     return result ? MODE_LABELS[result.mode] : '';
@@ -172,9 +190,18 @@ export class ForecastPageComponent {
     this.days().flatMap(day => [...day.dishes].sort((a, b) => a.name.localeCompare(b.name)).map(dish => ({ ...dish, date: day.date })))));
 
   constructor() {
-    inject(ForecastApiService).getForecast().subscribe({
+    const api = inject(ForecastApiService);
+    api.getForecast().subscribe({
       next: forecast => this.forecast.set(forecast),
       error: (error: unknown) => this.error.set(problemMessage(error, 'The forecast could not be loaded.'))
+    });
+    // The app-wide message for Forecast.NotEnoughHistory is the forecast's; the accuracy needs other days, which the
+    // API's detail counts, so the empty state keeps that detail.
+    api.getAccuracy().subscribe({
+      next: accuracy => this.accuracy.set(accuracy),
+      error: (error: unknown) => (problemCode(error) === 'Forecast.NotEnoughHistory'
+        ? this.accuracyShort.set(problemDetail(error))
+        : this.accuracyError.set(problemMessage(error, 'How accurate the forecast has been could not be loaded.')))
     });
   }
 

@@ -3,16 +3,17 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { ForecastPageComponent } from './forecast-page.component';
-import { DemandForecast } from '../../core/models/api.models';
+import { DemandForecast, ForecastAccuracy } from '../../core/models/api.models';
 import { SAVE_FILE } from '../../core/export/csv';
 import { CHART_FACTORY, ChartHandle } from '../../shared/ui/charts/echarts';
-import { forecast, problem } from '../../../testing/api-fakes';
+import { forecast, forecastAccuracy, problem } from '../../../testing/api-fakes';
 
 const PIE = { menuItemId: 'pie', name: 'Apple pie', portions: 150, lower: 131, upper: 172 };
 const SOUP = { menuItemId: 'soup', name: 'Tomato soup', portions: 250, lower: 219, upper: 288 };
 
 // The forecast page (UC-10, UI3): the next working days as columns with whiskers and as a table, Per dish as one
-// table of dishes by day (D45), each exported as CSV, which forecaster answered, the note (R10).
+// table of dishes by day (D45), each exported as CSV, which forecaster answered, the note (R10); then how accurate it
+// has been (route 31, D52, FA2), loaded on its own: its content is ForecastAccuracyComponent's spec, its states are here.
 describe('ForecastPageComponent', () => {
   let fixture: ComponentFixture<ForecastPageComponent>;
   let http: HttpTestingController;
@@ -27,7 +28,14 @@ describe('ForecastPageComponent', () => {
   const all = (selector: string) => Array.from(fixture.nativeElement.querySelectorAll(selector) as NodeListOf<HTMLElement>);
   const rows = (table: string) => all(`table[${table}] tbody tr`).map(words);
   const headers = (table: string) => all(`table[${table}] thead th`).map(words);
-  const summary = () => fixture.nativeElement.querySelector('cc-chart [role="img"]').getAttribute('aria-label') as string;
+  const summary = () => fixture.nativeElement.querySelector('[aria-labelledby="chart-heading"] cc-chart [role="img"]').getAttribute('aria-label') as string;
+  const accuracySection = () => fixture.nativeElement.querySelector('section[data-accuracy]') as HTMLElement;
+  const answerAccuracy = async (body: ForecastAccuracy | { body: object | null; init: object } = forecastAccuracy()) => {
+    const request = http.expectOne(r => r.url === '/api/v1/menu/forecast/accuracy');
+    expect(request.request.params.get('days')).toBe('10');
+    if ('init' in body) request.flush(body.body, body.init); else request.flush(body);
+    await fixture.whenStable();
+  };
   const exportButton = (table: string) => all('cc-table-frame').find(frame => frame.querySelector(`table[${table}]`))!.querySelector('cc-export-csv button') as HTMLButtonElement;
 
   beforeEach(() => {
@@ -50,7 +58,7 @@ describe('ForecastPageComponent', () => {
     const request = http.expectOne(r => r.url === '/api/v1/menu/forecast');
     expect(request.request.params.get('days')).toBe('5');
     request.flush(body);
-    await fixture.whenStable();
+    await answerAccuracy();
   };
   const twoDays = forecast({ mode: 'ml', days: [
     { date: '2026-11-03', portions: 400, lower: 350, upper: 460, dishes: [SOUP, PIE] },
@@ -59,7 +67,9 @@ describe('ForecastPageComponent', () => {
 
   it('given nothing yet, when opened, then it says the forecast is loading', () => {
     expect(text()).toContain('Loading the forecast.');
+    expect(words(accuracySection())).toContain('Checking the forecast against past orders.');
     http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
+    http.expectOne(r => r.url === '/api/v1/menu/forecast/accuracy').flush(forecastAccuracy());
   });
 
   it('given a baseline forecast, when loaded, then the chart, the table, the forecaster, the history and the note show', async () => {
@@ -141,9 +151,42 @@ describe('ForecastPageComponent', () => {
   it('given too little history, when loaded, then the API\'s refusal is explained', async () => {
     const refused = problem('Forecast.NotEnoughHistory', 422);
     http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(refused.body, refused.init);
-    await fixture.whenStable();
+    await answerAccuracy(problem('Forecast.NotEnoughHistory', 422, 'The forecast needs at least 10 working days of orders; there are 3.'));
 
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Not enough order history for a forecast yet');
     expect(fixture.nativeElement.querySelector('cc-chart')).toBeNull();
+  });
+
+  it('given the accuracy, when loaded, then its section shows it under its heading', async () => {
+    await answer(forecast());
+
+    expect(accuracySection().querySelector('h2')!.textContent).toBe('How accurate it has been');
+    expect(words(accuracySection().querySelector('[data-accuracy-summary]')!)).toContain('off by 6.3 portions a day on average');
+  });
+
+  it('given too few days with orders to check, when loaded, then the section is an empty state with the API\'s count', async () => {
+    http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
+    await answerAccuracy(problem('Forecast.NotEnoughHistory', 422, 'The forecast needs at least 10 working days of orders; there are 3.'));
+
+    expect(words(accuracySection().querySelector('[data-accuracy-short]')!)).toBe('Not enough days with orders to check it yet. The forecast needs at least 10 working days of orders; there are 3.');
+    expect(accuracySection().querySelector('[role="alert"]')).toBeNull();
+    expect(accuracySection().querySelector('cc-forecast-accuracy')).toBeNull();
+    expect(text()).toContain('History read');
+  });
+
+  it('given the accuracy refused otherwise, when loaded, then the section says so and the forecast still shows', async () => {
+    http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
+    await answerAccuracy({ body: null, init: { status: 500, statusText: 'Server Error' } });
+
+    expect(accuracySection().querySelector('[role="alert"]')!.textContent).toBe('How accurate the forecast has been could not be loaded.');
+    expect(text()).toContain('History read');
+  });
+
+  it('given the forecast refused, when the accuracy loads, then the accuracy still shows', async () => {
+    const refused = problem('Forecast.NotEnoughHistory', 422);
+    http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(refused.body, refused.init);
+    await answerAccuracy();
+
+    expect(accuracySection().querySelector('cc-forecast-accuracy')).not.toBeNull();
   });
 });

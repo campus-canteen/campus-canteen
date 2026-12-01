@@ -227,6 +227,31 @@ export interface DishWeight {
   daysServed: number;
 }
 
+/**
+ * `GET /api/v1/menu/forecast/accuracy` (route 31, README §10.9, D52): the last finished working days with orders, each
+ * forecast one working day ahead from the history before it, by the forecaster that answers (`model`) and by the
+ * seasonal-naive baseline. The errors come unrounded; the UI formats them. Display only (R10).
+ */
+export interface ForecastAccuracy {
+  /** The forecaster that answered: `ssa-w10`, `seasonal-naive` (also when SSA falls back, D44), `fake`. */
+  model: string;
+  /** Mean absolute error in portions a day. */
+  forecastMae: number;
+  /** Mean absolute percentage error of the portions ordered (days with nothing ordered left out). */
+  forecastMape: number;
+  baselineMae: number;
+  baselineMape: number;
+  /** Oldest first. */
+  days: ForecastAccuracyDay[];
+}
+
+export interface ForecastAccuracyDay {
+  date: IsoDate;
+  ordered: number;
+  forecast: number;
+  baseline: number;
+}
+
 /** The four roles of D42, by the name the API returns. */
 export type AccountRole = 'Student' | 'Manager' | 'CounterStaff' | 'Administrator';
 
