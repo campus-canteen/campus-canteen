@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using CampusCanteen.Api.Features.Reports.GetPeriodReport;
 using CampusCanteen.Domain.DailyMenus;
 
@@ -63,8 +65,8 @@ public sealed class GetPeriodReportHandlerTests
     [InlineData(null, null)]
     public async Task Given_MissingDate_When_Reporting_Then_ReturnsPeriodRequired(string? fromText, string? toText)
     {
-        DateOnly? from = fromText is null ? null : DateOnly.Parse(fromText);
-        DateOnly? to = toText is null ? null : DateOnly.Parse(toText);
+        DateOnly? from = fromText is null ? null : DateOnly.Parse(fromText, CultureInfo.InvariantCulture);
+        DateOnly? to = toText is null ? null : DateOnly.Parse(toText, CultureInfo.InvariantCulture);
         var handler = new GetPeriodReportHandler(new FakePeriodReportReader());
 
         var result = await handler.HandleAsync(new GetPeriodReportQuery(from, to), CancellationToken.None);

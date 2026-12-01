@@ -28,6 +28,6 @@ public sealed class GetPeriodReportHandler(IPeriodReportReader reports)
         }
 
         var report = await reports.GetAsync(from, to, cancellationToken);
-        return GetPeriodReportResponse.From(from, to, report);
+        return GetPeriodReportResponse.FromReport(from, to, report);
     }
 }

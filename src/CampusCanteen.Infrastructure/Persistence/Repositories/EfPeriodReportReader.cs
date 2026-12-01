@@ -31,6 +31,18 @@ public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeri
             return new PeriodReport([], []);
         }
 
+        var days = await LoadDaysAsync(from, to, dayCooked.Select(d => (d.Date, d.Cooked)).ToList(), cancellationToken);
+        var dishes = await LoadDishesAsync(from, to, cancellationToken);
+
+        return new PeriodReport(days, dishes);
+    }
+
+    private async Task<List<PeriodReportDay>> LoadDaysAsync(
+        DateOnly from,
+        DateOnly to,
+        List<(DateOnly Date, int Cooked)> dayCooked,
+        CancellationToken cancellationToken)
+    {
         var dayDemand = await DemandQueries.CountedLines(context)
             .AsNoTracking()
             .Where(line => line.MenuDate >= from && line.MenuDate <= to)
@@ -50,6 +62,22 @@ public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeri
             .Select(group => new { MenuDate = group.Key, Portions = group.Sum(refusal => refusal.Portions) })
             .ToDictionaryAsync(row => row.MenuDate, row => row.Portions, cancellationToken);
 
+        return dayCooked
+            .Select(day => new PeriodReportDay(
+                day.Date,
+                day.Cooked,
+                dayDemand.Where(row => row.MenuDate == day.Date).Sum(row => row.Portions),
+                dayDemand.Where(row => row.MenuDate == day.Date && row.Status == OrderStatus.PickedUp).Sum(row => row.Portions),
+                dayDemand.Where(row => row.MenuDate == day.Date && row.Status == OrderStatus.NoShow).Sum(row => row.Portions),
+                dayTurnedAway.GetValueOrDefault(day.Date)))
+            .ToList();
+    }
+
+    private async Task<List<PeriodReportDish>> LoadDishesAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken)
+    {
         var dishCooked = await context.DailyMenus
             .AsNoTracking()
             .Where(m => m.Date >= from && m.Date <= to)
@@ -84,17 +112,7 @@ public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeri
             .Select(group => new { MenuItemId = group.Key, Portions = group.Sum(refusal => refusal.Portions) })
             .ToDictionaryAsync(row => row.MenuItemId, row => row.Portions, cancellationToken);
 
-        var days = dayCooked
-            .Select(day => new PeriodReportDay(
-                day.Date,
-                day.Cooked,
-                dayDemand.Where(row => row.MenuDate == day.Date).Sum(row => row.Portions),
-                dayDemand.Where(row => row.MenuDate == day.Date && row.Status == OrderStatus.PickedUp).Sum(row => row.Portions),
-                dayDemand.Where(row => row.MenuDate == day.Date && row.Status == OrderStatus.NoShow).Sum(row => row.Portions),
-                dayTurnedAway.GetValueOrDefault(day.Date)))
-            .ToList();
-
-        var dishes = dishCooked
+        return dishCooked
             .Select(dish => new PeriodReportDish(
                 dish.MenuItemId,
                 dish.Name,
@@ -107,7 +125,5 @@ public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeri
                 dishTurnedAway.GetValueOrDefault(dish.MenuItemId)))
             .OrderBy(dish => dish.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-
-        return new PeriodReport(days, dishes);
     }
 }

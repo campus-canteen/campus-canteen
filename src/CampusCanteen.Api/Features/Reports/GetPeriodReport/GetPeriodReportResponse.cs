@@ -13,7 +13,7 @@ public sealed record GetPeriodReportResponse(
     IReadOnlyList<GetPeriodReportDayResponse> Days,
     IReadOnlyList<GetPeriodReportDishResponse> Dishes)
 {
-    public static GetPeriodReportResponse From(DateOnly from, DateOnly to, PeriodReport report)
+    public static GetPeriodReportResponse FromReport(DateOnly from, DateOnly to, PeriodReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
 
