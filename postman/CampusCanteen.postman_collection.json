@@ -5770,7 +5770,7 @@
     },
     {
       "name": "Forecast",
-      "description": "GetDemandForecast (UC-10, README §10, D36): GET /api/v1/menu/forecast and the brief's own route /api/menu/forecast. Read-only, needs no setup. Its answer depends on the database's finished working days with orders and on the real clock: on a fresh database (CI) there is no history, so the first request accepts 200 (and checks the forecast) or 422 Forecast.NotEnoughHistory; the exact numbers are tested in the integration tests (GetDemandForecastEndpointTests). With history, each day's published menu is checked to split the day (D45). Every request writes one ForecastLogs row (D37). GetForecastLog then downloads the log as the administrator (CSV, D51): 403 for the manager, the file, and every Forecast.InvalidLogRange.",
+      "description": "GetDemandForecast (UC-10, README §10, D36): GET /api/v1/menu/forecast and the brief's own route /api/menu/forecast. Read-only, needs no setup. Its answer depends on the database's finished working days with orders and on the real clock: on a fresh database (CI) there is no history, so the first request accepts 200 (and checks the forecast) or 422 Forecast.NotEnoughHistory; the exact numbers are tested in the integration tests (GetDemandForecastEndpointTests). With history, each day's published menu is checked to split the day (D45). Every request writes one ForecastLogs row (D37). GetForecastLog then downloads the log as the administrator (CSV, D51): 403 for the manager, the file, and every Forecast.InvalidLogRange. GetForecastAccuracy (D52) is Manager-only at /api/v1/menu/forecast/accuracy (not on the brief alias): a one-working-day-ahead backtest over the latest ordered working days, with MAE and MAPE for the answering forecaster and the baseline; no rows is 422 Forecast.NotEnoughHistory, and days outside 5..20 is 400 Forecast.InvalidAccuracyDays.",
       "item": [
         {
           "name": "Setup",
@@ -5934,6 +5934,92 @@
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/menu/forecast?days=five"
               }
+            }
+          ]
+        },
+        {
+          "name": "GetForecastAccuracy",
+          "description": "One-working-day-ahead results for the latest ordered working days. The result is data-dependent: a fresh database returns 422 Forecast.NotEnoughHistory; fixed values are asserted by integration tests.",
+          "item": [
+            {
+              "name": "Accuracy - happy path, or no history yet -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200 or 422', function () { pm.expect(pm.response.code).to.be.oneOf([200, 422]); });",
+                      "if (pm.response.code === 200) {",
+                      "  const body = pm.response.json();",
+                      "  pm.test('the answering forecaster and both metric pairs are present', function () {",
+                      "    pm.expect(body.model).to.be.a('string').and.not.empty;",
+                      "    ['forecastMae', 'forecastMape', 'baselineMae', 'baselineMape'].forEach(function (key) { pm.expect(body[key]).to.be.a('number'); });",
+                      "  });",
+                      "  pm.test('ten ordered one-day-ahead rows include both forecasts', function () {",
+                      "    pm.expect(body.days).to.have.lengthOf(10);",
+                      "    body.days.forEach(function (day) {",
+                      "      pm.expect(day.date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                      "      pm.expect(day.ordered).to.be.a('number').and.to.be.above(0);",
+                      "      pm.expect(day.forecast).to.be.a('number');",
+                      "      pm.expect(day.baseline).to.be.a('number');",
+                      "    });",
+                      "  });",
+                      "} else {",
+                      "  pm.test('error code is Forecast.NotEnoughHistory', function () { pm.expect(pm.response.json().code).to.eql('Forecast.NotEnoughHistory'); });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast/accuracy"
+              },
+              "description": "Uses the default days=10. Asserts the response when history can be scored, or the expected business error on a fresh database."
+            },
+            {
+              "name": "Accuracy - below the minimum -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Forecast.InvalidAccuracyDays', function () { pm.expect(pm.response.json().code).to.eql('Forecast.InvalidAccuracyDays'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast/accuracy?days=4"
+              },
+              "description": "The accuracy window accepts 5 through 20 ordered working days."
+            },
+            {
+              "name": "Accuracy - above the maximum -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Forecast.InvalidAccuracyDays', function () { pm.expect(pm.response.json().code).to.eql('Forecast.InvalidAccuracyDays'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast/accuracy?days=21"
+              },
+              "description": "The accuracy window accepts 5 through 20 ordered working days."
             }
           ]
         },

@@ -6,6 +6,14 @@ public static class ForecastErrors
 {
     public const int MaxDays = 10;
 
+    public const int MinAccuracyDays = 5;
+
+    public const int MaxAccuracyDays = 20;
+
+    public static readonly Error InvalidAccuracyDays = Error.Validation(
+        "Forecast.InvalidAccuracyDays",
+        $"days must be between {MinAccuracyDays} and {MaxAccuracyDays}.");
+
     public static readonly Error InvalidDays = Error.Validation(
         "Forecast.InvalidDays", $"days must be between 1 and {MaxDays}.");
 

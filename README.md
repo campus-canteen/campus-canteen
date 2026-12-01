@@ -240,7 +240,7 @@ Every rule has an ID. Issues and PRs refer to these IDs, and tests carry them as
 | **R7** | `MarkPickedUp` is allowed only on the menu date and only for `Placed` orders. | `Order.MarkPickedUp` + `MarkPickedUp` handler | not `Placed`: `Order.InvalidTransition` → 409; wrong day: `Order.NotOnMenuDate` → 422 |
 | **R8** | Cancelling returns portions and the slot place; `NoShow` does **not** return portions (the food was cooked). | `CancelOrder` handler and `DailyMenu.ReleasePortions`/`ReleaseSlot` | – |
 | **R9** | A menu can be published once per date, only for today or a future date, with stock > 0 for each dish and only active menu items. | `DailyMenu.Publish`; dishes exist and are active: `PublishDailyMenu` / `UpdateDailyMenu` handlers; one menu per date: the repository (unique date, like a unique index) | `DailyMenu.AlreadyPublished` → 409, `DailyMenu.UnknownMenuItem` → 422, `MenuItem.Inactive` → 422, validation → 400 |
-| **R10** | The forecast is a **suggestion**: it never changes stock or menus. | `GetDemandForecast` is a query | – |
+| **R10** | `GetDemandForecast` is a **suggestion** and never changes stock or menus. `GetForecastAccuracy` evaluates past predictions without changing business state or writing forecast-log telemetry. | `GetDemandForecast` and `GetForecastAccuracy` are queries | – |
 | **R11** | A student has at most **one active** (not `Cancelled`) order per menu date (D4, always on). | `PlaceOrder` handler + unique partial index `(StudentId, MenuDate) WHERE Status <> 'Cancelled'` | `Order.AlreadyExists` → 409 |
 | **R12** | A menu item has a non-empty name, unique (case-insensitive), and a price > 0. | `MenuItem` / `Price` + `CreateMenuItem`, `UpdateMenuItem` handlers | `MenuItem.DuplicateName` → 409, validation → 400 |
 | **R13** | A menu item that appears on any daily menu cannot be deleted; it can only be deactivated (`UpdateMenuItem` with `isActive = false`). | `DeleteMenuItem` handler | `MenuItem.InUse` → 409 |
@@ -280,7 +280,9 @@ flowchart LR
         UC7(["UC-07 Mark order no-show"])
         UC8(["UC-08 View my orders"])
         UC9(["UC-09 View daily report"])
+        UC22(["UC-22 View period report"])
         UC10(["UC-10 Get demand forecast"])
+        UC23(["UC-23 Check forecast accuracy"])
         UC19(["UC-19 View the day's orders at the counter"])
     end
 
@@ -295,6 +297,8 @@ flowchart LR
     MGR --- UC15
     MGR --- UC9
     MGR --- UC10
+    MGR --- UC22
+    MGR --- UC23
     STU --- UC3
     STU --- UC4
     STU --- UC5
@@ -342,6 +346,7 @@ flowchart LR
 | UC-20 | Change order (their own): its dishes, quantities and pickup window, before the cutoff (Sprint 6) | Student | `UpdateOrder` | R3, R4, R5, R16, R19, R20 | M3 |
 | UC-21 | Download the forecast log as CSV for a range of days, for the teacher's AI log (§10.8; Sprint 6, D51) | Administrator | `GetForecastLog` | R16 | M1 |
 | UC-22 | View period report: totals, per-day and per-dish figures summed over a date range, no entity loading (Sprint 6) | Manager | `GetPeriodReport` | R16, R19 | M4 |
+| UC-23 | Check the forecast's one-working-day-ahead accuracy against the baseline (Sprint 6, D52) | Manager | `GetForecastAccuracy` | R10 | M5 |
 
 ### 6.3 Detailed use case: UC-04 Place order (the critical one)
 
@@ -405,15 +410,16 @@ Proposed routes. The forecast route is the one from the brief. Each resource has
 | 28 | UpdateOrder | `PUT /api/v1/orders/{id}` (`pickupStart`, `lines`: the full new list of dishes; the date never changes, R20); 200 with the order in `PlaceOrder`'s shape; an unchanged order saves nothing | Command | Student (own order) | 200 | Sprint 6 (R20) | M3 |
 | 29 | GetForecastLog | `GET /api/v1/forecast/logs?from=&to=` (canteen-local days, both required and both included, at most 366 days); the `ForecastLogs` rows of those days as a CSV download (`text/csv; charset=utf-8`, `Content-Disposition: attachment; filename=campuscanteen-forecast-log-<from>-<to>.csv`, UTF-8 with a byte-order mark, one column per field, oldest first); none is a file with only its header (§10.8). Not on the brief's `/api` alias | Query (projection) | Administrator | 200 | Sprint 6 (D51) | M1 |
 | 30 | GetPeriodReport | `GET /api/v1/reports/period?from=&to=` (canteen-local days, both required and both included, at most 92 days); `totals` (`daysWithMenu`, `cooked`, `ordered`, `pickedUp`, `noShow`, `turnedAway`, `noShowRate`), `days` (oldest first) and `dishes` (by name); empty period returns empty lists and zero totals. Not on the brief's `/api` alias | Query (projection) | Manager | 200 | Sprint 6 | M4 |
+| 31 | GetForecastAccuracy | `GET /api/v1/menu/forecast/accuracy?days=10` (default 10, 5–20); one-day-ahead accuracy for the latest ordered working days, with the answering forecaster and baseline MAE/MAPE and daily rows. Not on the brief's `/api` alias (§10.9, D52) | Query (AI) | Manager | 200 | Sprint 6 (FA1, D52) | M5 |
 
 Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 401, 403, 404, 409, 422). **Who may call it (D42, R16):** *Open* needs no account; *Signed in* is any role, the administrator included; a role name is that role only. Without a valid sign-in cookie a route that is not open answers 401 `Auth.SignInRequired`; another role answers 403 `Auth.Forbidden`. A student's id is never read from a route or a body: it is the signed-in account, and another student's order answers 404 `Order.NotFound`, as if it did not exist. The administrator manages the staff accounts (R18) and runs no canteen work. Every request with a sign-in cookie is checked against the stored account: deactivated, deleted or moved to another role since signing in, the session ends and the request answers as if signed out (R18). The policies are in `Api/Common/Auth/Policies.cs`; the `/api/v1` group (and the brief's `/api` alias) requires a signed-in account, the open routes say `AllowAnonymous()`, and each role's slice adds its policy in its `Map`. `PlaceOrder`'s 201 has no `Location`: there is no endpoint for a single order (D24). A daily menu's pickup slots are always returned in time order (`PickupSlotResponse.ListFrom`); the database keeps no order for them.
-**Versioning (D17):** every route lives under `/api/v1`, mapped once in `Program.cs` as a route group. A breaking change to a route or a contract gets a new group (`/api/v2`) while `/api/v1` keeps working. One exception keeps the brief literally satisfied: when `GetDemandForecast` is built, it also answers on the brief's own route `GET /api/menu/forecast?days=5`, with the same handler as `/api/v1/menu/forecast`.
+**Versioning (D17):** every route lives under `/api/v1`, mapped once in `Program.cs` as a route group. A breaking change to a route or a contract gets a new group (`/api/v2`) while `/api/v1` keeps working. One exception keeps the brief literally satisfied: `GetDemandForecast` also answers on the brief's own route `GET /api/menu/forecast?days=5`, with the same handler as `/api/v1/menu/forecast`. `GetForecastAccuracy` is only on `/api/v1/menu/forecast/accuracy`.
 
 ### Error → HTTP mapping (one place, in the API layer)
 
 | `ErrorType` | HTTP | Examples |
 | --- | --- | --- |
-| `Validation` | 400 | `Account.RoleNotStaff`, `Account.TotpSecretInvalid` and `Account.TotpSecretNotAllowed` (the seed only: the API does not start), `Account.EmailRequired`, `Account.EmailInvalid`, `Account.NameRequired`, `Account.NameTooLong`, `Account.PasswordTooShort`, `Account.PasswordTooLong`, empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, a missing `date` on `GET /orders` (`Order.MenuDateRequired`), `days` outside 1..10 (`Forecast.InvalidDays`), a missing, reversed or longer than 366 days range on `GET /forecast/logs` (`Forecast.InvalidLogRange`), a missing, reversed or longer than 92 days period on `GET /reports/period` (`Report.PeriodRequired`, `Report.InvalidPeriod`, `Report.PeriodTooLong`), releasing a slot with no bookings (`PickupSlot.NotBooked`) |
+| `Validation` | 400 | `Account.RoleNotStaff`, `Account.TotpSecretInvalid` and `Account.TotpSecretNotAllowed` (the seed only: the API does not start), `Account.EmailRequired`, `Account.EmailInvalid`, `Account.NameRequired`, `Account.NameTooLong`, `Account.PasswordTooShort`, `Account.PasswordTooLong`, empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, a missing `date` on `GET /orders` (`Order.MenuDateRequired`), `days` outside 1..10 (`Forecast.InvalidDays`), accuracy `days` outside 5..20 (`Forecast.InvalidAccuracyDays`), a missing, reversed or longer than 366 days range on `GET /forecast/logs` (`Forecast.InvalidLogRange`), a missing, reversed or longer than 92 days period on `GET /reports/period` (`Report.PeriodRequired`, `Report.InvalidPeriod`, `Report.PeriodTooLong`), releasing a slot with no bookings (`PickupSlot.NotBooked`) |
 | `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` (also another student's order, R16), `Account.NotFound` (on the staff routes an unknown id, a student or an administrator, R18; `GET /auth/me` only if the account is deleted between the session check and the read: a session whose account is gone ends with 401 `Auth.SignInRequired`) |
 | `Conflict` | 409 | `Account.EmailTaken`, `Account.DuplicateId`, `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `Order.DuplicateId`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse`, `MenuItem.DuplicateId`, `DailyMenu.DuplicateId` |
 | `Unauthorized` | 401 | `Account.InvalidCredentials` (an unknown email, an empty field, a wrong password and a deactivated account give the same code, D42, R18), `Account.CodeRequired` (the administrator's right password with a missing or wrong code, R17) |
@@ -517,7 +523,7 @@ campus-canteen/
 │   │       ├── Orders/                 # PlaceOrder, UpdateOrder (UC-20, R20), CancelOrder, MarkPickedUp, MarkNoShow, GetMyOrders, GetDayOrders (UC-19), Shared/OrderedDishes (the dish check PlaceOrder and UpdateOrder share)
 │   │       ├── Reports/                # GetDailyReport, GetPeriodReport
 │   │       ├── Canteen/GetCanteenSettings/   # the canteen's cutoff, today and time now, for the frontend (D31)
-│   │       ├── Forecast/               # GetDemandForecast, GetForecastLog (the log as CSV, D51)
+│   │       ├── Forecast/               # GetDemandForecast, GetForecastAccuracy (D52), GetForecastLog (the log as CSV, D51)
 │   │       ├── Accounts/               # RegisterStudent, SeedAccounts (the Accounts:Seed staff at startup), GetStaffAccounts, CreateStaffAccount, UpdateStaffAccount (R18), Shared/AccountResponse, StaffAccountResponse (D42)
 │   │       └── Auth/                   # SignIn, SignOut (endpoint only), GetMe (D42)
 │   ├── CampusCanteen.Domain/           # no ASP.NET, no EF Core
@@ -529,15 +535,15 @@ campus-canteen/
 │   ├── CampusCanteen.Infrastructure/
 │   │   ├── DependencyInjection.cs      # AddInfrastructure(services, configuration), MigrateDatabase()
 │   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Migrations/ (M1's, D23), Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6; TurnedAway, D47), EfDemandSeriesSource and EfDishDemandSource (D45), EfForecastLogReader (the log's CSV, D51), EfUnitOfWork, EfForecastLog (D37), EfSoldOutLog (R19, D47)
-│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, IDishDemandSource and DishShares (D45), WorkingDayCalendar, ForecastPlan, SsaDemandForecaster (ML.NET), baseline and fake forecasters, ForecastErrors, IForecastLog and IForecastLogReader, HostInfo
+│   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, IDishDemandSource and DishShares (D45), WorkingDayCalendar, ForecastPlan, shared Backtest (Evaluate and D52), SsaDemandForecaster (ML.NET), baseline and fake forecasters, ForecastErrors, IForecastLog and IForecastLogReader, HostInfo
 ├── tools/
 │   ├── CampusCanteen.Seed/             # SYNTHETIC order history through the domain (Program, SeedOptions, SeedCalendar, SyntheticDemand, Seeder)
-│   └── CampusCanteen.Evaluate/         # rolling backtest: SSA vs baseline MAE by week and weekday (Program, EvaluateOptions, Backtest, Report)
+│   └── CampusCanteen.Evaluate/         # rolling backtest: SSA vs baseline MAE by week and weekday (Program, EvaluateOptions, Report; shared Backtest is in Forecasting)
 ├── tests/                              # tests are grouped by project; source folders are mirrored where applicable
 │   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects
 │   ├── CampusCanteen.Api.Tests/                # handlers with hand-written fakes (Features/... mirrored)
 │   ├── CampusCanteen.Api.IntegrationTests/     # WebApplicationFactory<Program> + in-memory SQLite
-│   ├── CampusCanteen.Forecasting.Tests/        # calendar, plan and series, baseline, fake, errors, dish shares
+│   ├── CampusCanteen.Forecasting.Tests/        # calendar, plan and series, baseline, fake, errors, dish shares, shared backtest
 │   ├── CampusCanteen.Tools.Tests/              # Seed/Evaluate option parsing and SYNTHETIC regime behavior
 │   └── Shared/TestClock.cs                     # the one TestClock, linked into test projects that use time
 ├── .claude/skills/                     # our nine skills (§13): cqrs, efcore-sqlite-repositories, unit-testing, integration-testing,
@@ -563,7 +569,7 @@ campus-canteen/
 
 The domain lives in its own **project** (`CampusCanteen.Domain`, one folder per aggregate), so the compiler enforces "the domain does not depend on ASP.NET" (Sprint 1). Each repository interface sits next to its aggregate, for example `src/CampusCanteen.Domain/MenuItems/IMenuItemRepository.cs`.
 
-`CampusCanteen.Forecasting` is a separate project on purpose: the API and the Evaluate tool both reference it, so **the series, the calendar and the forecasters are defined once** and the backtest measures exactly what the API serves.
+`CampusCanteen.Forecasting` is a separate project on purpose: the API and the Evaluate tool both reference it, so **the series, calendar, forecasters and rolling-origin backtest are defined once** and both consumers evaluate the same forecasts.
 
 ### 8.3 AI as a swappable port
 
@@ -577,7 +583,7 @@ flowchart LR
     H -.->|too little history, or ML.NET fails| BL
 ```
 
-The implementation is chosen from `appsettings.json` (`Ai:Provider = MlNet | Baseline | Fake`). SSA is fitted on the current daily series inside each request (about 1 ms, Spike A), so the forecast always starts from today's data and there is no model file to go stale (D36). If SSA cannot answer (20 working days of history or fewer, D35, or ML.NET does not load), the handler falls back to the baseline and says so in the response (`"mode": "baseline"`). The `ml-forecasting` skill holds the details.
+The implementation is chosen from `appsettings.json` (`Ai:Provider = MlNet | Baseline | Fake`). SSA is fitted on the current daily series inside each request (about 1 ms, Spike A), so the forecast always starts from today's data and there is no model file to go stale (D36). If SSA cannot answer (20 working days of history or fewer, D35, or ML.NET does not load), the handler falls back to the baseline and says so in the response (`"mode": "baseline"`). The manager-only accuracy query (§10.9) uses the same series and forecasters, and shares its rolling-origin backtest with Evaluate. The `ml-forecasting` skill holds the details.
 
 ### 8.4 Project dependencies
 
@@ -733,6 +739,8 @@ flowchart LR
     API --> F["next working days<br/>with a 95 % interval"]
     API --> LOG[("ForecastLogs<br/>one row per request")]
     Q --> EV["Evaluate tool<br/>rolling backtest, same forecasters"]
+    Q --> ACC["GET /api/v1/menu/forecast/accuracy?days=10<br/>one-day-ahead, D52"]
+    ACC --> BT["Shared Backtest<br/>forecast vs baseline MAE/MAPE"]
     EV --> RP["MAE: model vs baseline<br/>written to README"]
 ```
 
@@ -855,6 +863,27 @@ How to read it: MAE is the average number of portions a forecast was off by, per
 
 Our teacher asked, informally and optionally (for a paper he may write), for a record of the AI's requests, response times, models and the machines that ran them. We provide what the forecast already has, and nothing more: one row per forecast request in the `ForecastLogs` table. Each row holds the time, the request (`days`, the history range and length), the forecaster configured and the one that answered (with the fallback reason), the outcome, the total and model times (from `TimeProvider`), the forecast portions, and the machine (a label we choose, OS, architecture, CPU, cores, memory, .NET version). It is telemetry: written outside the unit of work, so the query still changes no menu, stock or order (R10), and a failed write never fails the forecast. The input is daily counts, no personal data. The administrator downloads it as CSV (Sprint 6, D51): `GET /api/v1/forecast/logs?from=&to=` (§7) answers the rows of those canteen-local days, oldest first, one column per field named as in the table (times in UTC, `yyyy-MM-ddTHH:mm:ss.fffZ`), in the format of the UI's other exports (UTF-8 with a byte-order mark, RFC 4180, CRLF; `Api/Common/Csv.cs` mirrors the frontend's `core/export/csv.ts`). The administrator's page offers it as *Forecast log* (§8.5, EX2), the last 30 days by default.
 
+### 10.9 Forecast accuracy (D52, FA1)
+
+The manager can call `GET /api/v1/menu/forecast/accuracy?days=10`; it is not mapped on the brief's `/api` alias. `days` defaults to 10 and accepts 5–20. The handler reuses `IDemandSeriesSource`, `ForecastPlan.Series`, the canteen's working-day calendar and the configured forecaster (with the seasonal-naive fallback). The history is the same D6 series as the forecast: working days only, zeroes retained for no-order days inside the range. It scores the latest requested **finished working days with orders**. For each scored day, the forecast is made from the history strictly before that day: the backtest is one working day ahead, not one forecast for a whole week.
+
+The response names the forecaster that answered (`model`), gives `forecastMae` and `forecastMape` for it, `baselineMae` and `baselineMape` for the seasonal-naive baseline, and one `days` row per scored date (`date`, `ordered`, `forecast`, `baseline`):
+
+```json
+{
+  "model": "seasonal-naive",
+  "forecastMae": 12.4,
+  "forecastMape": 8.7,
+  "baselineMae": 12.4,
+  "baselineMape": 8.7,
+  "days": [
+    { "date": "2026-11-26", "ordered": 410, "forecast": 398, "baseline": 398 }
+  ]
+}
+```
+
+MAE is the mean absolute difference in portions. MAPE is the mean absolute percentage error, `abs(forecast - ordered) / ordered × 100`; zero-ordered days are omitted from its denominator. A request outside 5–20 returns `400 Forecast.InvalidAccuracyDays`; too few scored days or insufficient history for the one-day-ahead baseline returns `422 Forecast.NotEnoughHistory`. The query is read-only: it neither changes business state nor adds a `ForecastLogs` row (R10). Evaluate and the API call the same `Backtest` implementation; Evaluate keeps its weekly rolling-origin windows and its printed output (§10.6).
+
 ---
 
 ## 11. Testing strategy
@@ -911,8 +940,8 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and shown as a ReportGenerator HTML report. CI builds it on every run, fails below 100 % and uploads it as `coverage-report` (§13); locally it goes to `coverage/report/` (§17). The report is not committed (D46): the whole `coverage/` folder is gitignored.
-- **Current (Sprint 6, with the period report, RP1): 100 %**: 1669/1669 lines, 588/588 branches, 301/301 methods, from 559 tests (214 domain, 51 forecasting with SSA on real ML.NET and the dish shares, 274 handler, API options, the API's CSV format and the TOTP codes against RFC 6238's vectors, 20 for the Seed and Evaluate tools' options and SYNTHETIC regimes, outside the coverage scope); with the 330 integration tests the suite has 889. (With changing an order, R20: 1617/1617 lines, 566/566 branches, 831 tests.) (At the end of Sprint 5: 1466/1466 lines, 506/506 branches after .NET 11, whose C# 15 compiles the `or` patterns in `WorkingDayCalendar.IsWorkingDay` and `GetDemandForecastHandler` into one range check each, D50; 510 before.)
-- Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 30 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share), `OrderedDishes` (the dish check of `PlaceOrder` and `UpdateOrder`) and `SeedAccountsStartup` (the seed at startup, covered by the integration tests). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
+- **Current (Sprint 6, with the forecast's accuracy, FA1, D52): 100 %**: 1762/1762 lines, 614/614 branches, 315/315 methods, from 576 tests (214 domain, 57 forecasting with SSA on real ML.NET, the dish shares and the shared backtest, 285 handler, API options, the API's CSV format and the TOTP codes against RFC 6238's vectors, 20 for the Seed and Evaluate tools' options and SYNTHETIC regimes, outside the coverage scope); with the 339 integration tests the suite has 915. (With the period report, RP1: 1669/1669 lines, 588/588 branches, 889 tests. With changing an order, R20: 1617/1617 lines, 566/566 branches, 831 tests.) (At the end of Sprint 5: 1466/1466 lines, 506/506 branches after .NET 11, whose C# 15 compiles the `or` patterns in `WorkingDayCalendar.IsWorkingDay` and `GetDemandForecastHandler` into one range check each, D50; 510 before.)
+- Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 31 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share), `OrderedDishes` (the dish check of `PlaceOrder` and `UpdateOrder`) and `SeedAccountsStartup` (the seed at startup, covered by the integration tests). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
 
@@ -934,7 +963,7 @@ Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`
 - Every test asserts the **status code**, the **response body** and the **database state**.
 - At least one happy path and one failure per slice; same `Given_When_Then` naming.
 - Exception: the parallel load test of R4/R5 (see [§9.3](#93-how-we-prove-it)).
-- **Current (Sprint 4): 112 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 68 for the 19 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state. Sprint 5 adds 20 for accounts (D42): register, sign-in (the cookie's `HttpOnly` and `SameSite=Strict` flags too), me (no cookie, a forged cookie, a deleted account), sign-out, and the account seed at startup (a refused entry stops the API). **B2 (roles on every route) brings the project to 242:** `RouteAuthorizationTests` proves R16 on every route against every role (104 cases: 401 without a cookie, 403 for a role the route is not for, the slice reached for the roles it is for, the open routes open); a student cancelling another's order (404), a `studentId` in the body ignored, and a sign-in expiring after 14 days on the test clock. Tests act through role clients (`CreateClientAsAsync(role)`, `CreateStudentAsync()`): a new account per call, signed in through the real route. **B4a brings 277:** the three staff routes in the matrix (119 cases), the staff slices (create, list, change role, deactivate and reactivate, a student or a bad role refused), the administrator's code at sign-in (missing, two steps old, right), a deactivated account refused, a deactivated or re-roled account's session ending at its next request (a deleted account's too: `GET /me` is now a 401, not a 404), and the administrator's seed with and without its secret. **Item 6 brings 282** (R19, D47): a sold-out refusal recorded once with the portions first asked for, none for a dish not on the menu, the report's `turnedAway` leaving out a student served later, and a sold-out dish's forecast weight. **C1 brings 291** (UC-19): the counter's day of orders (two windows and four students in order, a cancelled order and another day's left out, an empty day, a missing or malformed date) and its route in the matrix (5 cases). **RP1 brings 330** (route 30, `GetPeriodReport`): a period with two menus and orders in every status whose figures equal the sum of the day reports, an empty period, the three 400s (a missing date three ways) and a malformed date, and the route in the matrix (139 cases).
+- **Current (Sprint 4): 112 tests in `tests/CampusCanteen.Api.IntegrationTests`**: 68 for the 19 slices (at least one happy path and one failure each), 4 deterministic concurrency tests and the load test's 40 runs (§9.3). `PlaceOrder` has one test per rule it applies (R1, R3, R4, R11, validation first), plus the R11 unique index on its own; every test asserts status, body or error code, and database state. Sprint 5 adds 20 for accounts (D42): register, sign-in (the cookie's `HttpOnly` and `SameSite=Strict` flags too), me (no cookie, a forged cookie, a deleted account), sign-out, and the account seed at startup (a refused entry stops the API). **B2 (roles on every route) brings the project to 242:** `RouteAuthorizationTests` proves R16 on every route against every role (104 cases: 401 without a cookie, 403 for a role the route is not for, the slice reached for the roles it is for, the open routes open); a student cancelling another's order (404), a `studentId` in the body ignored, and a sign-in expiring after 14 days on the test clock. Tests act through role clients (`CreateClientAsAsync(role)`, `CreateStudentAsync()`): a new account per call, signed in through the real route. **B4a brings 277:** the three staff routes in the matrix (119 cases), the staff slices (create, list, change role, deactivate and reactivate, a student or a bad role refused), the administrator's code at sign-in (missing, two steps old, right), a deactivated account refused, a deactivated or re-roled account's session ending at its next request (a deleted account's too: `GET /me` is now a 401, not a 404), and the administrator's seed with and without its secret. **Item 6 brings 282** (R19, D47): a sold-out refusal recorded once with the portions first asked for, none for a dish not on the menu, the report's `turnedAway` leaving out a student served later, and a sold-out dish's forecast weight. **C1 brings 291** (UC-19): the counter's day of orders (two windows and four students in order, a cancelled order and another day's left out, an empty day, a missing or malformed date) and its route in the matrix (5 cases). **RP1 brings 330** (route 30, `GetPeriodReport`): a period with two menus and orders in every status whose figures equal the sum of the day reports, an empty period, the three 400s (a missing date three ways) and a malformed date, and the route in the matrix (139 cases). **FA1 brings 339** (route 31, `GetForecastAccuracy`, D52): the default and an explicit `days` with the scored rows and both metric pairs, not enough history (422), `days` out of range, nothing written to the forecast log, and the route in the matrix (144 cases).
 - `CanteenApiFactory` (derived, like `ParallelCanteenApiFactory`, from `CanteenApiFactoryBase : WebApplicationFactory<Program>`, which holds the clock swap, `Clock` and `InDatabaseAsync`; a derived factory only picks its database) opens one `DataSource=:memory:` connection per factory, swaps the app's `DbContext` onto it and its `TimeProvider` for the shared `TestClock` at Mon 2 Nov 2026 09:30 Bucharest (tests move it with `Clock.Advance`). Every test class builds its own factory, so each test starts on an empty database; no fixtures, no static state. The app creates the schema itself by applying the migrations (`MigrateDatabase()`, D23), so every test also proves the migrations build the schema the model expects.
 - Tests arrange through the API (`CreateMenuItemAsync`, `PublishMenuAsync`, `PlaceOrderAsync`). The `DbContext` is used to arrange only what the API refuses: a second active order for one student, to prove the R11 index on its own.
 
@@ -1226,7 +1255,7 @@ Items 1 and 2 were built step by step, one PR each, from a step plan (steps A1�
 
 1. **Students change an order before the cutoff** (`UpdateOrder`, a new slice): the dishes, their quantities and the pickup window of a placed order changed in one request, until the same cutoff as cancelling (R2); stock and window capacity apply to what changes, under the hard rule (R5, a lost race retried once as in `PlaceOrder`); a new rule for it; the API with its tests and Postman requests, then *Change order* in My orders and on the order's page.
 2. **A published menu copied to another day** (Menus): *Copy to…* on a published menu's card, and a past day as the source, publish the same dishes, portions and windows on a free date; the copy is then edited as any menu (E2). Through the existing `PublishDailyMenu`.
-3. **How accurate the forecast has been** (AI): for the last finished working days, what the forecaster served would have said against the portions ordered, with the baseline beside it, shown on the Forecast page; how it is measured recorded as a decision. No model or setting changes (R10 holds).
+3. **How accurate the forecast has been** (AI): FA1 adds a Manager-only `/api/v1/menu/forecast/accuracy` query, 10 days by default (5–20), scoring the latest finished working days with orders one day ahead against the served forecaster and seasonal-naive baseline; the Forecast page view is a separate frontend step. Record the measure as D52. No model or setting changes (R10 holds).
 4. **Reports over a period** (manager): the day report's totals and per-dish figures summed over a date range, with the no-show rate and the portions turned away sold out (R19), on Reports, with a CSV download of what is shown.
 5. **Dish descriptions and allergens** (D49): a description and the EU's 14 allergens per dish, set in Dishes, shown to students on every dish with the D49 note; the domain validates them; the migration is M1's.
 6. **The counter's page refreshes itself** while it is open (`/counter`), as *Refresh* does now, never during an action.
@@ -1246,7 +1275,8 @@ Each item ships as one or more PRs; whatever is unfinished on Thu 3 Dec moves to
 
 - [x] `UpdateOrder`: the API with its rule, tests and Postman requests (#101); *Change order* in the UI, with specs and an end-to-end flow
 - [ ] A published menu copied to another day on Menus, with specs and an end-to-end flow
-- [ ] The forecast's accuracy over the last working days, the served forecaster against the baseline: the API, its decision, tests, Postman requests, and the Forecast page
+- [x] FA1: the one-day-ahead forecast-accuracy API and shared backtest, D52, with handler/integration tests, route authorization and Postman coverage
+- [ ] Forecast accuracy displayed on the Forecast page
 - [ ] Reports over a period: the API with tests and Postman requests (RP1: `GetPeriodReport`), Reports with a period view and a CSV download
 - [ ] Dish descriptions and allergens (D49): domain, migration, API, tests, Postman; Dishes edits them, students see them with the note
 - [ ] The counter's page refreshes itself, with specs
@@ -1458,6 +1488,7 @@ Every decision we took, in force unless marked **Superseded**. Each ID links to 
 | [D49](docs/adr/049-dish-descriptions-and-allergens.md) | Are allergens in scope? | **Decided (Sprint 6 planning, chosen by M1; changes §3):** yes, with a short description per dish. The EU's 14 allergens (Regulation (EU) No 1169/2011, Annex II) as a fixed list, set by the manager in Dishes, validated in the domain; students see them on every dish with a note that the canteen enters them and that a student with an allergy checks at the counter, and "No allergens listed" never reads as "none". Nutrition data stays out. The migration is M1's |
 | [D50](docs/adr/050-move-to-dotnet-11.md) | Which .NET and ML.NET versions does the application run on? | **Decided (Sprint 6, item 8, the teacher's task):** **.NET 11** (GA 10 Nov 2026, SDK 11.0.100; a standard-term release, supported to 14 Nov 2028, the same day as .NET 10) with EF Core and ASP.NET Core 11.0.0, and **ML.NET 6.0.0** (from 5.0.1). What had to change: the SDK, the target framework and the `Microsoft.*` versions; two `Microsoft.Extensions.*.Abstractions` references removed from Infrastructure, which .NET 11 now provides itself (NU1510, an error with warnings as errors); ReportGenerator and `dotnet-ef`, which run only on the .NET they ship for, moved to 5.6.1 and 11.0.0; the dependencies ML.NET 6.0.0 and EF Core's design tools still ask for on the .NET 9 and 10 lines (`System.Numerics.Tensors`, `System.CodeDom`, `Microsoft.Bcl.AsyncInterfaces`, `System.Composition`) pinned to 11.0.0, so every app, tool and test runs on .NET 11 alone and no package comes from an older .NET line. No code changed: the 776 tests, Newman (222 requests, 560 assertions, twice), the end-to-end tests (29 runs, twice), the Evaluate sweep and a seeded database give the same results as on .NET 10; coverage stays 100 %, over 506 branches instead of 510, because C# 15 compiles two `or` patterns into one range check each. Intel's OpenMP package (D40) stays: ML.NET 6.0.0 ships the same MKL files. ADR 050 lists every breaking change checked |
 | [D51](docs/adr/051-tables-charts-and-motion.md) | How should the UI show records and statistics, move, and let staff take data away? | **Decided (Sprint 6, item 9, the teacher's feedback of 30 Nov; chosen by M1; amends D43):** cards only for a thing a person picks or holds (the student's pans, the ticket); every list of records is a **table** (semantic, a sticky header, numbers right-aligned in the display face; at every width, scrolling sideways in its own frame with the first column sticky below `md`, or compact two-line rows for a short one); every statistic is a **chart** from **Apache ECharts 6.1.0** (Apache-2.0, pinned), drawn as SVG, imported tree-shaken from `echarts/core`, behind one wrapper of ours (`cc-chart`, no `ngx-echarts`) and typed option builders, themed at runtime from the D43 tokens in both themes, with ECharts' `aria` on and the numbers always in text beside the chart. **Motion with meaning** (pans that fill, numbers that count up, charts that grow in, the ticket that prints, a countdown ring, a changed number that pulses once) on new motion tokens (a slower *reveal*, a *count*), all off under reduced motion. **CSV exports** for staff and the administrator, never students: UTF-8 with a BOM, RFC 4180, built in the browser from what the page loaded (one `downloadCsv` helper), except the forecast log (§10.8), which gets a `text/csv` route for the administrator. The map of every page is in ADR 051 |
+| [D52](docs/adr/052-forecast-accuracy.md) | How do we measure forecast accuracy for the manager? | **Decided (Sprint 6, FA1):** `GET /api/v1/menu/forecast/accuracy?days=10`, Manager only, default 10 and 5–20 accepted; score the last requested finished working days with orders one day ahead, using the shared `CampusCanteen.Forecasting.Backtest` with the same D6 series and the seasonal-naive baseline. Return the answering forecaster, MAE and MAPE for it and the baseline, and daily actual/forecast rows; MAPE omits zero-ordered days. `Forecast.InvalidAccuracyDays` is 400 and insufficient history is `Forecast.NotEnoughHistory` (422). This read-only route has no `/api` alias or forecast-log write |
 
 ---
 

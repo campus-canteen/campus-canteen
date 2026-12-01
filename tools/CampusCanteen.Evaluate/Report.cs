@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using CampusCanteen.Forecasting;
+
 namespace CampusCanteen.Evaluate;
 
 /// <summary>Prints the backtest: MAE (portions per day) by week, overall and by weekday, and which forecaster wins.</summary>
@@ -28,7 +30,7 @@ internal static class Report
             Console.WriteLine($"{day,-17}{string.Concat(evaluations.Select(evaluation => Cell(evaluation.Predictions.Where(p => p.Date.DayOfWeek == day))))}");
         }
 
-        foreach (var (week, code) in results.SelectMany(result => result.Failures.Select(failure => (failure.Week, $"{result.Forecaster}: {failure.Code}"))))
+        foreach (var (week, code) in results.SelectMany(result => result.Failures.Select(failure => (failure.Period, $"{result.Forecaster}: {failure.Error.Code}"))))
         {
             Console.WriteLine($"Week of {week.ToString("yyyy-MM-dd", Invariant)} not forecast by {code}");
         }
@@ -48,10 +50,10 @@ internal static class Report
 
     private static DateOnly[] CommonWeeks(IReadOnlyList<BacktestResult> results) =>
         results.SelectMany(result => result.Predictions.Select(prediction => Backtest.WeekOf(prediction.Date))
-                .Concat(result.Failures.Select(failure => failure.Week)))
+                .Concat(result.Failures.Select(failure => failure.Period)))
             .Distinct()
             .OrderBy(week => week)
-            .Where(week => results.All(result => result.Failures.All(failure => failure.Week != week)))
+            .Where(week => results.All(result => result.Failures.All(failure => failure.Period != week)))
             .ToArray();
 
     private static Prediction[] PredictionsIn(BacktestResult result, IReadOnlyList<DateOnly> weeks) =>
