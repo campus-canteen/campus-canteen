@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.MenuItems.CreateMenuItem;
+using CampusCanteen.Domain.MenuItems;
 
 namespace CampusCanteen.Api.Tests.Features.MenuItems.CreateMenuItem;
 
@@ -18,6 +19,63 @@ public class CreateMenuItemHandlerTests
         result.Value.IsActive.Should().BeTrue();
         menuItems.Items.Should().ContainSingle().Which.Id.Should().Be(result.Value.Id);
         unitOfWork.SaveCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Given_NoDescriptionOrAllergens_When_Creating_Then_ReturnsAnEmptyDescriptionAndNoAllergens()
+    {
+        var handler = new CreateMenuItemHandler(new FakeMenuItemRepository(), new FakeUnitOfWork());
+
+        var result = await handler.HandleAsync(new CreateMenuItemCommand("Tomato soup", "Soup", 12.5m), CancellationToken.None);
+
+        result.Value.Description.Should().BeEmpty();
+        result.Value.Allergens.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Rule", "R21")]
+    [Trait("Rule", "R22")]
+    public async Task Given_DescriptionAndAllergens_When_Creating_Then_StoresThemAndReturnsTheNamesInTheListOrder()
+    {
+        var menuItems = new FakeMenuItemRepository();
+        var handler = new CreateMenuItemHandler(menuItems, new FakeUnitOfWork());
+        var command = new CreateMenuItemCommand("Apple pie", "Dessert", 7m, " Apples in a butter crust ", ["milk", "Gluten", "Eggs"]);
+
+        var result = await handler.HandleAsync(command, CancellationToken.None);
+
+        result.Value.Description.Should().Be("Apples in a butter crust");
+        result.Value.Allergens.Should().Equal("Gluten", "Eggs", "Milk");
+        menuItems.Items.Should().ContainSingle().Which.Allergens.Should().Be(Allergens.Gluten | Allergens.Eggs | Allergens.Milk);
+    }
+
+    [Fact]
+    [Trait("Rule", "R22")]
+    public async Task Given_AnAllergenNotOnTheList_When_Creating_Then_ReturnsUnknownAllergenAndStoresNothing()
+    {
+        var menuItems = new FakeMenuItemRepository();
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = new CreateMenuItemHandler(menuItems, unitOfWork);
+
+        var result = await handler.HandleAsync(new CreateMenuItemCommand("Apple pie", "Dessert", 7m, null, ["Milk", "Cinnamon"]), CancellationToken.None);
+
+        result.Error.Code.Should().Be("MenuItem.UnknownAllergen");
+        menuItems.Items.Should().BeEmpty();
+        unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R21")]
+    public async Task Given_DescriptionTooLong_When_Creating_Then_ReturnsDescriptionTooLongAndStoresNothing()
+    {
+        var menuItems = new FakeMenuItemRepository();
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = new CreateMenuItemHandler(menuItems, unitOfWork);
+
+        var result = await handler.HandleAsync(new CreateMenuItemCommand("Apple pie", "Dessert", 7m, new string('a', 301)), CancellationToken.None);
+
+        result.Error.Code.Should().Be("MenuItem.DescriptionTooLong");
+        menuItems.Items.Should().BeEmpty();
+        unitOfWork.SaveCount.Should().Be(0);
     }
 
     [Fact]

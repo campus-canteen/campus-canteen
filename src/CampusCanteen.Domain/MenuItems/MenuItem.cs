@@ -3,13 +3,18 @@ namespace CampusCanteen.Domain.MenuItems;
 /// <summary>A dish the canteen can put on a daily menu (aggregate root).</summary>
 public sealed class MenuItem
 {
-    private MenuItem(Guid id, string name, string category, Price price, bool isActive)
+    /// <summary>The longest description a dish may have, in characters, after trimming (R21).</summary>
+    public const int DescriptionMaxLength = 300;
+
+    private MenuItem(Guid id, string name, string category, Price price, bool isActive, string description, Allergens allergens)
     {
         Id = id;
         Name = name;
         Category = category;
         Price = price;
         IsActive = isActive;
+        Description = description;
+        Allergens = allergens;
     }
 
     public Guid Id { get; }
@@ -22,33 +27,52 @@ public sealed class MenuItem
 
     public bool IsActive { get; private set; }
 
+    /// <summary>What the dish is, in words (R21); empty when the manager wrote none.</summary>
+    public string Description { get; private set; }
+
+    /// <summary>The allergens the manager entered, only from the EU's 14 (R22); <see cref="Allergens.None"/> means none were entered.</summary>
+    public Allergens Allergens { get; private set; }
+
     /// <summary>Creates a dish with a new, time-ordered id (D21). Name uniqueness (R12) needs all dishes: the handler checks it.</summary>
     /// <param name="category">Optional; <c>null</c> or blank is stored as an empty category.</param>
-    public static Result<MenuItem> Create(string name, string? category, Price price, bool isActive = true)
+    /// <param name="description">Optional; <c>null</c> or blank is stored as an empty description (R21).</param>
+    public static Result<MenuItem> Create(
+        string name,
+        string? category,
+        Price price,
+        bool isActive = true,
+        string? description = null,
+        Allergens allergens = Allergens.None)
     {
         ArgumentNullException.ThrowIfNull(price);
 
-        if (string.IsNullOrWhiteSpace(name))
+        var valid = Validate(name, description, allergens);
+        if (valid.IsFailure)
         {
-            return MenuItemErrors.NameRequired;
+            return valid.Error;
         }
 
-        return new MenuItem(Guid.CreateVersion7(), name.Trim(), category?.Trim() ?? string.Empty, price, isActive);
+        return new MenuItem(Guid.CreateVersion7(), name.Trim(), Clean(category), price, isActive, Clean(description), allergens);
     }
 
+    /// <summary>Replaces every detail but the active state; all or nothing.</summary>
     /// <param name="category">Optional; <c>null</c> or blank is stored as an empty category.</param>
-    public Result Update(string name, string? category, Price price)
+    /// <param name="description">Optional; <c>null</c> or blank clears it (R21).</param>
+    public Result Update(string name, string? category, Price price, string? description, Allergens allergens)
     {
         ArgumentNullException.ThrowIfNull(price);
 
-        if (string.IsNullOrWhiteSpace(name))
+        var valid = Validate(name, description, allergens);
+        if (valid.IsFailure)
         {
-            return MenuItemErrors.NameRequired;
+            return valid;
         }
 
         Name = name.Trim();
-        Category = category?.Trim() ?? string.Empty;
+        Category = Clean(category);
         Price = price;
+        Description = Clean(description);
+        Allergens = allergens;
         return Result.Success();
     }
 
@@ -60,4 +84,22 @@ public sealed class MenuItem
             IsActive = value;
         }
     }
+
+    /// <summary>R12 (a name), R21 (the description's length, trimmed), R22 (allergens only from the list).</summary>
+    private static Result Validate(string name, string? description, Allergens allergens)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return MenuItemErrors.NameRequired;
+        }
+
+        if (Clean(description).Length > DescriptionMaxLength)
+        {
+            return MenuItemErrors.DescriptionTooLong;
+        }
+
+        return AllergenList.IsFromList(allergens) ? Result.Success() : MenuItemErrors.UnknownAllergen(((int)allergens).ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    private static string Clean(string? text) => text?.Trim() ?? string.Empty;
 }

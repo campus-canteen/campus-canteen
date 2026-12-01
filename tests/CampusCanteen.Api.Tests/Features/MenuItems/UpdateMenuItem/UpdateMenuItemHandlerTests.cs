@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.MenuItems.UpdateMenuItem;
+using CampusCanteen.Domain.MenuItems;
 
 namespace CampusCanteen.Api.Tests.Features.MenuItems.UpdateMenuItem;
 
@@ -17,6 +18,86 @@ public class UpdateMenuItemHandlerTests
         soup.Category.Should().Be("Starter");
         soup.Price.Amount.Should().Be(13m);
         unitOfWork.SaveCount.Should().Be(1);
+    }
+
+    [Fact]
+    [Trait("Rule", "R21")]
+    [Trait("Rule", "R22")]
+    public async Task Given_NoDescriptionOrAllergens_When_Updating_Then_KeepsTheDishOwn()
+    {
+        var pie = MenuItem.Create("Apple pie", "Dessert", Price.Create(7m).Value, description: "Apples", allergens: Allergens.Gluten).Value;
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), new FakeUnitOfWork());
+
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Apple pie", "Dessert", 8m, null), CancellationToken.None);
+
+        result.Value.Description.Should().Be("Apples");
+        result.Value.Allergens.Should().Equal("Gluten");
+        pie.Price.Amount.Should().Be(8m);
+    }
+
+    [Fact]
+    [Trait("Rule", "R21")]
+    [Trait("Rule", "R22")]
+    public async Task Given_NewDescriptionAndAllergens_When_Updating_Then_ReplacesThem()
+    {
+        var pie = MenuItem.Create("Apple pie", "Dessert", Price.Create(7m).Value, description: "Apples", allergens: Allergens.Gluten).Value;
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), new FakeUnitOfWork());
+        var command = new UpdateMenuItemCommand(pie.Id, "Apple pie", "Dessert", 7m, null, " Apples and cinnamon ", ["Milk", "eggs"]);
+
+        var result = await handler.HandleAsync(command, CancellationToken.None);
+
+        result.Value.Description.Should().Be("Apples and cinnamon");
+        result.Value.Allergens.Should().Equal("Eggs", "Milk");
+        pie.Allergens.Should().Be(Allergens.Eggs | Allergens.Milk);
+    }
+
+    [Fact]
+    [Trait("Rule", "R21")]
+    [Trait("Rule", "R22")]
+    public async Task Given_EmptyDescriptionAndAllergens_When_Updating_Then_ClearsThem()
+    {
+        var pie = MenuItem.Create("Apple pie", "Dessert", Price.Create(7m).Value, description: "Apples", allergens: Allergens.Gluten).Value;
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), new FakeUnitOfWork());
+
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Apple pie", "Dessert", 7m, null, string.Empty, []), CancellationToken.None);
+
+        result.Value.Description.Should().BeEmpty();
+        result.Value.Allergens.Should().BeEmpty();
+        pie.Allergens.Should().Be(Allergens.None);
+    }
+
+    [Fact]
+    [Trait("Rule", "R22")]
+    public async Task Given_AnAllergenNotOnTheList_When_Updating_Then_ReturnsUnknownAllergenAndChangesNothing()
+    {
+        var pie = MenuItem.Create("Apple pie", "Dessert", Price.Create(7m).Value, allergens: Allergens.Gluten).Value;
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), unitOfWork);
+
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Pie", "Dessert", 9m, false, null, ["Cinnamon"]), CancellationToken.None);
+
+        result.Error.Code.Should().Be("MenuItem.UnknownAllergen");
+        pie.Name.Should().Be("Apple pie");
+        pie.Allergens.Should().Be(Allergens.Gluten);
+        pie.IsActive.Should().BeTrue();
+        unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R21")]
+    public async Task Given_DescriptionTooLong_When_Updating_Then_ReturnsDescriptionTooLongAndChangesNothing()
+    {
+        var pie = MenuItem.Create("Apple pie", "Dessert", Price.Create(7m).Value, description: "Apples").Value;
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), unitOfWork);
+
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Pie", "Dessert", 9m, false, new string('a', 301)), CancellationToken.None);
+
+        result.Error.Code.Should().Be("MenuItem.DescriptionTooLong");
+        pie.Name.Should().Be("Apple pie");
+        pie.Description.Should().Be("Apples");
+        pie.IsActive.Should().BeTrue();
+        unitOfWork.SaveCount.Should().Be(0);
     }
 
     [Fact]
