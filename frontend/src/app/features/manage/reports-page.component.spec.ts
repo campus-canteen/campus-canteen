@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ReportsPageComponent } from './reports-page.component';
 import { SAVE_FILE } from '../../core/export/csv';
 import { CHART_FACTORY, ChartHandle } from '../../shared/ui/charts/echarts';
-import { problem, report, settings } from '../../../testing/api-fakes';
+import { periodReport, problem, report, settings } from '../../../testing/api-fakes';
 
 const SOUP = '0195d000-0000-7000-8000-000000000001';
 
@@ -181,6 +181,132 @@ describe('ReportsPageComponent', () => {
     expect(text()).toContain('This menu has no pickup windows.');
     expect(all('cc-chart')).toHaveLength(0);
     expect(all('cc-export-csv')).toHaveLength(0);
+  });
+
+  describe('the period', () => {
+    const chip = (name: string) => all('[aria-label="Report over"] button').find(button => button.textContent!.trim() === name)!;
+    const periodRequest = (from: string, to: string) => {
+      const request = http.expectOne(r => r.url === '/api/v1/reports/period');
+      expect(request.request.params.get('from')).toBe(from);
+      expect(request.request.params.get('to')).toBe(to);
+      return request;
+    };
+    const choosePeriod = async () => {
+      chip('Period').click();
+      await fixture.whenStable();
+    };
+    const showPeriod = async (from: string, to: string) => {
+      fixture.componentInstance.from.set(from);
+      fixture.componentInstance.to.set(to);
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    };
+
+    it('given the page opens, when shown, then Day is chosen and no period is asked for', () => {
+      expect(chip('Day').getAttribute('aria-pressed')).toBe('true');
+      expect(chip('Period').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('given the API\'s today, when Period is chosen, then the last 7 days up to today load and replace the day', async () => {
+      await choosePeriod();
+      periodRequest('2026-10-27', '2026-11-02').flush(periodReport());
+      await fixture.whenStable();
+
+      expect(chip('Period').getAttribute('aria-pressed')).toBe('true');
+      expect(fixture.nativeElement.querySelector('cc-period-report h2').textContent).toBe('Tue 27 Oct to Mon 2 Nov');
+      expect(fixture.nativeElement.querySelector('cc-day-report')).toBeNull();
+    });
+
+    it('given a period shown, when Day and then Period are chosen again, then nothing is asked again and the day comes back', async () => {
+      await choosePeriod();
+      periodRequest('2026-10-27', '2026-11-02').flush(periodReport());
+      await fixture.whenStable();
+
+      chip('Day').click();
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('cc-day-report')).not.toBeNull();
+
+      await choosePeriod();
+      expect(fixture.nativeElement.querySelector('cc-period-report')).not.toBeNull();
+    });
+
+    it('given other dates, when Show period is pressed, then that period is asked for', async () => {
+      await choosePeriod();
+      periodRequest('2026-10-27', '2026-11-02').flush(periodReport());
+      await fixture.whenStable();
+
+      await showPeriod('2026-10-01', '2026-10-31');
+      periodRequest('2026-10-01', '2026-10-31').flush(periodReport({ from: '2026-10-01', to: '2026-10-31' }));
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('cc-period-report h2').textContent).toBe('Thu 1 Oct to Sat 31 Oct');
+    });
+
+    it('given an empty date, when shown, then Show period is disabled', async () => {
+      await choosePeriod();
+      periodRequest('2026-10-27', '2026-11-02').flush(periodReport());
+      await fixture.whenStable();
+
+      fixture.componentInstance.from.set('');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('given a reversed period, when the API refuses it, then its message shows and the last period goes', async () => {
+      await choosePeriod();
+      periodRequest('2026-10-27', '2026-11-02').flush(periodReport());
+      await fixture.whenStable();
+
+      await showPeriod('2026-11-02', '2026-10-27');
+      const refused = problem('Report.InvalidPeriod', 400);
+      periodRequest('2026-11-02', '2026-10-27').flush(refused.body, refused.init);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('The period’s first day must be on or before its last day.');
+      expect(fixture.nativeElement.querySelector('cc-period-report')).toBeNull();
+    });
+
+    it('given a period too long, when the API refuses it, then its detail, which names the limit, shows', async () => {
+      await choosePeriod();
+      const refused = problem('Report.PeriodTooLong', 400, 'A report period can be at most 92 days.');
+      periodRequest('2026-10-27', '2026-11-02').flush(refused.body, refused.init);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('A report period can be at most 92 days.');
+    });
+
+    it('given the period failed, when Period is chosen again, then it waits for Show period instead of asking again', async () => {
+      await choosePeriod();
+      const refused = problem('X', 500, '');
+      periodRequest('2026-10-27', '2026-11-02').flush(refused.body, refused.init);
+      await fixture.whenStable();
+
+      chip('Day').click();
+      await choosePeriod();
+
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('The period report could not be loaded. Try again.');
+    });
+  });
+});
+
+describe('ReportsPageComponent with Period chosen before the settings arrive', () => {
+  it('given Period chosen early and both dates typed, when the API\'s today arrives, then the period loads with the typed dates kept', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: CHART_FACTORY, useValue: () => ({ setOption: () => {}, resize: () => {}, dispose: () => {} }) }] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(ReportsPageComponent);
+    fixture.componentInstance.show('period');
+    fixture.componentInstance.from.set('2026-10-01');
+    fixture.componentInstance.to.set('2026-10-31');
+
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
+    http.expectOne(r => r.url === '/api/v1/reports/daily').flush(report());
+    const period = http.expectOne(r => r.url === '/api/v1/reports/period');
+
+    expect(period.request.params.get('from')).toBe('2026-10-01');
+    expect(period.request.params.get('to')).toBe('2026-10-31');
+    period.flush(periodReport());
+    http.verify();
   });
 });
 

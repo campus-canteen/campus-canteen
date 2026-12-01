@@ -211,4 +211,13 @@ describe('API services', () => {
 
     expect(http.expectOne(r => r.url === '/api/v1/reports/daily').request.params.get('date')).toBe('2026-11-02');
   });
+
+  it('given ReportsApiService, when getting a period, then it sends both dates', () => {
+    TestBed.inject(ReportsApiService).getPeriod('2026-10-27', '2026-11-02').subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/reports/period');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('from')).toBe('2026-10-27');
+    expect(request.request.params.get('to')).toBe('2026-11-02');
+  });
 });

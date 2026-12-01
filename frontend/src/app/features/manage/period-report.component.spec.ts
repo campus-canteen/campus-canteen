@@ -1,0 +1,112 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PeriodReportComponent } from './period-report.component';
+import { SAVE_FILE } from '../../core/export/csv';
+import { CHART_FACTORY, ChartHandle } from '../../shared/ui/charts/echarts';
+import { periodReport } from '../../../testing/api-fakes';
+import { SavedFile, csvLines, recordSaves, words } from '../../../testing/dom';
+
+// A period's report (route 30, step RP2): the totals as tiles with the no-show rate in words, the days with a menu as a
+// line chart with their table, every dish's totals as a table; both tables exported under the period's dates.
+describe('PeriodReportComponent', () => {
+  let fixture: ComponentFixture<PeriodReportComponent>;
+  let saved: SavedFile[];
+  const all = (selector: string) => Array.from(fixture.nativeElement.querySelectorAll(selector) as NodeListOf<HTMLElement>);
+  const rows = (table: string) => all(`table[${table}] tbody tr`).map(words);
+  const kpis = () => all('cc-kpi').map(kpi => `${kpi.querySelector('p')!.textContent!.trim()} ${words(kpi.querySelector('[data-kpi-value]')!.parentElement!).replace(/^(\d+) \1/, '$1')}`);
+  const exportButton = (section: string) => fixture.nativeElement.querySelector(`[aria-labelledby="${section}"] cc-export-csv button`) as HTMLButtonElement;
+  const show = (report = periodReport()) => {
+    fixture.componentRef.setInput('report', report);
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    saved = [];
+    const fake = { setOption: () => {}, resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
+    TestBed.configureTestingModule({
+      providers: [{ provide: CHART_FACTORY, useValue: () => fake }, { provide: SAVE_FILE, useValue: recordSaves(saved) }]
+    });
+    fixture = TestBed.createComponent(PeriodReportComponent);
+  });
+
+  it('given a period, when shown, then its dates head it and its totals are tiles', () => {
+    show();
+
+    expect(fixture.nativeElement.querySelector('h2').textContent).toBe('Tue 27 Oct to Mon 2 Nov');
+    expect(kpis()).toEqual(['Days with a menu 2', 'Cooked 45', 'Ordered 30 of 45', 'Picked up 24', 'No-show 2', 'Turned away 3']);
+  });
+
+  it('given the API\'s no-show rate, when shown, then it is said as a percentage with one decimal', () => {
+    show();
+
+    expect(fixture.nativeElement.querySelector('[data-no-show-rate]').textContent).toBe('7.7 % of the portions picked up or missed were no-shows.');
+  });
+
+  it('given nothing picked up or missed yet, when shown, then the rate is not said as 0 %', () => {
+    const report = periodReport();
+
+    show({ ...report, totals: { ...report.totals, pickedUp: 0, noShow: 0, noShowRate: 0 } });
+
+    expect(fixture.nativeElement.querySelector('[data-no-show-rate]').textContent).toBe('No order was picked up or missed in this period yet.');
+  });
+
+  it('given days out of order, when shown, then the table and the chart run oldest first', () => {
+    const report = periodReport();
+
+    show({ ...report, days: [...report.days].reverse() });
+
+    expect(rows('data-days')).toEqual(['Fri 30 Oct 25 18 16 2 3', 'Mon 2 Nov 20 12 8 0 0']);
+    expect(fixture.nativeElement.querySelector('[aria-labelledby="period-days-heading"] cc-chart [role="img"]').getAttribute('aria-label')).toBe(
+      'Portions per day: Fri 30 Oct: cooked 25, ordered 18, picked up 16; Mon 2 Nov: cooked 20, ordered 12, picked up 8.');
+  });
+
+  it('given the dishes, when shown, then each is a row by name with its category, days on the menu and totals, an unnamed one said so', () => {
+    const report = periodReport();
+
+    show({ ...report, dishes: [...report.dishes, { ...report.dishes[0], menuItemId: 'x', name: null, category: null }] });
+
+    expect(rows('data-period-dishes')).toEqual([
+      'Apple pie Dessert 1 15 9 7 1 0',
+      'Tomato soup Soup 2 30 21 17 1 3',
+      'Unnamed dish 2 30 21 17 1 3'
+    ]);
+  });
+
+  it('given the days, when their Export CSV is pressed, then the file is named after the period and holds the table', async () => {
+    show();
+
+    exportButton('period-days-heading').click();
+
+    expect(saved[0].fileName).toBe('campuscanteen-period-days-2026-10-27-2026-11-02.csv');
+    expect(await csvLines(saved[0])).toEqual([
+      'Date,Cooked,Ordered,Picked up,No-show,Turned away',
+      '2026-10-30,25,18,16,2,3',
+      '2026-11-02,20,12,8,0,0',
+      ''
+    ]);
+  });
+
+  it('given the dishes, when their Export CSV is pressed, then the file is named after the period and holds the table', async () => {
+    show();
+
+    exportButton('period-dishes-heading').click();
+
+    expect(saved[0].fileName).toBe('campuscanteen-period-dishes-2026-10-27-2026-11-02.csv');
+    expect(await csvLines(saved[0])).toEqual([
+      'Dish,Category,Days on menu,Cooked,Ordered,Picked up,No-show,Turned away',
+      'Apple pie,Dessert,1,15,9,7,1,0',
+      'Tomato soup,Soup,2,30,21,17,1,3',
+      ''
+    ]);
+  });
+
+  it('given a period without a menu, when shown, then it says so with no tile, chart or export', () => {
+    show(periodReport({
+      days: [], dishes: [], totals: { daysWithMenu: 0, cooked: 0, ordered: 0, pickedUp: 0, noShow: 0, turnedAway: 0, noShowRate: 0 }
+    }));
+
+    expect(fixture.nativeElement.querySelector('[data-empty-period]').textContent).toContain('No menu was published in this period.');
+    expect(all('cc-kpi')).toHaveLength(0);
+    expect(all('cc-chart')).toHaveLength(0);
+    expect(all('cc-export-csv')).toHaveLength(0);
+  });
+});

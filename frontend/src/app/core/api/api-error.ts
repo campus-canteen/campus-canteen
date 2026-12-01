@@ -34,7 +34,8 @@ const messages: Record<string, string> = {
   'MenuItem.InUse': 'This dish is on a published menu, so it cannot be deleted. Deactivate it instead.',
   'MenuItem.NotFound': 'This dish no longer exists. The list is up to date again.',
   // The length codes (Account.NameTooLong, Account.PasswordTooShort, Account.PasswordTooLong) keep the API's detail:
-  // it names the limit, which is the API's to set (R15). So does Forecast.InvalidLogRange (the longest log download).
+  // it names the limit, which is the API's to set (R15). So does Forecast.InvalidLogRange (the longest log download),
+  // and Report.PeriodTooLong (the longest report period).
   'Account.InvalidCredentials': 'That email and password do not match an account. Check both and try again.',
   'Account.EmailTaken': 'An account with this email already exists. Sign in instead.',
   'Account.EmailRequired': 'Enter your email.',
@@ -46,6 +47,8 @@ const messages: Record<string, string> = {
   'Auth.SignInRequired':'Your sign-in has ended. Sign in again to continue.',
   'Auth.Forbidden': 'Your account cannot do this. Sign in with an account that can.',
   'Concurrency.Conflict': 'Someone else changed this at the same moment. Please try again.',
+  'Report.PeriodRequired': 'Enter the first and the last day of the period.',
+  'Report.InvalidPeriod': 'The period’s first day must be on or before its last day.',
   'Forecast.NotEnoughHistory': 'Not enough order history for a forecast yet: it needs at least 5 past working days with orders.'
 };
 
