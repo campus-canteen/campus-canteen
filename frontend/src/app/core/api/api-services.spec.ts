@@ -172,6 +172,14 @@ describe('API services', () => {
     expect(request.params.get('days')).toBe('5');
   });
 
+  it('given ForecastApiService, when getting the accuracy, then it GETs route 31 for the API\'s 10 days', () => {
+    TestBed.inject(ForecastApiService).getAccuracy().subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/menu/forecast/accuracy').request;
+    expect(request.method).toBe('GET');
+    expect(request.params.get('days')).toBe('10');
+  });
+
   it('given ForecastApiService, when getting the log, then it GETs /api/v1/forecast/logs for the dates and names the file as the API does', async () => {
     const answer = firstValueFrom(TestBed.inject(ForecastApiService).getLog('2026-11-02', '2026-12-01'));
 

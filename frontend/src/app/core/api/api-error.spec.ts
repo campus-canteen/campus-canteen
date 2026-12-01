@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { problemCode, problemMessage, withProblemFromBlob } from './api-error';
+import { problemCode, problemDetail, problemMessage, withProblemFromBlob } from './api-error';
 
 describe('problemMessage', () => {
   const httpError = (status: number, error: unknown) => new HttpErrorResponse({ status, error });
@@ -43,6 +43,17 @@ describe('problemCode', () => {
   it('given an error without a code, when reading its code, then it is empty', () => {
     expect(problemCode(new HttpErrorResponse({ status: 500, error: null }))).toBe('');
     expect(problemCode(new Error('boom'))).toBe('');
+  });
+});
+
+describe('problemDetail', () => {
+  it('given an API problem, when reading its detail, then it is the API\'s words', () => {
+    expect(problemDetail(new HttpErrorResponse({ status: 422, error: { code: 'Forecast.NotEnoughHistory', detail: 'Needs 10; there are 3.' } }))).toBe('Needs 10; there are 3.');
+  });
+
+  it('given an error without a detail, when reading it, then it is empty', () => {
+    expect(problemDetail(new HttpErrorResponse({ status: 500, error: null }))).toBe('');
+    expect(problemDetail(new Error('boom'))).toBe('');
   });
 });
 

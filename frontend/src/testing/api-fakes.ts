@@ -1,6 +1,6 @@
 // Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
 import {
-  Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product, StaffAccount, StudentOrder
+  Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product, StaffAccount, StudentOrder
 } from '../app/core/models/api.models';
 
 let next = 0;
@@ -95,6 +95,21 @@ export function forecast(overrides: Partial<DemandForecast> = {}): DemandForecas
     ],
     dishWeights: [],
     note: 'Suggestion only. Stock is never changed automatically.', ...overrides
+  };
+}
+
+/** The baseline's accuracy over three days (route 31): it answered, so the forecast equals the baseline (D44). */
+export function forecastAccuracy(overrides: Partial<ForecastAccuracy> = {}): ForecastAccuracy {
+  return {
+    model: 'seasonal-naive',
+    forecastMae: 6.333333333333333, forecastMape: 4.275793650793651,
+    baselineMae: 6.333333333333333, baselineMape: 4.275793650793651,
+    days: [
+      { date: '2026-10-28', ordered: 150, forecast: 140, baseline: 140 },
+      { date: '2026-10-29', ordered: 160, forecast: 163, baseline: 163 },
+      { date: '2026-10-30', ordered: 140, forecast: 146, baseline: 146 }
+    ],
+    ...overrides
   };
 }
 

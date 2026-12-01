@@ -116,6 +116,10 @@ test.describe('publisher', () => {
     // Only the API's answer: the alert when there is too little history, else the history the forecast read. A
     // pattern on page text also matched the intro ("the next working days, from past orders").
     await expect(page.getByRole('alert').filter({ hasText: 'Not enough order history' }).or(page.getByText('History read', { exact: true }))).toBeVisible();
+    // How accurate it has been (FA2) answers on its own: the empty state on a fresh database, else the errors in words.
+    const accuracy = page.getByRole('region', { name: 'How accurate it has been' });
+    await expect(accuracy.getByText('Not enough days with orders to check it yet.', { exact: true })
+      .or(accuracy.getByText(/^One working day ahead, the forecast was off by/))).toBeVisible();
 
     await goToStaffPage(page, 'Manager', 'Dishes');
     await addDish(page, stew, 'Main', '19');

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
-import { DemandForecast, IsoDate } from '../models/api.models';
+import { DemandForecast, ForecastAccuracy, IsoDate } from '../models/api.models';
 import { attachmentName, csvFileName } from '../export/csv';
 import { withProblemFromBlob } from './api-error';
 
@@ -18,6 +18,16 @@ export class ForecastApiService {
   /** The brief's question: total portions for each of the next `days` working days (1..10, the brief's 5 by default). */
   getForecast(days = 5): Observable<DemandForecast> {
     return this.http.get<DemandForecast>('/api/v1/menu/forecast', {
+      params: new HttpParams().set('days', days)
+    });
+  }
+
+  /**
+   * How accurate the forecast has been (route 31, D52): the last `days` finished working days with orders (5..20, the
+   * API's 10 by default), each forecast one working day ahead.
+   */
+  getAccuracy(days = 10): Observable<ForecastAccuracy> {
+    return this.http.get<ForecastAccuracy>('/api/v1/menu/forecast/accuracy', {
       params: new HttpParams().set('days', days)
     });
   }

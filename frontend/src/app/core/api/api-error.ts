@@ -35,7 +35,7 @@ const messages: Record<string, string> = {
   'MenuItem.NotFound': 'This dish no longer exists. The list is up to date again.',
   // The length codes (Account.NameTooLong, Account.PasswordTooShort, Account.PasswordTooLong) keep the API's detail:
   // it names the limit, which is the API's to set (R15). So does Forecast.InvalidLogRange (the longest log download),
-  // and Report.PeriodTooLong (the longest report period).
+  // Report.PeriodTooLong (the longest report period) and Forecast.InvalidAccuracyDays (how many days the accuracy checks).
   'Account.InvalidCredentials': 'That email and password do not match an account. Check both and try again.',
   'Account.EmailTaken': 'An account with this email already exists. Sign in instead.',
   'Account.EmailRequired': 'Enter your email.',
@@ -74,6 +74,11 @@ export async function withProblemFromBlob(error: unknown): Promise<unknown> {
     problem = null;
   }
   return new HttpErrorResponse({ error: problem, headers: error.headers, status: error.status, statusText: error.statusText, url: error.url ?? undefined });
+}
+
+/** The API's own words for a failed call (its `detail`), or an empty string: for a code whose app-wide message is another page's. */
+export function problemDetail(error: unknown): string {
+  return error instanceof HttpErrorResponse ? (error.error as { detail?: string } | null)?.detail ?? '' : '';
 }
 
 /** The API's error code of a failed call (`Account.EmailTaken`), or an empty string. */
