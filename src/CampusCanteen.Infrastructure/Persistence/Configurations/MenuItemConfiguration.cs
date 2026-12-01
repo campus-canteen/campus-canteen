@@ -19,6 +19,10 @@ internal sealed class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
 
         builder.Property(m => m.Category).IsRequired();
         builder.Property(m => m.IsActive);
+
+        // R21: optional text, stored empty when none. R22: the set of allergens as one integer of flags (no join table).
+        builder.Property(m => m.Description).IsRequired().HasMaxLength(MenuItem.DescriptionMaxLength);
+        builder.Property(m => m.Allergens).IsRequired();
         builder.Property(m => m.Price)
             .HasConversion(price => price.Amount, amount => Price.Create(amount).Value)
             .IsRequired();

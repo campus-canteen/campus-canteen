@@ -16,7 +16,7 @@ public sealed class GetMenuItemByIdEndpointTests : IAsyncLifetime, IDisposable
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetMenuItemByIdResponse>();
-        body.Should().BeEquivalentTo(new GetMenuItemByIdResponse(soup.Id, "Tomato soup", "Soup", 12.5m, true));
+        body.Should().BeEquivalentTo(new GetMenuItemByIdResponse(soup.Id, "Tomato soup", "Soup", 12.5m, true, string.Empty, []));
         (await _factory.InDatabaseAsync(db => db.MenuItems.CountAsync())).Should().Be(1);
     }
 

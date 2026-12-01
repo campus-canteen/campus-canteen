@@ -21,12 +21,13 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
     private const double StockMargin = 1.3;
     private const double SlotMargin = 1.2;
 
-    private static readonly (string Name, string Category, decimal Price, double Share)[] Dishes =
+    /// <summary>The SYNTHETIC dishes, with SYNTHETIC descriptions and allergens (D49): made up, never a real recipe.</summary>
+    private static readonly SeedDish[] Dishes =
     [
-        ("Tomato soup (SYNTHETIC)", "Soup", 8.5m, 0.30),
-        ("Chicken schnitzel (SYNTHETIC)", "Main", 22m, 0.30),
-        ("Vegetable risotto (SYNTHETIC)", "Main", 19m, 0.25),
-        ("Apple pie (SYNTHETIC)", "Dessert", 7m, 0.15),
+        new("Tomato soup (SYNTHETIC)", "Soup", 8.5m, 0.30, "SYNTHETIC: tomatoes, onion and celery, with croutons.", Allergens.Gluten | Allergens.Celery),
+        new("Chicken schnitzel (SYNTHETIC)", "Main", 22m, 0.30, "SYNTHETIC: breaded chicken breast with mashed potatoes.", Allergens.Gluten | Allergens.Eggs | Allergens.Milk),
+        new("Vegetable risotto (SYNTHETIC)", "Main", 19m, 0.25, "SYNTHETIC: rice with seasonal vegetables and parmesan.", Allergens.Milk | Allergens.Celery),
+        new("Apple pie (SYNTHETIC)", "Dessert", 7m, 0.15, "SYNTHETIC: apples and cinnamon in a butter crust.", Allergens.Gluten | Allergens.Eggs | Allergens.Milk),
     ];
 
     private readonly SyntheticDemand _demand = new(random, examWeeks);
@@ -59,13 +60,13 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
         var menuItems = scope.ServiceProvider.GetRequiredService<IMenuItemRepository>();
         var existing = await menuItems.GetAllAsync(cancellationToken);
         var ids = new List<Guid>();
-        foreach (var (name, category, price, _) in Dishes)
+        foreach (var seed in Dishes)
         {
-            var dish = existing.FirstOrDefault(item => item.Name == name)
-                ?? MenuItem.Create(name, category, Price.Create(price).Value).Value;
+            var dish = existing.FirstOrDefault(item => item.Name == seed.Name)
+                ?? MenuItem.Create(seed.Name, seed.Category, Price.Create(seed.Price).Value, description: seed.Description, allergens: seed.Allergens).Value;
             if (!existing.Contains(dish))
             {
-                Ensure(await menuItems.AddAsync(dish, cancellationToken), $"add {name}");
+                Ensure(await menuItems.AddAsync(dish, cancellationToken), $"add {seed.Name}");
             }
 
             ids.Add(dish.Id);

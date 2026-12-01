@@ -96,9 +96,29 @@ classDiagram
         +string Category
         +Price Price
         +bool IsActive
-        +Create(name, category, price, isActive)$ Result~MenuItem~
-        +Update(name, category, price) Result
+        +string Description
+        +Allergens Allergens
+        +Create(name, category, price, isActive, description, allergens)$ Result~MenuItem~
+        +Update(name, category, price, description, allergens) Result
         +SetActive(isActive)
+    }
+
+    class Allergens {
+        <<flags enumeration>>
+        Gluten
+        Crustaceans
+        Eggs
+        Fish
+        Peanuts
+        Soybeans
+        Milk
+        Nuts
+        Celery
+        Mustard
+        Sesame
+        Sulphites
+        Lupin
+        Molluscs
     }
 
     class Price {
@@ -169,6 +189,7 @@ classDiagram
     }
 
     MenuItem *-- Price
+    MenuItem --> Allergens
     DailyMenu "1" *-- "1..*" DailyMenuEntry : entries
     DailyMenu "1" *-- "1..*" PickupSlot : slots
     PickupSlot *-- PickupWindow
@@ -198,7 +219,7 @@ Domain methods never read configuration or the clock. The handler builds the ins
 
 | Aggregate | Root | Children | Invariants it protects |
 | --- | --- | --- | --- |
-| `MenuItem` | `MenuItem` | – (`Price` value object) | name required, price > 0 (R12) |
+| `MenuItem` | `MenuItem` | – (`Price` value object, `Allergens` flags) | name required, price > 0 (R12), description at most 300 characters (R21), allergens only from the EU's 14 (R22) |
 | `DailyMenu` | `DailyMenu` | `DailyMenuEntry`, `PickupSlot` | one menu per date, a dish appears once per menu, `PortionsLeft` in `[0, PortionsTotal]`, `Booked` in `[0, Capacity]` |
 | `Order` | `Order` | `OrderLine` | at least one line, quantity ≥ 1, explicit state machine |
 
@@ -251,6 +272,8 @@ Every rule has an ID. Issues and PRs refer to these IDs, and tests carry them as
 | **R18** | The administrator manages the canteen staff (manager and counter staff) only: creates their accounts, moves them between the two staff roles, deactivates and reactivates them. Students and administrators are out of reach (as if they did not exist). A deactivated account cannot sign in, and an open session of an account that was deactivated or changed role ends at its next request. | `Account.ParseStaffRole` / `Account.ChangeStaff` + the staff handlers + `SignIn` handler + `SessionCheck` (the cookie checked against the stored account on every request) | `Account.RoleNotStaff` → 400, `Account.NotFound` → 404, `Account.InvalidCredentials` → 401 (deactivated), `Auth.SignInRequired` → 401 (session ended) |
 | **R19** | A student refused because a dish is sold out (`DailyMenu.SoldOut`) is recorded as demand turned away: once per student, dish and menu date, with the portions asked for; a retry adds nothing. A student who gets the dish later that day is not counted. Changing an order (R20) records only the extra portions asked for. Recording never changes the answer (still 409) and is written outside the order's unit of work, so it cannot touch stock (D47). | `PlaceOrder` and `UpdateOrder` handlers + `ISoldOutLog` (`EfSoldOutLog`, the `SoldOutRefusals` table) + `DemandQueries.TurnedAway` | – (the refusal stays `DailyMenu.SoldOut` → 409) |
 | **R20** | A student changes their own order (its dishes, their quantities and its pickup window; never its date) only while it is `Placed` and before the cutoff of R1, the same moment as cancelling (R2). The body is the full new list of dishes. Only what changes is checked and moved: a dish whose portions grow must exist and be active, the menu reserves what grows (R4) and releases what shrinks, and the booking moves to the new window (R3). A dish kept keeps its order line. An unchanged order is returned as it is and nothing is saved. One save under the order's `Version`, so two changes of one order cannot both save; a lost race is retried once (R5, D1). | `Order.CanChange`, `Order.CanBeChanged`, `Order.Change` + `UpdateOrder` handler | `Order.OrdersClosed` → 422, `Order.InvalidTransition` → 409 |
+| **R21** | A dish's description is optional, stored trimmed (none is an empty text) and at most **300 characters** after trimming (D49). | `MenuItem.Create` / `MenuItem.Update` | `MenuItem.DescriptionTooLong` → 400 |
+| **R22** | A dish's allergens come only from the EU's fixed list of 14 (Regulation (EU) No 1169/2011, Annex II: `Gluten`, `Crustaceans`, `Eggs`, `Fish`, `Peanuts`, `Soybeans`, `Milk`, `Nuts`, `Celery`, `Mustard`, `Sesame`, `Sulphites`, `Lupin`, `Molluscs`), named in any case; a name given twice counts once, and they are always returned in the list's order. None entered is an empty list, which means "none listed", never "none in it" (D49). | `AllergenList.Parse` + `MenuItem.Create` / `MenuItem.Update` (only the list's flags) | `MenuItem.UnknownAllergen` → 400 |
 
 **Time rules are always computed from `TimeProvider`.** No `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` anywhere in `src/` (a Claude Code hook rejects it on write, and CI fails if it finds one, see [§13](#13-how-we-work)). Instants are stored as UTC; the cutoff is evaluated in the configured time zone, so **10:00 local is 07:00 UTC in summer time (EEST) and 08:00 UTC in winter time (EET)**. The DST switches themselves (Sun 25 Oct 2026, Sun 28 Mar 2027) fall on weekends, when there are no menus; what the tests must cover is the working days on each side, for example Fri 23 Oct 2026 (cutoff 07:00 UTC) and Mon 26 Oct 2026 (cutoff 08:00 UTC).
 
@@ -326,8 +349,8 @@ flowchart LR
 
 | ID | Use case | Primary actor | Slice(s) | Rules | Owner |
 | --- | --- | --- | --- | --- | --- |
-| UC-01 | Create menu item | Manager | `CreateMenuItem` | R12 | M1 |
-| UC-14 | Manage menu items: view one, list, update (incl. deactivate), delete | Manager | `GetMenuItemById`, `GetMenuItems`, `UpdateMenuItem`, `DeleteMenuItem` | R12, R13 | M5 (reads), M1 (writes) |
+| UC-01 | Create menu item (with its description and allergens since Sprint 6) | Manager | `CreateMenuItem` | R12, R21, R22 | M1 |
+| UC-14 | Manage menu items: view one, list, update (incl. deactivate), delete | Manager | `GetMenuItemById`, `GetMenuItems`, `UpdateMenuItem`, `DeleteMenuItem` | R12, R13, R21, R22 | M5 (reads), M1 (writes) |
 | UC-02 | Publish daily menu (dishes, portions, pickup slots) | Manager | `PublishDailyMenu` | R9 | M2 |
 | UC-15 | Manage daily menus: view one by id, list, update, delete | Manager | `GetDailyMenuById`, `GetDailyMenus`, `UpdateDailyMenu`, `DeleteDailyMenu` | R14 | M3 (reads), M2 (writes) |
 | UC-03 | View the menu of a date with portions left per dish, and capacity and booked count per pickup slot | Student, staff | `GetDailyMenu` | – | M2 |
@@ -380,10 +403,10 @@ Proposed routes. The forecast route is the one from the brief. Each resource has
 
 | # | Slice | Method & route | Type | Who may call it | Success | Origin | Owner |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | CreateMenuItem | `POST /api/v1/menu-items` | Command | Manager | 201 | brief + CRUD | M1 |
+| 1 | CreateMenuItem | `POST /api/v1/menu-items` (`name`, `category`, `price`, and since Sprint 6 an optional `description` and `allergens`, a list of names from the EU's 14, R21, R22); every menu-item response carries `description` (empty when none) and `allergens` (names in the list's order, empty when none) | Command | Manager | 201 | brief + CRUD | M1 |
 | 2 | GetMenuItemById | `GET /api/v1/menu-items/{id}` | Query | Signed in | 200 | CRUD | M5 |
 | 3 | GetMenuItems | `GET /api/v1/menu-items?category=&isActive=` | Query | Signed in | 200 | CRUD | M5 |
-| 4 | UpdateMenuItem | `PUT /api/v1/menu-items/{id}` (`isActive`: `false` deactivates, `true` reactivates, omitted keeps the current state) | Command | Manager | 200 | CRUD | M1 |
+| 4 | UpdateMenuItem | `PUT /api/v1/menu-items/{id}` (`isActive`: `false` deactivates, `true` reactivates, omitted keeps the current state; `description` and `allergens`: omitted keep the dish's own, `""` and `[]` clear them) | Command | Manager | 200 | CRUD | M1 |
 | 5 | DeleteMenuItem | `DELETE /api/v1/menu-items/{id}` | Command | Manager | 204 | CRUD | M1 |
 | 6 | PublishDailyMenu | `POST /api/v1/daily-menus` | Command | Manager | 201 | brief + CRUD | M2 |
 | 7 | GetDailyMenuById | `GET /api/v1/daily-menus/{id}` | Query | Signed in | 200 | CRUD | M3 |
@@ -419,7 +442,7 @@ Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 401, 403, 4
 
 | `ErrorType` | HTTP | Examples |
 | --- | --- | --- |
-| `Validation` | 400 | `Account.RoleNotStaff`, `Account.TotpSecretInvalid` and `Account.TotpSecretNotAllowed` (the seed only: the API does not start), `Account.EmailRequired`, `Account.EmailInvalid`, `Account.NameRequired`, `Account.NameTooLong`, `Account.PasswordTooShort`, `Account.PasswordTooLong`, empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, a missing `date` on `GET /orders` (`Order.MenuDateRequired`), `days` outside 1..10 (`Forecast.InvalidDays`), accuracy `days` outside 5..20 (`Forecast.InvalidAccuracyDays`), a missing, reversed or longer than 366 days range on `GET /forecast/logs` (`Forecast.InvalidLogRange`), a missing, reversed or longer than 92 days period on `GET /reports/period` (`Report.PeriodRequired`, `Report.InvalidPeriod`, `Report.PeriodTooLong`), releasing a slot with no bookings (`PickupSlot.NotBooked`) |
+| `Validation` | 400 | `Account.RoleNotStaff`, `Account.TotpSecretInvalid` and `Account.TotpSecretNotAllowed` (the seed only: the API does not start), `Account.EmailRequired`, `Account.EmailInvalid`, `Account.NameRequired`, `Account.NameTooLong`, `Account.PasswordTooShort`, `Account.PasswordTooLong`, empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), a description over 300 characters (`MenuItem.DescriptionTooLong`, R21), an allergen not on the list (`MenuItem.UnknownAllergen`, R22), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, a missing `date` on `GET /orders` (`Order.MenuDateRequired`), `days` outside 1..10 (`Forecast.InvalidDays`), accuracy `days` outside 5..20 (`Forecast.InvalidAccuracyDays`), a missing, reversed or longer than 366 days range on `GET /forecast/logs` (`Forecast.InvalidLogRange`), a missing, reversed or longer than 92 days period on `GET /reports/period` (`Report.PeriodRequired`, `Report.InvalidPeriod`, `Report.PeriodTooLong`), releasing a slot with no bookings (`PickupSlot.NotBooked`) |
 | `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` (also another student's order, R16), `Account.NotFound` (on the staff routes an unknown id, a student or an administrator, R18; `GET /auth/me` only if the account is deleted between the session check and the read: a session whose account is gone ends with 401 `Auth.SignInRequired`) |
 | `Conflict` | 409 | `Account.EmailTaken`, `Account.DuplicateId`, `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `Order.DuplicateId`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse`, `MenuItem.DuplicateId`, `DailyMenu.DuplicateId` |
 | `Unauthorized` | 401 | `Account.InvalidCredentials` (an unknown email, an empty field, a wrong password and a deactivated account give the same code, D42, R18), `Account.CodeRequired` (the administrator's right password with a missing or wrong code, R17) |
@@ -528,7 +551,7 @@ campus-canteen/
 │   │       └── Auth/                   # SignIn, SignOut (endpoint only), GetMe (D42)
 │   ├── CampusCanteen.Domain/           # no ASP.NET, no EF Core
 │   │   ├── Common/                     # Result<T>, Error, ErrorType, ConcurrencyErrors, ResultList, IUnitOfWork
-│   │   ├── MenuItems/                  # MenuItem, Price, IMenuItemRepository, MenuItemErrors
+│   │   ├── MenuItems/                  # MenuItem, Price, Allergens (+ AllergenList, R22), IMenuItemRepository, MenuItemErrors
 │   │   ├── DailyMenus/                 # DailyMenu, DailyMenuEntry, PickupSlot, PickupWindow, IDailyMenuRepository, IDailyReportReader, IPeriodReportReader, ReportErrors, SoldOutRefusal + ISoldOutLog (R19, D47)
 │   │   ├── Orders/                     # Order, OrderLine, OrderStatus, IOrderRepository, IStudentOrdersReader (Sprint 3), IDayOrdersReader (UC-19, Sprint 5)
 │   │   └── Accounts/                   # Account, AccountRole, AccountErrors, IAccountRepository, IPasswordHasher (Sprint 5, D42)
@@ -697,7 +720,7 @@ sequenceDiagram
 - `MenuItem` has **no** `Version`: two edits of the same dish at the same time are last-write-wins. Only a dish deleted, or its name taken, by another request since it was read is a `Concurrency.Conflict` (unit of work, SQLite error 19 or 0 rows affected). The repository interfaces' docs say exactly this.
 - R3 (window capacity) is enforced with the same mechanism: a `Booked` counter with a concurrency token, not a `COUNT(*)` query. A count query has a race window and can overshoot by one under load.
 - Since Sprint 2 the repositories are EF Core + SQLite, one `DbContext` per request. They never save; `EfUnitOfWork` saves once per command and turns a lost race into `Concurrency.Conflict` (409): a stale `Version` (`DbUpdateConcurrencyException`), or a unique index or foreign key refusing the write (SQLite error 19).
-- The database enforces the rules a race could slip past: a unique index on `DailyMenus.Date` (R9), a unique `NOCASE` index on `MenuItems.Name` (R12), `DailyMenuEntries.MenuItemId` → `MenuItems` with `Restrict` (R13), a unique `NOCASE` index on `Accounts.Email` (R15), and a unique index on `Orders (StudentId, MenuDate)` filtered to orders that are not `Cancelled` (R11; `OrderStatus` is stored as a number, so its values are fixed in the enum). A menu's entries and slots use a **required** foreign key with cascade delete, so a child removed from the menu is deleted, never left behind with an empty key.
+- The database enforces the rules a race could slip past: a unique index on `DailyMenus.Date` (R9), a unique `NOCASE` index on `MenuItems.Name` (R12; `MenuItems.Allergens` holds a dish's allergens as one integer of flags, R22, so the `Allergens` values are fixed in the enum and never renumbered), `DailyMenuEntries.MenuItemId` → `MenuItems` with `Restrict` (R13), a unique `NOCASE` index on `Accounts.Email` (R15), and a unique index on `Orders (StudentId, MenuDate)` filtered to orders that are not `Cancelled` (R11; `OrderStatus` is stored as a number, so its values are fixed in the enum). A menu's entries and slots use a **required** foreign key with cascade delete, so a child removed from the menu is deleted, never left behind with an empty key.
 - Every key is `ValueGeneratedNever()` (D21): ids come from the domain, and a new child added to a loaded menu is inserted, not sent as an `UPDATE`. `DateTime` values are read back as UTC.
 - `DailyMenu.Update` changes every dish and slot that stays **in place** (same instance, same id, same reservations), adds new ones and drops the ones left out. EF Core therefore keeps tracking the instances it loaded: it sees modified rows, inserts and orphans to delete, never a second instance with the same key. The update validates everything first (`CanChangeTotal`, `CanChange`) and only then applies it, so it stays all-or-nothing.
 - **Schema migrations (D23, since Sprint 5):** `Persistence/Migrations` in `CampusCanteen.Infrastructure` holds the EF Core migrations; `MigrateDatabase()` applies them at startup. A model change ships with its migration, which only M1 creates:
@@ -749,7 +772,7 @@ flowchart LR
 - **Series definition (decision D6):** one value per **working day** = total portions in orders for that date with status `Placed`, `PickedUp` or `NoShow` (cancelled orders are excluded; no-shows count because the food was cooked). The history may reach the last **finished** working day (today once its cutoff has passed, else the day before) and goes back `Ai:HistoryWorkingDays` (130). Working days without any counted portions at either **end** are dropped: no menu yet, or none today, is no data, not zero demand (D38); one inside the range counts as 0. The forecast then counts its steps from the series' last day, so the target dates stay right.
 - **Target (decisions D5, D45):** we forecast the **total**: menus change every day, so a dish's series has gaps on the days it is not served, and SSA needs a continuous series. **Per dish (D45)**, each day's total is split over that day's published menu by the dishes' **weights**: a dish's weight is the mean, over the history days it was on a menu with demand, of its share of that day's demand times the number of dishes on that menu (1.0 = an average dish; a dish nobody wanted on such a menu counts 0; a dish never served weighs 1.0). A dish's demand is its counted portions plus the portions it turned away sold out (D47, R19), so a dish that sold out is not weighed by what there was of it. The split rounds by the largest remainder, so the dishes add up to the day's portions; the bounds are split the same way. `DishShares` (Forecasting) does the arithmetic; `IDishDemandSource` reads each menu's dishes with their counted portions over the same D6 query and their portions turned away (`DemandQueries.TurnedAway`).
 - **Working days only:** weekends and public holidays are not part of the series, so the weekly pattern has period **5**, not 7. A `WorkingDayCalendar` (configurable holiday list, owned by M2) maps forecast steps 1..5 to real dates.
-- **Synthetic data first:** the Seed tool (`tools/CampusCanteen.Seed`, Sprint 4) writes 26 weeks of orders ending the working day before today. Demand per working day: 380 portions × a weekday shape (Monday 1.15, Tuesday 1.05, Wednesday 1.00, Thursday 0.95, Friday 0.80) × a slow trend (+0.1 % a working day) × an exam-period dip (0.65 by default in weeks 5 and 6 of the range) × noise (±6 %), from `Random(seed)`. `--exam-weeks 22,23` replaces the default dip weeks for a later held-out regime; week numbers are 1-based from the range start. If omitted, `--weeks 26 --seed 42` retains its existing synthetic behavior. Weekends and `Canteen:Holidays` are skipped, the same calendar the forecast uses (Mon 1 June 2026, Whit Monday and Children's Day, is in the list for this). It writes **through the domain**: four dishes named `"... (SYNTHETIC)"`, one menu a day published with that day as "today", one order per student, portions and a pickup window reserved, then about 92 % picked up, 5 % no-show and 3 % cancelled before the cutoff, with that day's instants; so every rule holds in the seeded data. Same seed on the same day, same history. Each pickup window's capacity is sized from the orders planned into it, plus a margin, like the stock, so a booking never finds its window full. **SYNTHETIC** run (seed 42, on 11 Nov 2026): 129 working days (13 May to 10 Nov 2026), 43,796 orders (1,273 cancelled), 186 to 500 counted portions a day (48,768 in all), about 3 minutes; the same seed again gave the same history. Every generated file and every README number based on it is marked **SYNTHETIC**.
+- **Synthetic data first:** the Seed tool (`tools/CampusCanteen.Seed`, Sprint 4) writes 26 weeks of orders ending the working day before today. Demand per working day: 380 portions × a weekday shape (Monday 1.15, Tuesday 1.05, Wednesday 1.00, Thursday 0.95, Friday 0.80) × a slow trend (+0.1 % a working day) × an exam-period dip (0.65 by default in weeks 5 and 6 of the range) × noise (±6 %), from `Random(seed)`. `--exam-weeks 22,23` replaces the default dip weeks for a later held-out regime; week numbers are 1-based from the range start. If omitted, `--weeks 26 --seed 42` retains its existing synthetic behavior. Weekends and `Canteen:Holidays` are skipped, the same calendar the forecast uses (Mon 1 June 2026, Whit Monday and Children's Day, is in the list for this). It writes **through the domain**: four dishes named `"... (SYNTHETIC)"`, each with a SYNTHETIC description and allergens (D49, R21, R22), one menu a day published with that day as "today", one order per student, portions and a pickup window reserved, then about 92 % picked up, 5 % no-show and 3 % cancelled before the cutoff, with that day's instants; so every rule holds in the seeded data. Same seed on the same day, same history. Each pickup window's capacity is sized from the orders planned into it, plus a margin, like the stock, so a booking never finds its window full. **SYNTHETIC** run (seed 42, on 11 Nov 2026): 129 working days (13 May to 10 Nov 2026), 43,796 orders (1,273 cancelled), 186 to 500 counted portions a day (48,768 in all), about 3 minutes; the same seed again gave the same history. Every generated file and every README number based on it is marked **SYNTHETIC**.
 
 ### 10.4 Model
 
@@ -940,7 +963,7 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 ### Coverage
 
 - Target: **100 % line and branch coverage of the domain and the handlers**, measured with coverlet and shown as a ReportGenerator HTML report. CI builds it on every run, fails below 100 % and uploads it as `coverage-report` (§13); locally it goes to `coverage/report/` (§17). The report is not committed (D46): the whole `coverage/` folder is gitignored.
-- **Current (Sprint 6, with the forecast's accuracy, FA1, D52): 100 %**: 1762/1762 lines, 614/614 branches, 315/315 methods, from 576 tests (214 domain, 57 forecasting with SSA on real ML.NET, the dish shares and the shared backtest, 285 handler, API options, the API's CSV format and the TOTP codes against RFC 6238's vectors, 20 for the Seed and Evaluate tools' options and SYNTHETIC regimes, outside the coverage scope); with the 339 integration tests the suite has 915. (With the period report, RP1: 1669/1669 lines, 588/588 branches, 889 tests. With changing an order, R20: 1617/1617 lines, 566/566 branches, 831 tests.) (At the end of Sprint 5: 1466/1466 lines, 506/506 branches after .NET 11, whose C# 15 compiles the `or` patterns in `WorkingDayCalendar.IsWorkingDay` and `GetDemandForecastHandler` into one range check each, D50; 510 before.)
+- **Current (Sprint 6, with dish descriptions and allergens, AL1, R21, R22): 100 %**: 1808/1808 lines, 630/630 branches, 323/323 methods, from 609 tests (238 domain, 57 forecasting with SSA on real ML.NET, the dish shares and the shared backtest, 294 handler, API options, the API's CSV format and the TOTP codes against RFC 6238's vectors, 20 for the Seed and Evaluate tools' options and SYNTHETIC regimes, outside the coverage scope); with the 348 integration tests the suite has 957. (With the forecast's accuracy, FA1, D52: 1762/1762 lines, 614/614 branches, 915 tests. With the period report, RP1: 1669/1669 lines, 588/588 branches, 889 tests. With changing an order, R20: 1617/1617 lines, 566/566 branches, 831 tests.) (At the end of Sprint 5: 1466/1466 lines, 506/506 branches after .NET 11, whose C# 15 compiles the `or` patterns in `WorkingDayCalendar.IsWorkingDay` and `GetDemandForecastHandler` into one range check each, D50; 510 before.)
 - Scope is set in `tests/coverage.runsettings`: all of `CampusCanteen.Domain` and of `CampusCanteen.Forecasting`, and in `CampusCanteen.Api.Features` the 31 `*Handler` classes plus `DishAvailability` (the R9 rule two handlers share), `OrderedDishes` (the dish check of `PlaceOrder` and `UpdateOrder`) and `SeedAccountsStartup` (the seed at startup, covered by the integration tests). Compiler-generated code (record members, async state-machine plumbing) is excluded by attribute.
 - Endpoints are covered by the integration tests, not by unit tests.
 - Every exclusion is listed here with a one-line reason:
@@ -1000,6 +1023,8 @@ The frontend (D30) has its own two kinds of tests, written with the `frontend-te
 | R16 roles on every route | – | another student's order | every route × every role (`RouteAuthorizationTests`); counter staff read the day's orders (`GetDayOrders`) | one route per role; the counter's `GetDayOrders` |
 | R19 sold out turned away | – | recorded on `SoldOut` only, with the portions asked; the weight counts it | one row for a retry; report leaves out a student served later; forecast weight | the report's `turnedAway` after a refusal |
 | R20 change an order | ✅ (kept line ids, all-or-nothing) | grow, shrink, swap, window, unchanged, sold-out extra, retry | stock, bookings, lines and the order's `Version` after each case; another student's order | every reachable code (`Orders/UpdateOrder`) |
+| R21 dish description | ✅ (trimmed, 300 ok, 301 refused, the dish kept) | create, update keeps, replaces, clears; too long | stored, kept, cleared; too long stores nothing | `DescriptionTooLong` on create and update |
+| R22 dish allergens | ✅ (`AllergenList`: the 14 in order, any case, twice once, unknown names; flags outside the list) | names in order; unknown refused; update keeps, replaces, clears | the JSON names, the stored flags; unknown stores nothing | names in the list's order; `UnknownAllergen` on create and update |
 
 ---
 
@@ -1278,7 +1303,7 @@ Each item ships as one or more PRs. **Order (M1, 1 Dec 2026):** items 8, 1, 9 an
 - [x] FA1: the one-day-ahead forecast-accuracy API and shared backtest, D52, with handler/integration tests, route authorization and Postman coverage
 - [ ] Forecast accuracy displayed on the Forecast page
 - [ ] Reports over a period: the API with tests and Postman requests (RP1: `GetPeriodReport`), Reports with a period view and a CSV download
-- [ ] Dish descriptions and allergens (D49): domain, migration, API, tests, Postman; Dishes edits them, students see them with the note
+- [ ] Dish descriptions and allergens (D49): domain, migration, API, tests, Postman (AL1: R21, R22); Dishes edits them, students see them with the note
 - [ ] The counter's page refreshes itself, with specs
 - [x] The application on .NET 11 and ML.NET 6.0.0 (D50), every check as on .NET 10, CI on the new SDK; what changed in ADR 050
 - [x] Tables, charts and the WOW factor (D51): the decision and `DESIGN.md`'s rules; the chart, table and motion foundations; Today as a dashboard; Reports and Forecast; the card lists as tables; the WOW pass; each with specs, end-to-end flows and shots

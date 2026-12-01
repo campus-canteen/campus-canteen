@@ -1,4 +1,6 @@
+using CampusCanteen.Api.Features.MenuItems.CreateMenuItem;
 using CampusCanteen.Api.Features.MenuItems.UpdateMenuItem;
+using CampusCanteen.Domain.MenuItems;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.MenuItems.UpdateMenuItem;
 
@@ -16,7 +18,7 @@ public sealed class UpdateMenuItemEndpointTests : IAsyncLifetime, IDisposable
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<UpdateMenuItemResponse>();
-        body.Should().BeEquivalentTo(new UpdateMenuItemResponse(soup.Id, "Lentil soup", "Starter", 13m, false));
+        body.Should().BeEquivalentTo(new UpdateMenuItemResponse(soup.Id, "Lentil soup", "Starter", 13m, false, string.Empty, []));
         var stored = await _factory.InDatabaseAsync(db => db.MenuItems.AsNoTracking().SingleAsync());
         stored.Name.Should().Be("Lentil soup");
         stored.Price.Amount.Should().Be(13m);
@@ -39,6 +41,95 @@ public sealed class UpdateMenuItemEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "R21")]
+    [Trait("Rule", "R22")]
+    public async Task Given_NoDescriptionOrAllergens_When_Updating_Then_Returns200AndKeepsTheDishOwn()
+    {
+        var pie = await CreatePieAsync();
+
+        var response = await _manager.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{pie.Id}", new UpdateMenuItemRequest("Apple pie", "Dessert", 8m, null));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<UpdateMenuItemResponse>();
+        body!.Description.Should().Be("Apples");
+        body.Allergens.Should().Equal("Gluten", "Milk");
+        var stored = await _factory.InDatabaseAsync(db => db.MenuItems.AsNoTracking().SingleAsync());
+        stored.Price.Amount.Should().Be(8m);
+        stored.Description.Should().Be("Apples");
+        stored.Allergens.Should().Be(Allergens.Gluten | Allergens.Milk);
+    }
+
+    [Fact]
+    [Trait("Rule", "R21")]
+    [Trait("Rule", "R22")]
+    public async Task Given_NewDescriptionAndAllergens_When_Updating_Then_Returns200AndStoresThem()
+    {
+        var pie = await CreatePieAsync();
+        var request = new UpdateMenuItemRequest("Apple pie", "Dessert", 7m, null, " Apples and cinnamon ", ["Eggs"]);
+
+        var response = await _manager.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{pie.Id}", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<UpdateMenuItemResponse>();
+        body!.Description.Should().Be("Apples and cinnamon");
+        body.Allergens.Should().Equal("Eggs");
+        var stored = await _factory.InDatabaseAsync(db => db.MenuItems.AsNoTracking().SingleAsync());
+        stored.Description.Should().Be("Apples and cinnamon");
+        stored.Allergens.Should().Be(Allergens.Eggs);
+    }
+
+    [Fact]
+    [Trait("Rule", "R21")]
+    [Trait("Rule", "R22")]
+    public async Task Given_EmptyDescriptionAndAllergens_When_Updating_Then_Returns200AndClearsThem()
+    {
+        var pie = await CreatePieAsync();
+        var request = new UpdateMenuItemRequest("Apple pie", "Dessert", 7m, null, string.Empty, []);
+
+        var response = await _manager.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{pie.Id}", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<UpdateMenuItemResponse>();
+        body!.Description.Should().BeEmpty();
+        body.Allergens.Should().BeEmpty();
+        var stored = await _factory.InDatabaseAsync(db => db.MenuItems.AsNoTracking().SingleAsync());
+        stored.Description.Should().BeEmpty();
+        stored.Allergens.Should().Be(Allergens.None);
+    }
+
+    [Fact]
+    [Trait("Rule", "R22")]
+    public async Task Given_AnAllergenNotOnTheList_When_Updating_Then_Returns400UnknownAllergenAndStoresNothing()
+    {
+        var pie = await CreatePieAsync();
+        var request = new UpdateMenuItemRequest("Pie", "Dessert", 9m, false, null, ["Cinnamon"]);
+
+        var response = await _manager.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{pie.Id}", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.ReadProblemCodeAsync()).Should().Be("MenuItem.UnknownAllergen");
+        var stored = await _factory.InDatabaseAsync(db => db.MenuItems.AsNoTracking().SingleAsync());
+        stored.Name.Should().Be("Apple pie");
+        stored.Allergens.Should().Be(Allergens.Gluten | Allergens.Milk);
+    }
+
+    [Fact]
+    [Trait("Rule", "R21")]
+    public async Task Given_DescriptionOf301Characters_When_Updating_Then_Returns400DescriptionTooLongAndStoresNothing()
+    {
+        var pie = await CreatePieAsync();
+        var request = new UpdateMenuItemRequest("Pie", "Dessert", 9m, false, new string('a', 301));
+
+        var response = await _manager.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{pie.Id}", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.ReadProblemCodeAsync()).Should().Be("MenuItem.DescriptionTooLong");
+        var stored = await _factory.InDatabaseAsync(db => db.MenuItems.AsNoTracking().SingleAsync());
+        stored.Name.Should().Be("Apple pie");
+        stored.Description.Should().Be("Apples");
+    }
+
+    [Fact]
     public async Task Given_UnknownId_When_Updating_Then_Returns404NotFoundAndStoresNothing()
     {
         var unknown = Guid.CreateVersion7();
@@ -48,6 +139,13 @@ public sealed class UpdateMenuItemEndpointTests : IAsyncLifetime, IDisposable
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.ReadProblemCodeAsync()).Should().Be("MenuItem.NotFound");
         (await _factory.InDatabaseAsync(db => db.MenuItems.CountAsync())).Should().Be(0);
+    }
+
+    private async Task<CreateMenuItemResponse> CreatePieAsync()
+    {
+        var response = await _manager.PostAsJsonAsync(ApiClientExtensions.MenuItems, new CreateMenuItemRequest("Apple pie", "Dessert", 7m, "Apples", ["Milk", "Gluten"]));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<CreateMenuItemResponse>())!;
     }
 
     public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);

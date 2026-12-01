@@ -55,6 +55,6 @@ Console.WriteLine($"""
       working days   {summary.Days} ({summary.From:yyyy-MM-dd} to {summary.To:yyyy-MM-dd}; weekends and Canteen:Holidays skipped)
       orders         {summary.Orders} ({summary.Cancelled} cancelled)
       portions/day   {summary.Smallest} to {summary.Largest} counted (cancelled excluded, D6); {summary.CountedPortions} in all
-      dishes         4, named "... (SYNTHETIC)"
+      dishes         4, named "... (SYNTHETIC)", with SYNTHETIC descriptions and allergens
     """);
 return 0;

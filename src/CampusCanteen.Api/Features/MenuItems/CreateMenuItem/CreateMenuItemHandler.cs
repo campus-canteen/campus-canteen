@@ -4,7 +4,7 @@ using CampusCanteen.Domain.MenuItems;
 
 namespace CampusCanteen.Api.Features.MenuItems.CreateMenuItem;
 
-/// <summary>Creates a dish (R12: name and price in the domain, unique name here).</summary>
+/// <summary>Creates a dish (R12: name and price in the domain, unique name here; R21, R22: description and allergens in the domain).</summary>
 public sealed class CreateMenuItemHandler(IMenuItemRepository menuItems, IUnitOfWork unitOfWork)
     : ICommandHandler<CreateMenuItemCommand, CreateMenuItemResponse>
 {
@@ -18,7 +18,13 @@ public sealed class CreateMenuItemHandler(IMenuItemRepository menuItems, IUnitOf
             return price.Error;
         }
 
-        var item = MenuItem.Create(command.Name ?? string.Empty, command.Category, price.Value);
+        var allergens = AllergenList.Parse(command.Allergens);
+        if (allergens.IsFailure)
+        {
+            return allergens.Error;
+        }
+
+        var item = MenuItem.Create(command.Name ?? string.Empty, command.Category, price.Value, description: command.Description, allergens: allergens.Value);
         if (item.IsFailure)
         {
             return item.Error;
