@@ -261,6 +261,14 @@
     {
       "key": "forecastToday",
       "value": ""
+    },
+    {
+      "key": "reportToday",
+      "value": ""
+    },
+    {
+      "key": "reportTooLongTo",
+      "value": ""
     }
   ],
   "item": [
@@ -5529,6 +5537,151 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/reports/daily?date=2026-13-45"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetPeriodReport",
+          "description": "GetPeriodReport (README §7): GET /api/v1/reports/period?from=&to=, manager only. Covers happy path, empty period, and all three validation codes; dates come from GET /canteen/settings and Setup.",
+          "item": [
+            {
+              "name": "Period - happy path",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const baseUrl = pm.environment.replaceIn('{{baseUrl}}');",
+                      "const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };",
+                      "pm.sendRequest(baseUrl + '/api/v1/canteen/settings', function (error, response) {",
+                      "  if (error || response.code !== 200) { throw new Error('Setup failed: canteen settings answered ' + (error || response.code)); }",
+                      "  const today = response.json().today;",
+                      "  pm.collectionVariables.set('reportToday', today);",
+                      "  pm.collectionVariables.set('reportTooLongTo', addDays(today, 92));",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "const date = pm.collectionVariables.get('reportDate');",
+                      "const dishId = pm.collectionVariables.get('reportDishId');",
+                      "pm.test('echoes the requested period', function () { pm.expect(body.from).to.eql(date); pm.expect(body.to).to.eql(date); });",
+                      "pm.test('totals include the day menu, ordered and turned away', function () {",
+                      "  pm.expect(body.totals.daysWithMenu).to.eql(1);",
+                      "  pm.expect(body.totals.cooked).to.eql(10);",
+                      "  pm.expect(body.totals.ordered).to.eql(1);",
+                      "  pm.expect(body.totals.turnedAway).to.be.at.least(1);",
+                      "  pm.expect(body.totals.noShowRate).to.eql(0);",
+                      "});",
+                      "pm.test('days has one row for reportDate', function () { pm.expect(body.days).to.have.lengthOf(1); pm.expect(body.days[0].date).to.eql(date); });",
+                      "pm.test('dishes includes the report dish', function () {",
+                      "  const dish = body.dishes.find(d => d.menuItemId === dishId);",
+                      "  pm.expect(dish).to.be.an('object');",
+                      "  pm.expect(dish.daysOnMenu).to.eql(1);",
+                      "  pm.expect(dish.cooked).to.eql(10);",
+                      "  pm.expect(dish.ordered).to.eql(1);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/reports/period?from={{reportDate}}&to={{reportDate}}"
+              }
+            },
+            {
+              "name": "Period - empty range -> 200",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('empty period returns empty lists and zero totals', function () {",
+                      "  pm.expect(body.totals).to.eql({ daysWithMenu: 0, cooked: 0, ordered: 0, pickedUp: 0, noShow: 0, turnedAway: 0, noShowRate: 0 });",
+                      "  pm.expect(body.days).to.be.an('array').that.is.empty;",
+                      "  pm.expect(body.dishes).to.be.an('array').that.is.empty;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/reports/period?from={{reportNoMenuDate}}&to={{reportNoMenuDate}}"
+              }
+            },
+            {
+              "name": "Period - missing to -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Report.PeriodRequired', function () { pm.expect(pm.response.json().code).to.eql('Report.PeriodRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/reports/period?from={{reportToday}}"
+              }
+            },
+            {
+              "name": "Period - from after to -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Report.InvalidPeriod', function () { pm.expect(pm.response.json().code).to.eql('Report.InvalidPeriod'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/reports/period?from={{reportDate}}&to={{reportToday}}"
+              }
+            },
+            {
+              "name": "Period - over 92 days -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Report.PeriodTooLong', function () { pm.expect(pm.response.json().code).to.eql('Report.PeriodTooLong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/reports/period?from={{reportToday}}&to={{reportTooLongTo}}"
               }
             }
           ]

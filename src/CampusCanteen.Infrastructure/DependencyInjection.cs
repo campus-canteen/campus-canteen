@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IStudentOrdersReader, EfStudentOrdersReader>();
         services.AddScoped<IDayOrdersReader, EfDayOrdersReader>();
         services.AddScoped<IDailyReportReader, EfDailyReportReader>();
+        services.AddScoped<IPeriodReportReader, EfPeriodReportReader>();
         services.AddScoped<ISoldOutLog, EfSoldOutLog>();
         services.AddScoped<IAccountRepository, EfAccountRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();

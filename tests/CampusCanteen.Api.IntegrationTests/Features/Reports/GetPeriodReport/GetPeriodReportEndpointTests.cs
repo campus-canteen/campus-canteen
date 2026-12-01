@@ -1,0 +1,108 @@
+using CampusCanteen.Api.Features.Orders.PlaceOrder;
+using CampusCanteen.Api.Features.Reports.GetDailyReport;
+using CampusCanteen.Api.Features.Reports.GetPeriodReport;
+using CampusCanteen.Domain.Accounts;
+using CampusCanteen.Domain.Orders;
+
+namespace CampusCanteen.Api.IntegrationTests.Features.Reports.GetPeriodReport;
+
+public sealed class GetPeriodReportEndpointTests : IAsyncLifetime, IDisposable
+{
+    private static readonly DateOnly Monday = new(2026, 11, 2);
+    private static readonly DateOnly Tuesday = Monday.AddDays(1);
+
+    private readonly CanteenApiFactory _factory = new();
+    private HttpClient _manager = null!;
+
+    [Fact]
+    [Trait("Rule", "R8")]
+    [Trait("Rule", "R19")]
+    public async Task Given_TwoMenusWithEveryOrderStatusAndSoldOut_When_ReportingPeriod_Then_Returns200MatchingSumOfDailyReports()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        var pasta = await _manager.CreateMenuItemAsync("Pasta");
+        await _manager.PublishMenuAsync(Monday, soup.Id, pasta.Id);
+        await _manager.PublishMenuAsync(Tuesday, soup.Id);
+        await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday, soup.Id);
+        var pickedUp = await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday, soup.Id);
+        var canceller = await _factory.CreateStudentAsync();
+        var cancelled = await canceller.PlaceOrderAsync(Monday, soup.Id);
+        var noShow = await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday, pasta.Id);
+        var turnedAway = await _factory.CreateStudentAsync();
+        await turnedAway.PostAsJsonAsync(ApiClientExtensions.Orders, ElevenPortions(Monday, soup.Id));
+        await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Tuesday, soup.Id);
+        var counter = await _factory.CreateClientAsAsync(AccountRole.CounterStaff);
+        await canceller.CancelOrderAsync(cancelled.Id);
+        await counter.MarkPickedUpAsync(pickedUp.Id);
+        _factory.Clock.Advance(TimeSpan.FromHours(3));
+        await counter.MarkNoShowAsync(noShow.Id);
+
+        var response = await _manager.GetAsync(ApiClientExtensions.PeriodReport(Monday, Tuesday));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<GetPeriodReportResponse>();
+        var mondayDaily = await _manager.GetFromJsonAsync<GetDailyReportResponse>(ApiClientExtensions.DailyReport(Monday));
+        var tuesdayDaily = await _manager.GetFromJsonAsync<GetDailyReportResponse>(ApiClientExtensions.DailyReport(Tuesday));
+        body!.From.Should().Be(Monday);
+        body.To.Should().Be(Tuesday);
+        body.Days.Should().Equal(
+            new GetPeriodReportDayResponse(Monday, mondayDaily!.PortionsTotal, mondayDaily.PortionsOrdered, mondayDaily.PickedUp, mondayDaily.NoShow, mondayDaily.TurnedAway),
+            new GetPeriodReportDayResponse(Tuesday, tuesdayDaily!.PortionsTotal, tuesdayDaily.PortionsOrdered, tuesdayDaily.PickedUp, tuesdayDaily.NoShow, tuesdayDaily.TurnedAway));
+        body.Totals.Should().Be(new GetPeriodReportTotalsResponse(
+            2,
+            mondayDaily.PortionsTotal + tuesdayDaily.PortionsTotal,
+            mondayDaily.PortionsOrdered + tuesdayDaily.PortionsOrdered,
+            mondayDaily.PickedUp + tuesdayDaily.PickedUp,
+            mondayDaily.NoShow + tuesdayDaily.NoShow,
+            mondayDaily.TurnedAway + tuesdayDaily.TurnedAway,
+            0.5));
+        body.Dishes.Should().Equal(
+            new GetPeriodReportDishResponse(pasta.Id, "Pasta", "Soup", 1, 10, 1, 0, 1, 0),
+            new GetPeriodReportDishResponse(soup.Id, "Tomato soup", "Soup", 2, 20, 3, 1, 0, 11));
+        var counted = await _factory.InDatabaseAsync(db => db.Orders
+            .Where(order => order.MenuDate >= Monday && order.MenuDate <= Tuesday && order.Status != OrderStatus.Cancelled)
+            .SelectMany(order => order.Lines)
+            .SumAsync(line => line.Quantity));
+        counted.Should().Be(body.Totals.Ordered);
+    }
+
+    [Fact]
+    public async Task Given_PeriodWithNoMenus_When_ReportingPeriod_Then_Returns200WithEmptyListsAndZeroTotals()
+    {
+        var response = await _manager.GetAsync(ApiClientExtensions.PeriodReport(Monday, Tuesday));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<GetPeriodReportResponse>();
+        body!.From.Should().Be(Monday);
+        body.To.Should().Be(Tuesday);
+        body.Totals.Should().Be(new GetPeriodReportTotalsResponse(0, 0, 0, 0, 0, 0, 0d));
+        body.Days.Should().BeEmpty();
+        body.Dishes.Should().BeEmpty();
+        (await _factory.InDatabaseAsync(db => db.DailyMenus.CountAsync())).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/reports/period", "Report.PeriodRequired")]
+    [InlineData("/api/v1/reports/period?from=2026-11-02", "Report.PeriodRequired")]
+    [InlineData("/api/v1/reports/period?to=2026-11-02", "Report.PeriodRequired")]
+    [InlineData("/api/v1/reports/period?from=2026-11-03&to=2026-11-02", "Report.InvalidPeriod")]
+    [InlineData("/api/v1/reports/period?from=2026-11-01&to=2027-02-01", "Report.PeriodTooLong")]
+    [InlineData("/api/v1/reports/period?from=2026-13-45&to=2026-11-02", "Request.Malformed")]
+    public async Task Given_InvalidPeriod_When_ReportingPeriod_Then_Returns400WithItsCode(string url, string expectedCode)
+    {
+        var response = await _manager.GetAsync(url);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.ReadProblemCodeAsync()).Should().Be(expectedCode);
+        (await _factory.InDatabaseAsync(db => db.DailyMenus.CountAsync())).Should().Be(0);
+    }
+
+    public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private static PlaceOrderRequest ElevenPortions(DateOnly date, Guid dishId) =>
+        new(date, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 11)]);
+
+    public void Dispose() => _factory.Dispose();
+}

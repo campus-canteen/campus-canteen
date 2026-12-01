@@ -341,6 +341,7 @@ flowchart LR
 | UC-19 | View the day's orders at the counter, to find the one to mark picked up or a no-show (UC-06, UC-07; Sprint 5) | Counter staff | `GetDayOrders` | R16 | M1 |
 | UC-20 | Change order (their own): its dishes, quantities and pickup window, before the cutoff (Sprint 6) | Student | `UpdateOrder` | R3, R4, R5, R16, R19, R20 | M3 |
 | UC-21 | Download the forecast log as CSV for a range of days, for the teacher's AI log (§10.8; Sprint 6, D51) | Administrator | `GetForecastLog` | R16 | M1 |
+| UC-22 | View period report: totals, per-day and per-dish figures summed over a date range, no entity loading (Sprint 6) | Manager | `GetPeriodReport` | R16, R19 | M4 |
 
 ### 6.3 Detailed use case: UC-04 Place order (the critical one)
 
@@ -403,6 +404,7 @@ Proposed routes. The forecast route is the one from the brief. Each resource has
 | 27 | GetDayOrders | `GET /api/v1/orders?date=` (required: a missing one is 400 `Order.MenuDateRequired`); the date's orders that are not cancelled, by pickup start, then the student's name: `id`, `studentName`, `pickupStart`, `pickupEnd`, `status`, `lines` (`menuItemId`, `name`, `quantity`); any date, no paging (a day holds at most windows × capacity orders), none that day is an empty list (UC-19) | Query (projection) | Counter staff | 200 | Sprint 5 (UC-06, UC-07) | M1 |
 | 28 | UpdateOrder | `PUT /api/v1/orders/{id}` (`pickupStart`, `lines`: the full new list of dishes; the date never changes, R20); 200 with the order in `PlaceOrder`'s shape; an unchanged order saves nothing | Command | Student (own order) | 200 | Sprint 6 (R20) | M3 |
 | 29 | GetForecastLog | `GET /api/v1/forecast/logs?from=&to=` (canteen-local days, both required and both included, at most 366 days); the `ForecastLogs` rows of those days as a CSV download (`text/csv; charset=utf-8`, `Content-Disposition: attachment; filename=campuscanteen-forecast-log-<from>-<to>.csv`, UTF-8 with a byte-order mark, one column per field, oldest first); none is a file with only its header (§10.8). Not on the brief's `/api` alias | Query (projection) | Administrator | 200 | Sprint 6 (D51) | M1 |
+| 30 | GetPeriodReport | `GET /api/v1/reports/period?from=&to=` (canteen-local days, both required and both included, at most 92 days); `totals` (`daysWithMenu`, `cooked`, `ordered`, `pickedUp`, `noShow`, `turnedAway`, `noShowRate`), `days` (oldest first) and `dishes` (by name); empty period returns empty lists and zero totals. Not on the brief's `/api` alias | Query (projection) | Manager | 200 | Sprint 6 | M4 |
 
 Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 401, 403, 404, 409, 422). **Who may call it (D42, R16):** *Open* needs no account; *Signed in* is any role, the administrator included; a role name is that role only. Without a valid sign-in cookie a route that is not open answers 401 `Auth.SignInRequired`; another role answers 403 `Auth.Forbidden`. A student's id is never read from a route or a body: it is the signed-in account, and another student's order answers 404 `Order.NotFound`, as if it did not exist. The administrator manages the staff accounts (R18) and runs no canteen work. Every request with a sign-in cookie is checked against the stored account: deactivated, deleted or moved to another role since signing in, the session ends and the request answers as if signed out (R18). The policies are in `Api/Common/Auth/Policies.cs`; the `/api/v1` group (and the brief's `/api` alias) requires a signed-in account, the open routes say `AllowAnonymous()`, and each role's slice adds its policy in its `Map`. `PlaceOrder`'s 201 has no `Location`: there is no endpoint for a single order (D24). A daily menu's pickup slots are always returned in time order (`PickupSlotResponse.ListFrom`); the database keeps no order for them.
 **Versioning (D17):** every route lives under `/api/v1`, mapped once in `Program.cs` as a route group. A breaking change to a route or a contract gets a new group (`/api/v2`) while `/api/v1` keeps working. One exception keeps the brief literally satisfied: when `GetDemandForecast` is built, it also answers on the brief's own route `GET /api/menu/forecast?days=5`, with the same handler as `/api/v1/menu/forecast`.
@@ -411,7 +413,7 @@ Endpoints return `TypedResults` (201 with `Location`, 200, 204, 400, 401, 403, 4
 
 | `ErrorType` | HTTP | Examples |
 | --- | --- | --- |
-| `Validation` | 400 | `Account.RoleNotStaff`, `Account.TotpSecretInvalid` and `Account.TotpSecretNotAllowed` (the seed only: the API does not start), `Account.EmailRequired`, `Account.EmailInvalid`, `Account.NameRequired`, `Account.NameTooLong`, `Account.PasswordTooShort`, `Account.PasswordTooLong`, empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, a missing `date` on `GET /orders` (`Order.MenuDateRequired`), `days` outside 1..10 (`Forecast.InvalidDays`), a missing, reversed or longer than 366 days range on `GET /forecast/logs` (`Forecast.InvalidLogRange`), releasing a slot with no bookings (`PickupSlot.NotBooked`) |
+| `Validation` | 400 | `Account.RoleNotStaff`, `Account.TotpSecretInvalid` and `Account.TotpSecretNotAllowed` (the seed only: the API does not start), `Account.EmailRequired`, `Account.EmailInvalid`, `Account.NameRequired`, `Account.NameTooLong`, `Account.PasswordTooShort`, `Account.PasswordTooLong`, empty lines, quantity ≤ 0, empty name, price ≤ 0 after rounding to 2 decimals (D18), portions or capacity ≤ 0, duplicate dish or slot, `from` after `to`, `page` below 1, a missing `date` on `GET /orders` (`Order.MenuDateRequired`), `days` outside 1..10 (`Forecast.InvalidDays`), a missing, reversed or longer than 366 days range on `GET /forecast/logs` (`Forecast.InvalidLogRange`), a missing, reversed or longer than 92 days period on `GET /reports/period` (`Report.PeriodRequired`, `Report.InvalidPeriod`, `Report.PeriodTooLong`), releasing a slot with no bookings (`PickupSlot.NotBooked`) |
 | `NotFound` | 404 | `MenuItem.NotFound`, `DailyMenu.NotFound`, `Order.NotFound` (also another student's order, R16), `Account.NotFound` (on the staff routes an unknown id, a student or an administrator, R18; `GET /auth/me` only if the account is deleted between the session check and the read: a session whose account is gone ends with 401 `Auth.SignInRequired`) |
 | `Conflict` | 409 | `Account.EmailTaken`, `Account.DuplicateId`, `Concurrency.Conflict`, `DailyMenu.SoldOut`, `PickupSlot.Full`, `Order.InvalidTransition`, `Order.AlreadyExists`, `Order.DuplicateId`, `DailyMenu.AlreadyPublished`, `DailyMenu.InUse`, `MenuItem.DuplicateName`, `MenuItem.InUse`, `MenuItem.DuplicateId`, `DailyMenu.DuplicateId` |
 | `Unauthorized` | 401 | `Account.InvalidCredentials` (an unknown email, an empty field, a wrong password and a deactivated account give the same code, D42, R18), `Account.CodeRequired` (the administrator's right password with a missing or wrong code, R17) |
@@ -513,7 +515,7 @@ campus-canteen/
 │   │       │   ├── UpdateDailyMenu/
 │   │       │   └── DeleteDailyMenu/
 │   │       ├── Orders/                 # PlaceOrder, UpdateOrder (UC-20, R20), CancelOrder, MarkPickedUp, MarkNoShow, GetMyOrders, GetDayOrders (UC-19), Shared/OrderedDishes (the dish check PlaceOrder and UpdateOrder share)
-│   │       ├── Reports/GetDailyReport/
+│   │       ├── Reports/                # GetDailyReport, GetPeriodReport
 │   │       ├── Canteen/GetCanteenSettings/   # the canteen's cutoff, today and time now, for the frontend (D31)
 │   │       ├── Forecast/               # GetDemandForecast, GetForecastLog (the log as CSV, D51)
 │   │       ├── Accounts/               # RegisterStudent, SeedAccounts (the Accounts:Seed staff at startup), GetStaffAccounts, CreateStaffAccount, UpdateStaffAccount (R18), Shared/AccountResponse, StaffAccountResponse (D42)
@@ -521,7 +523,7 @@ campus-canteen/
 │   ├── CampusCanteen.Domain/           # no ASP.NET, no EF Core
 │   │   ├── Common/                     # Result<T>, Error, ErrorType, ConcurrencyErrors, ResultList, IUnitOfWork
 │   │   ├── MenuItems/                  # MenuItem, Price, IMenuItemRepository, MenuItemErrors
-│   │   ├── DailyMenus/                 # DailyMenu, DailyMenuEntry, PickupSlot, PickupWindow, IDailyMenuRepository, SoldOutRefusal + ISoldOutLog (R19, D47)
+│   │   ├── DailyMenus/                 # DailyMenu, DailyMenuEntry, PickupSlot, PickupWindow, IDailyMenuRepository, IDailyReportReader, IPeriodReportReader, ReportErrors, SoldOutRefusal + ISoldOutLog (R19, D47)
 │   │   ├── Orders/                     # Order, OrderLine, OrderStatus, IOrderRepository, IStudentOrdersReader (Sprint 3), IDayOrdersReader (UC-19, Sprint 5)
 │   │   └── Accounts/                   # Account, AccountRole, AccountErrors, IAccountRepository, IPasswordHasher (Sprint 5, D42)
 │   ├── CampusCanteen.Infrastructure/
@@ -1245,7 +1247,7 @@ Each item ships as one or more PRs; whatever is unfinished on Thu 3 Dec moves to
 - [x] `UpdateOrder`: the API with its rule, tests and Postman requests (#101); *Change order* in the UI, with specs and an end-to-end flow
 - [ ] A published menu copied to another day on Menus, with specs and an end-to-end flow
 - [ ] The forecast's accuracy over the last working days, the served forecaster against the baseline: the API, its decision, tests, Postman requests, and the Forecast page
-- [ ] Reports over a period: the API with tests and Postman requests, Reports with a period view and a CSV download
+- [ ] Reports over a period: the API with tests and Postman requests (RP1: `GetPeriodReport`), Reports with a period view and a CSV download
 - [ ] Dish descriptions and allergens (D49): domain, migration, API, tests, Postman; Dishes edits them, students see them with the note
 - [ ] The counter's page refreshes itself, with specs
 - [ ] Sprint-end `code-review` entry in `REVIEW.md`
