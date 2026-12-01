@@ -1,9 +1,9 @@
 import { expect, Page, test } from '@playwright/test';
-import { createDish, deleteMenu, freeMenuDates, runId, signInAsManager, staff } from './support/api';
+import { createDish, deleteMenu, freeMenuDates, publishMenu, runId, settings, signInAsManager, staff } from './support/api';
 import { fillSignIn, registerNewStudent, signInThroughPage, signOut } from './support/auth';
 import { exportOf, saveCsv } from './support/download';
 import { goToStaffPage } from './support/nav';
-import { formatMenuDate } from '../src/app/core/time/canteen-time';
+import { addDays, formatMenuDate } from '../src/app/core/time/canteen-time';
 
 // The manager's flow through the real UI and API (README §8.5), on a desktop and a tablet: dishes added in Dishes and
 // a duplicate name refused (R12), a menu published in Menus and refused the second time (R9), its report in Reports,
@@ -15,11 +15,14 @@ import { formatMenuDate } from '../src/app/core/time/canteen-time';
 // dishes and windows, Dishes, Published menus) saves a file whose header and row match the table (EX2).
 test.describe('publisher', () => {
   let published = '';
+  /** The days the copy test still holds: given back here if it failed before deleting them in the UI. */
+  let copies: string[] = [];
   test.afterEach(async ({ request }) => {
-    if (!published) return;
+    if (!published && !copies.length) return;
     await signInAsManager(request);
-    await deleteMenu(request, published);
+    for (const date of [published, ...copies].filter(Boolean)) await deleteMenu(request, date);
     published = '';
+    copies = [];
   });
 
   const addDish = async (page: Page, name: string, category: string, price: string) => {
@@ -162,5 +165,51 @@ test.describe('publisher', () => {
     await expect(page.getByText(`The menu of ${formatMenuDate(date)} is deleted.`)).toBeVisible();
     published = '';
     await expect(card).toHaveCount(0);
+  });
+
+  // CP1: Copy to… on a published menu publishes the same dishes, portions and windows on a free day through
+  // POST /daily-menus; a deactivated dish is left out and the row says so. A past day without a menu is the API's
+  // refusal. Both menus are deleted in the UI after, so the run gives its two days back.
+  test('a menu copied to a free day → both listed, the deactivated dish left out, then both deleted', async ({ page, request }) => {
+    await signInAsManager(request);
+    const [source, target] = await freeMenuDates(request, 2);
+    const kept = await createDish(request, `Copy soup ${runId}`, 'Soup', 9);
+    const gone = await createDish(request, `Copy pie ${runId}`, 'Dessert', 6);
+    await publishMenu(request, source, [kept.id, gone.id], { portions: 4, capacity: 3, starts: ['12:00', '12:15', '12:30'] });
+    copies = [source];
+    const deactivated = await request.put(`/api/v1/menu-items/${gone.id}`, { data: { name: gone.name, category: gone.category, price: gone.price, isActive: false } });
+    expect(deactivated.status(), 'deactivate the pie').toBe(200);
+    const { today } = await settings(request);
+    await signInThroughPage(page, 'staff', staff.manager);
+
+    await goToStaffPage(page, 'Manager', 'Menus');
+    await page.getByLabel('Copy from a past day', { exact: true }).fill(addDays(today, -1));
+    await page.getByRole('button', { name: 'Show menu' }).click();
+    await expect(page.getByText('There is no menu published for this day.')).toBeVisible();
+
+    const from = page.locator(`tbody[data-menu-date="${source}"]`);
+    await from.getByRole('button', { name: `Copy the menu of ${formatMenuDate(source)} to another day` }).click();
+    await expect(from.locator('[data-copy-left-out]')).toHaveText(/1 deactivated dish is left out/);
+    await expect(from.locator('[data-copy-summary]')).toContainText('1 dish with their portions and 3 pickup windows');
+    await from.getByLabel('Copy to', { exact: true }).fill(target);
+    await from.getByRole('button', { name: 'Publish copy' }).click();
+    await expect(page.getByText(`The menu is copied to ${formatMenuDate(target)}.`)).toBeVisible();
+    copies = [source, target];
+
+    const to = page.locator(`tbody[data-menu-date="${target}"]`);
+    await expect(from).toContainText(kept.name);
+    await expect(to.getByRole('list', { name: `Dishes of ${formatMenuDate(target)}` })).toHaveText(new RegExp(`${kept.name}\\s*0 of 4`));
+    await expect(to).not.toContainText(gone.name);
+    await expect(to).toContainText('3 windows');
+    await expect(to).toContainText('0 of 9 places booked');
+
+    for (const date of [source, target]) {
+      const row = page.locator(`tbody[data-menu-date="${date}"]`);
+      await row.getByRole('button', { name: `Delete the menu of ${formatMenuDate(date)}` }).click();
+      await row.getByRole('button', { name: `Confirm delete of the menu of ${formatMenuDate(date)}` }).click();
+      await expect(page.getByText(`The menu of ${formatMenuDate(date)} is deleted.`)).toBeVisible();
+      await expect(row).toHaveCount(0);
+      copies = copies.filter(item => item !== date);
+    }
   });
 });

@@ -8,6 +8,7 @@ import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { servingLine } from '../menu/serving-line';
+import { MenuCopyComponent } from './menu-copy.component';
 import { MenuEditorComponent } from './menu-editor.component';
 
 /** A dish on a published menu: its name (joined from the dishes), portions ordered of those cooked. */
@@ -18,6 +19,8 @@ export interface PublishedMenuRow {
   menu: DailyMenu;
   label: string;
   locked: boolean;
+  /** A past day's menu, loaded only to copy it (CP1): it can be copied, never edited or deleted, and is not exported. */
+  past: boolean;
   dishes: PublishedDish[];
   booked: number;
   places: number;
@@ -42,12 +45,13 @@ const DEACTIVATED = 'A deactivated dish';
  * dishes with portions ordered of cooked (and a small bar of the share), the windows (their count, the places booked
  * of those offered, each window in a `details`), and whether the menu is still open. *Locked* once its day is closed by
  * the API's clock is a hint only: the API decides (R14). *Edit* opens the editor in an expanded row under the menu's,
- * one menu at a time, and closes it again; Delete asks once more in the row and the page sends it. *Export CSV* saves
- * a row per menu and dish.
+ * one menu at a time, and closes it again; Delete asks once more in the row and the page sends it. *Copy to…* (CP1),
+ * on every menu, locked ones too, opens the copy form in the same expanded row. A past day's menu (`source`, loaded by
+ * the page) shows first as a *Past* row that can only be copied. *Export CSV* saves a row per published menu and dish.
  */
 @Component({
   selector: 'cc-published-menus',
-  imports: [ButtonComponent, IconComponent, MenuEditorComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
+  imports: [ButtonComponent, IconComponent, MenuEditorComponent, MenuCopyComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
     @if (rows().length) {
       <cc-table-frame class="mt-5" label="Published menus">
@@ -63,7 +67,7 @@ const DEACTIVATED = 'A deactivated dish';
             </tr>
           </thead>
           @for (row of rows(); track row.menu.id) {
-            <tbody [attr.data-menu-date]="row.menu.date">
+            <tbody [attr.data-menu-date]="row.menu.date" [attr.data-past]="row.past ? '' : null">
               <tr>
                 <td class="min-w-[8rem]"><span class="font-display text-base font-bold text-fg">{{ row.label }}</span></td>
                 <td class="min-w-[14rem]">
@@ -105,30 +109,47 @@ const DEACTIVATED = 'A deactivated dish';
                   }
                 </td>
                 <td class="whitespace-nowrap">
-                  @if (row.locked) {
+                  @if (row.past) {
+                    <span class="rounded bg-closed-soft px-2 py-0.5 font-semibold text-closed">Past</span>
+                  } @else if (row.locked) {
                     <span class="rounded bg-closed-soft px-2 py-0.5 font-semibold text-closed">Locked</span>
                   } @else {
                     <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg">Open</span>
                   }
                 </td>
                 <td class="w-px">
-                  @if (!row.locked) {
-                    <div class="flex flex-nowrap items-center justify-end gap-2">
-                      @if (confirming() === row.menu.id) {
-                        <span class="whitespace-nowrap font-semibold text-fg">Delete for good?</span>
-                        <button ccButton variant="danger" type="button" [disabled]="busy() === row.menu.id" (click)="confirm(row.menu)" [attr.aria-label]="'Confirm delete of the menu of ' + row.label">Confirm delete</button>
-                        <button ccButton variant="quiet" type="button" (click)="confirming.set('')">Keep</button>
-                      } @else {
+                  <div class="flex flex-nowrap items-center justify-end gap-2">
+                    @if (confirming() === row.menu.id) {
+                      <span class="whitespace-nowrap font-semibold text-fg">Delete for good?</span>
+                      <button ccButton variant="danger" type="button" [disabled]="busy() === row.menu.id" (click)="confirm(row.menu)" [attr.aria-label]="'Confirm delete of the menu of ' + row.label">Confirm delete</button>
+                      <button ccButton variant="quiet" type="button" (click)="confirming.set('')">Keep</button>
+                    } @else {
+                      <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === row.menu.id" (click)="toggleCopy(row.menu.id)"
+                        [attr.aria-expanded]="copying() === row.menu.id" [attr.aria-label]="'Copy the menu of ' + row.label + ' to another day'">Copy to…</button>
+                      @if (!row.locked) {
                         <button ccButton variant="secondary" type="button" [disabled]="busy() === row.menu.id" (click)="toggleEdit(row.menu.id)"
                           [attr.aria-expanded]="editing() === row.menu.id" [attr.aria-label]="'Edit the menu of ' + row.label">Edit</button>
-                        @if (editing() !== row.menu.id) {
+                        @if (editing() !== row.menu.id && copying() !== row.menu.id) {
                           <button ccButton variant="quiet" type="button" [disabled]="busy() === row.menu.id" (click)="confirming.set(row.menu.id)" [attr.aria-label]="'Delete the menu of ' + row.label">Delete</button>
                         }
                       }
-                    </div>
-                  }
+                      @if (row.past) {
+                        <button ccButton variant="quiet" type="button" (click)="closeSource()" [attr.aria-label]="'Close the menu of ' + row.label">Close</button>
+                      }
+                    }
+                  </div>
                 </td>
               </tr>
+              @if (copying() === row.menu.id) {
+                <tr data-menu-copy>
+                  <td colspan="5" class="cc-expanded">
+                    <div class="cc-expanded-body">
+                      <cc-menu-copy [menu]="row.menu" [label]="row.label" [products]="products()" [day]="day()" [taken]="taken()"
+                        (copied)="copiedDone($event)" (cancelled)="copying.set('')" />
+                    </div>
+                  </td>
+                </tr>
+              }
               @if (editing() === row.menu.id) {
                 <tr data-menu-editor>
                   <td colspan="5" class="cc-expanded">
@@ -164,29 +185,33 @@ export class PublishedMenusComponent {
   readonly delete = output<DailyMenu>();
   /** A menu the editor saved, as the API returned it. */
   readonly saved = output<DailyMenu>();
+  /** A past day's menu to copy (CP1), shown first; null for none. */
+  readonly source = input<DailyMenu | null>(null);
+  /** A copy the API published, as it returned it. */
+  readonly copied = output<DailyMenu>();
+  /** The past day's menu was closed. */
+  readonly sourceClosed = output<void>();
 
   /** The menu whose delete waits for a second click. */
   readonly confirming = signal('');
   /** The menu being edited: one at a time. */
   readonly editing = signal('');
+  /** The menu whose copy form is open: one expanded row at a time, the editor's or this. */
+  readonly copying = signal('');
+
+  /** The dates that already have a menu: a copy's date field says so before the API refuses. */
+  readonly taken = computed(() => this.menus().map(menu => menu.date));
 
   readonly rows = computed<PublishedMenuRow[]>(() => {
     const day = this.day();
-    return [...this.menus()]
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .map(menu => ({
-        menu,
-        label: this.label(menu.date, day),
-        locked: !!day && isClosed(menu.date, day),
-        dishes: this.dishesOf(menu),
-        booked: menu.slots.reduce((sum, slot) => sum + slot.booked, 0),
-        places: menu.slots.reduce((sum, slot) => sum + slot.capacity, 0)
-      }));
+    const source = this.source();
+    const published = [...this.menus()].sort((a, b) => a.date.localeCompare(b.date)).map(menu => this.row(menu, day, false));
+    return source ? [this.row(source, day, true), ...published] : published;
   });
 
-  /** A row per menu and dish: the menus by date, each menu's dishes as the table lists them. */
+  /** A row per published menu and dish: the menus by date, each menu's dishes as the table lists them. */
   readonly csv = computed(() => {
-    const rows = this.rows();
+    const rows = this.rows().filter(row => !row.past);
     const dishes = rows.flatMap(row => row.dishes.map(dish => ({ date: row.menu.date, dish })));
     return csvTable(csvFileName('published-menus', rows[0]?.menu.date, rows.at(-1)?.menu.date), MENU_CSV, dishes);
   });
@@ -203,7 +228,25 @@ export class PublishedMenusComponent {
   /** *Edit* opens the menu's editor, or closes it when it is open (the button says which with `aria-expanded`). */
   toggleEdit(id: string): void {
     this.confirming.set('');
+    this.copying.set('');
     this.editing.update(open => (open === id ? '' : id));
+  }
+
+  /** *Copy to…* opens the menu's copy form, or closes it when it is open; it closes the editor first. */
+  toggleCopy(id: string): void {
+    this.confirming.set('');
+    this.editing.set('');
+    this.copying.update(open => (open === id ? '' : id));
+  }
+
+  copiedDone(menu: DailyMenu): void {
+    this.copying.set('');
+    this.copied.emit(menu);
+  }
+
+  closeSource(): void {
+    if (this.copying() === this.source()?.id) this.copying.set('');
+    this.sourceClosed.emit();
   }
 
   done(menu: DailyMenu): void {
@@ -214,6 +257,18 @@ export class PublishedMenusComponent {
   confirm(menu: DailyMenu): void {
     this.confirming.set('');
     this.delete.emit(menu);
+  }
+
+  private row(menu: DailyMenu, day: CanteenDay | null, past: boolean): PublishedMenuRow {
+    return {
+      menu,
+      label: this.label(menu.date, day),
+      locked: past || (!!day && isClosed(menu.date, day)),
+      past,
+      dishes: this.dishesOf(menu),
+      booked: menu.slots.reduce((sum, slot) => sum + slot.booked, 0),
+      places: menu.slots.reduce((sum, slot) => sum + slot.capacity, 0)
+    };
   }
 
   private label(date: string, day: CanteenDay | null): string {

@@ -284,6 +284,112 @@ describe('MenusPageComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-menu-date="2026-11-04"]').textContent).toContain('3 of 12');
     });
 
+    describe('copying (CP1)', () => {
+      const pastMenu = { ...menu('2026-10-28', [entry(SOUP)]), id: 'past' };
+      const pastField = () => fixture.nativeElement.querySelector('input[name="past-date"]') as HTMLInputElement;
+      const showMenu = () => (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.trim() === 'Show menu')!;
+      const menusAlert = () => fixture.nativeElement.querySelector('#published-title').parentElement.querySelector('[role="alert"]') as HTMLElement | null;
+      const typePast = async (date: string) => {
+        pastField().value = date;
+        pastField().dispatchEvent(new Event('input'));
+        await fixture.whenStable();
+      };
+      const loadPast = async (date: string) => {
+        await typePast(date);
+        showMenu().click();
+        await fixture.whenStable();
+        return http.expectOne(r => r.url === `/api/v1/daily-menus/by-date/${date}`);
+      };
+
+      it('given the API\'s today, when opened, then a past day can go up to yesterday and Show menu waits for a date', async () => {
+        await open();
+
+        expect(pastField().max).toBe('2026-11-01');
+        expect(showMenu().disabled).toBe(true);
+      });
+
+      it('given a past day, when Show menu is clicked, then that day\'s menu shows first in the list as Past', async () => {
+        await open([soup, pasta], false, forecast(), [later]);
+
+        (await loadPast('2026-10-28')).flush(pastMenu);
+        await fixture.whenStable();
+
+        expect(fixture.nativeElement.querySelector('[data-menu-date="2026-10-28"]').textContent).toContain('Past');
+        expect(fixture.nativeElement.querySelector('[data-menu-date]').dataset['menuDate']).toBe('2026-10-28');
+      });
+
+      it('given a past day without a menu, when Show menu is clicked, then the API\'s refusal shows above the list', async () => {
+        await open();
+
+        const refused = problem('DailyMenu.NotFound', 404);
+        (await loadPast('2026-10-29')).flush(refused.body, refused.init);
+        await fixture.whenStable();
+
+        expect(menusAlert()!.textContent).toContain('There is no menu published for this day.');
+        expect(fixture.nativeElement.querySelector('[data-past]')).toBeNull();
+      });
+
+      it('given a past day loading, when shown, then Show menu is disabled until the API answers', async () => {
+        await open();
+
+        const request = await loadPast('2026-10-28');
+        expect(showMenu().disabled).toBe(true);
+
+        request.flush(pastMenu);
+        await fixture.whenStable();
+        expect(showMenu().disabled).toBe(false);
+      });
+
+      it('given today or a later day typed, when Show menu is clicked, then nothing is sent and it points to the list', async () => {
+        await open();
+
+        await typePast('2026-11-02');
+        showMenu().click();
+        await fixture.whenStable();
+
+        expect(menusAlert()!.textContent).toContain('Menus from today on are in the list below: copy them from there.');
+      });
+
+      it('given a past day shown, when Close is clicked, then it leaves the list', async () => {
+        await open();
+        (await loadPast('2026-10-28')).flush(pastMenu);
+        await fixture.whenStable();
+
+        (fixture.nativeElement.querySelector('button[aria-label="Close the menu of Wed 28 Oct"]') as HTMLButtonElement).click();
+        await fixture.whenStable();
+
+        expect(fixture.nativeElement.querySelector('[data-menu-date="2026-10-28"]')).toBeNull();
+      });
+
+      it('given a menu copied in its row, when the API answers, then a status above the list says so and the list and the forecast are read again', async () => {
+        await open([soup, pasta], false, forecast(), [later]);
+
+        button('Copy the menu of Wed 4 Nov to another day')!.click();
+        await fixture.whenStable();
+        (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.trim() === 'Publish copy')!.click();
+        const request = http.expectOne(r => r.url === '/api/v1/daily-menus' && r.method === 'POST');
+        const copy = { ...later, id: 'copy', date: '2026-11-02' };
+        request.flush(copy);
+        answerMenus([copy, later]);
+        http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
+        await fixture.whenStable();
+
+        expect(request.request.body.date).toBe('2026-11-02');
+        expect(fixture.nativeElement.querySelector('#published-title').parentElement.querySelector('[role="status"]').textContent).toContain('The menu is copied to Mon 2 Nov.');
+        expect(fixture.nativeElement.querySelector('[data-menu-date="2026-11-02"]')).not.toBeNull();
+      });
+
+      it('given the past day fails for another reason, when Show menu is clicked, then the fallback shows', async () => {
+        await open();
+
+        const failed = problem('X', 500, '');
+        (await loadPast('2026-10-28')).flush(failed.body, failed.init);
+        await fixture.whenStable();
+
+        expect(menusAlert()!.textContent).toContain('That day’s menu could not be loaded. Try again.');
+      });
+    });
+
     it('given the menus fail to load, when opened, then the banner says so', async () => {
       fixture = TestBed.createComponent(MenusPageComponent);
       http.expectOne('/api/v1/canteen/settings').flush(settings());

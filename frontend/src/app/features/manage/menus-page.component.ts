@@ -104,10 +104,14 @@ import { PublishedMenusComponent } from './published-menus.component';
 
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="published-title">
         <h2 id="published-title" class="font-display text-2xl font-bold text-fg">Published menus</h2>
-        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">From today to 14 days ahead, as students see them. A menu can be changed until its day closes for orders, and deleted only while nobody has ordered from it.</p>
+        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">From today to 14 days ahead, as students see them. A menu can be changed until its day closes for orders, and deleted only while nobody has ordered from it. Any menu can be copied to a free day.</p>
+        <form class="mt-4 flex flex-wrap items-end gap-2" (ngSubmit)="loadPast()">
+          <cc-field label="Copy from a past day" class="w-52"><input ccInput type="date" name="past-date" [max]="yesterday()" [(ngModel)]="pastDate"></cc-field>
+          <button ccButton variant="secondary" type="submit" [disabled]="!pastDate() || pastLoading()">Show menu</button>
+        </form>
         <div aria-live="polite">@if (bannerAt() === 'menus') { <ng-container [ngTemplateOutlet]="banner" /> }</div>
         <cc-published-menus [menus]="menus()" [products]="products()" [day]="clock.day()" [loading]="menusLoading()" [busy]="deleting()" [defaultWindows]="windows()" [defaultPortions]="portions()" [defaultCapacity]="capacity()"
-          (delete)="remove($event)" (saved)="saved($event)" />
+          [source]="pastMenu()" (delete)="remove($event)" (saved)="saved($event)" (copied)="copied($event)" (sourceClosed)="pastMenu.set(null)" />
       </section>
     </main>
   `
@@ -141,6 +145,12 @@ export class MenusPageComponent {
   readonly menusLoading = signal(true);
   /** The menu whose delete is running. */
   readonly deleting = signal('');
+  /** *Copy from a past day* (CP1): the day typed, and its menu once loaded, shown first in the list to copy. */
+  readonly pastDate = signal('');
+  readonly pastMenu = signal<DailyMenu | null>(null);
+  readonly pastLoading = signal(false);
+  /** The latest past day, from the API's today; empty until it loads. */
+  readonly yesterday = computed(() => (this.today() ? addDays(this.today(), -1) : ''));
 
   readonly groups = computed(() => {
     const query = this.search().trim().toLowerCase();
@@ -227,6 +237,33 @@ export class MenusPageComponent {
     this.notify(`The menu of ${formatMenuDate(menu.date)} is saved.`, '', 'menus');
     this.menus.update(list => list.map(item => (item.id === menu.id ? menu : item)));
     this.loadMenus();
+  }
+
+  /** A copy the API published (CP1): the status says so above the list, and the list and the forecast hint are read again. */
+  copied(menu: DailyMenu): void {
+    this.notify(`The menu is copied to ${formatMenuDate(menu.date)}.`, '', 'menus');
+    this.loadMenus();
+    this.loadForecast();
+  }
+
+  /** Loads a past day's menu to copy; a day without one is the API's `DailyMenu.NotFound`, said above the list. */
+  loadPast(): void {
+    const date = this.pastDate();
+    if (!date) return;
+    if (date >= this.today()) {
+      this.notify('', 'Menus from today on are in the list below: copy them from there.', 'menus');
+      return;
+    }
+    this.pastLoading.set(true);
+    this.notify('', '', 'menus');
+    this.menusApi.getByDate(date).subscribe({
+      next: menu => { this.pastLoading.set(false); this.pastMenu.set(menu); },
+      error: (error: unknown) => {
+        this.pastLoading.set(false);
+        this.pastMenu.set(null);
+        this.notify('', problemMessage(error, 'That day’s menu could not be loaded. Try again.'), 'menus');
+      }
+    });
   }
 
   private loadMenus(): void {
