@@ -94,14 +94,14 @@ describe('PublishedMenusComponent', () => {
     await show([today, later]);
 
     expect(card('2026-11-02').textContent).toContain('Open');
-    expect(Array.from(card('2026-11-02').querySelectorAll('button')).map(b => b.textContent!.trim())).toEqual(['Edit', 'Delete']);
+    expect(Array.from(card('2026-11-02').querySelectorAll('button')).map(b => b.textContent!.trim())).toEqual(['Copy to…', 'Edit', 'Delete']);
   });
 
-  it('given today closed by the API\'s clock, when shown, then today is Locked without Delete and the later day stays Open', async () => {
+  it('given today closed by the API\'s clock, when shown, then today is Locked with only Copy to and the later day stays Open', async () => {
     await show([today, later], { today: '2026-11-02', todayClosed: true, cutoff: '10:00' });
 
     expect(card('2026-11-02').textContent).toContain('Locked');
-    expect(card('2026-11-02').querySelector('button')).toBeNull();
+    expect(Array.from(card('2026-11-02').querySelectorAll('button')).map(b => b.textContent!.trim())).toEqual(['Copy to…']);
     expect(card('2026-11-04').textContent).toContain('Open');
   });
 
@@ -217,6 +217,148 @@ describe('PublishedMenusComponent', () => {
     await show([{ ...later, entries: [entry(SOUP, { portionsTotal: 0, portionsLeft: 0 })] }]);
 
     expect((card('2026-11-04').querySelector('ul[aria-label^="Dishes"] li [aria-hidden="true"] > span') as HTMLElement).style.width).toBe('0%');
+  });
+
+  describe('copying (CP1)', () => {
+    const past = { ...menu('2026-10-28', [entry(SOUP, { portionsTotal: 12, portionsLeft: 2 })]), id: 'past' };
+    const copyButton = (date: string, label: string) => card(date).querySelector(`button[aria-label="Copy the menu of ${label} to another day"]`) as HTMLButtonElement;
+    const buttonsOf = (date: string) => Array.from(card(date).querySelectorAll('tr:first-child button')).map(b => b.textContent!.trim());
+    const withSource = async (source: DailyMenu, menus: DailyMenu[] = [later]) => {
+      await show(menus);
+      fixture.componentRef.setInput('source', source);
+      await fixture.whenStable();
+    };
+
+    it('given an open menu, when Copy to is clicked, then the copy form opens in a row under its own and Delete goes', async () => {
+      await show([today, later]);
+
+      copyButton('2026-11-04', 'Wed 4 Nov').click();
+      await fixture.whenStable();
+
+      const expanded = card('2026-11-04').querySelector('tr[data-menu-copy] td') as HTMLTableCellElement;
+      expect(expanded.colSpan).toBe(5);
+      expect(expanded.querySelector('cc-menu-copy')).not.toBeNull();
+      expect(copyButton('2026-11-04', 'Wed 4 Nov').getAttribute('aria-expanded')).toBe('true');
+      expect(buttonsOf('2026-11-04')).toEqual(['Copy to…', 'Edit']);
+      expect(card('2026-11-02').querySelector('cc-menu-copy')).toBeNull();
+    });
+
+    it('given the copy form, when shown, then its date skips the days already in the list', async () => {
+      await show([today, later]);
+
+      copyButton('2026-11-02', 'Today, Mon 2 Nov').click();
+      await fixture.whenStable();
+
+      expect((card('2026-11-02').querySelector('input[name="copy-date"]') as HTMLInputElement).value).toBe('2026-11-03');
+    });
+
+    it('given the copy form open, when Copy to is clicked again, then it closes and Delete comes back', async () => {
+      await show([later]);
+      copyButton('2026-11-04', 'Wed 4 Nov').click();
+      await fixture.whenStable();
+
+      copyButton('2026-11-04', 'Wed 4 Nov').click();
+      await fixture.whenStable();
+
+      expect(card('2026-11-04').querySelector('cc-menu-copy')).toBeNull();
+      expect(buttonsOf('2026-11-04')).toEqual(['Copy to…', 'Edit', 'Delete']);
+    });
+
+    it('given the editor open, when Copy to is clicked, then the editor closes and the copy form opens; Edit turns it back', async () => {
+      await show([later]);
+      editButton('2026-11-04', 'Wed 4 Nov').click();
+      await fixture.whenStable();
+
+      copyButton('2026-11-04', 'Wed 4 Nov').click();
+      await fixture.whenStable();
+      expect(card('2026-11-04').querySelector('cc-menu-editor')).toBeNull();
+      expect(card('2026-11-04').querySelector('cc-menu-copy')).not.toBeNull();
+
+      editButton('2026-11-04', 'Wed 4 Nov').click();
+      await fixture.whenStable();
+      expect(card('2026-11-04').querySelector('cc-menu-copy')).toBeNull();
+      expect(card('2026-11-04').querySelector('cc-menu-editor')).not.toBeNull();
+    });
+
+    it('given the copy form, when Cancel is clicked, then it closes', async () => {
+      await show([later]);
+      copyButton('2026-11-04', 'Wed 4 Nov').click();
+      await fixture.whenStable();
+
+      (Array.from(card('2026-11-04').querySelectorAll('button')).find(b => b.textContent!.trim() === 'Cancel') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(card('2026-11-04').querySelector('cc-menu-copy')).toBeNull();
+    });
+
+    it('given a copy published, when the API answers, then the form closes and the copy is emitted', async () => {
+      await show([later]);
+      const copied: DailyMenu[] = [];
+      fixture.componentInstance.copied.subscribe(item => copied.push(item));
+      copyButton('2026-11-04', 'Wed 4 Nov').click();
+      await fixture.whenStable();
+
+      (Array.from(card('2026-11-04').querySelectorAll('button')).find(b => b.textContent!.trim() === 'Publish copy') as HTMLButtonElement).click();
+      const answer = { ...later, id: 'copy', date: '2026-11-02' };
+      TestBed.inject(HttpTestingController).expectOne(r => r.url === '/api/v1/daily-menus' && r.method === 'POST').flush(answer);
+      await fixture.whenStable();
+
+      expect(copied).toEqual([answer]);
+      expect(card('2026-11-04').querySelector('cc-menu-copy')).toBeNull();
+    });
+
+    it('given a past day\'s menu, when shown, then it comes first as Past with only Copy to and Close', async () => {
+      await withSource(past);
+
+      const dates = Array.from(fixture.nativeElement.querySelectorAll('[data-menu-date]') as NodeListOf<HTMLElement>).map(item => item.dataset['menuDate']);
+      expect(dates).toEqual(['2026-10-28', '2026-11-04']);
+      expect(card('2026-10-28').hasAttribute('data-past')).toBe(true);
+      expect(card('2026-11-04').hasAttribute('data-past')).toBe(false);
+      expect(card('2026-10-28').textContent).toContain('Past');
+      expect(buttonsOf('2026-10-28')).toEqual(['Copy to…', 'Close']);
+      expect(rows(card('2026-10-28'), 'Dishes')).toEqual(['Tomato soup 10 of 12']);
+    });
+
+    it('given a past day\'s menu and no menu published, when shown, then the table shows the past one', async () => {
+      await withSource(past, []);
+
+      expect(card('2026-10-28')).not.toBeNull();
+      expect(fixture.nativeElement.textContent).not.toContain('No menu is published from today on.');
+    });
+
+    it('given a past day\'s menu, when Export CSV is clicked, then the file holds only the published menus', async () => {
+      await withSource(past);
+
+      (Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(b => words(b) === 'Export CSV')!).click();
+
+      expect(saved.map(file => file.fileName)).toEqual(['campuscanteen-published-menus-2026-11-04.csv']);
+      expect((await csvLines(saved[0])).some(line => line.startsWith('2026-10-28'))).toBe(false);
+    });
+
+    it('given the past day\'s copy form open, when Close is clicked, then the form closes and it emits sourceClosed', async () => {
+      await withSource(past);
+      let closed = 0;
+      fixture.componentInstance.sourceClosed.subscribe(() => closed++);
+      copyButton('2026-10-28', 'Wed 28 Oct').click();
+      await fixture.whenStable();
+
+      (card('2026-10-28').querySelector('button[aria-label="Close the menu of Wed 28 Oct"]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(closed).toBe(1);
+      expect(fixture.componentInstance.copying()).toBe('');
+    });
+
+    it('given another menu\'s copy form open, when the past day is closed, then that form stays open', async () => {
+      await withSource(past);
+      copyButton('2026-11-04', 'Wed 4 Nov').click();
+      await fixture.whenStable();
+
+      (card('2026-10-28').querySelector('button[aria-label="Close the menu of Wed 28 Oct"]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(card('2026-11-04').querySelector('cc-menu-copy')).not.toBeNull();
+    });
   });
 
   it('given no menu, when loaded, then it says none is published; while loading it says nothing', async () => {
