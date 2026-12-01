@@ -226,6 +226,7 @@ All in `frontend/src/app/shared/ui/`; every interactive one is at least 44 px ta
 
 ### Inputs / Fields
 - `cc-field` wraps `input[ccInput]`: the label above (0.875rem, 600), the input 44 px on steel with the control rim, the hint or the error below, joined with `aria-describedby`; an error turns the rim and its text `danger` and sets `aria-invalid`. Hover darkens the rim to the text colour.
+- **A secret** (every password and the administrator's code, Sprint 6 item 10) is `input[ccInput][ccSecret]` with a reveal button (`button[ccReveal]`) in the field: a quiet 44 px square inside the input's right edge, the eye icon (an eye struck through while the text shows), `text-fg-muted` turning `text-fg` on hover, no fill and no rim of its own; the input keeps `pr-12` so text never runs under it. The button sits beside the label, not inside it, so the field's name stays the label alone; its own name says what it does (*Show password* / *Hide password*, *Show code* / *Hide code*) and `aria-pressed` whether the text shows. A pointer press leaves the focus and the caret in the input. Sending the form hides it again. A field that must match another (*Confirm password*) shows the mismatch as its own error, on submit, never while typing.
 
 ### Navigation
 - **Student:** top links and the bottom bar; the current place is a steel-well tab with `aria-current="page"`; the Ticket item carries the cart's count.

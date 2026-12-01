@@ -142,6 +142,20 @@ describe('StaffAccountsPageComponent', () => {
     expect(button('Add account').disabled).toBe(true);
   });
 
+  it('given the first password, when shown, then it is hidden and Show password lets the administrator read it out', async () => {
+    await answerLoad([]);
+    type('First password', 'first-password');
+    expect(input('First password').type).toBe('password');
+    expect(input('First password').getAttribute('autocomplete')).toBe('new-password');
+
+    button('Show password').click();
+    fixture.detectChanges();
+
+    expect(input('First password').type).toBe('text');
+    expect(input('First password').value).toBe('first-password');
+    expect(button('Hide password').getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('given a role chosen, when shown, then only that chip is pressed', async () => {
     await answerLoad([]);
 

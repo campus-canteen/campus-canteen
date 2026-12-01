@@ -22,7 +22,7 @@ test.describe('admin', () => {
 
     await page.getByLabel('Name').fill(person.name);
     await page.getByLabel('Email').fill(person.email);
-    await page.getByLabel('First password').fill(person.password);
+    await page.getByLabel('First password', { exact: true }).fill(person.password);
     await page.getByRole('button', { name: 'Counter staff', exact: true }).click();
     await page.getByRole('button', { name: 'Add account' }).click();
     await expect(page.getByRole('status')).toContainText(`${person.name} can now sign in at Staff sign-in as counter staff.`);

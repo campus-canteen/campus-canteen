@@ -13,11 +13,16 @@ export function newStudent(): { email: string; name: string; password: string } 
   return { email: `e2e.${runId}.${Math.random().toString(36).slice(2, 8)}@student.example`, name: 'E2E Student (SYNTHETIC)', password: 'e2e-student-2026' };
 }
 
-/** Fills the register page (already open) and creates the account, which signs in and opens the menu. */
-export async function register(page: Page, student = newStudent()): Promise<typeof student> {
-  await page.getByLabel('Name').fill(student.name);
-  await page.getByLabel('Email').fill(student.email);
-  await page.getByLabel('Password').fill(student.password);
+/**
+ * Fills the register page (already open) and creates the account, which signs in and opens the menu. `confirm` types
+ * something else into *Confirm password* (the default is the password). Labels are matched exactly: "Password" is also
+ * inside "Confirm password" and the reveal button's "Show password".
+ */
+export async function register(page: Page, student = newStudent(), confirm = student.password): Promise<typeof student> {
+  await page.getByLabel('Name', { exact: true }).fill(student.name);
+  await page.getByLabel('Email', { exact: true }).fill(student.email);
+  await page.getByLabel('Password', { exact: true }).fill(student.password);
+  await page.getByLabel('Confirm password', { exact: true }).fill(confirm);
   await page.getByRole('button', { name: 'Create account' }).click();
   return student;
 }
@@ -30,11 +35,20 @@ export async function registerNewStudent(page: Page): Promise<{ email: string; n
   return student;
 }
 
-/** Fills the sign-in page that is open and signs in; `code` is the administrator's (`totpCode`, R17). */
+/**
+ * Fills the sign-in page that is open and signs in; `code` is the administrator's (`totpCode`, R17), shown with its
+ * reveal button before signing in, as a person checks six digits typed off a phone.
+ */
 export async function fillSignIn(page: Page, account: { email: string; password: string; code?: string }): Promise<void> {
-  await page.getByLabel('Email').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
-  if (account.code) await page.getByLabel('Authenticator code').fill(account.code);
+  await page.getByLabel('Email', { exact: true }).fill(account.email);
+  await page.getByLabel('Password', { exact: true }).fill(account.password);
+  if (account.code) {
+    const code = page.getByLabel('Authenticator code', { exact: true });
+    await code.fill(account.code);
+    await page.getByRole('button', { name: 'Show code' }).click();
+    await expect(code).toHaveAttribute('type', 'text');
+    await expect(page.getByRole('button', { name: 'Hide code' })).toHaveAttribute('aria-pressed', 'true');
+  }
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
