@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { CounterPageComponent } from './counter-page.component';
+import { COUNTER_REFRESH_MS, CounterPageComponent } from './counter-page.component';
 import { DayOrder } from '../../core/models/api.models';
 import { SAVE_FILE } from '../../core/export/csv';
 import { dayOrder, menu, problem, settings, slot } from '../../../testing/api-fakes';
@@ -51,11 +51,16 @@ describe('CounterPageComponent', () => {
   beforeEach(() => {
     saved = [];
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SAVE_FILE, useValue: recordSaves(saved) }] });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CounterPageComponent);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('given today\'s orders at 12:20, when loaded, then the day is named and the window being served comes first, marked Now', async () => {
     await answer([ana, bob, stefan]);
@@ -239,7 +244,7 @@ describe('CounterPageComponent', () => {
     await answer([], { now: '09:30:00', closed: false });
 
     expect(text()).toContain('No orders for today yet.');
-    expect(text()).toContain('Students can still order.');
+    expect(text()).toContain('Students can still order. New orders show here by themselves.');
   });
 
   it('given a menu and no orders after ordering closed, when loaded, then it says nobody ordered', async () => {
@@ -278,5 +283,145 @@ describe('CounterPageComponent', () => {
     expect(page().querySelector('[role=alert]')!.textContent).toContain('Today’s orders could not be loaded. Try Refresh.');
     expect(text()).not.toContain('No menu');
     expect(button(page(), 'Refresh')!.disabled).toBe(false);
+  });
+
+  // CR1: the page reads the day again every 30 s while it is seen, never in the way of an action, a read or a search.
+  const halfMinute = () => vi.advanceTimersByTime(COUNTER_REFRESH_MS);
+
+  it('given the day read, when shown, then it says when, by the API\'s clock, and how often it refreshes', async () => {
+    await answer([ana], { now: '12:20:41' });
+
+    expect(words(page().querySelector('[data-updated]')!)).toBe('Updated 12:20 , refreshes every 30 seconds');
+  });
+
+  it('given the page seen, when 30 s pass, then it reads the day again quietly and keeps the last action\'s message', async () => {
+    await answer([stefan]);
+    button(card('Ștefan'), 'Mark picked up')!.click();
+    http.expectOne(`/api/v1/orders/${stefan.id}/pickup`).flush(null);
+    await answer([{ ...stefan, status: 'PickedUp' }]);
+
+    halfMinute();
+    fixture.detectChanges();
+    expect(button(page(), 'Refresh')!.disabled).toBe(false);
+    await answer([{ ...stefan, status: 'PickedUp' }, ana], { now: '12:21:10' });
+
+    expect(card('Ana').textContent).toContain('To collect');
+    expect(text()).toContain('Ștefan Ionescu (SYNTHETIC): picked up.');
+    expect(words(page().querySelector('[data-updated]')!)).toBe('Updated 12:21 , refreshes every 30 seconds');
+  });
+
+  it('given the tab hidden, when 30 s pass, then it asks nothing', async () => {
+    await answer([ana]);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    halfMinute();
+
+    http.expectNone('/api/v1/canteen/settings');
+  });
+
+  it('given an action running, when 30 s pass, then it asks nothing until the action has read the day itself', async () => {
+    await answer([ana, stefan]);
+    button(card('Ana'), 'Mark picked up')!.click();
+
+    halfMinute();
+
+    http.expectNone('/api/v1/canteen/settings');
+    http.expectOne(`/api/v1/orders/${ana.id}/pickup`).flush(null);
+    await answer([{ ...ana, status: 'PickedUp' }, stefan]);
+  });
+
+  it('given Refresh still running, when 30 s pass, then no second read starts', async () => {
+    await answer([ana]);
+    button(page(), 'Refresh')!.click();
+
+    halfMinute();
+
+    await answer([ana]);
+  });
+
+  it('given the search box focused, when 30 s pass, then it asks nothing; once it loses focus, the next 30 s read again', async () => {
+    await answer([ana]);
+    const input = page().querySelector<HTMLInputElement>('input[type=search]')!;
+    input.dispatchEvent(new Event('focus'));
+
+    halfMinute();
+    http.expectNone('/api/v1/canteen/settings');
+    input.dispatchEvent(new Event('blur'));
+    halfMinute();
+
+    await answer([ana]);
+  });
+
+  it('given a quiet read overtaken by an action, when its old answer comes last, then the list keeps what the action read', async () => {
+    await answer([stefan]);
+    halfMinute();
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: TODAY, nowLocal: '12:20:00' }));
+    http.expectOne(`/api/v1/daily-menus/by-date/${TODAY}`).flush(todayMenu);
+    const [quiet] = http.match(r => r.url === '/api/v1/orders');
+
+    button(card('Ștefan'), 'Mark picked up')!.click();
+    http.expectOne(`/api/v1/orders/${stefan.id}/pickup`).flush(null);
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: TODAY, nowLocal: '12:20:30' }));
+    http.expectOne(`/api/v1/daily-menus/by-date/${TODAY}`).flush(todayMenu);
+    http.expectOne(r => r.url === '/api/v1/orders').flush({ date: TODAY, items: [{ ...stefan, status: 'PickedUp' }] });
+    quiet.flush({ date: TODAY, items: [stefan] });
+    await fixture.whenStable();
+
+    expect(card('Ștefan').textContent).toContain('Picked up');
+    expect(button(page(), 'Refresh')!.disabled).toBe(false);
+  });
+
+  it('given a quiet read overtaken by Refresh, when its old answer fails last, then no message shows', async () => {
+    await answer([ana]);
+    halfMinute();
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: TODAY, nowLocal: '12:20:00' }));
+    http.expectOne(`/api/v1/daily-menus/by-date/${TODAY}`).flush(todayMenu);
+    const [quiet] = http.match(r => r.url === '/api/v1/orders');
+
+    button(page(), 'Refresh')!.click();
+    await answer([ana]);
+    const failed = problem('X', 500, '');
+    quiet.flush(failed.body, failed.init);
+    await fixture.whenStable();
+
+    expect(page().querySelector('[role=alert]')).toBeNull();
+    expect(button(page(), 'Refresh')!.disabled).toBe(false);
+  });
+
+  it('given a quiet read fails, when shown, then the list stays under the message, and the next read that succeeds clears it', async () => {
+    await answer([ana]);
+    halfMinute();
+    const failed = problem('X', 500, '');
+    http.expectOne('/api/v1/canteen/settings').flush(failed.body, failed.init);
+    await fixture.whenStable();
+    expect(page().querySelector('[role=alert]')!.textContent).toContain('The canteen settings could not be loaded. Try Refresh.');
+    expect(card('Ana')).toBeDefined();
+
+    halfMinute();
+    await answer([ana]);
+
+    expect(page().querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('given an action refused, when the next quiet read succeeds, then the refusal stays shown', async () => {
+    await answer([ana]);
+    button(card('Ana'), 'Mark no-show')!.click();
+    const refusal = problem('Order.InvalidTransition', 409);
+    http.expectOne(`/api/v1/orders/${ana.id}/no-show`).flush(refusal.body, refusal.init);
+    await answer([ana]);
+
+    halfMinute();
+    await answer([ana]);
+
+    expect(page().querySelector('[role=alert]')!.textContent).toContain('This order is no longer open, so it cannot be changed.');
+  });
+
+  it('given the page closed, when 30 s pass, then it asks nothing more', async () => {
+    await answer([ana]);
+
+    fixture.destroy();
+    halfMinute();
+
+    http.expectNone('/api/v1/canteen/settings');
   });
 });
