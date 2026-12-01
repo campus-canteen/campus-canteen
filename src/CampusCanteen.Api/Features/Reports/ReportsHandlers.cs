@@ -1,5 +1,6 @@
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Reports.GetDailyReport;
+using CampusCanteen.Api.Features.Reports.GetPeriodReport;
 
 namespace CampusCanteen.Api.Features.Reports;
 
@@ -9,6 +10,7 @@ public static class ReportsHandlers
     public static IServiceCollection AddReportsHandlers(this IServiceCollection services)
     {
         services.AddScoped<IQueryHandler<GetDailyReportQuery, GetDailyReportResponse>, GetDailyReportHandler>();
+        services.AddScoped<IQueryHandler<GetPeriodReportQuery, GetPeriodReportResponse>, GetPeriodReportHandler>();
         return services;
     }
 }

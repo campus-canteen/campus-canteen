@@ -34,6 +34,10 @@ public static class ApiClientExtensions
     /// <summary><c>GetDailyReport</c> for <paramref name="date"/>.</summary>
     public static string DailyReport(DateOnly date) => $"/api/v1/reports/daily?date={date:yyyy-MM-dd}";
 
+    /// <summary><c>GetPeriodReport</c> for <paramref name="from"/> to <paramref name="to"/>.</summary>
+    public static string PeriodReport(DateOnly from, DateOnly to) =>
+        $"/api/v1/reports/period?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+
     public static async Task<CreateMenuItemResponse> CreateMenuItemAsync(this HttpClient client, string name, decimal price = 10m)
     {
         var response = await client.PostAsJsonAsync(MenuItems, new CreateMenuItemRequest(name, "Soup", price));

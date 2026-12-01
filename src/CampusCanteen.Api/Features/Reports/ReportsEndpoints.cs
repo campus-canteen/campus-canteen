@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.Reports.GetDailyReport;
+using CampusCanteen.Api.Features.Reports.GetPeriodReport;
 
 namespace CampusCanteen.Api.Features.Reports;
 
@@ -10,6 +11,7 @@ public static class ReportsEndpoints
         var group = app.MapGroup("/reports").WithTags("Reports");
 
         GetDailyReportEndpoint.Map(group);
+        GetPeriodReportEndpoint.Map(group);
 
         return app;
     }
