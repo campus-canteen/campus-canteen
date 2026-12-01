@@ -34,7 +34,7 @@ const messages: Record<string, string> = {
   'MenuItem.InUse': 'This dish is on a published menu, so it cannot be deleted. Deactivate it instead.',
   'MenuItem.NotFound': 'This dish no longer exists. The list is up to date again.',
   // The length codes (Account.NameTooLong, Account.PasswordTooShort, Account.PasswordTooLong) keep the API's detail:
-  // it names the limit, which is the API's to set (R15).
+  // it names the limit, which is the API's to set (R15). So does Forecast.InvalidLogRange (the longest log download).
   'Account.InvalidCredentials': 'That email and password do not match an account. Check both and try again.',
   'Account.EmailTaken': 'An account with this email already exists. Sign in instead.',
   'Account.EmailRequired': 'Enter your email.',
@@ -56,6 +56,21 @@ export function problemMessage(error: unknown, fallback: string): string {
   if (problem?.code && messages[problem.code]) return messages[problem.code];
   if (error.status === 0) return 'The canteen server is not reachable. Is the API running?';
   return problem?.detail || fallback;
+}
+
+/**
+ * A failed call made with `responseType: 'blob'` (a file download) carries its problem details as a blob. This reads
+ * them back as JSON, so `problemMessage` and `problemCode` work as for any call; anything else is returned unchanged.
+ */
+export async function withProblemFromBlob(error: unknown): Promise<unknown> {
+  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) return error;
+  let problem: unknown = null;
+  try {
+    problem = JSON.parse(await error.error.text());
+  } catch {
+    problem = null;
+  }
+  return new HttpErrorResponse({ error: problem, headers: error.headers, status: error.status, statusText: error.statusText, url: error.url ?? undefined });
 }
 
 /** The API's error code of a failed call (`Account.EmailTaken`), or an empty string. */

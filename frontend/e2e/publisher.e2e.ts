@@ -1,7 +1,7 @@
-import { readFile } from 'node:fs/promises';
 import { expect, Page, test } from '@playwright/test';
 import { createDish, deleteMenu, freeMenuDates, runId, signInAsManager, staff } from './support/api';
 import { fillSignIn, registerNewStudent, signInThroughPage, signOut } from './support/auth';
+import { exportOf, saveCsv } from './support/download';
 import { goToStaffPage } from './support/nav';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
@@ -11,7 +11,8 @@ import { formatMenuDate } from '../src/app/core/time/canteen-time';
 // either outcome is accepted, as on Today, which shows today's menu only if one exists. The published menu is deleted
 // afterwards: the flow runs on two viewports, and the 14 days a student sees must last two runs on one database. A
 // menu published in Menus is also listed under Published menus (a table since UI4), edited in its expanded row,
-// exported as CSV and deleted there with the second click (R14).
+// exported as CSV and deleted there with the second click (R14). Every staff table here with rows to export (Reports'
+// dishes and windows, Dishes, Published menus) saves a file whose header and row match the table (EX2).
 test.describe('publisher', () => {
   let published = '';
   test.afterEach(async ({ request }) => {
@@ -63,6 +64,16 @@ test.describe('publisher', () => {
     const row = page.locator('table[data-dishes] tbody tr', { hasText: soup });
     // Dish, then cooked, left, ordered, to collect, picked up, no-show and turned away (UI3: a table at every width).
     await expect(row.locator('td')).toHaveText([soup, '3', '3', '0', '0', '0', '0', '0']);
+    const dishes = await saveCsv(page, exportOf(page, 'Portions per dish'));
+    expect(dishes.name).toBe(`campuscanteen-report-dishes-${date}.csv`);
+    expect(dishes.lines[0]).toBe('﻿Dish,Cooked,Left,Ordered,To collect,Picked up,No-show,Turned away');
+    expect(dishes.lines).toContain(`${soup},3,3,0,0,0,0,0`);
+    // The windows' first row as the table shows it (nobody booked yet, so the numbers read as in the file).
+    const firstWindow = await page.getByRole('region', { name: 'Pickup windows', exact: true }).locator('tbody tr').first().locator('td').allTextContents();
+    const windows = await saveCsv(page, exportOf(page, 'Pickup windows'));
+    expect(windows.name).toBe(`campuscanteen-report-windows-${date}.csv`);
+    expect(windows.lines[0]).toBe('﻿Window,Booked,Places');
+    expect(windows.lines[1]).toBe(firstWindow.map(cell => cell.trim()).join(','));
 
     await signOut(page, 'staff');
     await registerNewStudent(page);
@@ -85,6 +96,10 @@ test.describe('publisher', () => {
     await goToStaffPage(page, 'Manager', 'Dishes');
     await addDish(page, stew, 'Main', '19');
     await expect(page.getByText(`${stew} added.`)).toBeVisible();
+    const dishes = await saveCsv(page, exportOf(page, 'All dishes'));
+    expect(dishes.name).toBe('campuscanteen-dishes.csv');
+    expect(dishes.lines[0]).toBe('﻿Dish,Category,Price (RON),Status');
+    expect(dishes.lines).toContain(`${stew},Main,19,Active`);
     await page.getByRole('button', { name: `Deactivate ${stew}` }).click();
     await expect(page.getByText(`${stew} is deactivated`)).toBeVisible();
     await page.getByRole('button', { name: `Reactivate ${stew}` }).click();
@@ -137,13 +152,10 @@ test.describe('publisher', () => {
     await expect(windowsOf.getByRole('listitem').last()).toHaveText(/14:45\s*0 of 6/);
 
     // Export CSV saves a row per menu and dish: this menu's salad, with its 7 portions.
-    const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export CSV' }).click();
-    const file = await download;
-    expect(file.suggestedFilename()).toMatch(/^campuscanteen-published-menus-\d{4}-\d{2}-\d{2}(-\d{4}-\d{2}-\d{2})?\.csv$/);
-    const lines = (await readFile(await file.path(), 'utf8')).split('\r\n');
-    expect(lines[0]).toBe('\uFEFFDate,Dish,Category,Ordered,Cooked');
-    expect(lines).toContain(`${date},${salad},Side,0,7`);
+    const file = await saveCsv(page, exportOf(page, 'Published menus'));
+    expect(file.name).toMatch(/^campuscanteen-published-menus-\d{4}-\d{2}-\d{2}(-\d{4}-\d{2}-\d{2})?\.csv$/);
+    expect(file.lines[0]).toBe('\uFEFFDate,Dish,Category,Ordered,Cooked');
+    expect(file.lines).toContain(`${date},${salad},Side,0,7`);
 
     await card.getByRole('button', { name: `Delete the menu of ${formatMenuDate(date)}` }).click();
     await card.getByRole('button', { name: `Confirm delete of the menu of ${formatMenuDate(date)}` }).click();

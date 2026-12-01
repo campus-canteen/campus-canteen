@@ -9,6 +9,7 @@ import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { ChipComponent } from '../../shared/ui/chip.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
+import { ForecastLogComponent } from './forecast-log.component';
 
 type Field = 'name' | 'email' | 'password';
 
@@ -49,10 +50,11 @@ function messageOf(error: unknown, fallback: string): string {
  * only staff here. A change takes effect at the person's next request (their session ends), so no confirmation is asked
  * for: every change can be undone from the same row. The accounts are one table at every width (D51, UI4), scrolling
  * sideways on a phone with the name in view, and *Export CSV* saves what it shows (no password: the API never sends one).
+ * Below them, the forecast log's download (EX2), the one thing the administrator takes from the canteen's work.
  */
 @Component({
   selector: 'cc-staff-accounts-page',
-  imports: [FormsModule, ButtonComponent, ChipComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent],
+  imports: [FormsModule, ButtonComponent, ChipComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Staff accounts</h1>
@@ -147,6 +149,8 @@ function messageOf(error: unknown, fallback: string): string {
           </cc-table-frame>
         }
       </section>
+
+      <cc-forecast-log class="mt-10" />
     </main>
   `
 })

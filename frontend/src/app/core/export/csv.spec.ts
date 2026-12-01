@@ -1,4 +1,4 @@
-import { CsvColumn, csvBlob, csvCell, csvFileName, csvTable, downloadCsv, saveFile, toCsv } from './csv';
+import { CsvColumn, attachmentName, csvBlob, csvCell, csvFileName, csvTable, downloadCsv, saveFile, toCsv } from './csv';
 
 interface Dish { name: string; category: string; price: number; description: string | null }
 
@@ -68,6 +68,27 @@ describe('csvFileName', () => {
     const name = csvFileName('dishes');
 
     expect(name).toBe('campuscanteen-dishes.csv');
+  });
+});
+
+describe('attachmentName', () => {
+  it('given both forms, as ASP.NET sends them, when read, then the encoded name wins', () => {
+    const name = attachmentName("attachment; filename=plain.csv; filename*=UTF-8''campuscanteen-%C8%99.csv");
+
+    expect(name).toBe('campuscanteen-ș.csv');
+  });
+
+  it('given only a quoted name, when read, then it is the name without quotes', () => {
+    expect(attachmentName('attachment; filename="campuscanteen-forecast-log.csv"')).toBe('campuscanteen-forecast-log.csv');
+  });
+
+  it('given a malformed encoded name, when read, then the plain name is used', () => {
+    expect(attachmentName("attachment; filename=plain.csv; filename*=UTF-8''%E0%A4%A")).toBe('plain.csv');
+  });
+
+  it('given no header or no name, when read, then there is none', () => {
+    expect(attachmentName(null)).toBeNull();
+    expect(attachmentName('attachment')).toBeNull();
   });
 });
 

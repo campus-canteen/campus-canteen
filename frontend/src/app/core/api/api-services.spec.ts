@@ -9,6 +9,8 @@ import { ForecastApiService } from './forecast-api.service';
 import { MenuItemsApiService } from './menu-items-api.service';
 import { OrdersApiService } from './orders-api.service';
 import { ReportsApiService } from './reports-api.service';
+import { firstValueFrom } from 'rxjs';
+import { problemCode } from './api-error';
 
 // One spec for the eight thin HTTP services: each method sends the route and parameters of README §7.
 describe('API services', () => {
@@ -168,6 +170,40 @@ describe('API services', () => {
     const request = http.expectOne(r => r.url === '/api/v1/menu/forecast').request;
     expect(request.method).toBe('GET');
     expect(request.params.get('days')).toBe('5');
+  });
+
+  it('given ForecastApiService, when getting the log, then it GETs /api/v1/forecast/logs for the dates and names the file as the API does', async () => {
+    const answer = firstValueFrom(TestBed.inject(ForecastApiService).getLog('2026-11-02', '2026-12-01'));
+
+    const request = http.expectOne(r => r.url === '/api/v1/forecast/logs');
+    request.flush(new Blob(['﻿Id\r\n'], { type: 'text/csv' }), { headers: { 'Content-Disposition': 'attachment; filename=plain.csv; filename*=UTF-8\'\'campuscanteen-forecast-log.csv' } });
+    const file = await answer;
+
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('from')).toBe('2026-11-02');
+    expect(request.request.params.get('to')).toBe('2026-12-01');
+    expect(request.request.responseType).toBe('blob');
+    expect(file.fileName).toBe('campuscanteen-forecast-log.csv');
+    expect(file.blob.size).toBe(7);
+  });
+
+  it('given the log without a Content-Disposition or a body, when it arrives, then the file is named from the dates and empty', async () => {
+    const answer = firstValueFrom(TestBed.inject(ForecastApiService).getLog('2026-11-02', '2026-12-01'));
+
+    http.expectOne(r => r.url === '/api/v1/forecast/logs').flush(null);
+    const file = await answer;
+
+    expect(file.fileName).toBe('campuscanteen-forecast-log-2026-11-02-2026-12-01.csv');
+    expect(file.blob.size).toBe(0);
+  });
+
+  it('given the log refused, when it fails, then the error carries the problem\'s code', async () => {
+    const answer = firstValueFrom(TestBed.inject(ForecastApiService).getLog('2026-12-02', '2026-12-01')).catch((error: unknown) => error);
+
+    http.expectOne(r => r.url === '/api/v1/forecast/logs')
+      .flush(new Blob([JSON.stringify({ code: 'Forecast.InvalidLogRange' })]), { status: 400, statusText: 'Bad Request' });
+
+    expect(problemCode(await answer)).toBe('Forecast.InvalidLogRange');
   });
 
   it('given ReportsApiService, when getting a day, then it sends the date', () => {

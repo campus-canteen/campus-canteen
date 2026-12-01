@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { problemCode, problemMessage } from './api-error';
+import { problemCode, problemMessage, withProblemFromBlob } from './api-error';
 
 describe('problemMessage', () => {
   const httpError = (status: number, error: unknown) => new HttpErrorResponse({ status, error });
@@ -43,5 +43,31 @@ describe('problemCode', () => {
   it('given an error without a code, when reading its code, then it is empty', () => {
     expect(problemCode(new HttpErrorResponse({ status: 500, error: null }))).toBe('');
     expect(problemCode(new Error('boom'))).toBe('');
+  });
+});
+
+describe('withProblemFromBlob', () => {
+  it('given a refusal whose body is a blob of problem details, when read, then its code and detail are back', async () => {
+    const error = new HttpErrorResponse({ status: 400, error: new Blob([JSON.stringify({ code: 'Forecast.InvalidLogRange', detail: 'At most 366 days.' })]) });
+
+    const read = await withProblemFromBlob(error);
+
+    expect(problemCode(read)).toBe('Forecast.InvalidLogRange');
+    expect(problemMessage(read, 'fallback')).toBe('At most 366 days.');
+    expect((read as HttpErrorResponse).status).toBe(400);
+  });
+
+  it('given a blob that is not JSON, when read, then the message is the fallback', async () => {
+    const read = await withProblemFromBlob(new HttpErrorResponse({ status: 502, error: new Blob(['Bad gateway']) }));
+
+    expect(problemMessage(read, 'fallback')).toBe('fallback');
+  });
+
+  it('given an error without a blob, when read, then it is the same error', async () => {
+    const error = new HttpErrorResponse({ status: 409, error: { code: 'Account.EmailTaken' } });
+    const other = new Error('boom');
+
+    expect(await withProblemFromBlob(error)).toBe(error);
+    expect(await withProblemFromBlob(other)).toBe(other);
   });
 });

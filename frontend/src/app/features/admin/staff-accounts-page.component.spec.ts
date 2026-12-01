@@ -1,13 +1,19 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { StaffAccountsPageComponent } from './staff-accounts-page.component';
+import { ForecastLogComponent } from './forecast-log.component';
 import { StaffAccount } from '../../core/models/api.models';
 import { SAVE_FILE } from '../../core/export/csv';
 import { problem, staffAccount } from '../../../testing/api-fakes';
 import { SavedFile, cellWords, csvLines, recordSaves, words } from '../../../testing/dom';
 
 const STAFF = '/api/v1/accounts/staff';
+
+/** The forecast log section has its own spec; here it stands in without asking the API anything. */
+@Component({ selector: 'cc-forecast-log', template: '<p>Forecast log section</p>' })
+class ForecastLogStub {}
 
 // The administrator's page (R18): the staff list, the add form, and per account a role switch and deactivate/reactivate.
 describe('StaffAccountsPageComponent', () => {
@@ -49,6 +55,7 @@ describe('StaffAccountsPageComponent', () => {
   beforeEach(() => {
     saved = [];
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SAVE_FILE, useValue: recordSaves(saved) }] });
+    TestBed.overrideComponent(StaffAccountsPageComponent, { remove: { imports: [ForecastLogComponent] }, add: { imports: [ForecastLogStub] } });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(StaffAccountsPageComponent);
     fixture.detectChanges();
@@ -73,6 +80,16 @@ describe('StaffAccountsPageComponent', () => {
     ]);
     expect(text()).toContain('(1 active of 2)');
     expect(cellWords(page().querySelector('table[data-staff] thead tr')!, 'th')).toEqual(['Name', 'Email', 'Role', 'Status', 'Actions']);
+  });
+
+  it('given the page, when shown, then the forecast log section follows the accounts', async () => {
+    await answerLoad([manager]);
+
+    fixture.detectChanges();
+
+    const sections = Array.from(page().querySelectorAll('section, cc-forecast-log')).map(element => element.tagName.toLowerCase());
+    expect(sections.at(-1)).toBe('cc-forecast-log');
+    expect(text()).toContain('Forecast log section');
   });
 
   it('given staff accounts, when Export CSV is clicked, then it saves what the table shows, in a file without a date', async () => {
