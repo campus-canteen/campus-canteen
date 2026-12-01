@@ -1,12 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { runId, staff } from './support/api';
+import { runId, settings, staff } from './support/api';
 import { fillSignIn, signInThroughPage, signOut } from './support/auth';
+import { exportOf, saveCsv } from './support/download';
 import { totpCode } from './support/totp';
+import { addDays } from '../src/app/core/time/canteen-time';
 
 // The administrator's staff accounts (R17, R18, Sprint 5 step B4b), through the real UI and API: sign in with the
-// authenticator code, add a counter staff account, move it to manager, deactivate it, and that account is then refused
-// at the staff sign-in page. Every run adds a new account (the email carries the run id), so it re-runs on one database.
-// Runs on a desktop and on a phone (playwright.config.ts).
+// authenticator code, add a counter staff account, move it to manager, deactivate it, export the list, and that account
+// is then refused at the staff sign-in page. Every run adds a new account (the email carries the run id), so it re-runs
+// on one database. Then the forecast log's download (EX2): the API's file for the default 30 days, whatever it holds
+// (a fresh database has no forecast yet), and its refusal shown. Runs on a desktop and on a phone (playwright.config.ts).
 test.describe('admin', () => {
   test('the administrator adds a staff account, changes its role and deactivates it → it cannot sign in', async ({ page }) => {
     const person = { name: `E2E Cook ${runId} (SYNTHETIC)`, email: `cook.${runId}.${Math.random().toString(36).slice(2, 6)}@canteen.example`, password: 'e2e-cook-2026' };
@@ -33,11 +36,34 @@ test.describe('admin', () => {
     await expect(row).toContainText('Deactivated');
     await expect(row.getByRole('button', { name: `Reactivate ${person.name}` })).toBeVisible();
 
+    const accounts = await saveCsv(page, exportOf(page, 'Staff accounts'));
+    expect(accounts.name).toBe('campuscanteen-staff-accounts.csv');
+    expect(accounts.lines[0]).toBe('﻿Name,Email,Role,Status');
+    expect(accounts.lines).toContain(`${person.name},${person.email},Manager,Deactivated`);
+
     await signOut(page, 'staff');
     await expect(page).toHaveURL(/\/admin\/sign-in$/);
     await page.goto('/staff/sign-in');
     await fillSignIn(page, person);
     await expect(page.getByRole('alert')).toContainText('That email and password do not match an account.');
     await expect(page).toHaveURL(/\/staff\/sign-in$/);
+  });
+
+  test('the administrator downloads the forecast log of the last 30 days → the API\'s CSV, and a reversed range is refused', async ({ page, request }) => {
+    const today = (await settings(request)).today;
+    const from = addDays(today, -29);
+    await signInThroughPage(page, 'admin', { ...staff.admin, code: totpCode(staff.admin.totpSecret) });
+    const section = page.getByRole('region', { name: 'Forecast log' });
+
+    await expect(section.getByLabel('From')).toHaveValue(from);
+    await expect(section.getByLabel('To')).toHaveValue(today);
+    const log = await saveCsv(page, section.getByRole('button', { name: 'Download CSV' }));
+    expect(log.name).toBe(`campuscanteen-forecast-log-${from}-${today}.csv`);
+    expect(log.lines[0]).toMatch(/^﻿Id,AtUtc,Days,/);
+    await expect(section.getByRole('status')).toHaveText(`Saved ${log.name}.`);
+
+    await section.getByLabel('From').fill(addDays(today, 1));
+    await section.getByRole('button', { name: 'Download CSV' }).click();
+    await expect(section.getByRole('alert')).toContainText('from on or before to');
   });
 });

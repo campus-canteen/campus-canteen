@@ -1,7 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { DemandForecast } from '../models/api.models';
+import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
+import { DemandForecast, IsoDate } from '../models/api.models';
+import { attachmentName, csvFileName } from '../export/csv';
+import { withProblemFromBlob } from './api-error';
+
+/** A file the API sends for download: the name it gives in `Content-Disposition` and the bytes as they came. */
+export interface DownloadedFile {
+  fileName: string;
+  blob: Blob;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ForecastApiService {
@@ -12,5 +20,24 @@ export class ForecastApiService {
     return this.http.get<DemandForecast>('/api/v1/menu/forecast', {
       params: new HttpParams().set('days', days)
     });
+  }
+
+  /**
+   * The forecast log of the canteen-local days `from`..`to` as the API's CSV (README §10.8, route 29; administrator
+   * only). The bytes are kept as the API sent them (its byte-order mark included). A refusal arrives as a blob too, so it
+   * is read back into the problem details first, for `problemMessage` to find its code.
+   */
+  getLog(fromDate: IsoDate, toDate: IsoDate): Observable<DownloadedFile> {
+    return this.http.get('/api/v1/forecast/logs', {
+      params: new HttpParams().set('from', fromDate).set('to', toDate),
+      observe: 'response',
+      responseType: 'blob'
+    }).pipe(
+      map(response => ({
+        fileName: attachmentName(response.headers.get('Content-Disposition')) ?? csvFileName('forecast-log', fromDate, toDate),
+        blob: response.body ?? new Blob([], { type: 'text/csv' })
+      })),
+      catchError((error: unknown) => from(withProblemFromBlob(error)).pipe(switchMap(problem => throwError(() => problem))))
+    );
   }
 }

@@ -26,6 +26,24 @@ export function csvFileName(what: string, from?: string, to?: string): string {
   return `campuscanteen-${what}${dates}.csv`;
 }
 
+/**
+ * The file name in a `Content-Disposition` header (ASP.NET sends `filename=` and `filename*=UTF-8''`; the second wins),
+ * or null when there is none.
+ */
+export function attachmentName(header: string | null): string | null {
+  if (!header) return null;
+  const encoded = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1].trim());
+    } catch {
+      // A malformed encoding: fall back to the plain name.
+    }
+  }
+  const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(header);
+  return plain ? plain[1].trim() : null;
+}
+
 export function csvTable<T>(fileName: string, columns: readonly CsvColumn<T>[], rows: readonly T[]): CsvTable {
   return { fileName, header: columns.map(column => column.header), rows: rows.map(row => columns.map(column => column.value(row))) };
 }
