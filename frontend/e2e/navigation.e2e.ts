@@ -83,4 +83,28 @@ test.describe('navigation', () => {
     await page.goBack();
     await expect(heading(page)).toHaveText('Reports');
   });
+
+  test('the wide rail hides to its strip of icons, keeps the choice over a reload and shows again', async ({ page }) => {
+    test.skip(isPhone(page), 'the rail folds from 1024 px; a phone has the drawer');
+    await signInThroughPage(page, 'staff', staff.manager);
+    const rail = page.locator('#staff-rail');
+
+    await rail.getByRole('button', { name: 'Hide menu' }).click();
+    await expect(rail.getByRole('button', { name: 'Show menu' })).toBeFocused();
+    await expect(rail.getByRole('button', { name: 'Sign out' })).toBeHidden();
+    await expect.poll(async () => (await rail.boundingBox())?.width).toBeLessThan(60);
+
+    await rail.getByRole('link', { name: 'Forecast', exact: true }).click();
+    await expect(heading(page)).toHaveText('Forecast');
+    await expect(current(page, 'Manager')).toHaveAccessibleName('Forecast');
+
+    await page.reload();
+    await expect(heading(page)).toHaveText('Forecast');
+    await expect(rail.getByRole('button', { name: 'Show menu' })).toBeVisible();
+
+    await rail.getByRole('button', { name: 'Show menu' }).click();
+    await expect(rail.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(rail.getByRole('button', { name: 'Hide menu' })).toBeFocused();
+    await expect.poll(async () => (await rail.boundingBox())?.width).toBeGreaterThan(250);
+  });
 });
