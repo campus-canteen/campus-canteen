@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Common.Auth;
+using CampusCanteen.Api.Common.Email;
 using CampusCanteen.Domain.Accounts;
 
 using Microsoft.AspNetCore.Hosting;
@@ -28,6 +29,15 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
 
     /// <summary>The API's clock: Monday 2 Nov 2026, 09:30 Bucharest, until a test moves it.</summary>
     public TestClock Clock { get; } = TestClock.MondayMorning();
+
+    /// <summary>
+    /// This host's email folder (D53): the API sends through its real pickup-folder adapter, into a folder of its own that
+    /// the factory deletes, so a test reads the code it was sent (<see cref="LatestCodeFor"/>).
+    /// </summary>
+    public string MailDirectory { get; } = Path.Combine(Path.GetTempPath(), "campus-canteen-tests", Guid.CreateVersion7().ToString("N"));
+
+    /// <summary>The last sign-up code the API emailed to <paramref name="email"/>, or <c>null</c>.</summary>
+    public string? LatestCodeFor(string email) => Services.GetRequiredService<PickupFolderMailbox>().LatestCodeFor(email)?.Code;
 
     /// <summary>
     /// Makes a new account with <paramref name="role"/> (straight in the database, as the staff seed does; a student could
@@ -86,6 +96,10 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.UseEnvironment("Testing");
+
+        // appsettings.json asks for SMTP, which a test host has no server for (D53).
+        builder.UseSetting("Email:Mode", nameof(EmailMode.PickupFolder));
+        builder.UseSetting("Email:PickupDirectory", MailDirectory);
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<CampusCanteenDbContext>>();
@@ -104,5 +118,10 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
         }
 
         base.Dispose(disposing);
+
+        if (disposing && Directory.Exists(MailDirectory))
+        {
+            Directory.Delete(MailDirectory, recursive: true);
+        }
     }
 }

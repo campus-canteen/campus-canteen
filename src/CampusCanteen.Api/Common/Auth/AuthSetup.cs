@@ -16,6 +16,7 @@ public static class AuthSetup
     {
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<TotpCodes>();
+        services.AddSingleton<IVerificationCodeGenerator, RandomVerificationCodes>();
 
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>

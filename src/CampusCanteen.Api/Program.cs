@@ -1,10 +1,12 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Auth;
+using CampusCanteen.Api.Common.Email;
 using CampusCanteen.Api.Features.Accounts;
 using CampusCanteen.Api.Features.Accounts.SeedAccounts;
 using CampusCanteen.Api.Features.Auth;
 using CampusCanteen.Api.Features.Canteen;
 using CampusCanteen.Api.Features.DailyMenus;
+using CampusCanteen.Api.Features.Dev;
 using CampusCanteen.Api.Features.Forecast;
 using CampusCanteen.Api.Features.Forecast.GetDemandForecast;
 using CampusCanteen.Api.Features.MenuItems;
@@ -38,6 +40,9 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 // Sign-in with an HTTP-only cookie and the password hasher (D42, ADR-042).
 builder.Services.AddCanteenAuth();
+
+// Email (D53): SMTP, or the pickup folder in Development (Email:Mode).
+builder.Services.AddCanteenEmail();
 
 // One hand-written handler per use case, registered explicitly by interface (README §8.1, no mediator).
 builder.Services.AddMenuItemsHandlers();
@@ -85,6 +90,12 @@ v1.MapForecastAccuracyEndpoint();
 v1.MapForecastLogEndpoints();
 v1.MapAccountsEndpoints();
 v1.MapAuthEndpoints();
+
+// Development only, and only with email in the pickup folder: the last sign-up code sent to an address (D53).
+if (app.Environment.IsDevelopment() && EmailSetup.UsesPickupFolder(app.Services))
+{
+    v1.MapDevMailEndpoints();
+}
 
 // The brief's own forecast route, kept as an alias of /api/v1/menu/forecast (D17), with the same policy.
 app.MapGroup("/api").RequireAuthorization().MapForecastEndpoints(GetDemandForecastEndpoint.BriefRouteName);

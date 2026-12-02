@@ -269,6 +269,30 @@
     {
       "key": "reportTooLongTo",
       "value": ""
+    },
+    {
+      "key": "signUpEmail",
+      "value": ""
+    },
+    {
+      "key": "signUpEmailCode",
+      "value": ""
+    },
+    {
+      "key": "signUpEmailWrong",
+      "value": ""
+    },
+    {
+      "key": "signUpOtherEmail",
+      "value": ""
+    },
+    {
+      "key": "signUpOtherEmailCode",
+      "value": ""
+    },
+    {
+      "key": "signUpOtherEmailWrong",
+      "value": ""
     }
   ],
   "item": [
@@ -6411,7 +6435,7 @@
     },
     {
       "name": "Accounts",
-      "description": "RegisterStudent (D42) and the administrator's staff accounts (R18): GET, POST /api/v1/accounts/staff and PUT /api/v1/accounts/staff/{id}. Setup signs in as the SYNTHETIC administrator with its password and TOTP code ({{adminCode}}, computed before every request by the collection's pre-request script). Each run registers a new student and makes a new staff account, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two writes at the same moment; the handlers' unit tests cover it).",
+      "description": "RegisterStudent (D42), the sign-up with a code (SendRegistrationCode, VerifyRegistration: R23, R24, D53; the code read back from the Development-only GET /api/v1/dev/mail/latest-code) and the administrator's staff accounts (R18): GET, POST /api/v1/accounts/staff and PUT /api/v1/accounts/staff/{id}. Setup signs in as the SYNTHETIC administrator with its password and TOTP code ({{adminCode}}, computed before every request by the collection's pre-request script). Each run registers a new student and makes a new staff account, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two writes at the same moment; the handlers' unit tests cover it).",
       "item": [
         {
           "name": "Setup",
@@ -6750,6 +6774,779 @@
                     }
                   }
                 }
+              }
+            }
+          ]
+        },
+        {
+          "name": "SendRegistrationCode",
+          "description": "R23, R24 (D53): POST /api/v1/accounts/register/code. Each run signs up a new SYNTHETIC @info.uaic.ro email. Not reachable here: Email.SendFailed (503, needs a mail server that refuses; the integration tests point SMTP at a closed port), Concurrency.Conflict (two sign-ups at the same moment; unit tests). Account.EmailTaken is the last request of VerifyRegistration, once this run's email has an account.",
+          "item": [
+            {
+              "name": "Send - happy path",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new email every run, in mixed case: stored lower case (R15).",
+                      "pm.collectionVariables.set('signUpEmail', 'Ana.' + Date.now().toString(36) + '@Info.UAIC.ro');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202', function () { pm.response.to.have.status(202); });",
+                      "const json = pm.response.json();",
+                      "pm.test('email is stored trimmed and lower case', function () { pm.expect(json.email).to.eql(pm.collectionVariables.get('signUpEmail').toLowerCase()); });",
+                      "pm.test('the code lasts 15 minutes, a new one after 60 s', function () {",
+                      "    const sent = Date.parse(json.resendAt) - 60 * 1000;",
+                      "    pm.expect(Date.parse(json.expiresAt) - sent).to.eql(15 * 60 * 1000);",
+                      "});",
+                      "pm.test('no code in the answer', function () { pm.expect(Object.keys(json)).to.have.members(['email', 'expiresAt', 'resendAt']); });",
+                      "pm.collectionVariables.set('signUpEmail', json.email);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"  {{signUpEmail}} \",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Starts this run's sign-up; the email is new every run and typed in mixed case with spaces."
+              }
+            },
+            {
+              "name": "Send - the code reached the mailbox",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('six digits', function () { pm.expect(json.code).to.match(/^[0-9]{6}$/); });",
+                      "pm.test('to this run\\'s email', function () { pm.expect(json.to).to.eql(pm.collectionVariables.get('signUpEmail')); });",
+                      "pm.collectionVariables.set('signUpEmailCode', json.code);",
+                      "pm.collectionVariables.set('signUpEmailWrong', json.code === '000000' ? '111111' : '000000');"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/dev/mail/latest-code?to={{signUpEmail}}",
+                "description": "The Development-only route (D53) that Newman reads the code from: Newman cannot read the pickup folder."
+              }
+            },
+            {
+              "name": "Send - again at once -> 429",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 429', function () { pm.response.to.have.status(429); });",
+                      "pm.test('error code is Account.CodeResendTooSoon', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeResendTooSoon'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpEmail}}\",\n  \"name\": \"Ana Two\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Send - another domain -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailDomainNotAllowed', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailDomainNotAllowed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"ana.{{$timestamp}}@student.example\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Send - a subdomain -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailDomainNotAllowed', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailDomainNotAllowed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"ana.{{$timestamp}}@cs.info.uaic.ro\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Send - password under 8 characters -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.PasswordTooShort', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooShort'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"bob.{{$timestamp}}@info.uaic.ro\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"short\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Send - no email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "VerifyRegistration",
+          "description": "R24 (D53): POST /api/v1/accounts/register/verify, on the sign-up SendRegistrationCode started (its own Setup starts one if that folder did not run). Not reachable here: Account.CodeExpired (needs 15 minutes of the real clock; integration tests move the test clock), Concurrency.Conflict (unit tests).",
+          "item": [
+            {
+              "name": "Setup - a sign-up waiting for its code",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// When SendRegistrationCode did not run (this folder alone), start this run's sign-up here.",
+                      "if (!pm.collectionVariables.get('signUpEmail')) { pm.collectionVariables.set('signUpEmail', 'ana.' + Date.now().toString(36) + '@info.uaic.ro'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202, or 429 when SendRegistrationCode just sent the code', function () { pm.expect(pm.response.code).to.be.oneOf([202, 429]); });",
+                      "// The code went to the pickup folder (Development, D53); the development route reads it back.",
+                      "pm.sendRequest({ url: pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/dev/mail/latest-code?to=' + encodeURIComponent(pm.collectionVariables.get('signUpEmail')) }, function (error, response) {",
+                      "    if (error || response.code !== 200) { throw new Error('reading the code failed: ' + (error || response.code)); }",
+                      "    const code = response.json().code;",
+                      "    pm.collectionVariables.set('signUpEmailCode', code);",
+                      "    pm.collectionVariables.set('signUpEmailWrong', code === '000000' ? '111111' : '000000');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpEmail}}\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Makes sure a code is waiting for signUpEmail and reads it (signUpEmailCode, signUpEmailWrong)."
+              }
+            },
+            {
+              "name": "Verify - an email with no sign-up -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Account.RegistrationNotFound', function () { pm.expect(pm.response.json().code).to.eql('Account.RegistrationNotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"nobody.{{$timestamp}}@info.uaic.ro\",\n  \"code\": \"123456\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Verify - no email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"123456\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Verify - wrong code -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpEmail}}\",\n  \"code\": \"{{signUpEmailWrong}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Verify - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "const json = pm.response.json();",
+                      "pm.test('a student with this email', function () { pm.expect(json.email).to.eql(pm.collectionVariables.get('signUpEmail')); pm.expect(json.role).to.eql('Student'); });",
+                      "pm.test('no password or hash in the answer', function () { pm.expect(Object.keys(json)).to.have.members(['id', 'email', 'name', 'role']); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \" {{signUpEmail}} \",\n  \"code\": \"{{signUpEmailCode}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Verify - the same code again -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Account.RegistrationNotFound', function () { pm.expect(pm.response.json().code).to.eql('Account.RegistrationNotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpEmail}}\",\n  \"code\": \"{{signUpEmailCode}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "The sign-up became an account, so nothing waits for a code any more."
+              }
+            },
+            {
+              "name": "Send - the verified email -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is Account.EmailTaken', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailTaken'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpEmail}}\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "SendRegistrationCode's 409: this run's email has an account now."
+              }
+            },
+            {
+              "name": "Setup - another sign-up",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('signUpOtherEmail', 'bob.' + Date.now().toString(36) + '@info.uaic.ro');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202', function () { pm.response.to.have.status(202); });",
+                      "// The code went to the pickup folder (Development, D53); the development route reads it back.",
+                      "pm.sendRequest({ url: pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/dev/mail/latest-code?to=' + encodeURIComponent(pm.collectionVariables.get('signUpOtherEmail')) }, function (error, response) {",
+                      "    if (error || response.code !== 200) { throw new Error('reading the code failed: ' + (error || response.code)); }",
+                      "    const code = response.json().code;",
+                      "    pm.collectionVariables.set('signUpOtherEmailCode', code);",
+                      "    pm.collectionVariables.set('signUpOtherEmailWrong', code === '000000' ? '111111' : '000000');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpOtherEmail}}\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "A second sign-up, whose code five wrong attempts void."
+              }
+            },
+            {
+              "name": "Verify - wrong code 1 of 5 -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpOtherEmail}}\",\n  \"code\": \"{{signUpOtherEmailWrong}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Verify - wrong code 2 of 5 -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpOtherEmail}}\",\n  \"code\": \"{{signUpOtherEmailWrong}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Verify - wrong code 3 of 5 -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpOtherEmail}}\",\n  \"code\": \"{{signUpOtherEmailWrong}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Verify - wrong code 4 of 5 -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpOtherEmail}}\",\n  \"code\": \"{{signUpOtherEmailWrong}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Verify - wrong code 5 of 5 -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeAttemptsExceeded', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeAttemptsExceeded'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpOtherEmail}}\",\n  \"code\": \"{{signUpOtherEmailWrong}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Verify - the right code after five wrong -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeAttemptsExceeded', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeAttemptsExceeded'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpOtherEmail}}\",\n  \"code\": \"{{signUpOtherEmailCode}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "The code is void: the student asks for a new one."
               }
             }
           ]

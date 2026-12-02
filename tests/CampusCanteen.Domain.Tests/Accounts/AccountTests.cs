@@ -314,4 +314,38 @@ public class AccountTests
     }
 
     private const string Secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+
+    [Theory]
+    [InlineData("ana@info.uaic.ro")]
+    [InlineData("Ana.Pop@INFO.UAIC.RO")]
+    [InlineData(" ana@info.uaic.ro ")]
+    [Trait("Rule", "R23")]
+    public void Given_AnEmailOfAnAllowedDomain_When_CheckingTheStudentDomain_Then_Succeeds(string email)
+    {
+        var result = Account.CheckStudentDomain(email, ["info.uaic.ro"]);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("ana@student.example")]
+    [InlineData("ana@uaic.ro")]
+    [InlineData("ana@cs.info.uaic.ro")]
+    [InlineData("ana@info.uaic.ro.evil.example")]
+    [Trait("Rule", "R23")]
+    public void Given_AnEmailOfAnotherDomainOrASubdomain_When_CheckingTheStudentDomain_Then_ReturnsEmailDomainNotAllowed(string email)
+    {
+        var result = Account.CheckStudentDomain(email, ["info.uaic.ro"]);
+
+        result.Error.Code.Should().Be("Account.EmailDomainNotAllowed");
+    }
+
+    [Fact]
+    [Trait("Rule", "R23")]
+    public void Given_TwoAllowedDomainsWithSpaces_When_CheckingAnEmailOfTheSecond_Then_Succeeds()
+    {
+        var result = Account.CheckStudentDomain("ana@uaic.ro", ["info.uaic.ro", " UAIC.ro "]);
+
+        result.IsSuccess.Should().BeTrue();
+    }
 }

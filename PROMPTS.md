@@ -875,6 +875,13 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Result:** frontend only, on AL1's wire format: `Product` gains `description` and `allergens` (`ALLERGENS`, the EU's 14 in the API's order), `CreateMenuItemRequest`, `UpdateMenuItemRequest`'s optional pair (*Deactivate* still sends neither, so it keeps them); `MenuItem.UnknownAllergen` gets a message, `MenuItem.DescriptionTooLong` keeps the API's detail (it names the limit) and shows under *Description*. Dishes: a *Description* field and `cc-allergen-picker` (the 14 as toggle chips, chosen ones in the list's order) in the add form and the row editor; the table shows the description's first line under the name and an *Allergens* column; the export adds both. Students: each pan shows the description (one line and *More* / *Less* past `DESCRIPTION_PREVIEW`, 40 characters) and "Allergens: …" or *No allergens listed*; the D49 note once above the serving line. `DESIGN.md` *Allergens*. `npm run build` clean; 890 specs in 56 files (23 new), the new files at 100 %; the publisher flow adds a dish with a description and two chips and the student sees them, the ordering flow (desktop and phone) checks a pan's allergens, *No allergens listed* and the note once: 18 tests, 36 runs + 1 skipped, green twice on one fresh database. Shots at 390, 820 and 1440 px, both themes, on a SYNTHETIC seeded database. The full local `npm test` again timed out `app.routes.spec.ts`'s `/manage` case at 5 s (passes alone).
 - **Skill change:** two wrong outputs. (1) The description under the dish's name had `max-w-[36ch]`: it widened the sticky first column on a phone until it covered the row's *Edit* (the shots' script could not click it; no spec or e2e flow edits a dish with a description on a phone). Now `w-0 min-w-full truncate`, and `angular-frontend` rule 13 says a second line in a sticky first cell takes the column's width, never sets it. (2) The ordering e2e flow expected "Celery, Milk" as sent; the API returns the list's order ("Milk, Celery"). `frontend-testing` *Context* says so at `createDish`. Both skills' *Context*: the models, the picker, the pan, the note, the counts.
 
+### 81 · 2026-12-02 · Student sign-up with a verified university email: the API (Sprint 6 item 11, step EV1, R23, R24, D53)
+
+- **Asked:** "go with the recommendations. this item goes in this sprint", then, after the decision (#124), "merged".
+- **Skills:** `cqrs`, then `efcore-sqlite-repositories` (M1 created the migration `AddPendingRegistrations`), `unit-testing`, `integration-testing`, `postman-newman`.
+- **Result:** R23 (`Account.CheckStudentDomain`, `Accounts:StudentEmailDomains`) and R24 (`PendingRegistration`, `VerificationPolicy`, `IPendingRegistrationRepository`, `IVerificationCodeGenerator`); two new error types, `TooManyRequests` (429) and `Unavailable` (503); `IEmailSender` in the domain with two adapters in `Api/Common/Email/` (`SmtpEmailSender` on .NET's `SmtpClient`, `PickupFolderMailbox`), chosen by `Email:Mode` when first asked for, so a test host's settings still choose; slices `SendRegistrationCode` (route 32, 202; the email sent before anything is saved) and `VerifyRegistration` (route 33, 201; a wrong code counted and saved), and the Development-only route 34 (`GET /api/v1/dev/mail/latest-code`) that Newman and the end-to-end tests read the code from; route 20 untouched until EV2. No `Retry-After` on the 429 (the message names the seconds; the 202 gave `resendAt`): ADR 053 corrected. Build clean, `dotnet format` clean; 1044 tests (676 unit, 368 integration; route matrix 146 cases), 100 % (2041/2041 lines, 704/704 branches, 359 methods, 33 handlers); Newman 295 requests / 751 assertions twice on one fresh database, `Accounts` alone green. The end-to-end tests were not re-run: no frontend change and route 20 unchanged.
+- **Skill change:** one wrong output. The slice was first named `RequestRegistrationCode`, following `cqrs`'s naming (a name from the use case). `tests/coverage.runsettings` excludes `*Request*` (the request records), so the handler fell out of the coverage report while the summary still said 100 %; only checking the report's handler list showed it. Renamed to `SendRegistrationCode`; `cqrs` *Slice layout and naming* now says a slice name never contains `Request`, `Response` or `Endpoint` nor ends in `Command`, `Query` or `Handlers`, and `unit-testing` already says to count the handlers in the report (now 33). Every skill's *Context*: the new routes, types, fakes, the factory's mail folder, the Postman folders and counts.
+
 <!--
 Template for the next entries:
 
@@ -1198,4 +1205,28 @@ npm test 94/94
 ```text
 motion.spec.ts: + "given motion and content that is not there yet, when it comes, then the thing arrives on the frame after it renders"
 npm test 750/750; mid-motion shot: the ring part-way round, the bar part-way across
+```
+
+### 13 · `cqrs`: a slice's name must not match a coverage exclusion
+
+**Before** (*Slice layout and naming*):
+
+> "Names come from the slice: `PublishDailyMenuCommand`, `PublishDailyMenuHandler`."
+
+**Bad output it produced.** The use case "a student requests a sign-up code" became the slice `RequestRegistrationCode`. `tests/coverage.runsettings` excludes `[CampusCanteen.Api]*Request*` to leave out the request records, and the pattern matched `RequestRegistrationCodeHandler` too: the report said 100 % over 32 handlers, with the new one silently missing.
+
+```text
+grep -E "Registration" coverage/report/Summary.txt
+  CampusCanteen.Api.Features.Accounts.VerifyRegistration.VerifyRegistrationHandler      100%
+  (no RequestRegistrationCodeHandler)
+```
+
+**After:**
+
+> "… A slice's name never contains `Request`, `Response` or `Endpoint` and never ends in `Command`, `Query` or `Handlers`: `coverage.runsettings` excludes those patterns, and a handler whose name matches one drops out of the coverage report without a word (EV1's `RequestRegistrationCode` became `SendRegistrationCode`)."
+
+**Re-run:**
+
+```text
+33 handlers at 100 %; SendRegistrationCodeHandler 100 %; 2041/2041 lines, 704/704 branches
 ```

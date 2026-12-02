@@ -15,6 +15,8 @@ public sealed class RouteAuthorizationTests : IDisposable
     private static readonly (string Method, string Url, string Who)[] Routes =
     [
         ("POST", "/api/v1/accounts/register", Open),
+        ("POST", "/api/v1/accounts/register/code", Open),
+        ("POST", "/api/v1/accounts/register/verify", Open),
         ("POST", "/api/v1/auth/sign-in", Open),
         ("POST", "/api/v1/auth/sign-out", Open),
         ("GET", "/api/v1/canteen/settings", Open),
@@ -156,7 +158,10 @@ public sealed class RouteAuthorizationTests : IDisposable
         Content = method is "POST" or "PUT" ? JsonContent.Create(new { }) : null,
     };
 
-    /// <summary>Dishes, menus and orders: the rows a refused or empty request must not create (accounts are the test's own).</summary>
+    /// <summary>
+    /// Dishes, menus, orders and sign-ups: the rows a refused or empty request must not create (accounts are the test's own).
+    /// </summary>
     private Task<int> StoredRowsAsync() => _factory.InDatabaseAsync(async db =>
-        await db.MenuItems.CountAsync() + await db.DailyMenus.CountAsync() + await db.Orders.CountAsync());
+        await db.MenuItems.CountAsync() + await db.DailyMenus.CountAsync() + await db.Orders.CountAsync()
+        + await db.PendingRegistrations.CountAsync());
 }
