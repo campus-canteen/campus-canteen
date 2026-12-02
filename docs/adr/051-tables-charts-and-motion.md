@@ -4,6 +4,7 @@
 - **Date:** 2026-11-30 (Sprint 6, item 9)
 - **README:** §15 D51 · §12 Sprint 6 (item 9) · §8.5 · `DESIGN.md` (*Data*, *Do's and Don'ts*)
 - **Amends:** [ADR-043](043-the-ui-design-the-serving-line.md) (the serving line stays; this adds how records, numbers and motion look)
+- **Amended by:** [ADR-054](054-the-viewer-picks-each-charts-form.md) (each chart's form here becomes its default; the viewer picks among the forms that fit, pies included)
 
 ## Context
 
