@@ -165,6 +165,14 @@ p { text-wrap: pretty; }
   .cc-expanded-body { @apply sticky left-3; width: calc(100cqw - 1.5rem); }
 }
 
+/*
+ * A pie's shares, their leader lines and its total arrive once its slices are in (D54, CH3): cc-chart marks that draw
+ * with data-labels-in and they fade in rather than appear at once (ECharts does not fade a label added by a merged
+ * draw). Off under reduced motion, as every animation (below).
+ */
+@keyframes cc-labels-in { from { opacity: 0; } }
+[data-labels-in] svg text, [data-labels-in] svg path[fill="none"] { animation: cc-labels-in var(--motion-base) var(--motion-ease) both; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

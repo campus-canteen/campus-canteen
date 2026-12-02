@@ -8,11 +8,14 @@ import { CHART_FACTORY, ChartHandle, ChartOptions } from './echarts';
 /** A chart that records what it was asked to do, in place of ECharts (specs test the options, not the drawing). */
 class FakeChart implements ChartHandle {
   readonly options: ChartOptions[] = [];
+  /** Each draw's `notMerge`, in the same order as `options`. */
+  readonly replaced: (boolean | undefined)[] = [];
   /** What it was asked, in order: `resize` and `draw`. */
   readonly calls: string[] = [];
   disposed = false;
-  setOption(options: ChartOptions): void {
+  setOption(options: ChartOptions, settings?: { notMerge?: boolean }): void {
     this.options.push(options);
+    this.replaced.push(settings?.notMerge);
     this.calls.push('draw');
   }
   resize(): void {
@@ -20,6 +23,18 @@ class FakeChart implements ChartHandle {
   }
   dispose(): void {
     this.disposed = true;
+  }
+  /** Who listens for `finished` now. */
+  readonly listeners = new Set<() => void>();
+  on(_event: 'finished', handler: () => void): void {
+    this.listeners.add(handler);
+  }
+  off(_event: 'finished', handler: () => void): void {
+    this.listeners.delete(handler);
+  }
+  /** ECharts saying every animation of the last draw has ended. */
+  finish(): void {
+    for (const handler of [...this.listeners]) handler();
   }
 }
 
@@ -167,5 +182,114 @@ describe('ChartComponent', () => {
     fixture.destroy();
 
     expect(charts[0].chart.disposed).toBe(true);
+  });
+
+  describe('a spec with an enter frame (a pie\'s labels fading in, D54, CH3)', () => {
+    const withEnter = (summary: string): ChartSpec => ({ ...spec(summary), enter: { series: [{ type: 'bar', data: [0] }] } });
+    const drawnData = (chart: FakeChart) => chart.options.map(options => (options['series'] as { data: number[] }[])[0].data[0]);
+    const draw = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return charts[0].chart;
+    };
+
+    beforeEach(() => fixture.componentRef.setInput('spec', withEnter('Shares.')));
+
+    it('given motion, when drawn, then the enter frame is drawn alone and the settled options wait for ECharts to end its animations', async () => {
+      reduced.set(false);
+
+      const chart = await draw();
+
+      expect(drawnData(chart)).toEqual([0]);
+      expect(chart.listeners.size).toBe(1);
+    });
+
+    it('given motion, when ECharts has ended the enter frame\'s animations, then the settled options are merged into it, once', async () => {
+      reduced.set(false);
+      const chart = await draw();
+
+      chart.finish();
+      chart.finish();
+
+      expect(drawnData(chart)).toEqual([0, 1]);
+      expect(chart.replaced).toEqual([true, false]);
+      expect(chart.listeners.size).toBe(0);
+    });
+
+    it('given motion, when the labels are drawn, then the plot is marked so they fade in, and the next draw clears the mark', async () => {
+      reduced.set(false);
+      const chart = await draw();
+      const plot = charts[0].element;
+      const before = plot.hasAttribute('data-labels-in');
+
+      chart.finish();
+      const marked = plot.hasAttribute('data-labels-in');
+      fixture.componentRef.setInput('spec', { summary: 'Bars.', options: { series: [{ type: 'bar', data: [7] }] } });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(before).toBe(false);
+      expect(marked).toBe(true);
+      expect(plot.hasAttribute('data-labels-in')).toBe(false);
+    });
+
+    it('given motion, when the spec changes before the labels settled, then the earlier settle never draws', async () => {
+      reduced.set(false);
+      const chart = await draw();
+
+      fixture.componentRef.setInput('spec', { summary: 'Bars.', options: { series: [{ type: 'bar', data: [7] }] } });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      chart.finish();
+
+      expect(drawnData(chart)).toEqual([0, 7]);
+      expect(chart.listeners.size).toBe(0);
+    });
+
+    it('given a pie drawn and settled with motion, when another spec with an enter frame comes (a refresh, donut to pie), then it is drawn whole, with nothing waiting', async () => {
+      reduced.set(false);
+      const chart = await draw();
+      chart.finish();
+
+      fixture.componentRef.setInput('spec', { ...spec('Shares again.'), options: { series: [{ type: 'bar', data: [2] }] }, enter: { series: [{ type: 'bar', data: [0] }] } });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(drawnData(chart)).toEqual([0, 1, 2]);
+      expect(chart.replaced).toEqual([true, false, true]);
+      expect(chart.listeners.size).toBe(0);
+    });
+
+    it('given a pie, then bars, with motion, when a pie comes back, then it enters again without its labels', async () => {
+      reduced.set(false);
+      const chart = await draw();
+      chart.finish();
+
+      fixture.componentRef.setInput('spec', { summary: 'Bars.', options: { series: [{ type: 'bar', data: [7] }] } });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.componentRef.setInput('spec', withEnter('Shares again.'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(drawnData(chart)).toEqual([0, 1, 7, 0]);
+      expect(chart.listeners.size).toBe(1);
+    });
+
+    it('given reduced motion, when drawn, then only the settled options are drawn, with nothing waiting', async () => {
+      const chart = await draw();
+
+      expect(drawnData(chart)).toEqual([1]);
+      expect(chart.listeners.size).toBe(0);
+    });
+
+    it('given motion, when the component is destroyed before the labels settled, then it stops waiting', async () => {
+      reduced.set(false);
+      const chart = await draw();
+
+      fixture.destroy();
+
+      expect(chart.listeners.size).toBe(0);
+    });
   });
 });

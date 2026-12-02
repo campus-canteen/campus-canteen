@@ -14,6 +14,8 @@ import { addDays, formatMenuDate } from '../src/app/core/time/canteen-time';
 // exported as CSV and deleted there with the second click (R14). Every staff table here with rows to export (Reports'
 // dishes and windows, Dishes, Published menus) saves a file whose header and row match the table (EX2). The first dish
 // gets a description and allergens through the chips (D49, AL2): the table lists them and the student's pan shows them.
+// A second dish, made through the API, lets the report offer *Share*: the viewer's form (D54) says the table's numbers
+// and is kept over a reload (CH3).
 test.describe('publisher', () => {
   let published = '';
   /** The days the copy test still holds: given back here if it failed before deleting them in the UI. */
@@ -39,6 +41,8 @@ test.describe('publisher', () => {
     await signInAsManager(request);
     const [date] = await freeMenuDates(request, 1);
     const soup = `Publisher soup ${runId}`;
+    const side = `Publisher side ${runId}`;
+    await createDish(request, side, 'Main', 15);
 
     await page.goto('/manage/dishes');
     await fillSignIn(page, staff.manager);
@@ -62,6 +66,7 @@ test.describe('publisher', () => {
     await expect(heading(page)).toHaveText('Menus');
     await page.getByLabel('Menu date').fill(date);
     await page.getByRole('button', { name: soup }).click();
+    await page.getByRole('button', { name: side }).click();
     await expect(page.getByText(/Forecast: about \d+ portions|No forecast for this date/)).toBeVisible();
     await page.getByLabel('Portions per dish').fill('3');
     await page.getByRole('button', { name: 'Publish daily menu' }).click();
@@ -87,6 +92,24 @@ test.describe('publisher', () => {
     expect(windows.name).toBe(`campuscanteen-report-windows-${date}.csv`);
     expect(windows.lines[0]).toBe('﻿Window,Booked,Places');
     expect(windows.lines[1]).toBe(firstWindow.map(cell => cell.trim()).join(','));
+
+    // The dishes as Share (D54): the donut's words give the table's numbers, 3 cooked of each; the form outlives a reload.
+    const dishChart = page.locator('[aria-labelledby="report-dishes-heading"]');
+    const dishForm = (name: string) => dishChart.locator(`[data-form="${name}"]`);
+    await dishForm('share').click();
+    await expect(dishForm('share')).toHaveAttribute('aria-checked', 'true');
+    const drawing = dishChart.locator('cc-chart [role="img"]');
+    await expect(drawing).toHaveAttribute('aria-label', /^Share of the portions cooked, 6 cooked: /);
+    const said = await drawing.getAttribute('aria-label');
+    expect(said).toContain(`${soup} 3 (50 %)`);
+    expect(said).toContain(`${side} 3 (50 %)`);
+    await expect(page.locator('table[data-dishes] tbody tr', { hasText: side }).locator('td').nth(1)).toHaveText('3');
+    await page.reload();
+    await page.getByLabel('Report date').fill(date);
+    await page.getByRole('button', { name: 'Show report' }).click();
+    await expect(dishForm('share')).toHaveAttribute('aria-checked', 'true');
+    await dishForm('stacked').click();
+    await expect(dishForm('stacked')).toHaveAttribute('aria-checked', 'true');
 
     // The same menu in a period ending on its day (RP2): its day a row, the dish's totals a row, both exported.
     const from = addDays(date, -1);
