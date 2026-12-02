@@ -55,12 +55,16 @@ export class ChartComponent {
   private readonly chart = signal<ChartHandle | null>(null);
   readonly shownHeight = computed(() => this.spec().height ?? this.height());
 
+  /** The size the chart was last fitted to, so a resize happens only when the element's size really changed. */
+  private fitted = { width: -1, height: -1 };
+
   constructor() {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       const element = this.canvas().nativeElement;
       const chart = this.factory(element);
-      const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => chart.resize());
+      this.fitted = { width: element.clientWidth, height: element.clientHeight };
+      const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.fit(chart, element));
       observer?.observe(element);
       destroyRef.onDestroy(() => {
         observer?.disconnect();
@@ -71,7 +75,21 @@ export class ChartComponent {
     effect(() => {
       const chart = this.chart();
       const options = withMotion(this.spec().options, this.reduced());
-      chart?.setOption(options, { notMerge: true });
+      if (!chart) return;
+      // A new form may be taller (a bar of 5 rem becomes an 18 rem donut): the chart takes the new height and is fitted
+      // to it before the new options, so the morph (D54) runs at that size. A resize after the options redraws them
+      // without the morph, so the ResizeObserver's own call, which follows, finds the size already fitted.
+      const element = this.canvas().nativeElement;
+      element.style.height = this.shownHeight();
+      this.fit(chart, element);
+      chart.setOption(options, { notMerge: true });
     });
+  }
+
+  private fit(chart: ChartHandle, element: HTMLElement): void {
+    const size = { width: element.clientWidth, height: element.clientHeight };
+    if (size.width === this.fitted.width && size.height === this.fitted.height) return;
+    this.fitted = size;
+    chart.resize();
   }
 }

@@ -42,7 +42,9 @@ const graphicPairs: [string, string][] = [
   ...['soup', 'main', 'side', 'dessert'].flatMap(food => [[food, 'surface'], [food, 'sunken']] as [string, string][]),
   ['action', 'canvas'], ['action', 'surface'], ['fg', 'canvas'],
   // Chart series sit on a panel (surface). The grid (chart-grid) is a recessive hairline on purpose: it carries no data.
-  ['chart-1', 'surface'], ['chart-2', 'surface']
+  ['chart-1', 'surface'], ['chart-2', 'surface'],
+  // The categorical palette (D54): each slice of a donut against the panel.
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map(slot => [`chart-cat-${slot}`, 'surface'] as [string, string])
 ];
 
 describe('the colour tokens', () => {

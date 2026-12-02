@@ -14,6 +14,14 @@ describe('chartTheme', () => {
     expect(theme.food.soup).toBe('rgb(158, 104, 18)');
   });
 
+  it('given the categorical tokens, when read, then the palette holds the eight in their order', () => {
+    const theme = chartTheme(name => (name.startsWith('chart-cat-') ? `${name.slice(10)} 0 0` : ''));
+
+    const palette = theme.categorical;
+
+    expect(palette).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(slot => `rgb(${slot}, 0, 0)`));
+  });
+
   it('given a token that is not defined, when read, then the colour is black instead of an invalid value', () => {
     const theme = chartTheme(() => '');
 

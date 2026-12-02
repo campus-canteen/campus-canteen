@@ -1,22 +1,24 @@
 import { InjectionToken } from '@angular/core';
-import { BarChart, CustomChart, LineChart } from 'echarts/charts';
-import type { BarSeriesOption, CustomSeriesOption, LineSeriesOption } from 'echarts/charts';
+import { BarChart, CustomChart, LineChart, PieChart } from 'echarts/charts';
+import type { BarSeriesOption, CustomSeriesOption, LineSeriesOption, PieSeriesOption } from 'echarts/charts';
 import { AriaComponent, GridComponent, TooltipComponent } from 'echarts/components';
 import type { AriaComponentOption, GridComponentOption, TooltipComponentOption } from 'echarts/components';
 import { init, use } from 'echarts/core';
 import type { ComposeOption } from 'echarts/core';
+import { UniversalTransition } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
 
 /**
  * The only file that loads ECharts (D51): Apache ECharts 6.1.0, tree-shaken to the series and components our option
  * builders use, drawn as SVG. A chart type or component not registered here does not draw. The legend is ours, in HTML
- * (`cc-chart`), so ECharts' legend component is not loaded.
+ * (`cc-chart`), so ECharts' legend component is not loaded. The pie series and the universal transition, which morphs
+ * one form of a chart into another when the viewer switches it, came with D54 (about 12 kB transferred together).
  */
-use([BarChart, LineChart, CustomChart, GridComponent, TooltipComponent, AriaComponent, SVGRenderer]);
+use([BarChart, LineChart, PieChart, CustomChart, GridComponent, TooltipComponent, AriaComponent, UniversalTransition, SVGRenderer]);
 
 /** Every option an option builder may return: only the registered series and components. */
 export type ChartOptions = ComposeOption<
-  BarSeriesOption | LineSeriesOption | CustomSeriesOption |
+  BarSeriesOption | LineSeriesOption | PieSeriesOption | CustomSeriesOption |
   GridComponentOption | TooltipComponentOption | AriaComponentOption
 >;
 

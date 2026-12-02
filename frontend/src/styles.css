@@ -43,6 +43,11 @@
   --chart-1: 30 63 102;
   --chart-2: 90 134 182;
   --chart-grid: 211 217 223;
+  /* Categorical (D54): eight hues for the parts of one whole that are not states (a dish's share), in this fixed order,
+     each next to the next in a donut (the eighth next to the first): adjacent pairs checked for colour blindness and
+     normal vision with the dataviz validator, every slot 3:1 on the surface. The first is chart-1. */
+  --chart-cat-1: 30 63 102; --chart-cat-2: 208 102 26; --chart-cat-3: 11 130 118; --chart-cat-4: 122 79 201;
+  --chart-cat-5: 193 58 106; --chart-cat-6: 140 122 0; --chart-cat-7: 58 143 208; --chart-cat-8: 61 138 42;
   /* Depth: one soft lift for what floats (open menus, the ticket), never a hard offset. */
   --lift: 0 1px 2px rgb(27 32 38 / .08), 0 8px 24px -8px rgb(27 32 38 / .18);
 }
@@ -58,6 +63,8 @@
     --danger: 255 149 133; --danger-soft: 59 26 23; --ok: 111 212 180; --ok-soft: 16 47 39;
     --closed: 174 187 211; --closed-soft: 31 38 51; --soldout: 170 177 185; --soldout-soft: 36 41 47;
     --chart-1: 169 203 240; --chart-2: 74 120 170; --chart-grid: 44 50 57;
+    --chart-cat-1: 169 203 240; --chart-cat-2: 232 130 58; --chart-cat-3: 38 179 156; --chart-cat-4: 165 139 242;
+    --chart-cat-5: 240 119 159; --chart-cat-6: 207 174 46; --chart-cat-7: 63 127 207; --chart-cat-8: 120 194 94;
     --lift: 0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6);
   }
 }
@@ -69,6 +76,8 @@
   --danger: 255 149 133; --danger-soft: 59 26 23; --ok: 111 212 180; --ok-soft: 16 47 39;
   --closed: 174 187 211; --closed-soft: 31 38 51; --soldout: 170 177 185; --soldout-soft: 36 41 47;
   --chart-1: 169 203 240; --chart-2: 74 120 170; --chart-grid: 44 50 57;
+  --chart-cat-1: 169 203 240; --chart-cat-2: 232 130 58; --chart-cat-3: 38 179 156; --chart-cat-4: 165 139 242;
+  --chart-cat-5: 240 119 159; --chart-cat-6: 207 174 46; --chart-cat-7: 63 127 207; --chart-cat-8: 120 194 94;
   --lift: 0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6);
 }
 
