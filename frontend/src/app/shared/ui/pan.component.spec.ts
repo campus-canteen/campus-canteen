@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { REDUCED_MOTION } from './motion';
-import { PanComponent, panState } from './pan.component';
+import { DESCRIPTION_PREVIEW, PanComponent, panState } from './pan.component';
 
 describe('panState', () => {
   const cases: [number, number, string][] = [[10, 10, 'full'], [3, 10, 'full'], [2, 10, 'low'], [1, 3, 'full'], [0, 10, 'soldout'], [-1, 10, 'soldout']];
@@ -76,6 +76,71 @@ describe('PanComponent', () => {
     fixture.detectChanges();
 
     expect(fill().classList).toContain('bg-rim-strong');
+  });
+});
+
+// The dish's description and allergens (D49, AL2): one line with More for a long description, allergens in words.
+describe('PanComponent description and allergens', () => {
+  let fixture: ComponentFixture<PanComponent>;
+  const find = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement | null;
+  const long = 'Slow-cooked beef with paprika, onions and sour cream (SYNTHETIC)';
+
+  beforeEach(() => {
+    fixture = TestBed.createComponent(PanComponent);
+    for (const [name, value] of Object.entries({ name: 'Goulash', category: 'Main', price: 24, left: 5, total: 20 })) fixture.componentRef.setInput(name, value);
+  });
+
+  it('given no description and no allergens, when shown, then there is no description and it says No allergens listed, muted', () => {
+    fixture.detectChanges();
+
+    expect(find('[data-pan-description]')).toBeNull();
+    expect(find('[data-pan-allergens]')!.textContent!.trim()).toBe('No allergens listed');
+    expect(find('[data-pan-allergens]')!.classList.contains('text-fg-muted')).toBe(true);
+  });
+
+  it('given allergens, when shown, then they read as words after Allergens:', () => {
+    fixture.componentRef.setInput('allergens', ['Gluten', 'Milk']);
+
+    fixture.detectChanges();
+
+    const allergens = find('[data-pan-allergens]')!;
+    expect(allergens.textContent!.replace(/\s+/g, ' ').trim()).toBe('Allergens: Gluten, Milk');
+    expect(allergens.classList.contains('text-fg-muted')).toBe(false);
+  });
+
+  it('given a short description, when shown, then it shows whole with no More', () => {
+    fixture.componentRef.setInput('description', 'Beef stew (SYNTHETIC)');
+
+    fixture.detectChanges();
+
+    expect(find('[data-pan-description]')!.textContent!.trim()).toBe('Beef stew (SYNTHETIC)');
+    expect(find('[data-pan-description]')!.classList.contains('line-clamp-1')).toBe(false);
+    expect(find('[data-pan-more]')).toBeNull();
+  });
+
+  it('given a long description, when shown, then it is cut to one line with More, which names the dish and controls the text', () => {
+    fixture.componentRef.setInput('description', long);
+
+    fixture.detectChanges();
+
+    const more = find('[data-pan-more]') as HTMLButtonElement;
+    expect(long.length).toBeGreaterThan(DESCRIPTION_PREVIEW);
+    expect(find('[data-pan-description]')!.classList.contains('line-clamp-1')).toBe(true);
+    expect(more.textContent!.replace(/\s+/g, ' ').trim()).toBe('More about Goulash');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(more.getAttribute('aria-controls')).toBe(find('[data-pan-description]')!.id);
+  });
+
+  it('given a long description, when More is pressed, then all of it shows and the button says Less', () => {
+    fixture.componentRef.setInput('description', long);
+    fixture.detectChanges();
+
+    (find('[data-pan-more]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(find('[data-pan-description]')!.classList.contains('line-clamp-1')).toBe(false);
+    expect(find('[data-pan-more]')!.getAttribute('aria-expanded')).toBe('true');
+    expect(find('[data-pan-more]')!.textContent).toContain('Less');
   });
 });
 

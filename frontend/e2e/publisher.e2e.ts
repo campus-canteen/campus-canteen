@@ -12,7 +12,8 @@ import { addDays, formatMenuDate } from '../src/app/core/time/canteen-time';
 // afterwards: the flow runs on two viewports, and the 14 days a student sees must last two runs on one database. A
 // menu published in Menus is also listed under Published menus (a table since UI4), edited in its expanded row,
 // exported as CSV and deleted there with the second click (R14). Every staff table here with rows to export (Reports'
-// dishes and windows, Dishes, Published menus) saves a file whose header and row match the table (EX2).
+// dishes and windows, Dishes, Published menus) saves a file whose header and row match the table (EX2). The first dish
+// gets a description and allergens through the chips (D49, AL2): the table lists them and the student's pan shows them.
 test.describe('publisher', () => {
   let published = '';
   /** The days the copy test still holds: given back here if it failed before deleting them in the UI. */
@@ -42,8 +43,17 @@ test.describe('publisher', () => {
     await page.goto('/manage/dishes');
     await fillSignIn(page, staff.manager);
     await expect(page).toHaveURL(/\/manage\/dishes$/);
+    const form = page.getByRole('region', { name: 'Add a dish' });
+    await form.getByLabel('Description', { exact: true }).fill('Lentils and carrots (SYNTHETIC)');
+    await form.getByRole('button', { name: 'Celery', exact: true }).click();
+    await form.getByRole('button', { name: 'Gluten', exact: true }).click();
+    await expect(form.getByRole('button', { name: 'Celery', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await addDish(page, soup, 'Soup', '12.5');
     await expect(page.getByText(`${soup} added. Put it on a menu in Menus.`)).toBeVisible();
+    const dishRow = page.locator('table[data-dishes] tbody tr', { hasText: soup });
+    await expect(dishRow.locator('[data-dish-allergens]')).toHaveText('Gluten, Celery');
+    await expect(dishRow.locator('[data-dish-description]')).toHaveText('Lentils and carrots (SYNTHETIC)');
+    await expect(form.getByRole('button', { name: 'Celery', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await addDish(page, soup.toUpperCase(), 'Soup', '10');
     await expect(page.getByText('A dish with this name already exists.')).toBeVisible();
     await expect(page.getByText(`${soup.toUpperCase()} added`)).toHaveCount(0);
@@ -103,6 +113,8 @@ test.describe('publisher', () => {
     await registerNewStudent(page);
     await page.getByRole('button', { name: formatMenuDate(date) }).click();
     await expect(page.locator('cc-product-card', { hasText: soup })).toContainText('3 left');
+    await expect(page.locator('cc-product-card', { hasText: soup })).toContainText('Allergens: Gluten, Celery');
+    await expect(page.locator('cc-product-card', { hasText: soup })).toContainText('Lentils and carrots (SYNTHETIC)');
   });
 
   test('Today, Forecast and a dish deactivated, reactivated and deleted → each answers from the API', async ({ page }) => {
@@ -126,8 +138,8 @@ test.describe('publisher', () => {
     await expect(page.getByText(`${stew} added.`)).toBeVisible();
     const dishes = await saveCsv(page, exportOf(page, 'All dishes'));
     expect(dishes.name).toBe('campuscanteen-dishes.csv');
-    expect(dishes.lines[0]).toBe('﻿Dish,Category,Price (RON),Status');
-    expect(dishes.lines).toContain(`${stew},Main,19,Active`);
+    expect(dishes.lines[0]).toBe('﻿Dish,Category,Price (RON),Description,Allergens,Status');
+    expect(dishes.lines).toContain(`${stew},Main,19,,No allergens listed,Active`);
     await page.getByRole('button', { name: `Deactivate ${stew}` }).click();
     await expect(page.getByText(`${stew} is deactivated`)).toBeVisible();
     await page.getByRole('button', { name: `Reactivate ${stew}` }).click();

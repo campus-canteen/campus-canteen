@@ -15,7 +15,7 @@ test.describe('student ordering', () => {
   test('order on an open day → confirmation, sold out, second order refused, cancel returns the portions', async ({ page, request }) => {
     await signInAsManager(request);
     const [date] = await freeMenuDates(request, 1);
-    const soup = await createDish(request, `Tomato soup ${runId}`);
+    const soup = await createDish(request, `Tomato soup ${runId}`, 'Soup', 12.5, { description: 'With basil (SYNTHETIC)', allergens: ['Celery', 'Milk'] });
     const pasta = await createDish(request, `Pasta ${runId}`, 'Main', 20);
     await publishMenu(request, date, [soup.id, pasta.id], { portions: 2, capacity: 1 });
     const canteen = { cutoff: (await settings(request)).orderCutoffLocal.slice(0, 5) };
@@ -23,6 +23,11 @@ test.describe('student ordering', () => {
     await registerNewStudent(page);
     await chooseDay(page, date);
     await expect(dishCard(page, soup.name)).toContainText('2 left');
+    // D49: each pan says what the canteen entered, and the note says once who entered it.
+    await expect(dishCard(page, soup.name)).toContainText('With basil (SYNTHETIC)');
+    await expect(dishCard(page, soup.name)).toContainText('Allergens: Milk, Celery'); // the list's order, not the order sent
+    await expect(dishCard(page, pasta.name)).toContainText('No allergens listed');
+    await expect(page.getByText('Allergens are entered by the canteen. If you have an allergy, check at the counter.')).toHaveCount(1);
     await expect(page.locator('[data-hero-portions]').getByText('of 4 portions left on this menu')).toBeVisible();
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();

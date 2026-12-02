@@ -3,20 +3,23 @@ import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
-import { Product, UpdateMenuItemRequest } from '../../core/models/api.models';
+import { Allergen, Product, UpdateMenuItemRequest } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
+import { NO_ALLERGENS, allergenWords } from '../../shared/ui/allergens';
+import { AllergenPickerComponent } from './allergen-picker.component';
 
-type Field = 'name' | 'category' | 'price';
+type Field = 'name' | 'category' | 'price' | 'description';
 
 /** The field a dish error belongs to; anything else is a banner. */
 export function dishFieldOf(code: string): Field | null {
   if (code === 'MenuItem.NameRequired' || code === 'MenuItem.DuplicateName') return 'name';
   if (code === 'MenuItem.InvalidPrice') return 'price';
+  if (code === 'MenuItem.DescriptionTooLong') return 'description';
   return null;
 }
 
@@ -24,6 +27,8 @@ const DISH_CSV: readonly CsvColumn<Product>[] = [
   { header: 'Dish', value: dish => dish.name },
   { header: 'Category', value: dish => dish.category },
   { header: 'Price (RON)', value: dish => dish.price },
+  { header: 'Description', value: dish => dish.description },
+  { header: 'Allergens', value: dish => (dish.allergens.length ? dish.allergens.join('; ') : NO_ALLERGENS) },
   { header: 'Status', value: dish => (dish.isActive ? 'Active' : 'Deactivated') }
 ];
 
@@ -36,10 +41,14 @@ interface DishDraft { name: string; category: string; price: number | null }
  * deleted (R13), which the API says and the page explains. Delete asks once more on the row, since it cannot be undone.
  * The dishes are one table at every width (D51, UI4), scrolling sideways on a phone with the name in view; a dish being
  * edited becomes an expanded row holding its form. *Export CSV* saves the rows the table shows, in its order.
+ * A dish has a description and the EU's 14 allergens as toggle chips (D49, R21, R22), in both forms; the table shows
+ * the description's first line under the name and the allergens in words. The description takes the column's width
+ * (`w-0 min-w-full`), never sets it: on a phone a wider sticky *Dish* column covered the row's *Edit* (AL2's shots).
  */
 @Component({
   selector: 'cc-dishes-page',
-  imports: [FormsModule, DecimalPipe, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent],
+  imports: [FormsModule, DecimalPipe, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent,
+    AllergenPickerComponent],
   template: `
     <main class="mx-auto max-w-[1200px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Dishes</h1>
@@ -52,13 +61,19 @@ interface DishDraft { name: string; category: string; price: number | null }
 
       <section aria-labelledby="add-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6">
         <h2 id="add-heading" class="font-display text-2xl font-bold text-fg">Add a dish</h2>
-        <form (ngSubmit)="create()" novalidate class="mt-5 grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem_auto]">
-          <cc-field label="Name" [error]="createError().name ?? ''"><input ccInput name="name" autocomplete="off" [(ngModel)]="newName"></cc-field>
-          <cc-field label="Category" hint="Soup, Main, Side or Dessert, or your own." [error]="createError().category ?? ''">
-            <input ccInput name="category" autocomplete="off" list="dish-categories" [(ngModel)]="newCategory">
+        <form (ngSubmit)="create()" novalidate class="mt-5 grid grid-cols-1 gap-5">
+          <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem]">
+            <cc-field label="Name" [error]="createError().name ?? ''"><input ccInput name="name" autocomplete="off" [(ngModel)]="newName"></cc-field>
+            <cc-field label="Category" hint="Soup, Main, Side or Dessert, or your own." [error]="createError().category ?? ''">
+              <input ccInput name="category" autocomplete="off" list="dish-categories" [(ngModel)]="newCategory">
+            </cc-field>
+            <cc-field label="Price (RON)" [error]="createError().price ?? ''"><input ccInput name="price" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="newPrice"></cc-field>
+          </div>
+          <cc-field label="Description" hint="Optional: what the dish is and its main ingredients, in a sentence." [error]="createError().description ?? ''">
+            <input ccInput name="description" autocomplete="off" [(ngModel)]="newDescription">
           </cc-field>
-          <cc-field label="Price (RON)" [error]="createError().price ?? ''"><input ccInput name="price" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="newPrice"></cc-field>
-          <button ccButton type="submit" class="lg:mt-6" [disabled]="creating() || !newComplete()">{{ creating() ? 'Adding' : 'Add dish' }}</button>
+          <cc-allergen-picker [(allergens)]="newAllergens" data-new-allergens />
+          <div><button ccButton type="submit" [disabled]="creating() || !newComplete()">{{ creating() ? 'Adding' : 'Add dish' }}</button></div>
         </form>
         <datalist id="dish-categories">@for (category of categories(); track category) { <option [value]="category"></option> }</datalist>
       </section>
@@ -88,6 +103,7 @@ interface DishDraft { name: string; category: string; price: number | null }
                 <tr>
                   <th scope="col">Dish</th>
                   <th scope="col">Category</th>
+                  <th scope="col">Allergens</th>
                   <th scope="col" class="text-right">Price</th>
                   <th scope="col">Status</th>
                   <th scope="col"><span class="sr-only">Actions</span></th>
@@ -97,13 +113,18 @@ interface DishDraft { name: string; category: string; price: number | null }
                 @for (dish of shown(); track dish.id) {
                   @if (editing() === dish.id) {
                     <tr data-dish-editor>
-                      <td colspan="5" class="cc-expanded">
-                        <form (ngSubmit)="save(dish)" novalidate [attr.aria-label]="'Edit ' + dish.name"
-                              class="cc-expanded-body grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem_auto]">
-                          <cc-field label="Name" [error]="editError().name ?? ''"><input ccInput name="editName" autocomplete="off" [(ngModel)]="editName"></cc-field>
-                          <cc-field label="Category"><input ccInput name="editCategory" autocomplete="off" list="dish-categories" [(ngModel)]="editCategory"></cc-field>
-                          <cc-field label="Price (RON)" [error]="editError().price ?? ''"><input ccInput name="editPrice" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="editPrice"></cc-field>
-                          <div class="flex gap-2 lg:mt-6">
+                      <td colspan="6" class="cc-expanded">
+                        <form (ngSubmit)="save(dish)" novalidate [attr.aria-label]="'Edit ' + dish.name" class="cc-expanded-body grid grid-cols-1 gap-4">
+                          <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem]">
+                            <cc-field label="Name" [error]="editError().name ?? ''"><input ccInput name="editName" autocomplete="off" [(ngModel)]="editName"></cc-field>
+                            <cc-field label="Category"><input ccInput name="editCategory" autocomplete="off" list="dish-categories" [(ngModel)]="editCategory"></cc-field>
+                            <cc-field label="Price (RON)" [error]="editError().price ?? ''"><input ccInput name="editPrice" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="editPrice"></cc-field>
+                          </div>
+                          <cc-field label="Description" hint="Optional: what the dish is and its main ingredients, in a sentence." [error]="editError().description ?? ''">
+                            <input ccInput name="editDescription" autocomplete="off" [(ngModel)]="editDescription">
+                          </cc-field>
+                          <cc-allergen-picker [(allergens)]="editAllergens" data-edit-allergens />
+                          <div class="flex gap-2">
                             <button ccButton type="submit" [disabled]="busy() === dish.id || !editComplete()">{{ busy() === dish.id ? 'Saving' : 'Save' }}</button>
                             <button ccButton variant="quiet" type="button" (click)="editing.set('')">Cancel</button>
                           </div>
@@ -112,10 +133,14 @@ interface DishDraft { name: string; category: string; price: number | null }
                     </tr>
                   } @else {
                     <tr [class.text-fg-muted]="!dish.isActive">
-                      <td class="min-w-[9rem] font-semibold" [class.text-fg]="dish.isActive">{{ dish.name }}</td>
+                      <td class="min-w-[9rem]">
+                        <span class="font-semibold" [class.text-fg]="dish.isActive">{{ dish.name }}</span>
+                        @if (dish.description) { <span class="block w-0 min-w-full truncate text-fg-muted" [title]="dish.description" data-dish-description>{{ dish.description }}</span> }
+                      </td>
                       <td class="whitespace-nowrap">
                         <span class="mr-2 inline-block h-2.5 w-2.5 rounded-sm" [class]="fill(dish.category)" aria-hidden="true"></span>{{ dish.category }}
                       </td>
+                      <td class="min-w-[10rem]" [class.text-fg-muted]="!dish.allergens.length" data-dish-allergens>{{ words(dish.allergens) }}</td>
                       <td class="cc-num">{{ dish.price | number:'1.2-2' }} RON</td>
                       <td class="whitespace-nowrap">
                         @if (dish.isActive) { <span class="rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok">Active</span> }
@@ -175,6 +200,8 @@ export class DishesPageComponent {
   readonly newName = signal('');
   readonly newCategory = signal('');
   readonly newPrice = signal<number | null>(null);
+  readonly newDescription = signal('');
+  readonly newAllergens = signal<Allergen[]>([]);
   readonly creating = signal(false);
   readonly createError = signal<Partial<Record<Field, string>>>({});
   readonly newComplete = computed(() => complete({ name: this.newName(), category: this.newCategory(), price: this.newPrice() }));
@@ -184,6 +211,8 @@ export class DishesPageComponent {
   readonly editName = signal('');
   readonly editCategory = signal('');
   readonly editPrice = signal<number | null>(null);
+  readonly editDescription = signal('');
+  readonly editAllergens = signal<Allergen[]>([]);
   readonly editError = signal<Partial<Record<Field, string>>>({});
   readonly editComplete = computed(() => complete({ name: this.editName(), category: this.editCategory(), price: this.editPrice() }));
   readonly busy = signal('');
@@ -194,6 +223,10 @@ export class DishesPageComponent {
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];
+  }
+
+  words(allergens: readonly Allergen[]): string {
+    return allergenWords(allergens);
   }
 
   load(): void {
@@ -209,13 +242,18 @@ export class DishesPageComponent {
     this.creating.set(true);
     this.createError.set({});
     this.notify('');
-    this.api.create({ name: this.newName().trim(), category: this.newCategory().trim(), price: Number(this.newPrice()) }).subscribe({
+    this.api.create({
+      name: this.newName().trim(), category: this.newCategory().trim(), price: Number(this.newPrice()),
+      description: this.newDescription().trim(), allergens: this.newAllergens()
+    }).subscribe({
       next: dish => {
         this.creating.set(false);
         this.dishes.update(list => [...list, dish]);
         this.newName.set('');
         this.newCategory.set('');
         this.newPrice.set(null);
+        this.newDescription.set('');
+        this.newAllergens.set([]);
         this.notify(`${dish.name} added. Put it on a menu in Menus.`);
       },
       error: (error: unknown) => {
@@ -231,13 +269,18 @@ export class DishesPageComponent {
     this.editName.set(dish.name);
     this.editCategory.set(dish.category);
     this.editPrice.set(dish.price);
+    this.editDescription.set(dish.description);
+    this.editAllergens.set(dish.allergens);
     this.editing.set(dish.id);
   }
 
   save(dish: Product): void {
     if (!this.editComplete()) return;
     this.editError.set({});
-    const request = { name: this.editName().trim(), category: this.editCategory().trim(), price: Number(this.editPrice()) };
+    const request = {
+      name: this.editName().trim(), category: this.editCategory().trim(), price: Number(this.editPrice()),
+      description: this.editDescription().trim(), allergens: this.editAllergens()
+    };
     this.change(dish, request, updated => `${updated.name} saved.`, errors => this.editError.set(errors));
   }
 

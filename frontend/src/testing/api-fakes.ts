@@ -15,7 +15,7 @@ export function settings(overrides: Partial<CanteenSettings> = {}): CanteenSetti
 }
 
 export function product(overrides: Partial<Product> = {}): Product {
-  return { id: id('0195d000'), name: 'Tomato soup', category: 'Soup', price: 12.5, isActive: true, ...overrides };
+  return { id: id('0195d000'), name: 'Tomato soup', category: 'Soup', price: 12.5, isActive: true, description: '', allergens: [], ...overrides };
 }
 
 export function dish(overrides: Partial<MenuDish> = {}): MenuDish {

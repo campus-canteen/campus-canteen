@@ -169,7 +169,8 @@ export class TodayPageComponent {
       const product = byId.get(dish.menuItemId);
       return {
         id: dish.menuItemId, name: dish.name ?? product?.name ?? 'Unnamed dish', category: product?.category ?? 'Other',
-        price: product?.price ?? 0, isActive: product?.isActive ?? true, portionsLeft: dish.portionsLeft, portionsTotal: dish.portionsTotal,
+        price: product?.price ?? 0, isActive: product?.isActive ?? true, description: product?.description ?? '',
+        allergens: product?.allergens ?? [], portionsLeft: dish.portionsLeft, portionsTotal: dish.portionsTotal,
         portionsOrdered: dish.portionsOrdered
       };
     });

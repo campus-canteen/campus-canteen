@@ -19,6 +19,9 @@ import { DailyMenu, Guid, IsoDate, Product, StudentOrder, StudentOrdersResponse 
 import { DAYS_AHEAD, dishesOf, portionsByCategory, servingLine } from './serving-line';
 import { MenuHeroComponent } from './menu-hero.component';
 
+/** Shown once per menu page (D49): the UI never says a dish is safe. */
+export const ALLERGEN_NOTE = 'Allergens are entered by the canteen. If you have an allergy, check at the counter.';
+
 /**
  * The student's menu (D43's serving line): the published menus from the canteen's today on as day chips, the chosen
  * day's dishes as pans grouped by category with the portions left, and the ticket. On a desktop the ticket is the side
@@ -28,6 +31,7 @@ import { MenuHeroComponent } from './menu-hero.component';
  * otherwise the cart's day, otherwise the first open one. The page opens on the hero band (`cc-menu-hero`, UI5): the
  * day, the cutoff ring and the portions left across the menu. `?change=<order id>` (Change order in My orders and on the
  * order's page) starts changing that placed order (R20): its day, its dishes in the ticket and its window chosen.
+ * Each pan shows its dish's description and allergens; the note above the serving line says, once, who entered them (D49).
  */
 @Component({
   selector: 'cc-student-menu-page',
@@ -63,6 +67,8 @@ import { MenuHeroComponent } from './menu-hero.component';
           </label>
 
           @if (error()) { <div class="mt-5 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger" role="alert">{{ error() }}</div> }
+
+          <p class="mt-5 max-w-prose rounded border border-rim bg-sunken px-4 py-3 text-sm text-fg" data-allergen-note>{{ allergenNote }}</p>
 
           @for (group of line(); track group.category) {
             <section class="mt-8" [attr.aria-label]="group.category">
@@ -124,6 +130,8 @@ export class StudentMenuPageComponent {
   readonly placing = signal(false);
   readonly error = signal('');
   readonly checkoutError = signal('');
+  /** D49: the canteen enters the allergens, so a student with an allergy checks at the counter. */
+  readonly allergenNote = ALLERGEN_NOTE;
 
   readonly selectedMenu = computed(() => this.menus().find(menu => menu.date === this.menuDate()) ?? null);
   readonly dishes = computed(() => {

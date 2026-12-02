@@ -13,12 +13,13 @@ const CAKE = '0195d000-0000-7000-8000-000000000003';
 const ITEMS = '/api/v1/menu-items';
 
 // The dish list (UC-1 to UC-5): every dish as a table row (D51, UI4), add, edit in an expanded row, deactivate and
-// reactivate, delete with a second click (R13), and the export of what the table shows.
+// reactivate, delete with a second click (R13), and the export of what the table shows; a dish's description and
+// allergens (D49, R21, R22, AL2) in both forms, the table and the export.
 describe('DishesPageComponent', () => {
   let fixture: ComponentFixture<DishesPageComponent>;
   let http: HttpTestingController;
   const soup = product({ id: SOUP, name: 'Tomato soup', category: 'Soup', price: 12.5 });
-  const pasta = product({ id: PASTA, name: 'Pasta', category: 'Main', price: 22 });
+  const pasta = product({ id: PASTA, name: 'Pasta', category: 'Main', price: 22, description: 'Penne in tomato sauce (SYNTHETIC)', allergens: ['Gluten', 'Milk'] });
   const cake = product({ id: CAKE, name: 'Apple cake', category: 'Dessert', price: 9, isActive: false });
   const page = () => fixture.nativeElement as HTMLElement;
   const text = () => page().textContent ?? '';
@@ -59,9 +60,9 @@ describe('DishesPageComponent', () => {
     await load();
 
     expect(rows()).toEqual([
-      'Pasta Main 22.00 RON Active Edit Deactivate Delete',
-      'Tomato soup Soup 12.50 RON Active Edit Deactivate Delete',
-      'Apple cake Dessert 9.00 RON Deactivated Edit Reactivate Delete'
+      'Pasta Penne in tomato sauce (SYNTHETIC) Main Gluten, Milk 22.00 RON Active Edit Deactivate Delete',
+      'Tomato soup Soup No allergens listed 12.50 RON Active Edit Deactivate Delete',
+      'Apple cake Dessert No allergens listed 9.00 RON Deactivated Edit Reactivate Delete'
     ]);
     expect(text()).toContain('(2 active of 3)');
   });
@@ -69,7 +70,24 @@ describe('DishesPageComponent', () => {
   it('given dishes, when loaded, then the table names its columns, the actions for a screen reader only', async () => {
     await load();
 
-    expect(cellWords(page().querySelector('table[data-dishes] thead tr')!, 'th')).toEqual(['Dish', 'Category', 'Price', 'Status', 'Actions']);
+    expect(cellWords(page().querySelector('table[data-dishes] thead tr')!, 'th')).toEqual(['Dish', 'Category', 'Allergens', 'Price', 'Status', 'Actions']);
+  });
+
+  it('given a dish with allergens and one without, when loaded, then the first lists them in words and the second says none are listed, muted', async () => {
+    await load();
+
+    const cells = Array.from(page().querySelectorAll('[data-dish-allergens]')) as HTMLElement[];
+    expect(cells.map(cell => cell.textContent!.trim())).toEqual(['Gluten, Milk', 'No allergens listed', 'No allergens listed']);
+    expect(cells[0].classList.contains('text-fg-muted')).toBe(false);
+    expect(cells[1].classList.contains('text-fg-muted')).toBe(true);
+  });
+
+  it('given a dish with a description, when loaded, then it shows under the name, whole in its title; a dish without has none', async () => {
+    await load();
+
+    const descriptions = Array.from(page().querySelectorAll('[data-dish-description]')) as HTMLElement[];
+    expect(descriptions.map(item => item.textContent!.trim())).toEqual(['Penne in tomato sauce (SYNTHETIC)']);
+    expect(descriptions[0].title).toBe('Penne in tomato sauce (SYNTHETIC)');
   });
 
   it('given a search, when Export CSV is clicked, then it saves the rows the table shows, in its order, in a file without a date', async () => {
@@ -81,9 +99,9 @@ describe('DishesPageComponent', () => {
 
     expect(saved.map(file => file.fileName)).toEqual(['campuscanteen-dishes.csv']);
     expect(await csvLines(saved[0])).toEqual([
-      'Dish,Category,Price (RON),Status',
-      'Pasta,Main,22,Active',
-      'Tomato soup,Soup,12.5,Active',
+      'Dish,Category,Price (RON),Description,Allergens,Status',
+      'Pasta,Main,22,Penne in tomato sauce (SYNTHETIC),Gluten; Milk,Active',
+      'Tomato soup,Soup,12.5,,No allergens listed,Active',
       ''
     ]);
   });
@@ -129,7 +147,7 @@ describe('DishesPageComponent', () => {
       expect(button('Add dish').disabled).toBe(true);
     });
 
-    it('given a name, category and price, when added, then it posts them trimmed and lists the dish', async () => {
+    it('given a name, category and price, when added, then it posts them trimmed, no description and no allergens, and lists the dish', async () => {
       fill('  Goulash ', ' Main ', 24);
 
       button('Add dish').click();
@@ -138,10 +156,52 @@ describe('DishesPageComponent', () => {
       await fixture.whenStable();
 
       expect(request.request.method).toBe('POST');
-      expect(request.request.body).toEqual({ name: 'Goulash', category: 'Main', price: 24 });
+      expect(request.request.body).toEqual({ name: 'Goulash', category: 'Main', price: 24, description: '', allergens: [] });
       expect(status()).toContain('Goulash added. Put it on a menu in Menus.');
       expect(rows()[0]).toContain('Goulash');
       expect(fixture.componentInstance.newName()).toBe('');
+    });
+
+    it('given a description and pressed allergens, when added, then it posts the description trimmed and the allergens in the list\'s order, and the form empties', async () => {
+      fill('Goulash', 'Main', 24);
+      fixture.componentInstance.newDescription.set('  Beef stew with paprika (SYNTHETIC) ');
+      const chip = (name: string) => page().querySelector(`[data-new-allergens] [data-allergen="${name}"]`) as HTMLButtonElement;
+      chip('Milk').click();
+      chip('Celery').click();
+      chip('Gluten').click();
+      fixture.detectChanges();
+      expect(chip('Milk').getAttribute('aria-pressed')).toBe('true');
+
+      button('Add dish').click();
+      const request = http.expectOne(ITEMS);
+      request.flush(product({ id: '0195d000-0000-7000-8000-000000000004', name: 'Goulash', category: 'Main', price: 24, allergens: ['Gluten', 'Milk', 'Celery'] }));
+      await fixture.whenStable();
+
+      expect(request.request.body).toEqual({ name: 'Goulash', category: 'Main', price: 24, description: 'Beef stew with paprika (SYNTHETIC)', allergens: ['Gluten', 'Milk', 'Celery'] });
+      expect(fixture.componentInstance.newDescription()).toBe('');
+      expect(chip('Milk').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('given a description too long, when added, then the API\'s message shows under Description', async () => {
+      fill('Goulash', 'Main', 24);
+      const tooLong = problem('MenuItem.DescriptionTooLong', 400, 'A dish description has at most 300 characters.');
+
+      button('Add dish').click();
+      http.expectOne(ITEMS).flush(tooLong.body, tooLong.init);
+      await fixture.whenStable();
+
+      expect(fieldMessage(addForm(), 'Description')).toBe('A dish description has at most 300 characters.');
+      expect(alert()).toBe('');
+    });
+
+    it('given an allergen the API does not know, when added, then the banner says to reload and choose again', async () => {
+      fill('Goulash', 'Main', 24);
+
+      button('Add dish').click();
+      http.expectOne(ITEMS).flush(fail('MenuItem.UnknownAllergen', 400).body, fail('MenuItem.UnknownAllergen', 400).init);
+      await fixture.whenStable();
+
+      expect(alert()).toContain('One of the allergens is not on the list of 14.');
     });
 
     it('given a duplicate name, when added, then the message shows under Name', async () => {
@@ -173,7 +233,7 @@ describe('DishesPageComponent', () => {
       button('Edit Pasta').click();
       fixture.detectChanges();
       const expanded = page().querySelector('tr[data-dish-editor] td') as HTMLTableCellElement;
-      expect(expanded.colSpan).toBe(5);
+      expect(expanded.colSpan).toBe(6);
       expect(expanded.querySelector('form')!.getAttribute('aria-label')).toBe('Edit Pasta');
       fixture.componentInstance.editPrice.set(23.5);
       fixture.detectChanges();
@@ -184,10 +244,49 @@ describe('DishesPageComponent', () => {
       await fixture.whenStable();
 
       expect(request.request.method).toBe('PUT');
-      expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 23.5 });
+      expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 23.5, description: 'Penne in tomato sauce (SYNTHETIC)', allergens: ['Gluten', 'Milk'] });
       expect(status()).toContain('Pasta saved.');
       expect(rows()[0]).toContain('23.50 RON');
       expect(editForm()).toBeNull();
+    });
+
+    it('given Edit, when the form opens, then it holds the dish\'s description and its allergens pressed', () => {
+      button('Edit Pasta').click();
+      fixture.detectChanges();
+
+      const description = editForm().querySelector('input[name="editDescription"]') as HTMLInputElement;
+      const pressed = Array.from(editForm().querySelectorAll('[data-allergen][aria-pressed="true"]')).map(chip => chip.textContent!.trim());
+      expect(fixture.componentInstance.editDescription()).toBe('Penne in tomato sauce (SYNTHETIC)');
+      expect(description).not.toBeNull();
+      expect(pressed).toEqual(['Gluten', 'Milk']);
+    });
+
+    it('given Edit, when an allergen is released, the description cleared and saved, then it PUTs an empty description and the allergens left', async () => {
+      button('Edit Pasta').click();
+      fixture.detectChanges();
+      (editForm().querySelector('[data-allergen="Gluten"]') as HTMLButtonElement).click();
+      fixture.componentInstance.editDescription.set('   ');
+      fixture.detectChanges();
+
+      (editForm().querySelector('button[type="submit"]') as HTMLButtonElement).click();
+      const request = http.expectOne(`${ITEMS}/${PASTA}`);
+      request.flush({ ...pasta, description: '', allergens: ['Milk'] });
+      await fixture.whenStable();
+
+      expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 22, description: '', allergens: ['Milk'] });
+      expect(rows()[0]).toContain('Pasta Main Milk 22.00 RON');
+    });
+
+    it('given a description too long, when saved, then the API\'s message shows under Description', async () => {
+      button('Edit Pasta').click();
+      fixture.detectChanges();
+      const tooLong = problem('MenuItem.DescriptionTooLong', 400, 'A dish description has at most 300 characters.');
+
+      (editForm().querySelector('button[type="submit"]') as HTMLButtonElement).click();
+      http.expectOne(`${ITEMS}/${PASTA}`).flush(tooLong.body, tooLong.init);
+      await fixture.whenStable();
+
+      expect(fieldMessage(editForm(), 'Description')).toBe('A dish description has at most 300 characters.');
     });
 
     it('given Edit, when Cancel is pressed, then the row shows again unchanged', async () => {
@@ -232,7 +331,7 @@ describe('DishesPageComponent', () => {
 
       expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 22, isActive: false });
       expect(status()).toContain('Pasta is deactivated');
-      expect(rows()[2]).toContain('Pasta Main 22.00 RON Deactivated');
+      expect(rows()[2]).toContain('Pasta Penne in tomato sauce (SYNTHETIC) Main Gluten, Milk 22.00 RON Deactivated');
     });
 
     it('given an inactive dish, when reactivated, then it sends isActive true', async () => {
@@ -303,7 +402,7 @@ describe('DishesPageComponent', () => {
 });
 
 describe('dishFieldOf', () => {
-  for (const [code, field] of [['MenuItem.NameRequired', 'name'], ['MenuItem.DuplicateName', 'name'], ['MenuItem.InvalidPrice', 'price'], ['MenuItem.InUse', null]] as const) {
+  for (const [code, field] of [['MenuItem.NameRequired', 'name'], ['MenuItem.DuplicateName', 'name'], ['MenuItem.InvalidPrice', 'price'], ['MenuItem.DescriptionTooLong', 'description'], ['MenuItem.UnknownAllergen', null], ['MenuItem.InUse', null]] as const) {
     it(`given ${code}, when placed, then it goes to ${field ?? 'the banner'}`, () => {
       expect(dishFieldOf(code)).toBe(field);
     });
