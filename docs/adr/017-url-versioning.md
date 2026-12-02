@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-21 (Sprint 1)
 - **README:** §15 D17 · §7
+- **Amended by:** [ADR-053](053-student-email-verification.md) (one exception: route 20, `POST /api/v1/accounts/register`, is retired inside `/api/v1`, since its only clients are ours and move in the same pull request)
 
 ## Context
 
