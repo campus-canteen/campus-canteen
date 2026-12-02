@@ -43,6 +43,8 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
           </div>
         } @else if (reason() === 'ended') {
           <p role="status" class="rounded border border-closed/40 bg-closed-soft p-4 text-sm font-semibold text-closed">Your sign-in has ended. Sign in again to continue.</p>
+        } @else if (reason() === 'created') {
+          <p role="status" class="rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">Your account was created. Sign in with your email and password.</p>
         }
         <cc-field label="Email">
           <input ccInput type="email" name="email" autocomplete="username" spellcheck="false" [(ngModel)]="email">
@@ -87,7 +89,10 @@ export class SignInPageComponent {
 
   /** From the route's data. */
   readonly page = input<SignInPage>('student');
-  /** From the query: the page to return to, and `ended` when the sign-in ran out. */
+  /**
+   * From the query: the page to return to; `ended` when the sign-in ran out, `created` when the register page made the
+   * account but could not sign in with it.
+   */
   readonly next = input<string | undefined>();
   readonly reason = input<string | undefined>();
 

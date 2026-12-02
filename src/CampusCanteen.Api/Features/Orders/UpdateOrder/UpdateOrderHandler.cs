@@ -45,7 +45,10 @@ public sealed class UpdateOrderHandler(
 
     private async Task<Result<UpdateOrderResponse>> TryUpdateOrderAsync(UpdateOrderCommand command, CancellationToken cancellationToken)
     {
-        var order = await LoadChangeableOrderAsync(command, cancellationToken);
+        // One instant for the whole attempt: the cutoff checked when the order loads is the one Change checks after the
+        // reads, so the order and the menu always change together (Sprint 6 review, finding 1).
+        var now = clock.UtcNow;
+        var order = await LoadChangeableOrderAsync(command, now, cancellationToken);
         if (order.IsFailure)
         {
             return order.Error;
@@ -71,11 +74,11 @@ public sealed class UpdateOrderHandler(
             return dishes.Error;
         }
 
-        return await ApplyAndCommitAsync(order.Value, menu.Value, command, changes, cancellationToken);
+        return await ApplyAndCommitAsync(order.Value, menu.Value, command, changes, now, cancellationToken);
     }
 
     /// <summary>The student's own order (another student's answers as if it did not exist, D42), still changeable (R20).</summary>
-    private async Task<Result<Order>> LoadChangeableOrderAsync(UpdateOrderCommand command, CancellationToken cancellationToken)
+    private async Task<Result<Order>> LoadChangeableOrderAsync(UpdateOrderCommand command, DateTime now, CancellationToken cancellationToken)
     {
         var order = await orders.GetByIdAsync(command.Id, cancellationToken);
         if (order.IsFailure)
@@ -88,7 +91,7 @@ public sealed class UpdateOrderHandler(
             return OrderErrors.NotFound(command.Id);
         }
 
-        var changeable = order.Value.CanBeChanged(clock.UtcNow, clock.CutoffUtc(order.Value.MenuDate));
+        var changeable = order.Value.CanBeChanged(now, clock.CutoffUtc(order.Value.MenuDate));
         return changeable.IsFailure ? changeable.Error : order.Value;
     }
 
@@ -97,6 +100,7 @@ public sealed class UpdateOrderHandler(
         DailyMenu menu,
         UpdateOrderCommand command,
         IReadOnlyList<DishChange> changes,
+        DateTime now,
         CancellationToken cancellationToken)
     {
         var moved = await MovePortionsAsync(menu, order, changes, cancellationToken);
@@ -111,8 +115,9 @@ public sealed class UpdateOrderHandler(
             return window.Error;
         }
 
-        // CanChange accepted the lines and LoadChangeableOrderAsync the order and the clock, so Change cannot fail here.
-        _ = order.Change(command.Lines, window.Value, clock.UtcNow, clock.CutoffUtc(order.MenuDate));
+        // CanChange accepted the lines and LoadChangeableOrderAsync the order at this same instant, so Change cannot fail
+        // here. A second read of the clock could: past the cutoff, the menu would be saved changed and the order not.
+        _ = order.Change(command.Lines, window.Value, now, clock.CutoffUtc(order.MenuDate));
 
         var updated = await orders.UpdateAsync(order, cancellationToken);
         if (updated.IsFailure)

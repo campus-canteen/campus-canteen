@@ -51,6 +51,25 @@ public sealed class UpdateOrderHandlerTests
 
     [Fact]
     [Trait("Rule", "R20")]
+    [Trait("Rule", "R4")]
+    public async Task Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndTheMenuChangeTogether()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        var order = OrderBuilder.Placed(menu, _clock, new NewOrderLine(_soup.Id, 3));
+        var dishes = new FakeMenuItemRepository(_soup, _pasta) { WhileReadingByIds = () => _clock.Advance(TimeSpan.FromMinutes(31)) };
+        var handler = new UpdateOrderHandler(
+            new FakeOrderRepository(order), new FakeDailyMenuRepository(menu), dishes, _unitOfWork, _soldOutLog, _clock.ToCanteenClock());
+
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 1)), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Lines.Single().Quantity.Should().Be(1);
+        menu.Entries.Single().PortionsLeft.Should().Be(9);
+        _unitOfWork.SaveCount.Should().Be(1);
+    }
+
+    [Fact]
+    [Trait("Rule", "R20")]
     public async Task Given_ADishSwapped_When_UpdatingOrder_Then_ReleasesTheOldDishAndReservesTheNewOne()
     {
         var menu = DailyMenuBuilder.On(Monday, _soup.Id, _pasta.Id);
