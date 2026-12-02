@@ -32,6 +32,8 @@ public static class ErrorHttpMapping
         ErrorType.Conflict => StatusCodes.Status409Conflict,
         ErrorType.BusinessRule => StatusCodes.Status422UnprocessableEntity,
         ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+        ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
+        ErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unmapped error type."),
     };
 

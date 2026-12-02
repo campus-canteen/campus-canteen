@@ -19,6 +19,11 @@ public static class ApiClientExtensions
     public const string DailyMenus = "/api/v1/daily-menus";
     public const string Orders = "/api/v1/orders";
     public const string Register = "/api/v1/accounts/register";
+
+    /// <summary>Sign-up with a code (R24, D53): ask for the code, then verify it.</summary>
+    public const string RegisterCode = "/api/v1/accounts/register/code";
+
+    public const string RegisterVerify = "/api/v1/accounts/register/verify";
     public const string SignIn = "/api/v1/auth/sign-in";
     public const string SignOut = "/api/v1/auth/sign-out";
     public const string Me = "/api/v1/auth/me";

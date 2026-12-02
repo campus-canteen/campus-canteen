@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IPeriodReportReader, EfPeriodReportReader>();
         services.AddScoped<ISoldOutLog, EfSoldOutLog>();
         services.AddScoped<IAccountRepository, EfAccountRepository>();
+        services.AddScoped<IPendingRegistrationRepository, EfPendingRegistrationRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         // The demand forecast (README §8.4, D37, D45): the daily series and the menus' dishes over the D6 query, and the

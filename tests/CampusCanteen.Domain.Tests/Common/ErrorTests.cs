@@ -8,6 +8,9 @@ public class ErrorTests
         { Error.NotFound("X.Code", "message"), ErrorType.NotFound },
         { Error.Conflict("X.Code", "message"), ErrorType.Conflict },
         { Error.BusinessRule("X.Code", "message"), ErrorType.BusinessRule },
+        { Error.Unauthorized("X.Code", "message"), ErrorType.Unauthorized },
+        { Error.TooManyRequests("X.Code", "message"), ErrorType.TooManyRequests },
+        { Error.Unavailable("X.Code", "message"), ErrorType.Unavailable },
     };
 
     [Theory]

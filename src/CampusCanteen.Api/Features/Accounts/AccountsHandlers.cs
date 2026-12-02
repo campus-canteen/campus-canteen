@@ -3,8 +3,10 @@ using CampusCanteen.Api.Features.Accounts.CreateStaffAccount;
 using CampusCanteen.Api.Features.Accounts.GetStaffAccounts;
 using CampusCanteen.Api.Features.Accounts.RegisterStudent;
 using CampusCanteen.Api.Features.Accounts.SeedAccounts;
+using CampusCanteen.Api.Features.Accounts.SendRegistrationCode;
 using CampusCanteen.Api.Features.Accounts.Shared;
 using CampusCanteen.Api.Features.Accounts.UpdateStaffAccount;
+using CampusCanteen.Api.Features.Accounts.VerifyRegistration;
 
 namespace CampusCanteen.Api.Features.Accounts;
 
@@ -14,11 +16,22 @@ public static class AccountsHandlers
     public static IServiceCollection AddAccountsHandlers(this IServiceCollection services)
     {
         services.AddScoped<ICommandHandler<RegisterStudentCommand, AccountResponse>, RegisterStudentHandler>();
+        services.AddScoped<ICommandHandler<SendRegistrationCodeCommand, SendRegistrationCodeResponse>, SendRegistrationCodeHandler>();
+        services.AddScoped<ICommandHandler<VerifyRegistrationCommand, AccountResponse>, VerifyRegistrationHandler>();
         services.AddScoped<ICommandHandler<SeedAccountsCommand, int>, SeedAccountsHandler>();
         services.AddScoped<IQueryHandler<GetStaffAccountsQuery, IReadOnlyList<StaffAccountResponse>>, GetStaffAccountsHandler>();
         services.AddScoped<ICommandHandler<CreateStaffAccountCommand, StaffAccountResponse>, CreateStaffAccountHandler>();
         services.AddScoped<ICommandHandler<UpdateStaffAccountCommand, StaffAccountResponse>, UpdateStaffAccountHandler>();
         services.AddOptions<AccountSeedOptions>().BindConfiguration(AccountSeedOptions.SectionName);
+
+        // R23, R24 (D53): the student email domains and the code's settings, refused at startup when unusable.
+        services.AddOptions<StudentSignUpOptions>()
+            .BindConfiguration(StudentSignUpOptions.SectionName)
+            .Validate(
+                options => options.IsValid(),
+                $"{StudentSignUpOptions.SectionName}:{nameof(StudentSignUpOptions.StudentEmailDomains)} needs at least one domain "
+                    + "without '@', and Accounts:Verification positive times and 1 to 10 attempts.")
+            .ValidateOnStart();
 
         return services;
     }

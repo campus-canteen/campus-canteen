@@ -61,4 +61,57 @@ public class AccountErrorsTests
         error.Code.Should().Be("Account.CodeRequired");
         error.Type.Should().Be(ErrorType.Unauthorized);
     }
+
+    [Fact]
+    [Trait("Rule", "R23")]
+    public void Given_TwoDomains_When_CreatingEmailDomainNotAllowed_Then_IsAValidationErrorNamingBoth()
+    {
+        var error = AccountErrors.EmailDomainNotAllowed(["info.uaic.ro", "uaic.ro"]);
+
+        error.Code.Should().Be("Account.EmailDomainNotAllowed");
+        error.Type.Should().Be(ErrorType.Validation);
+        error.Message.Should().Contain("@info.uaic.ro or @uaic.ro");
+    }
+
+    [Theory]
+    [InlineData(0.2, "1 s")]
+    [InlineData(30.4, "31 s")]
+    [Trait("Rule", "R24")]
+    public void Given_AWait_When_CreatingCodeResendTooSoon_Then_NamesTheWholeSecondsLeft(double seconds, string expected)
+    {
+        var error = AccountErrors.CodeResendTooSoon(TimeSpan.FromSeconds(seconds));
+
+        error.Code.Should().Be("Account.CodeResendTooSoon");
+        error.Type.Should().Be(ErrorType.TooManyRequests);
+        error.Message.Should().Contain(expected);
+    }
+
+    [Fact]
+    [Trait("Rule", "R24")]
+    public void Given_NoSignUpWaiting_When_CreatingRegistrationNotFound_Then_IsNotFound()
+    {
+        var error = AccountErrors.RegistrationNotFound;
+
+        error.Code.Should().Be("Account.RegistrationNotFound");
+        error.Type.Should().Be(ErrorType.NotFound);
+    }
+
+    [Fact]
+    [Trait("Rule", "R24")]
+    public void Given_TheCodeRefusals_When_Read_Then_AreBusinessRules()
+    {
+        Error[] errors = [AccountErrors.CodeExpired, AccountErrors.CodeWrong, AccountErrors.CodeAttemptsExceeded];
+
+        errors.Select(e => e.Type).Should().AllBeEquivalentTo(ErrorType.BusinessRule);
+        errors.Select(e => e.Code).Should().Equal("Account.CodeExpired", "Account.CodeWrong", "Account.CodeAttemptsExceeded");
+    }
+
+    [Fact]
+    public void Given_AMailServerThatRefuses_When_CreatingSendFailed_Then_IsUnavailable()
+    {
+        var error = EmailErrors.SendFailed;
+
+        error.Code.Should().Be("Email.SendFailed");
+        error.Type.Should().Be(ErrorType.Unavailable);
+    }
 }

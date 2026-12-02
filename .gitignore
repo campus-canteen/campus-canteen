@@ -511,3 +511,6 @@ Assignment*.docx
 # Frontend test output (frontend-testing skill)
 frontend/coverage/
 frontend/playwright-report/
+
+# Development email: each message the API sends is a file here (D53, Email:PickupDirectory)
+.mail/

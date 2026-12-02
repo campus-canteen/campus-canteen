@@ -139,6 +139,22 @@ public sealed class Account
         return Result.Success();
     }
 
+    /// <summary>
+    /// R23 (D53): a student signs up only with an email whose domain, the part after the <c>@</c>, is one of
+    /// <paramref name="allowedDomains"/>, ignoring case; a subdomain is another domain. The email is one
+    /// <see cref="CanCreate"/> accepted. Sign-in and the staff accounts never ask this.
+    /// </summary>
+    public static Result CheckStudentDomain(string email, IReadOnlyCollection<string> allowedDomains)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+        ArgumentNullException.ThrowIfNull(allowedDomains);
+
+        var domain = email.Trim()[(email.Trim().LastIndexOf('@') + 1)..];
+        return allowedDomains.Any(allowed => string.Equals(domain, allowed.Trim(), StringComparison.OrdinalIgnoreCase))
+            ? Result.Success()
+            : AccountErrors.EmailDomainNotAllowed(allowedDomains);
+    }
+
     /// <summary>How every email is stored and looked up: trimmed, lower case.</summary>
     public static string NormalizeEmail(string email)
     {

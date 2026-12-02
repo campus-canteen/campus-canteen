@@ -32,5 +32,28 @@ public static class AccountErrors
 
     public static Error TotpSecretInvalid => Error.Validation("Account.TotpSecretInvalid", $"An administrator needs a TOTP secret of at least {Account.MinTotpSecretLength} base32 characters (A-Z, 2-7).");
 
+    /// <summary>R23: only the university's addresses sign up as students (D53).</summary>
+    public static Error EmailDomainNotAllowed(IEnumerable<string> domains) => Error.Validation(
+        "Account.EmailDomainNotAllowed",
+        $"Students sign up with a university email ending in {string.Join(" or ", domains.Select(d => "@" + d))}.");
+
+    /// <summary>R24: no sign-up is waiting for a code at this email (none asked for, or already verified).</summary>
+    public static Error RegistrationNotFound => Error.NotFound(
+        "Account.RegistrationNotFound", "No sign-up is waiting for a code at this email. Ask for a code first.");
+
+    /// <summary>R24: a new code only after the wait since the last one.</summary>
+    public static Error CodeResendTooSoon(TimeSpan wait) => Error.TooManyRequests(
+        "Account.CodeResendTooSoon",
+        $"A code was sent a moment ago. Ask for a new one in {Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds))} s.");
+
+    public static Error CodeExpired => Error.BusinessRule(
+        "Account.CodeExpired", "This code has expired. Ask for a new one.");
+
+    public static Error CodeWrong => Error.BusinessRule(
+        "Account.CodeWrong", "The code is wrong. Check the email and type it again.");
+
+    public static Error CodeAttemptsExceeded => Error.BusinessRule(
+        "Account.CodeAttemptsExceeded", "Too many wrong codes. Ask for a new one.");
+
     public static Error TotpSecretNotAllowed => Error.Validation("Account.TotpSecretNotAllowed", "Only an administrator has a TOTP secret.");
 }
