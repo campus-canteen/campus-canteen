@@ -33,9 +33,11 @@ const messages: Record<string, string> = {
   'MenuItem.Inactive': 'One of the selected dishes is inactive.',
   'MenuItem.InUse': 'This dish is on a published menu, so it cannot be deleted. Deactivate it instead.',
   'MenuItem.NotFound': 'This dish no longer exists. The list is up to date again.',
+  'MenuItem.UnknownAllergen': 'One of the allergens is not on the list of 14. Reload the page and choose them again.',
   // The length codes (Account.NameTooLong, Account.PasswordTooShort, Account.PasswordTooLong) keep the API's detail:
   // it names the limit, which is the API's to set (R15). So does Forecast.InvalidLogRange (the longest log download),
-  // Report.PeriodTooLong (the longest report period) and Forecast.InvalidAccuracyDays (how many days the accuracy checks).
+  // Report.PeriodTooLong (the longest report period), Forecast.InvalidAccuracyDays (how many days the accuracy checks)
+  // and MenuItem.DescriptionTooLong (the longest dish description, R21).
   'Account.InvalidCredentials': 'That email and password do not match an account. Check both and try again.',
   'Account.EmailTaken': 'An account with this email already exists. Sign in instead.',
   'Account.EmailRequired': 'Enter your email.',

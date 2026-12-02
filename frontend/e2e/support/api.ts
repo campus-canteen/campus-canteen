@@ -44,8 +44,10 @@ export async function freeMenuDates(request: APIRequestContext, count: number): 
   return free;
 }
 
-export async function createDish(request: APIRequestContext, name: string, category = 'Soup', price = 12.5): Promise<Product> {
-  const response = await request.post('/api/v1/menu-items', { data: { name, category, price } });
+export async function createDish(
+  request: APIRequestContext, name: string, category = 'Soup', price = 12.5, details: { description?: string; allergens?: string[] } = {}
+): Promise<Product> {
+  const response = await request.post('/api/v1/menu-items', { data: { name, category, price, ...details } });
   expect(response.status(), `create dish ${name}`).toBe(201);
   return response.json();
 }

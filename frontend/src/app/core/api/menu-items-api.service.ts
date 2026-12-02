@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { MenuItemsResponse, Product, UpdateMenuItemRequest } from '../models/api.models';
+import { CreateMenuItemRequest, MenuItemsResponse, Product, UpdateMenuItemRequest } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
 export class MenuItemsApiService {
@@ -23,11 +23,11 @@ export class MenuItemsApiService {
     return this.http.get<Product>(`/api/v1/menu-items/${id}`);
   }
 
-  create(request: { name: string; category: string; price: number }): Observable<Product> {
+  create(request: CreateMenuItemRequest): Observable<Product> {
     return this.http.post<Product>('/api/v1/menu-items', request);
   }
 
-  /** Renames, recategorises or reprices a dish; `isActive` false deactivates, true reactivates, omitted keeps it. */
+  /** Renames, recategorises, reprices or redescribes a dish; `isActive` false deactivates, true reactivates, omitted keeps it. */
   update(id: string, request: UpdateMenuItemRequest): Observable<Product> {
     return this.http.put<Product>(`/api/v1/menu-items/${id}`, request);
   }

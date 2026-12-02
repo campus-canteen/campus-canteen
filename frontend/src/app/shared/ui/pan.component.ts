@@ -1,5 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
+import { Allergen } from '../../core/models/api.models';
+import { allergenWords } from './allergens';
 import { FOOD_FILL, foodTone } from './food';
 import { arrived } from './motion';
 
@@ -7,6 +9,12 @@ export type PanState = 'full' | 'low' | 'soldout';
 
 /** At or below this share of the portions a pan reads "low": a display hint only, the API decides (R4). */
 export const LOW_SHARE = 0.2;
+
+/**
+ * A description longer than this many characters is cut to one line on the pan, with *More* to read the rest: about one
+ * line of the pan's narrowest width (a phone, or three pans in a row). A shorter one shows whole and needs no button.
+ */
+export const DESCRIPTION_PREVIEW = 40;
 
 export function panState(left: number, total: number): PanState {
   if (left <= 0) return 'soldout';
@@ -19,6 +27,8 @@ export function panState(left: number, total: number): PanState {
  * ("12 left", "Only 2 left", "Sold out"), the bar's length, and hatching for an empty pan. The action (add to the
  * ticket) is projected, so the pan only shows. The fill eases in from empty when the pan arrives and to its new level
  * when the portions change (the reveal duration, D51); under reduced motion it stands at its level at once.
+ * Under the price, the dish's description (one line, *More* for the rest) and its allergens in words, or "No allergens
+ * listed" when the canteen entered none (D49): never icons alone, and never a claim that a dish is safe.
  */
 @Component({
   selector: 'cc-pan',
@@ -33,6 +43,18 @@ export function panState(left: number, total: number): PanState {
         <div>
           <h3 class="font-display text-lg font-bold leading-snug text-fg">{{ name() }}</h3>
           <p class="mt-1 font-display text-base text-fg">{{ price() | currency:'RON ':'symbol':'1.2-2' }}</p>
+          @if (description()) {
+            <p [id]="descriptionId" class="mt-2 text-sm text-fg-muted" [class.line-clamp-1]="long() && !expanded()" data-pan-description>{{ description() }}</p>
+            @if (long()) {
+              <button type="button" class="-my-2 inline-flex min-h-tap items-center text-sm font-semibold text-fg underline underline-offset-2"
+                [attr.aria-expanded]="expanded()" [attr.aria-controls]="descriptionId" (click)="expanded.set(!expanded())" data-pan-more>
+                {{ expanded() ? 'Less' : 'More' }}<span class="sr-only">&ngsp;about {{ name() }}</span>
+              </button>
+            }
+          }
+          <p class="mt-2 text-sm" [class]="allergens().length ? 'text-fg' : 'text-fg-muted'" data-pan-allergens>
+            @if (allergens().length) { <span class="font-semibold">Allergens:</span>&ngsp; }{{ allergenText() }}
+          </p>
         </div>
         <div class="mt-auto">
           <div role="meter" aria-label="Portions left" [attr.aria-valuenow]="shownLeft()" aria-valuemin="0" [attr.aria-valuemax]="total()"
@@ -56,6 +78,15 @@ export class PanComponent {
   readonly price = input.required<number>();
   readonly left = input.required<number>();
   readonly total = input.required<number>();
+  readonly description = input('');
+  readonly allergens = input<readonly Allergen[]>([]);
+
+  private static next = 0;
+  readonly descriptionId = `cc-pan-description-${PanComponent.next++}`;
+  /** Whether the whole description shows (only a long one is ever cut). */
+  readonly expanded = signal(false);
+  readonly long = computed(() => this.description().length > DESCRIPTION_PREVIEW);
+  readonly allergenText = computed(() => allergenWords(this.allergens()));
 
   readonly shownLeft = computed(() => Math.max(0, this.left()));
   readonly state = computed(() => panState(this.left(), this.total()));

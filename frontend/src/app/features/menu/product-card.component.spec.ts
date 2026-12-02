@@ -24,6 +24,15 @@ describe('ProductCardComponent', () => {
     expect(button().disabled).toBe(false);
   });
 
+  it('given a dish with a description and allergens, when shown, then the pan shows both', () => {
+    fixture.componentRef.setInput('product', product({ name: 'Tomato soup', description: 'With basil (SYNTHETIC)', allergens: ['Celery', 'Milk'] }));
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-pan-description]').textContent.trim()).toBe('With basil (SYNTHETIC)');
+    expect(fixture.nativeElement.querySelector('[data-pan-allergens]').textContent).toContain('Celery, Milk');
+  });
+
   it('given no portions left, when shown, then the button says Sold out and is disabled', () => {
     fixture.componentRef.setInput('portionsLeft', 0);
 

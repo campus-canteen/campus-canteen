@@ -89,10 +89,21 @@ describe('StudentMenuPageComponent', () => {
     expect(buttonWith('Ordering closed').disabled).toBe(true);
   });
 
-  it('given no menu published, when loaded, then it says so', () => {
+  it('given no menu published, when loaded, then it says so, without the allergen note', () => {
     answerLoad(settings(), [], [soup]);
 
     expect(text()).toContain('No menu published yet');
+    expect(fixture.nativeElement.querySelector('[data-allergen-note]')).toBeNull();
+  });
+
+  it('given a menu of several dishes, when loaded, then the allergen note shows once and each pan shows its allergens (D49)', () => {
+    const milky = product({ ...pasta, allergens: ['Gluten', 'Milk'] });
+    answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, milky]);
+
+    const notes = Array.from(fixture.nativeElement.querySelectorAll('[data-allergen-note]')) as HTMLElement[];
+    const allergens = Array.from(fixture.nativeElement.querySelectorAll('[data-pan-allergens]')).map(item => words(item as HTMLElement));
+    expect(notes.map(note => note.textContent!.trim())).toEqual(['Allergens are entered by the canteen. If you have an allergy, check at the counter.']);
+    expect(allergens).toEqual(['No allergens listed', 'Allergens: Gluten, Milk']);
   });
 
   it('given the settings cannot be loaded, when loading, then the API\'s message shows', () => {

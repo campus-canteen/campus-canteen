@@ -17,17 +17,33 @@ export interface CanteenSettings {
   maxOrdersPerWindow: number;
 }
 
+/** The EU's 14 allergens (D49, R22), in the API's order: the only values a dish's `allergens` hold. */
+export const ALLERGENS = ['Gluten', 'Crustaceans', 'Eggs', 'Fish', 'Peanuts', 'Soybeans', 'Milk', 'Nuts', 'Celery', 'Mustard', 'Sesame',
+  'Sulphites', 'Lupin', 'Molluscs'] as const;
+export type Allergen = typeof ALLERGENS[number];
+
 export interface Product {
   id: Guid;
   name: string;
   category: string;
   price: number;
   isActive: boolean;
+  /** What the dish is (R21); `""` when the manager wrote none. */
+  description: string;
+  /** The allergens the manager entered (R22), in the list's order; `[]` when none were entered, which never means none. */
+  allergens: Allergen[];
 }
 
 export interface MenuItemsResponse { items: Product[]; }
-/** `PUT /api/v1/menu-items/{id}`: name, category and price are always sent; `isActive` omitted keeps the state. */
-export interface UpdateMenuItemRequest { name: string; category: string; price: number; isActive?: boolean; }
+/** `POST /api/v1/menu-items`. */
+export interface CreateMenuItemRequest { name: string; category: string; price: number; description: string; allergens: Allergen[]; }
+/**
+ * `PUT /api/v1/menu-items/{id}`: name, category and price are always sent; `isActive`, `description` and `allergens`
+ * omitted keep the dish's own (`""` and `[]` clear them).
+ */
+export interface UpdateMenuItemRequest {
+  name: string; category: string; price: number; isActive?: boolean; description?: string; allergens?: Allergen[];
+}
 export interface MenuEntry {
   id: Guid;
   menuItemId: Guid;
