@@ -40,6 +40,7 @@ describe('ForecastPageComponent', () => {
 
   beforeEach(() => {
     saved = [];
+    localStorage.clear();
     const fake = { setOption: () => {}, resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
     TestBed.configureTestingModule({
       providers: [
@@ -188,5 +189,46 @@ describe('ForecastPageComponent', () => {
     await answerAccuracy();
 
     expect(accuracySection().querySelector('cc-forecast-accuracy')).not.toBeNull();
+  });
+
+  describe('each chart\'s form, the viewer\'s (D54, CH3)', () => {
+    const choose = (section: string, form: string) => {
+      (fixture.nativeElement.querySelector(`[aria-labelledby="${section}"] [data-form="${form}"]`) as HTMLButtonElement).click();
+      fixture.detectChanges();
+    };
+    const offered = (section: string) => all(`[aria-labelledby="${section}"] [role="radio"]`).map(radio => radio.dataset['form']);
+    const legend = () => all('[aria-labelledby="chart-heading"] cc-chart li').map(words);
+
+    it('given a forecast and its accuracy, when loaded, then the days offer columns or a line and the accuracy lines, columns or the difference', async () => {
+      await answer(twoDays);
+
+      expect(offered('chart-heading')).toEqual(['columns', 'line']);
+      expect(offered('accuracy-heading')).toEqual(['lines', 'columns', 'difference']);
+    });
+
+    it('given an SSA forecast, when Line is chosen, then the days are a line whose likely range is a band, said as the columns say it', async () => {
+      await answer(twoDays);
+
+      choose('chart-heading', 'line');
+
+      expect(summary()).toBe('Portions forecast per working day: Tue 3 Nov: portions 400 (likely 350 to 460); Wed 4 Nov: portions 380.');
+      expect(legend()).toEqual(['Portions', 'Likely range']);
+    });
+
+    it('given the baseline\'s forecast, which has no range, when Line is chosen, then the line has no band', async () => {
+      await answer(forecast());
+
+      choose('chart-heading', 'line');
+
+      expect(summary()).toBe('Portions forecast per working day: Tue 3 Nov: portions 412; Wed 4 Nov: portions 398; Thu 5 Nov: portions 377; Fri 6 Nov: portions 318; Mon 9 Nov: portions 455.');
+      expect(legend()).toEqual([]);
+    });
+
+    it('given too little history to check, when loaded, then the accuracy offers no form, since it has no chart', async () => {
+      http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
+      await answerAccuracy(problem('Forecast.NotEnoughHistory', 422));
+
+      expect(offered('accuracy-heading')).toEqual([]);
+    });
   });
 });

@@ -9,7 +9,13 @@ import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { ChartComponent } from '../../shared/ui/charts/chart.component';
 import { ChartThemeStore } from '../../shared/ui/charts/chart-theme';
-import { ChartSpec, columnChart } from '../../shared/ui/charts/chart-options';
+import { ChartSpec, columnChart, lineChart } from '../../shared/ui/charts/chart-options';
+import { ChartChoiceComponent } from '../../shared/ui/charts/chart-choice.component';
+import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
+import { ACCURACY_FORMS } from './forecast-accuracy.component';
+
+/** The forms of the days ahead (D54): columns with whiskers first, the default, or a line with the range as a band. */
+export const FORECAST_DAY_FORMS: readonly ChartForm[] = ['columns', 'line'];
 import { ForecastAccuracyComponent } from './forecast-accuracy.component';
 import { MODE_LABELS } from './forecast-labels';
 
@@ -46,7 +52,7 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
  */
 @Component({
   selector: 'cc-forecast-page',
-  imports: [RouterLink, ChartComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent],
+  imports: [RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Forecast</h1>
@@ -56,7 +62,10 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
         <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p>
       } @else if (forecast(); as result) {
         <section aria-labelledby="chart-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6">
-          <h2 id="chart-heading" class="font-display text-2xl font-bold text-fg">Portions per day, next {{ result.days.length }} working days</h2>
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 id="chart-heading" class="font-display text-2xl font-bold text-fg">Portions per day, next {{ result.days.length }} working days</h2>
+            <cc-chart-choice chartId="forecast-days" [forms]="dayForms" />
+          </div>
           <cc-chart class="mt-4" [spec]="daySpec()" />
           <cc-table-frame class="mt-6" label="Forecast portions per working day">
             <cc-export-csv ccTableToolbar class="ml-auto" [table]="dayCsv()" />
@@ -124,7 +133,10 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
       }
 
       <section aria-labelledby="accuracy-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" data-accuracy>
-        <h2 id="accuracy-heading" class="font-display text-2xl font-bold text-fg">How accurate it has been</h2>
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 id="accuracy-heading" class="font-display text-2xl font-bold text-fg">How accurate it has been</h2>
+          @if (accuracy()) { <cc-chart-choice chartId="forecast-accuracy" [forms]="accuracyForms" /> }
+        </div>
         <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">The last working days with orders, each forecast the way it would have been the working day before, from the orders until then, against the portions ordered.</p>
         @if (accuracyError()) {
           <p role="alert" class="mt-4 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ accuracyError() }}</p>
@@ -144,6 +156,9 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
 })
 export class ForecastPageComponent {
   private readonly themes = inject(ChartThemeStore);
+  private readonly choices = inject(ChartChoiceStore);
+  protected readonly dayForms = FORECAST_DAY_FORMS;
+  protected readonly accuracyForms = ACCURACY_FORMS;
   readonly forecast = signal<DemandForecast | null>(null);
   readonly error = signal('');
   readonly accuracy = signal<ForecastAccuracy | null>(null);
@@ -159,15 +174,34 @@ export class ForecastPageComponent {
 
   private readonly days = computed(() => this.forecast()?.days ?? []);
 
-  /** Each day as a column of its portions, its likely range as a whisker when the forecaster gives one (SSA). */
-  readonly daySpec = computed<ChartSpec>(() => columnChart({
-    title: 'Portions forecast per working day',
-    valueName: 'Portions',
-    categories: this.days().map(day => formatMenuDate(day.date)),
-    values: this.days().map(day => day.portions),
-    ranges: this.days().map(day => (hasRange(day) ? { lower: day.lower, upper: day.upper } : null)),
-    theme: this.themes.theme()
-  }));
+  readonly dayForm = computed(() => this.choices.form('forecast-days', FORECAST_DAY_FORMS));
+
+  /**
+   * The days ahead as columns of their portions with the likely range as a whisker (the default), or as a line with
+   * the range as a band; either way the range only when the forecaster gives one (SSA, not the baseline).
+   */
+  readonly daySpec = computed<ChartSpec>(() => {
+    const days = this.days();
+    const theme = this.themes.theme();
+    const categories = days.map(day => formatMenuDate(day.date));
+    if (this.dayForm() === 'line') {
+      return lineChart({
+        title: 'Portions forecast per working day',
+        categories,
+        series: [{ name: 'Portions', values: days.map(day => day.portions), tone: 'series-1' }],
+        ...(days.some(hasRange) ? { band: { name: 'Likely range', lower: days.map(day => day.lower), upper: days.map(day => day.upper) } } : {}),
+        theme
+      });
+    }
+    return columnChart({
+      title: 'Portions forecast per working day',
+      valueName: 'Portions',
+      categories,
+      values: days.map(day => day.portions),
+      ranges: days.map(day => (hasRange(day) ? { lower: day.lower, upper: day.upper } : null)),
+      theme
+    });
+  });
 
   /** Every dish of the days' published menus, by name, with its forecast on each day it is served (D45). */
   readonly dishRows = computed<DishRow[]>(() => {

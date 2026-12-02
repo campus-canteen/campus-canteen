@@ -6,9 +6,13 @@ import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { ChartComponent } from '../../shared/ui/charts/chart.component';
 import { ChartThemeStore } from '../../shared/ui/charts/chart-theme';
-import { ChartSpec, lineChart } from '../../shared/ui/charts/chart-options';
+import { ChartSpec, SeriesData, divergingColumns, groupedBars, lineChart } from '../../shared/ui/charts/chart-options';
+import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
 import { KpiComponent } from '../../shared/ui/charts/kpi.component';
 import { BASELINE_MODEL, forecasterLabel } from './forecast-labels';
+
+/** The forms of the accuracy chart (D54): lines first, the default; *Show as* sits in the page's section heading. */
+export const ACCURACY_FORMS: readonly ChartForm[] = ['lines', 'columns', 'difference'];
 
 /** An error as the page shows it: one decimal, so 6.34647… portions read as 6.3. */
 export const oneDecimal = (value: number) => Math.round(value * 10) / 10;
@@ -31,7 +35,7 @@ const DAY_CSV: readonly CsvColumn<ForecastAccuracyDay>[] = [
  * forecaster answered, the days checked and both errors as KPI tiles and in words, the portions ordered against the
  * forecast as a line chart, and each day as a table that exports as CSV. While the baseline answers (D44, our history),
  * the forecast *is* the baseline: the page says so and draws one forecast line, not two identical ones. Display only
- * (R10).
+ * (R10). The chart's form is the viewer's (D54): lines, columns, or the forecast's difference above and below zero.
  */
 @Component({
   selector: 'cc-forecast-accuracy',
@@ -91,6 +95,7 @@ export class ForecastAccuracyComponent {
   /** Never empty: the API answers `Forecast.NotEnoughHistory` instead of a day-less accuracy. */
   readonly accuracy = input.required<ForecastAccuracy>();
   private readonly themes = inject(ChartThemeStore);
+  private readonly choices = inject(ChartChoiceStore);
   protected readonly format = formatMenuDate;
   protected readonly difference = difference;
 
@@ -116,18 +121,31 @@ export class ForecastAccuracyComponent {
     return `${said}; the baseline by ${baseline}, ${this.baselineMape()}\u00a0%. ${verdict}`;
   });
 
+  readonly chartForm = computed(() => this.choices.form('forecast-accuracy', ACCURACY_FORMS));
+
+  /**
+   * Ordered against forecast (and the baseline when another forecaster answered) as lines (the default) or columns
+   * side by side, or each day's difference, the forecast less the portions ordered, above and below zero, as the
+   * table's *Difference* column says it.
+   */
   readonly chartSpec = computed<ChartSpec>(() => {
     const days = this.days();
-    return lineChart({
-      title: 'Portions ordered and forecast one working day ahead',
-      categories: days.map(day => formatMenuDate(day.date)),
-      series: [
-        { name: 'Ordered', values: days.map(day => day.ordered), tone: 'series-1' },
-        { name: 'Forecast', values: days.map(day => day.forecast), tone: 'series-2', dashed: true },
-        ...(this.sameAsBaseline() ? [] : [{ name: 'Baseline', values: days.map(day => day.baseline), tone: 'reference' as const, dashed: true }])
-      ],
-      theme: this.themes.theme()
-    });
+    const theme = this.themes.theme();
+    const categories = days.map(day => formatMenuDate(day.date));
+    const form = this.chartForm();
+    if (form === 'difference') {
+      return divergingColumns({
+        title: 'Forecast less the portions ordered, one working day ahead', categories, theme, overName: 'Forecast more', underName: 'Forecast fewer',
+        values: days.map(day => day.forecast - day.ordered)
+      });
+    }
+    const series: (SeriesData & { dashed?: boolean })[] = [
+      { name: 'Ordered', values: days.map(day => day.ordered), tone: 'series-1' },
+      { name: 'Forecast', values: days.map(day => day.forecast), tone: 'series-2', dashed: true },
+      ...(this.sameAsBaseline() ? [] : [{ name: 'Baseline', values: days.map(day => day.baseline), tone: 'reference' as const, dashed: true }])
+    ];
+    const config = { title: 'Portions ordered and forecast one working day ahead', categories, series, theme };
+    return form === 'columns' ? groupedBars(config) : lineChart(config);
   });
 
   readonly dayCsv = computed(() => {

@@ -203,6 +203,14 @@ describe('lineChart', () => {
     band: { name: 'Likely range', lower: [90, 100], upper: [120, 130] }
   });
 
+  it('given a band, when built, then the summary says each day\'s likely range after its values, and none where the band is no range', () => {
+    const narrow = lineChart({ title: 'Forecast', theme, categories: ['1 Dec', '2 Dec'], series: [{ name: 'Portions', values: [100, 110], tone: 'series-1' }],
+      band: { name: 'Likely range', lower: [90, 110], upper: [120, 110] } });
+
+    expect(spec.summary).toBe('Accuracy: 1 Dec: ordered 100, baseline 95 (likely 90 to 120); 2 Dec: ordered 110, baseline none (likely 100 to 130).');
+    expect(narrow.summary).toBe('Forecast: 1 Dec: portions 100 (likely 90 to 120); 2 Dec: portions 110.');
+  });
+
   it('given a band, when built, then it is a stacked wash from the lower to the upper bound, out of the tooltip', () => {
     const [low, band] = series(spec.options);
 
@@ -241,7 +249,7 @@ describe('lineChart', () => {
   it('given a missing value, when built, then the summary says none for it', () => {
     const summary = spec.summary;
 
-    expect(summary).toBe('Accuracy: 1 Dec: ordered 100, baseline 95; 2 Dec: ordered 110, baseline none.');
+    expect(summary).toBe('Accuracy: 1 Dec: ordered 100, baseline 95 (likely 90 to 120); 2 Dec: ordered 110, baseline none (likely 100 to 130).');
   });
 });
 
@@ -394,6 +402,19 @@ describe('pieChart', () => {
     const build = () => pieChart({ title: 'Share', theme, parts });
 
     expect(build).toThrow(RangeError);
+  });
+
+  it('given a donut, when built, then its enter frame is the same chart without the shares, their lines and the total, and the settled one draws them', () => {
+    const [ring, hole] = series(donut.enter!);
+    const [settledRing, settledHole] = series(donut.options);
+
+    expect(ring['data'].map((slice: Loose) => slice['label'].show)).toEqual([false, false, false]);
+    expect(ring['labelLine'].show).toBe(false);
+    expect(hole['label'].show).toBe(false);
+    expect(settledRing['data'].map((slice: Loose) => slice['label'].show)).toEqual([true, true, true]);
+    expect(settledRing['labelLine'].show).toBe(true);
+    expect(settledHole['label'].show).toBe(true);
+    expect(ring['data'].map((slice: Loose) => slice['value'])).toEqual(settledRing['data'].map((slice: Loose) => slice['value']));
   });
 });
 

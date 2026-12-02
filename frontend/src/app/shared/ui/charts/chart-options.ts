@@ -23,6 +23,13 @@ export interface ChartSpec {
    * instead of covering the plot or scrolling (ECharts' own legend cannot tell the plot how tall it wrapped).
    */
   legend?: LegendItem[];
+  /**
+   * What to draw first when the chart animates, before `options` (D54): the same chart without what should arrive
+   * after the marks (a pie's shares and its total, which otherwise stood beside an empty ring while it grew or
+   * morphed). `cc-chart` draws it, then merges `options` when ECharts has ended its animations, and ECharts fades in
+   * the labels it had not drawn; under reduced motion it draws `options` alone.
+   */
+  enter?: ChartOptions;
 }
 
 /** How a legend key is drawn: a square (bars), a line or a dashed line (lines), a band (a likely range), a whisker. */
@@ -287,15 +294,17 @@ export function stackedBar(config: { title: string; categories: string[]; series
 
 /**
  * Values over days as lines, with a legend. A `dashed` series is a projection or a reference (a forecast, the
- * baseline). An optional band is a likely range, drawn as a light wash of the first step.
+ * baseline). An optional band is a likely range, drawn as a light wash of the first step and said in the summary as
+ * the columns' whiskers are, "(likely 350 to 460)", on each day it is a range.
  */
 export function lineChart(config: {
   title: string; categories: string[]; series: (SeriesData & { dashed?: boolean })[]; theme: ChartTheme;
   band?: { name: string; lower: number[]; upper: number[] };
 }): ChartSpec {
   const { title, categories, series, theme, band } = config;
+  const likely = (index: number) => (band && band.lower[index] < band.upper[index] ? ` (likely ${band.lower[index]} to ${band.upper[index]})` : '');
   const summary = `${title}: ${categories.map((category, index) =>
-    `${category}: ${series.map(line => `${line.name.toLowerCase()} ${line.values[index] ?? 'none'}`).join(', ')}`).join('; ')}.`;
+    `${category}: ${series.map(line => `${line.name.toLowerCase()} ${line.values[index] ?? 'none'}`).join(', ')}${likely(index)}`).join('; ')}.`;
   const bandSeries = band ? [
     { type: 'line' as const, name: `${band.name} (low)`, stack: 'band', data: band.lower, symbol: 'none', silent: true,
       lineStyle: { opacity: 0 }, tooltip: { show: false } },
@@ -389,49 +398,53 @@ export function pieChart(config: { title: string; parts: BarDatum[]; theme: Char
   const colour = (part: BarDatum, index: number) => (part.tone ? toneColor(theme, part.tone) : theme.categorical[index]);
   const summary = `${title}, ${total} ${totalLabel}: ${parts.map((part, index) => `${named(part)} ${part.value} (${shares[index]} %)`).join(', ')}.`;
   const options = base(theme, summary);
-  const hole = donut ? [{
-    type: 'pie' as const, name: totalLabel, silent: true, radius: [0, '1%'], center: ['50%', '50%'],
-    tooltip: { show: false }, labelLine: { show: false }, itemStyle: { color: 'transparent' }, emptyCircleStyle: { color: 'transparent' },
-    label: {
-      show: true, position: 'center' as const, formatter: `{total|${total}}\n{label|${totalLabel}}`,
-      rich: {
-        total: { color: theme.text, fontFamily: theme.displayFont, fontSize: 28, fontWeight: 600 as const, lineHeight: 32 },
-        label: { color: theme.muted, fontFamily: theme.font, fontSize: 14, lineHeight: 20 }
-      }
-    },
-    data: [{ value: 1, name: totalLabel }]
-  }] : [];
+  // `shown` is false only for the `enter` frame: the shares, their leader lines and the total in the hole are left out
+  // until the slices are in, then drawn, which ECharts fades in (it fades in a label it had not drawn, not a change of
+  // opacity, CH3's shots).
+  const build = (shown: boolean): ChartOptions => ({
+    ...options,
+    tooltip: { ...options.tooltip, trigger: 'item' },
+    series: [
+      {
+        type: 'pie' as const,
+        name: title,
+        radius: donut ? ['44%', '64%'] : [0, '64%'],
+        center: ['50%', '50%'],
+        startAngle: 90,
+        clockwise: true,
+        avoidLabelOverlap: true,
+        labelLayout: { hideOverlap: true },
+        // The gap between slices is the panel's own colour (as the stacked bar's); slices stay square-edged.
+        itemStyle: { borderColor: theme.surface, borderWidth: 2, borderRadius: 0 },
+        emptyCircleStyle: { color: theme.grid },
+        labelLine: { show: shown, length: 6, length2: 6, lineStyle: { color: theme.axis, width: 1 } },
+        data: parts.flatMap((part, index) => (part.value > 0 ? [{
+          value: part.value,
+          name: named(part),
+          itemStyle: { color: colour(part, index) },
+          label: { show: shown, color: theme.text, fontFamily: theme.displayFont, fontSize: 14, fontWeight: 600 as const, formatter: `${shares[index]} %` }
+        }] : []))
+      },
+      ...(donut ? [{
+        type: 'pie' as const, name: totalLabel, silent: true, radius: [0, '1%'], center: ['50%', '50%'],
+        tooltip: { show: false }, labelLine: { show: false }, itemStyle: { color: 'transparent' }, emptyCircleStyle: { color: 'transparent' },
+        label: {
+          show: shown, position: 'center' as const, formatter: `{total|${total}}\n{label|${totalLabel}}`,
+          rich: {
+            total: { color: theme.text, fontFamily: theme.displayFont, fontSize: 28, fontWeight: 600 as const, lineHeight: 32 },
+            label: { color: theme.muted, fontFamily: theme.font, fontSize: 14, lineHeight: 20 }
+          }
+        },
+        data: [{ value: 1, name: totalLabel }]
+      }] : [])
+    ]
+  });
   return {
     summary,
     height: '18rem',
     legend: parts.map((part, index) => ({ name: `${named(part)} ${part.value} (${shares[index]} %)`, color: colour(part, index), mark: 'square' as const })),
-    options: {
-      ...options,
-      tooltip: { ...options.tooltip, trigger: 'item' },
-      series: [
-        {
-          type: 'pie' as const,
-          name: title,
-          radius: donut ? ['44%', '64%'] : [0, '64%'],
-          center: ['50%', '50%'],
-          startAngle: 90,
-          clockwise: true,
-          avoidLabelOverlap: true,
-          labelLayout: { hideOverlap: true },
-          // The gap between slices is the panel's own colour (as the stacked bar's); slices stay square-edged.
-          itemStyle: { borderColor: theme.surface, borderWidth: 2, borderRadius: 0 },
-          emptyCircleStyle: { color: theme.grid },
-          labelLine: { length: 6, length2: 6, lineStyle: { color: theme.axis, width: 1 } },
-          data: parts.flatMap((part, index) => (part.value > 0 ? [{
-            value: part.value,
-            name: named(part),
-            itemStyle: { color: colour(part, index) },
-            label: { color: theme.text, fontFamily: theme.displayFont, fontSize: 14, fontWeight: 600 as const, formatter: `${shares[index]} %` }
-          }] : []))
-        },
-        ...hole
-      ]
-    }
+    options: build(true),
+    enter: build(false)
   };
 }
 

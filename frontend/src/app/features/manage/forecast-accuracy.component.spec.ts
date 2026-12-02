@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ForecastAccuracyComponent, difference, oneDecimal } from './forecast-accuracy.component';
+import { ACCURACY_FORMS, ForecastAccuracyComponent, difference, oneDecimal } from './forecast-accuracy.component';
+import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
+import { ChartOptions } from '../../shared/ui/charts/echarts';
 import { forecasterLabel } from './forecast-labels';
 import { ForecastAccuracy } from '../../core/models/api.models';
 import { SAVE_FILE } from '../../core/export/csv';
@@ -22,6 +24,7 @@ const SSA = forecastAccuracy({
 describe('ForecastAccuracyComponent', () => {
   let fixture: ComponentFixture<ForecastAccuracyComponent>;
   let saved: SavedFile[];
+  let drawn: ChartOptions[];
   const all = (selector: string) => Array.from(fixture.nativeElement.querySelectorAll(selector) as NodeListOf<HTMLElement>);
   const rows = () => all('table[data-accuracy-days] tbody tr').map(words);
   const headers = () => all('table[data-accuracy-days] thead th').map(words);
@@ -35,7 +38,9 @@ describe('ForecastAccuracyComponent', () => {
 
   beforeEach(() => {
     saved = [];
-    const fake = { setOption: () => {}, resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
+    drawn = [];
+    localStorage.clear();
+    const fake = { setOption: (options: ChartOptions) => drawn.push(options), resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
     TestBed.configureTestingModule({
       providers: [{ provide: CHART_FACTORY, useValue: () => fake }, { provide: SAVE_FILE, useValue: recordSaves(saved) }]
     });
@@ -99,6 +104,37 @@ describe('ForecastAccuracyComponent', () => {
 
     expect(saved[0].fileName).toBe('campuscanteen-forecast-accuracy-2026-10-29-2026-10-30.csv');
     expect(await csvLines(saved[0])).toEqual(['Date,Ordered,Forecast,Baseline', '2026-10-29,160,154,151', '2026-10-30,140,143,150', '']);
+  });
+
+  describe('the chart\'s form, the viewer\'s (D54, CH3; Show as is in the page\'s heading)', () => {
+    const chosen = (form: ChartForm) => TestBed.inject(ChartChoiceStore).choose('forecast-accuracy', ACCURACY_FORMS, form);
+    const drawnSeries = () => (drawn.at(-1)!['series'] as { type: string; name: string }[]).map(series => `${series.type} ${series.name}`);
+
+    it('given Difference is chosen, when shown, then each day is the forecast less the portions ordered, above or below zero', () => {
+      chosen('difference');
+
+      show();
+
+      expect(summary()).toBe('Forecast less the portions ordered, one working day ahead: Wed 28 Oct \u221210 (forecast fewer), Thu 29 Oct +3 (forecast more), Fri 30 Oct +6 (forecast more).');
+      expect(rows()).toEqual(['Wed 28 Oct 150 140 \u221210', 'Thu 29 Oct 160 163 +3', 'Fri 30 Oct 140 146 +6']);
+    });
+
+    it('given Columns is chosen and SSA answered, when shown, then ordered, forecast and baseline are columns side by side', () => {
+      chosen('columns');
+
+      show(SSA);
+
+      expect(drawnSeries()).toEqual(['bar Ordered', 'bar Forecast', 'bar Baseline']);
+      expect(summary()).toBe('Portions ordered and forecast one working day ahead: Thu 29 Oct: ordered 160, forecast 154, baseline 151; Fri 30 Oct: ordered 140, forecast 143, baseline 150.');
+    });
+
+    it('given Columns is chosen and the baseline answered, when shown, then there is no second, identical baseline column', () => {
+      chosen('columns');
+
+      show();
+
+      expect(drawnSeries()).toEqual(['bar Ordered', 'bar Forecast']);
+    });
   });
 });
 

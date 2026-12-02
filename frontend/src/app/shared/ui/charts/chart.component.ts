@@ -57,6 +57,10 @@ export class ChartComponent {
 
   /** The size the chart was last fitted to, so a resize happens only when the element's size really changed. */
   private fitted = { width: -1, height: -1 };
+  /** Draws the settled options still to come after a spec's `enter` frame, once ECharts says its animations ended. */
+  private settle: (() => void) | undefined;
+  /** Whether the last spec drawn had an enter frame: a pie after a pie (Today's refresh, donut to pie) is drawn whole. */
+  private hadEnter = false;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -67,6 +71,7 @@ export class ChartComponent {
       const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.fit(chart, element));
       observer?.observe(element);
       destroyRef.onDestroy(() => {
+        this.stopSettling(chart);
         observer?.disconnect();
         chart.dispose();
       });
@@ -74,7 +79,8 @@ export class ChartComponent {
     });
     effect(() => {
       const chart = this.chart();
-      const options = withMotion(this.spec().options, this.reduced());
+      const spec = this.spec();
+      const reduced = this.reduced();
       if (!chart) return;
       // A new form may be taller (a bar of 5 rem becomes an 18 rem donut): the chart takes the new height and is fitted
       // to it before the new options, so the morph (D54) runs at that size. A resize after the options redraws them
@@ -82,8 +88,33 @@ export class ChartComponent {
       const element = this.canvas().nativeElement;
       element.style.height = this.shownHeight();
       this.fit(chart, element);
-      chart.setOption(options, { notMerge: true });
+      this.stopSettling(chart);
+      element.removeAttribute('data-labels-in');
+      // With motion, a spec's `enter` frame comes first (a pie without its labels) and the settled options, merged,
+      // once ECharts has ended every animation of it; `data-labels-in` fades the labels in then (`styles.css`). Not
+      // after a set time: a switch from bars to a pie ran past the 400 ms reveal, and the labels came before the ring
+      // had closed (CH3's shots). Only when the pie first appears: one redrawn as a pie (Today's refresh every minute)
+      // keeps its labels instead of hiding them and fading them back.
+      if (spec.enter && !reduced && !this.hadEnter) {
+        const settle = () => {
+          this.stopSettling(chart);
+          chart.setOption(withMotion(spec.options, false), { notMerge: false });
+          element.setAttribute('data-labels-in', '');
+        };
+        this.settle = settle;
+        chart.on('finished', settle);
+        chart.setOption(withMotion(spec.enter, false), { notMerge: true });
+      } else {
+        chart.setOption(withMotion(spec.options, reduced), { notMerge: true });
+      }
+      this.hadEnter = !!spec.enter;
     });
+  }
+
+  private stopSettling(chart: ChartHandle): void {
+    if (!this.settle) return;
+    chart.off('finished', this.settle);
+    this.settle = undefined;
   }
 
   private fit(chart: ChartHandle, element: HTMLElement): void {
