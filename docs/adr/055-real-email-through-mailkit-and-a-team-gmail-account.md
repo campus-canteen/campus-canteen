@@ -4,6 +4,7 @@
 - **Date:** 2026-12-02 (Sprint 6, item 13)
 - **README:** §15 D55 · §12 Sprint 6 (item 13) · §17
 - **Amends:** [ADR-053](053-student-email-verification.md) (how the email leaves the API)
+- **Amended by:** [ADR-056](056-gmail-api-instead-of-smtp.md) (Gmail drops SMTP password sign-in from us: the code goes through Gmail's API with OAuth2; the MailKit SMTP adapter stays for another relay)
 
 ## Context
 
