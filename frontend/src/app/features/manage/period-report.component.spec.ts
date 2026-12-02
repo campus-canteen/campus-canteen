@@ -3,6 +3,9 @@ import { PeriodReportComponent } from './period-report.component';
 import { SAVE_FILE } from '../../core/export/csv';
 import { CHART_FACTORY, ChartHandle } from '../../shared/ui/charts/echarts';
 import { periodReport } from '../../../testing/api-fakes';
+import { PERIOD_COLUMNS_MAX_DAYS } from './period-report.component';
+import { CHART_KEY_PREFIX } from '../../core/state/chart-choice.store';
+import { PeriodReportDay } from '../../core/models/api.models';
 import { SavedFile, csvLines, recordSaves, words } from '../../../testing/dom';
 
 // A period's report (route 30, step RP2): the totals as tiles with the no-show rate in words, the days with a menu as a
@@ -19,9 +22,18 @@ describe('PeriodReportComponent', () => {
     fixture.detectChanges();
   };
 
+  let drawn: Record<string, unknown>[];
+  const offered = () => all('[aria-labelledby="period-days-heading"] [role="radio"]').map(radio => radio.dataset['form']);
+  const dayChart = () => fixture.nativeElement.querySelector('[aria-labelledby="period-days-heading"] cc-chart [role="img"]').getAttribute('aria-label');
+  /** `count` days with a menu from 1 Oct on, every number 1. */
+  const daysOf = (count: number): PeriodReportDay[] => Array.from({ length: count }, (_, index) =>
+    ({ date: `2026-10-${String(index + 1).padStart(2, '0')}`, cooked: 1, ordered: 1, pickedUp: 1, noShow: 0, turnedAway: 0 }));
+
   beforeEach(() => {
     saved = [];
-    const fake = { setOption: () => {}, resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
+    drawn = [];
+    localStorage.clear();
+    const fake = { setOption: (options: Record<string, unknown>) => drawn.push(options), resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
     TestBed.configureTestingModule({
       providers: [{ provide: CHART_FACTORY, useValue: () => fake }, { provide: SAVE_FILE, useValue: recordSaves(saved) }]
     });
@@ -47,6 +59,41 @@ describe('PeriodReportComponent', () => {
     show({ ...report, totals: { ...report.totals, pickedUp: 0, noShow: 0, noShowRate: 0 } });
 
     expect(fixture.nativeElement.querySelector('[data-no-show-rate]').textContent).toBe('No order was picked up or missed in this period yet.');
+  });
+
+  it('given two days, when shown, then the days offer Lines and Columns, Lines checked', () => {
+    show();
+
+    expect(offered()).toEqual(['lines', 'columns']);
+    expect(all('[role="radio"][aria-checked="true"]').map(radio => radio.dataset['form'])).toEqual(['lines']);
+  });
+
+  it('given two days, when Columns is chosen, then the three numbers stand side by side each day, with the same words', async () => {
+    show();
+
+    (fixture.nativeElement.querySelector('[data-form="columns"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const series = drawn[drawn.length - 1]['series'] as Record<string, unknown>[];
+    expect(series.map(part => part['type'])).toEqual(['bar', 'bar', 'bar']);
+    expect(dayChart()).toBe('Portions per day: Fri 30 Oct: cooked 25, ordered 18, picked up 16; Mon 2 Nov: cooked 20, ordered 12, picked up 8.');
+    expect(localStorage.getItem(`${CHART_KEY_PREFIX}period-days`)).toBe('columns');
+  });
+
+  it(`given ${PERIOD_COLUMNS_MAX_DAYS} days, when shown, then Columns is still offered`, () => {
+    show(periodReport({ days: daysOf(PERIOD_COLUMNS_MAX_DAYS) }));
+
+    expect(offered()).toEqual(['lines', 'columns']);
+  });
+
+  it(`given more than ${PERIOD_COLUMNS_MAX_DAYS} days and Columns remembered, when shown, then there is no control and the days are lines`, () => {
+    localStorage.setItem(`${CHART_KEY_PREFIX}period-days`, 'columns');
+
+    show(periodReport({ days: daysOf(PERIOD_COLUMNS_MAX_DAYS + 1) }));
+
+    expect(fixture.nativeElement.querySelector('[aria-labelledby="period-days-heading"] [role="radiogroup"]')).toBeNull();
+    expect(dayChart()).toMatch(/^Portions per day: Thu 1 Oct: cooked 1/);
   });
 
   it('given days out of order, when shown, then the table and the chart run oldest first', () => {

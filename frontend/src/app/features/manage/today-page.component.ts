@@ -12,8 +12,14 @@ import { ButtonComponent } from '../../shared/ui/button.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { ChartComponent } from '../../shared/ui/charts/chart.component';
 import { ChartThemeStore } from '../../shared/ui/charts/chart-theme';
-import { ChartSpec, columnChart, stackedBar } from '../../shared/ui/charts/chart-options';
+import { ChartSpec, fitsPie, groupedBars, pieChart, stackedBar } from '../../shared/ui/charts/chart-options';
+import { ChartChoiceComponent } from '../../shared/ui/charts/chart-choice.component';
 import { KpiComponent } from '../../shared/ui/charts/kpi.component';
+import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
+import { WINDOW_FORMS, windowChart } from './window-chart';
+
+/** The forms of Today's split of the portions cooked (D54): one whole, so a donut or a pie too. */
+export const SPLIT_FORMS: readonly ChartForm[] = ['bar', 'donut', 'pie'];
 
 /** How often Today asks the API again while it is open (D51: a live page refreshes itself). */
 export const TODAY_REFRESH_MS = 60_000;
@@ -27,12 +33,13 @@ interface TodayDish extends MenuDish {
  * The manager's today as a dashboard (README §8.5, D51, step UI2): the canteen's day read from the kitchen side.
  * Today's report (UC-17) gives the KPI tiles, the status split of the portions cooked, the portions per dish (joined
  * to the dish list for the serving-line order) and the windows' bookings, the window now marked from the API's clock.
- * Every chart's numbers are also text: the tiles, the dish and window tables. The page asks the API again every
- * minute while open, and on Refresh; nothing here changes data, so no refresh ever interrupts an action.
+ * Every chart's numbers are also text: the tiles, the dish and window tables. Each chart's form is the viewer's (D54,
+ * *Show as*, remembered per browser): the table, the words and the refresh stay whatever the form. The page asks the
+ * API again every minute while open, and on Refresh; nothing here changes data, so no refresh ever interrupts an action.
  */
 @Component({
   selector: 'cc-today-page',
-  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent, ChartComponent, KpiComponent],
+  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent, ChartComponent, ChartChoiceComponent, KpiComponent],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
@@ -70,14 +77,20 @@ interface TodayDish extends MenuDish {
         </ul>
 
         <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="split-heading">
-          <h2 id="split-heading" class="font-display text-xl font-bold text-fg">Portions cooked</h2>
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 id="split-heading" class="font-display text-xl font-bold text-fg">Portions cooked</h2>
+            <cc-chart-choice chartId="today-split" [forms]="splitForms" />
+          </div>
           <p class="mt-1 text-sm text-fg-muted">Each portion cooked today, by where it stands.</p>
           <cc-chart class="mt-4" [spec]="splitSpec()" />
         </section>
 
         <div class="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="line-heading">
-            <h2 id="line-heading" class="font-display text-xl font-bold text-fg">Portions per dish</h2>
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2 id="line-heading" class="font-display text-xl font-bold text-fg">Portions per dish</h2>
+              @if (line().length) { <cc-chart-choice chartId="today-dishes" [forms]="dishForms()" /> }
+            </div>
             @if (soldOut().length) {
               <p class="mt-1 text-sm text-fg"><span class="font-semibold text-soldout">Sold out:</span> {{ soldOut().join(', ') }}.</p>
             } @else {
@@ -112,7 +125,10 @@ interface TodayDish extends MenuDish {
           </section>
 
           <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="windows-heading">
-            <h2 id="windows-heading" class="font-display text-xl font-bold text-fg">Pickup windows</h2>
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2 id="windows-heading" class="font-display text-xl font-bold text-fg">Pickup windows</h2>
+              @if (windows().length) { <cc-chart-choice chartId="today-windows" [forms]="windowForms" /> }
+            </div>
             <p class="mt-1 text-sm text-fg-muted">Orders booked in each window, of its places.</p>
             @if (windows().length) {
               <cc-chart class="mt-4" [spec]="windowSpec()" />
@@ -149,7 +165,10 @@ export class TodayPageComponent {
   private readonly reports = inject(ReportsApiService);
   private readonly menuItems = inject(MenuItemsApiService);
   private readonly themes = inject(ChartThemeStore);
+  private readonly choices = inject(ChartChoiceStore);
   protected readonly clock = inject(CanteenClockStore);
+  protected readonly splitForms = SPLIT_FORMS;
+  protected readonly windowForms = WINDOW_FORMS;
   protected readonly format = formatMenuDate;
 
   readonly report = signal<DailyReport | null>(null);
@@ -192,46 +211,69 @@ export class TodayPageComponent {
     return this.windows().findIndex(window => secondsOfDay(window.start) <= now && now < secondsOfDay(window.end));
   });
 
-  /** One bar of every portion cooked, split into picked up, to collect, no-show and left. */
+  /** The form each chart is shown in: the viewer's choice when the chart offers it now, else its default (D54). */
+  readonly splitForm = computed(() => this.choices.form('today-split', SPLIT_FORMS));
+  /** *Share* only with 2 to 8 dishes: a pie of one dish says nothing, and past 8 the slices are too thin. */
+  readonly dishForms = computed<ChartForm[]>(() => ['stacked', 'side-by-side', ...(fitsPie(this.line().length) ? ['share' as const] : [])]);
+  readonly dishForm = computed(() => this.choices.form('today-dishes', this.dishForms()));
+  readonly windowForm = computed(() => this.choices.form('today-windows', WINDOW_FORMS));
+
+  /**
+   * Every portion cooked, as picked up, to collect, no-show and left: one bar (the default), or a donut with the
+   * portions cooked in its hole, or a pie, the parts in that fixed order.
+   */
   readonly splitSpec = computed<ChartSpec>(() => {
     const today = this.report()!;
+    const parts = [
+      { name: 'Picked up', value: today.pickedUp, tone: 'ok' as const },
+      { name: 'To collect', value: today.toCollect, tone: 'series-1' as const },
+      { name: 'No-show', value: today.noShow, tone: 'danger' as const },
+      { name: 'Left', value: Math.max(0, today.portionsTotal - today.portionsOrdered), tone: 'series-2' as const }
+    ];
+    const theme = this.themes.theme();
+    const form = this.splitForm();
+    if (form !== 'bar') {
+      return pieChart({
+        title: 'Portions cooked today', theme, donut: form === 'donut', totalLabel: 'cooked',
+        parts: parts.map(part => ({ label: part.name, value: part.value, tone: part.tone }))
+      });
+    }
     const spec = stackedBar({
       title: 'Portions cooked today',
       categories: ['Cooked'],
-      series: [
-        { name: 'Picked up', values: [today.pickedUp], tone: 'ok' },
-        { name: 'To collect', values: [today.toCollect], tone: 'series-1' },
-        { name: 'No-show', values: [today.noShow], tone: 'danger' },
-        { name: 'Left', values: [Math.max(0, today.portionsTotal - today.portionsOrdered)], tone: 'series-2' }
-      ],
-      theme: this.themes.theme()
+      series: parts.map(part => ({ name: part.name, values: [part.value], tone: part.tone })),
+      theme
     });
     return { ...spec, height: '5rem' };
   });
-  /** Each dish as one bar of ordered and left, in serving-line order; a sold-out dish says so in its label. */
-  readonly dishSpec = computed<ChartSpec>(() => stackedBar({
-    title: 'Portions per dish',
-    categories: this.line().map(dish => (dish.portionsLeft <= 0 ? `${dish.name} (sold out)` : dish.name)),
-    series: [
-      { name: 'Ordered', values: this.line().map(dish => dish.portionsOrdered), tone: 'series-1' },
-      { name: 'Left', values: this.line().map(dish => Math.max(0, dish.portionsLeft)), tone: 'series-2' }
-    ],
-    theme: this.themes.theme()
-  }));
-  /** Each window as a column of its bookings over its places, the window now in the strong step. */
-  readonly windowSpec = computed<ChartSpec>(() => {
-    const windows = this.windows();
-    const now = this.nowWindow();
-    return columnChart({
-      title: 'Orders booked per pickup window',
-      valueName: 'Booked',
-      categories: windows.map(window => window.start.slice(0, 5)),
-      values: windows.map(window => window.booked),
-      capacity: windows.map(window => window.capacity),
-      ...(now >= 0 ? { highlight: now, highlightName: 'Window now' } : {}),
-      theme: this.themes.theme()
-    });
+  /**
+   * The dishes in serving-line order, a sold-out dish saying so in its label: each as one bar of ordered and left (the
+   * default), the two side by side, or a donut of each dish's share of the portions ordered.
+   */
+  readonly dishSpec = computed<ChartSpec>(() => {
+    const line = this.line();
+    const theme = this.themes.theme();
+    const named = (dish: TodayDish) => (dish.portionsLeft <= 0 ? `${dish.name} (sold out)` : dish.name);
+    const form = this.dishForm();
+    if (form === 'share') {
+      return pieChart({
+        title: 'Share of the portions ordered', theme, donut: true, totalLabel: 'ordered',
+        parts: line.map(dish => ({ label: dish.name, value: dish.portionsOrdered, ...(dish.portionsLeft <= 0 ? { note: 'sold out' } : {}) }))
+      });
+    }
+    const config = {
+      title: 'Portions per dish',
+      categories: line.map(named),
+      series: [
+        { name: 'Ordered', values: line.map(dish => dish.portionsOrdered), tone: 'series-1' as const },
+        { name: 'Left', values: line.map(dish => Math.max(0, dish.portionsLeft)), tone: 'series-2' as const }
+      ],
+      theme
+    };
+    return form === 'side-by-side' ? groupedBars({ ...config, horizontal: true }) : stackedBar(config);
   });
+  /** The windows in the chosen form, the window now marked in each. */
+  readonly windowSpec = computed<ChartSpec>(() => windowChart(this.windowForm(), this.windows(), this.themes.theme(), this.nowWindow()));
 
   constructor() {
     this.load(true);

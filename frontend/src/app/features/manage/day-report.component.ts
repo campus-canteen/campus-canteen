@@ -6,8 +6,11 @@ import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { SortHeaderComponent, SortState, TableComponent, TableFrameComponent, ariaSort, nextSort, sortRows } from '../../shared/ui/table.component';
 import { ChartComponent } from '../../shared/ui/charts/chart.component';
 import { ChartThemeStore } from '../../shared/ui/charts/chart-theme';
-import { ChartSpec, columnChart, stackedBar } from '../../shared/ui/charts/chart-options';
+import { ChartSpec, SeriesData, fitsPie, groupedBars, percentBars, pieChart, stackedBar } from '../../shared/ui/charts/chart-options';
+import { ChartChoiceComponent } from '../../shared/ui/charts/chart-choice.component';
 import { KpiComponent } from '../../shared/ui/charts/kpi.component';
+import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
+import { WINDOW_FORMS, windowChart } from './window-chart';
 
 const UNNAMED = 'Unnamed dish';
 
@@ -44,11 +47,12 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
  * as a stacked bar of where its portions stand (picked up, to collect, no-show, left) with a sortable table of its seven
  * numbers (turned away sold out among them, R19, D47) at every width, then the pickup windows as columns of bookings
  * over places with their table. Each table exports what it shows as CSV. Dishes by name until a header is sorted (the
- * API promises no order), windows by start time.
+ * API promises no order), windows by start time. Each chart's form is the viewer's (D54, *Show as*); the tables and
+ * exports stay whatever the form.
  */
 @Component({
   selector: 'cc-day-report',
-  imports: [KpiComponent, ChartComponent, TableFrameComponent, TableComponent, SortHeaderComponent, ExportCsvComponent],
+  imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, SortHeaderComponent, ExportCsvComponent],
   template: `
     <h2 class="font-display text-2xl font-bold text-fg">{{ format(report().date) }}</h2>
     <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="The day in numbers">
@@ -60,7 +64,10 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
     </ul>
 
     <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-dishes-heading">
-      <h3 id="report-dishes-heading" class="font-display text-xl font-bold text-fg">Dishes</h3>
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h3 id="report-dishes-heading" class="font-display text-xl font-bold text-fg">Dishes</h3>
+        @if (dishes().length) { <cc-chart-choice chartId="report-dishes" [forms]="dishForms()" /> }
+      </div>
       @if (dishes().length) {
         <p class="mt-1 text-sm text-fg-muted">Each dish’s portions cooked, by where they stand.</p>
         <cc-chart class="mt-4" [spec]="dishSpec()" />
@@ -93,7 +100,10 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
     </section>
 
     <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-windows-heading">
-      <h3 id="report-windows-heading" class="font-display text-xl font-bold text-fg">Pickup windows</h3>
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h3 id="report-windows-heading" class="font-display text-xl font-bold text-fg">Pickup windows</h3>
+        @if (windows().length) { <cc-chart-choice chartId="report-windows" [forms]="windowForms" /> }
+      </div>
       @if (windows().length) {
         <p class="mt-1 text-sm text-fg-muted">Orders booked in each window, of its places.</p>
         <div class="mt-4 grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -125,8 +135,10 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
 export class DayReportComponent {
   readonly report = input.required<DailyReport>();
   private readonly themes = inject(ChartThemeStore);
+  private readonly choices = inject(ChartChoiceStore);
   protected readonly format = formatMenuDate;
   protected readonly columns = DISH_COLUMNS;
+  protected readonly windowForms = WINDOW_FORMS;
   protected readonly name = nameOf;
   protected readonly windowLabel = windowOf;
 
@@ -143,33 +155,38 @@ export class DayReportComponent {
   /** The windows by start time (the API returns them so; sorted again, rule 6). */
   readonly windows = computed(() => [...this.report().slots].sort((a, b) => a.start.localeCompare(b.start)));
 
-  /** Each dish as one bar of its portions cooked: picked up, to collect, no-show, left. */
+  /** *Share* only with 2 to 8 dishes (D54); the form shown is the viewer's when offered, else the default. */
+  readonly dishForms = computed<ChartForm[]>(() => ['stacked', 'side-by-side', 'percent', ...(fitsPie(this.dishes().length) ? ['share' as const] : [])]);
+  readonly dishForm = computed(() => this.choices.form('report-dishes', this.dishForms()));
+  readonly windowForm = computed(() => this.choices.form('report-windows', WINDOW_FORMS));
+
+  /**
+   * The dishes by name, their portions cooked as picked up, to collect, no-show and left: one stacked bar each (the
+   * default), the parts side by side, each bar as 100 % of its own portions, or a donut of each dish's share of the
+   * portions cooked.
+   */
   readonly dishSpec = computed<ChartSpec>(() => {
     const dishes = this.dishes();
-    return stackedBar({
-      title: 'Portions per dish',
-      categories: dishes.map(nameOf),
-      series: [
-        { name: 'Picked up', values: dishes.map(dish => dish.pickedUp), tone: 'ok' },
-        { name: 'To collect', values: dishes.map(dish => dish.toCollect), tone: 'series-1' },
-        { name: 'No-show', values: dishes.map(dish => dish.noShow), tone: 'danger' },
-        { name: 'Left', values: dishes.map(dish => Math.max(0, dish.portionsLeft)), tone: 'series-2' }
-      ],
-      theme: this.themes.theme()
-    });
+    const theme = this.themes.theme();
+    const form = this.dishForm();
+    if (form === 'share') {
+      return pieChart({
+        title: 'Share of the portions cooked', theme, donut: true, totalLabel: 'cooked',
+        parts: dishes.map(dish => ({ label: nameOf(dish), value: dish.portionsTotal }))
+      });
+    }
+    const series: SeriesData[] = [
+      { name: 'Picked up', values: dishes.map(dish => dish.pickedUp), tone: 'ok' },
+      { name: 'To collect', values: dishes.map(dish => dish.toCollect), tone: 'series-1' },
+      { name: 'No-show', values: dishes.map(dish => dish.noShow), tone: 'danger' },
+      { name: 'Left', values: dishes.map(dish => Math.max(0, dish.portionsLeft)), tone: 'series-2' }
+    ];
+    const config = { title: 'Portions per dish', categories: dishes.map(nameOf), series, theme };
+    if (form === 'side-by-side') return groupedBars({ ...config, horizontal: true });
+    return form === 'percent' ? percentBars(config) : stackedBar(config);
   });
-  /** Each window as a column of its bookings over its places. */
-  readonly windowSpec = computed<ChartSpec>(() => {
-    const windows = this.windows();
-    return columnChart({
-      title: 'Orders booked per pickup window',
-      valueName: 'Booked',
-      categories: windows.map(window => window.start.slice(0, 5)),
-      values: windows.map(window => window.booked),
-      capacity: windows.map(window => window.capacity),
-      theme: this.themes.theme()
-    });
-  });
+  /** The windows in the chosen form (no window is now on a report). */
+  readonly windowSpec = computed<ChartSpec>(() => windowChart(this.windowForm(), this.windows(), this.themes.theme()));
 
   /** What each table shows, in its order, ready for *Export CSV*. */
   readonly dishCsv = computed(() => csvTable(csvFileName('report-dishes', this.report().date), DISH_CSV, this.sortedDishes()));

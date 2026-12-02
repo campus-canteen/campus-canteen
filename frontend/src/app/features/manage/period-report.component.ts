@@ -6,8 +6,13 @@ import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent, sortRows } from '../../shared/ui/table.component';
 import { ChartComponent } from '../../shared/ui/charts/chart.component';
 import { ChartThemeStore } from '../../shared/ui/charts/chart-theme';
-import { ChartSpec, lineChart } from '../../shared/ui/charts/chart-options';
+import { ChartSpec, SeriesData, groupedBars, lineChart } from '../../shared/ui/charts/chart-options';
+import { ChartChoiceComponent } from '../../shared/ui/charts/chart-choice.component';
 import { KpiComponent } from '../../shared/ui/charts/kpi.component';
+import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
+
+/** The most days a period's chart draws as columns (D54): past it, three columns a day are too thin to read. */
+export const PERIOD_COLUMNS_MAX_DAYS = 14;
 
 const UNNAMED = 'Unnamed dish';
 
@@ -38,11 +43,12 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
  * A period's report (route 30, Sprint 6 item 4, step RP2) as the Reports page shows it: the totals as KPI tiles, the
  * days with a menu as a line chart of portions cooked, ordered and picked up with a table of every number, then each
  * dish's totals over the period as a table. Both tables export what they show as CSV, named after the period. Days
- * oldest first and dishes by name (the API returns them so; sorted again, angular-frontend rule 6).
+ * oldest first and dishes by name (the API returns them so; sorted again, angular-frontend rule 6). The days' chart is
+ * lines or, up to PERIOD_COLUMNS_MAX_DAYS days, columns, as the viewer picks (D54, *Show as*).
  */
 @Component({
   selector: 'cc-period-report',
-  imports: [KpiComponent, ChartComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
+  imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
     <h2 class="font-display text-2xl font-bold text-fg">{{ format(report().from) }} to {{ format(report().to) }}</h2>
     @if (days().length) {
@@ -57,7 +63,10 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
       <p class="mt-3 text-sm text-fg-muted" data-no-show-rate>{{ noShowSentence() }}</p>
 
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="period-days-heading">
-        <h3 id="period-days-heading" class="font-display text-xl font-bold text-fg">Days</h3>
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h3 id="period-days-heading" class="font-display text-xl font-bold text-fg">Days</h3>
+          <cc-chart-choice chartId="period-days" [forms]="dayForms()" />
+        </div>
         <p class="mt-1 text-sm text-fg-muted">Portions cooked, ordered and picked up on each day with a menu.</p>
         <cc-chart class="mt-4" [spec]="daySpec()" />
         <cc-table-frame class="mt-4" label="Portions per day" maxHeight="24rem">
@@ -120,6 +129,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
 export class PeriodReportComponent {
   readonly report = input.required<PeriodReport>();
   private readonly themes = inject(ChartThemeStore);
+  private readonly choices = inject(ChartChoiceStore);
   protected readonly format = formatMenuDate;
   protected readonly columns = NUMBER_COLUMNS;
   protected readonly name = nameOf;
@@ -137,18 +147,23 @@ export class PeriodReportComponent {
     return `${percent} % of the portions picked up or missed were no-shows.`;
   });
 
+  /** *Columns* only up to PERIOD_COLUMNS_MAX_DAYS days with a menu; the form shown is the viewer's when offered. */
+  readonly dayForms = computed<ChartForm[]>(() => ['lines', ...(this.days().length <= PERIOD_COLUMNS_MAX_DAYS ? ['columns' as const] : [])]);
+  readonly dayForm = computed(() => this.choices.form('period-days', this.dayForms()));
+
+  /** The days with a menu: portions cooked (dashed, the reference), ordered and picked up, as lines or columns. */
   readonly daySpec = computed<ChartSpec>(() => {
     const days = this.days();
-    return lineChart({
-      title: 'Portions per day',
-      categories: days.map(day => formatMenuDate(day.date)),
-      series: [
-        { name: 'Cooked', values: days.map(day => day.cooked), tone: 'reference', dashed: true },
-        { name: 'Ordered', values: days.map(day => day.ordered), tone: 'series-1' },
-        { name: 'Picked up', values: days.map(day => day.pickedUp), tone: 'ok' }
-      ],
-      theme: this.themes.theme()
-    });
+    const categories = days.map(day => formatMenuDate(day.date));
+    const theme = this.themes.theme();
+    const series: (SeriesData & { dashed?: boolean })[] = [
+      { name: 'Cooked', values: days.map(day => day.cooked), tone: 'reference', dashed: true },
+      { name: 'Ordered', values: days.map(day => day.ordered), tone: 'series-1' },
+      { name: 'Picked up', values: days.map(day => day.pickedUp), tone: 'ok' }
+    ];
+    return this.dayForm() === 'columns'
+      ? groupedBars({ title: 'Portions per day', categories, series, theme })
+      : lineChart({ title: 'Portions per day', categories, series, theme });
   });
 
   readonly dayCsv = computed(() => csvTable(csvFileName('period-days', this.report().from, this.report().to), DAY_CSV, this.days()));
