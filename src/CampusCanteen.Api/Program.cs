@@ -91,6 +91,9 @@ v1.MapForecastLogEndpoints();
 v1.MapAccountsEndpoints();
 v1.MapAuthEndpoints();
 
+// Where email goes, in one line of the log (D55): the mode, and for SMTP the server and the user.
+EmailSetup.LogEmailSettings(app.Services);
+
 // Development only, and only with email in the pickup folder: the last sign-up code sent to an address (D53).
 if (app.Environment.IsDevelopment() && EmailSetup.UsesPickupFolder(app.Services))
 {

@@ -106,6 +106,7 @@ describe('RegisterPageComponent', () => {
     expect(request.request.body).toEqual({ email: 'Ana.Pop@info.uaic.ro', name: 'Ana Pop (SYNTHETIC)', password: 'correct horse' });
     expect(heading()).toBe('Check your email');
     expect(doc().querySelector('[data-sent-to]')!.textContent).toContain('ana.pop@info.uaic.ro');
+    expect(doc().querySelector('[data-spam-hint]')!.textContent).toContain('spam or junk folder');
     expect(input('Code').getAttribute('autocomplete')).toBe('one-time-code');
     expect(input('Code').getAttribute('inputmode')).toBe('numeric');
     expect(status()).toBeNull();

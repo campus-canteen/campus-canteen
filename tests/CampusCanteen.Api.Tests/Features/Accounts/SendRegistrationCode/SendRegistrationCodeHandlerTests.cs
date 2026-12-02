@@ -39,6 +39,7 @@ public class SendRegistrationCodeHandlerTests
         mail.To.Should().Be(Email);
         mail.Subject.Should().Contain("123456");
         mail.Body.Should().Contain("123456").And.Contain("15 minutes");
+        mail.HtmlBody.Should().Contain("monospace").And.Contain(">123456</p>").And.Contain("15 minutes").And.NotContain("<a ").And.NotContain("<img");
         _accounts.Accounts.Should().BeEmpty();
         _unitOfWork.SaveCount.Should().Be(1);
     }

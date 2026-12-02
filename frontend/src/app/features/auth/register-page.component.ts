@@ -53,6 +53,7 @@ function fieldOf(code: string): Field | null {
         <p class="mt-2 text-base text-fg-muted">For students, with a university email. Canteen staff get their account from the administrator.</p>
       } @else {
         <p class="mt-2 text-base text-fg-muted" data-sent-to>We sent a 6-digit code to <strong class="block break-all font-semibold text-fg">{{ sentTo() }}</strong> Enter it to create your account.</p>
+        <p class="mt-1 text-sm text-fg-muted" data-spam-hint>Not there? Look in your spam or junk folder.</p>
       }
 
       @if (step() === 'details') {
