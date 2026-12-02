@@ -271,7 +271,7 @@ export interface ForecastAccuracyDay {
 /** The four roles of D42, by the name the API returns. */
 export type AccountRole = 'Student' | 'Manager' | 'CounterStaff' | 'Administrator';
 
-/** An account as the API shows it (`AccountResponse`): sign-in, register and `GET /auth/me` return it. */
+/** An account as the API shows it (`AccountResponse`): sign-in, verifying a sign-up and `GET /auth/me` return it. */
 export interface Account {
   id: Guid;
   email: string;
@@ -281,7 +281,12 @@ export interface Account {
 
 /** `code`: the administrator's 6-digit authenticator code (R17); the API ignores it for every other role. */
 export interface SignInRequest { email: string; password: string; code?: string; }
-export interface RegisterStudentRequest { email: string; name: string; password: string; }
+/** Step 1 of a student's sign-up (R23, R24, D53): `POST /api/v1/accounts/register/code`. */
+export interface SendRegistrationCodeRequest { email: string; name: string; password: string; }
+/** The 202 of step 1 (`SendRegistrationCodeResponse`): the address the code went to and, as UTC instants, when it expires and when a new one may be sent. */
+export interface RegistrationCodeSent { email: string; expiresAt: string; resendAt: string; }
+/** Step 2: `POST /api/v1/accounts/register/verify`; its 201 is the new `Account`, not signed in. */
+export interface VerifyRegistrationRequest { email: string; code: string; }
 
 /** The two roles the administrator manages (R18). */
 export type StaffRole = 'Manager' | 'CounterStaff';

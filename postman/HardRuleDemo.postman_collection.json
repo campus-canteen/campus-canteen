@@ -56,8 +56,8 @@
                   "(function () {",
                   "const runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);",
                   "pm.collectionVariables.set('runId', runId);",
-                  "pm.collectionVariables.set('studentAEmail', 'hard-rule-a.' + runId + '@student.example');",
-                  "pm.collectionVariables.set('studentBEmail', 'hard-rule-b.' + runId + '@student.example');",
+                  "pm.collectionVariables.set('studentAEmail', 'hard-rule-a.' + runId + '@info.uaic.ro');",
+                  "pm.collectionVariables.set('studentBEmail', 'hard-rule-b.' + runId + '@info.uaic.ro');",
                   "})();"
                 ]
               }
@@ -171,8 +171,30 @@
           }
         },
         {
-          "name": "Setup - register Student A",
+          "name": "Setup - sign up Student A",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "// Sign-up with a code (R23, R24, D53): asked for here and read back from the Development mailbox; this request verifies it.",
+                  "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                  "const body = { email: pm.collectionVariables.get('studentAEmail'), name: 'Hard-rule demo student A (SYNTHETIC)', password: pm.collectionVariables.get('studentPassword') };",
+                  "pm.sendRequest({ url: api + '/accounts/register/code', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                  "    if (err) { throw err; }",
+                  "    if (res.code !== 202) { throw new Error('asking for the code returned ' + res.code); }",
+                  "    pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err2, mail) => {",
+                  "        if (err2) { throw err2; }",
+                  "        if (mail.code !== 200) { throw new Error('reading the code returned ' + mail.code); }",
+                  "        pm.variables.set('studentACode', mail.json().code);",
+                  "    });",
+                  "});",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -195,10 +217,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/accounts/register",
+            "url": "{{baseUrl}}/api/v1/accounts/register/verify",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{studentAEmail}}\",\n  \"name\": \"Hard-rule demo student A (SYNTHETIC)\",\n  \"password\": \"{{studentPassword}}\"\n}",
+              "raw": "{\n  \"email\": \"{{studentAEmail}}\",\n  \"code\": \"{{studentACode}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -208,8 +230,30 @@
           }
         },
         {
-          "name": "Setup - register Student B",
+          "name": "Setup - sign up Student B",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "// Sign-up with a code (R23, R24, D53): asked for here and read back from the Development mailbox; this request verifies it.",
+                  "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                  "const body = { email: pm.collectionVariables.get('studentBEmail'), name: 'Hard-rule demo student B (SYNTHETIC)', password: pm.collectionVariables.get('studentPassword') };",
+                  "pm.sendRequest({ url: api + '/accounts/register/code', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                  "    if (err) { throw err; }",
+                  "    if (res.code !== 202) { throw new Error('asking for the code returned ' + res.code); }",
+                  "    pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err2, mail) => {",
+                  "        if (err2) { throw err2; }",
+                  "        if (mail.code !== 200) { throw new Error('reading the code returned ' + mail.code); }",
+                  "        pm.variables.set('studentBCode', mail.json().code);",
+                  "    });",
+                  "});",
+                  "})();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -232,10 +276,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/accounts/register",
+            "url": "{{baseUrl}}/api/v1/accounts/register/verify",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{studentBEmail}}\",\n  \"name\": \"Hard-rule demo student B (SYNTHETIC)\",\n  \"password\": \"{{studentPassword}}\"\n}",
+              "raw": "{\n  \"email\": \"{{studentBEmail}}\",\n  \"code\": \"{{studentBCode}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

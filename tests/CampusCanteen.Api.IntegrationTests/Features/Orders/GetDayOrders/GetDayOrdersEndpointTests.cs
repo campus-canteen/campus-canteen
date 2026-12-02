@@ -1,4 +1,3 @@
-using CampusCanteen.Api.Features.Accounts.RegisterStudent;
 using CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
 using CampusCanteen.Api.Features.DailyMenus.Shared;
 using CampusCanteen.Api.Features.Orders.GetDayOrders;
@@ -105,10 +104,9 @@ public sealed class GetDayOrdersEndpointTests : IAsyncLifetime, IDisposable
     /// <summary>A student registered with <paramref name="name"/> (the names decide the order inside a window), signed in.</summary>
     private async Task<HttpClient> StudentNamedAsync(string name)
     {
-        var email = $"student-{Guid.CreateVersion7():N}@test.example";
+        var email = $"student-{Guid.CreateVersion7():N}@info.uaic.ro";
         var client = _factory.CreateClient();
-        (await client.PostAsJsonAsync(ApiClientExtensions.Register, new RegisterStudentRequest(email, name, CanteenApiFactory.TestPassword)))
-            .EnsureSuccessStatusCode();
+        await _factory.RegisterStudentAsync(client, email, name);
         (await client.SignInAsync(email, CanteenApiFactory.TestPassword)).EnsureSuccessStatusCode();
         return client;
     }

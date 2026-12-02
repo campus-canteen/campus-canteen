@@ -1,6 +1,5 @@
 using CampusCanteen.Api.Features.Accounts.CreateStaffAccount;
 using CampusCanteen.Api.Features.Accounts.GetStaffAccounts;
-using CampusCanteen.Api.Features.Accounts.RegisterStudent;
 using CampusCanteen.Api.Features.Accounts.SendRegistrationCode;
 using CampusCanteen.Api.Features.Accounts.UpdateStaffAccount;
 using CampusCanteen.Api.Features.Accounts.VerifyRegistration;
@@ -14,9 +13,7 @@ public static class AccountsEndpoints
     {
         var group = app.MapGroup("/accounts").WithTags("Accounts");
 
-        RegisterStudentEndpoint.Map(group);
-
-        // Sign-up with a verified university email (R23, R24, D53).
+        // Sign-up with a verified university email (R23, R24, D53); the old POST /register was retired with it (EV2).
         SendRegistrationCodeEndpoint.Map(group);
         VerifyRegistrationEndpoint.Map(group);
 

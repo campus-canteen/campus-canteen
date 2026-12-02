@@ -1,29 +1,52 @@
 // Signing in the way a person does (README §8.5, Sprint 5 step B3): the register page for a new student, the three
 // sign-in pages for everyone else, Sign out in Me or in the staff rail. Every student is new (a new email every call),
-// so R11 never meets an earlier run's order and the tests stay re-runnable on one database.
-import { expect, Page } from '@playwright/test';
+// so R11 never meets an earlier run's order and the tests stay re-runnable on one database. A student signs up with a
+// university email and the code emailed to it (R23, R24, D53): the e2e API runs in Development, which writes its mail
+// to a folder and gives the newest code back on GET /api/v1/dev/mail/latest-code, as a person reads their inbox.
+import { APIRequestContext, expect, Page } from '@playwright/test';
 import { runId } from './api';
 import { goTo, isPhone } from './nav';
 
 export type SignInPage = 'student' | 'staff' | 'admin';
 const paths: Record<SignInPage, string> = { student: '/sign-in', staff: '/staff/sign-in', admin: '/admin/sign-in' };
 
-/** A new student's details (SYNTHETIC). */
+/** A new student's details (SYNTHETIC), with a university email (R23). */
 export function newStudent(): { email: string; name: string; password: string } {
-  return { email: `e2e.${runId}.${Math.random().toString(36).slice(2, 8)}@student.example`, name: 'E2E Student (SYNTHETIC)', password: 'e2e-student-2026' };
+  return { email: `e2e.${runId}.${Math.random().toString(36).slice(2, 8)}@info.uaic.ro`, name: 'E2E Student (SYNTHETIC)', password: 'e2e-student-2026' };
+}
+
+/** The newest sign-up code the API emailed to `email` (Development only, route 34). */
+export async function latestCode(request: APIRequestContext, email: string): Promise<string> {
+  const response = await request.get('/api/v1/dev/mail/latest-code', { params: { to: email } });
+  expect(response.status(), `a code was emailed to ${email}`).toBe(200);
+  return ((await response.json()) as { code: string }).code;
 }
 
 /**
- * Fills the register page (already open) and creates the account, which signs in and opens the menu. `confirm` types
- * something else into *Confirm password* (the default is the password). Labels are matched exactly: "Password" is also
- * inside "Confirm password" and the reveal button's "Show password".
+ * Fills the register page's details (already open) and asks for the code. `confirm` types something else into *Confirm
+ * password* (the default is the password). Labels are matched exactly: "Password" is also inside "Confirm password"
+ * and the reveal button's "Show password".
  */
-export async function register(page: Page, student = newStudent(), confirm = student.password): Promise<typeof student> {
+export async function sendDetails(page: Page, student = newStudent(), confirm = student.password): Promise<typeof student> {
   await page.getByLabel('Name', { exact: true }).fill(student.name);
   await page.getByLabel('Email', { exact: true }).fill(student.email);
   await page.getByLabel('Password', { exact: true }).fill(student.password);
   await page.getByLabel('Confirm password', { exact: true }).fill(confirm);
+  await page.getByRole('button', { name: 'Send code' }).click();
+  return student;
+}
+
+/** On the code step, types the newest code sent to `email` and creates the account, which signs in and opens the menu. */
+export async function enterCode(page: Page, email: string): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check your email');
+  await page.getByLabel('Code', { exact: true }).fill(await latestCode(page.request, email));
   await page.getByRole('button', { name: 'Create account' }).click();
+}
+
+/** Both steps of the register page (already open): the details, then the code from the mail. */
+export async function register(page: Page, student = newStudent()): Promise<typeof student> {
+  await sendDetails(page, student);
+  await enterCode(page, student.email);
   return student;
 }
 

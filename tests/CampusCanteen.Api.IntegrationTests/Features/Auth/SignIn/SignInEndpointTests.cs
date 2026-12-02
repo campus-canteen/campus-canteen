@@ -15,9 +15,9 @@ public sealed class SignInEndpointTests : IDisposable
     [Fact]
     public async Task Given_ARegisteredStudent_When_SigningInWithEmailInOtherCase_Then_Returns200WithTheAccountAndMeWorks()
     {
-        await _client.RegisterStudentAsync("ana@student.example");
+        await _factory.RegisterStudentAsync(_client, "ana@info.uaic.ro");
 
-        var response = await _client.SignInAsync("ANA@Student.Example");
+        var response = await _client.SignInAsync("ANA@Info.UAIC.ro");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<AccountResponse>();
@@ -29,10 +29,10 @@ public sealed class SignInEndpointTests : IDisposable
     [Fact]
     public async Task Given_RightCredentials_When_SigningIn_Then_TheCookieIsHttpOnlyAndSameSiteStrict()
     {
-        await _client.RegisterStudentAsync("ana@student.example");
+        await _factory.RegisterStudentAsync(_client, "ana@info.uaic.ro");
         using var raw = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 
-        var response = await raw.SignInAsync("ana@student.example");
+        var response = await raw.SignInAsync("ana@info.uaic.ro");
 
         var cookie = response.Headers.GetValues("Set-Cookie").Should().ContainSingle().Subject;
         cookie.Should().StartWith("CampusCanteen.Auth=")
@@ -43,9 +43,9 @@ public sealed class SignInEndpointTests : IDisposable
     [Fact]
     public async Task Given_WrongPassword_When_SigningIn_Then_Returns401InvalidCredentialsWithoutACookie()
     {
-        await _client.RegisterStudentAsync("ana@student.example");
+        await _factory.RegisterStudentAsync(_client, "ana@info.uaic.ro");
 
-        var response = await _client.SignInAsync("ana@student.example", "wrong-password");
+        var response = await _client.SignInAsync("ana@info.uaic.ro", "wrong-password");
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await response.ReadProblemCodeAsync()).Should().Be("Account.InvalidCredentials");
@@ -111,7 +111,7 @@ public sealed class SignInEndpointTests : IDisposable
     [Fact]
     public async Task Given_UnknownEmail_When_SigningIn_Then_Returns401WithTheSameCode()
     {
-        var response = await _client.SignInAsync("nobody@student.example");
+        var response = await _client.SignInAsync("nobody@info.uaic.ro");
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await response.ReadProblemCodeAsync()).Should().Be("Account.InvalidCredentials");

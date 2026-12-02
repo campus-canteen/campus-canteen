@@ -29,6 +29,6 @@ Chosen by M1 on 2 Dec 2026 (the recommendations of the item's planning, accepted
 
 - README §3 names the verification email as the one exception to *notifications* being out of scope; §5 gets R23 and R24; §7 the new routes, the development route and route 20's retirement; §17 where a code goes in Development.
 - A new table, `PendingRegistrations`, needs a migration, which M1 creates.
-- The register page gets a second step for the code. The end-to-end tests and the Postman collection register students with `@info.uaic.ro` addresses (SYNTHETIC, never real ones) and read the code from the development route.
+- The register page gets a second step for the code. It shows no countdown to the next code: the browser's clock is never the canteen's (D31) and the 202 carries no time now, so the page offers *Send a new code* at once and shows the API's 429, which names the seconds left (EV2). The end-to-end tests and the Postman collection register students with `@info.uaic.ro` addresses (SYNTHETIC, never real ones) and read the code from the development route.
 - Without a mail server, sign-up cannot work outside Development; the project has no deployment, so this is recorded rather than solved.
 - The 60-second wait and the 5 attempts limit one email at a time; they are not a rate limit on the API as a whole.

@@ -10,8 +10,8 @@ public sealed class SignOutEndpointTests : IDisposable
     [Fact]
     public async Task Given_ASignedInStudent_When_SigningOut_Then_Returns204AndMeNeedsASignInAgain()
     {
-        await _client.RegisterStudentAsync("ana@student.example");
-        await _client.SignInAsync("ana@student.example");
+        await _factory.RegisterStudentAsync(_client, "ana@info.uaic.ro");
+        await _client.SignInAsync("ana@info.uaic.ro");
 
         var response = await _client.PostAsync(ApiClientExtensions.SignOut, content: null);
 

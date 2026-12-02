@@ -1,5 +1,7 @@
 using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Email;
+using CampusCanteen.Api.Features.Accounts.SendRegistrationCode;
+using CampusCanteen.Api.Features.Accounts.VerifyRegistration;
 using CampusCanteen.Domain.Accounts;
 
 using Microsoft.AspNetCore.Hosting;
@@ -38,6 +40,21 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
 
     /// <summary>The last sign-up code the API emailed to <paramref name="email"/>, or <c>null</c>.</summary>
     public string? LatestCodeFor(string email) => Services.GetRequiredService<PickupFolderMailbox>().LatestCodeFor(email)?.Code;
+
+    /// <summary>
+    /// Signs a student up the way a person does (R24, D53): asks for the code through <paramref name="client"/>, reads it
+    /// from this host's mail folder and verifies it. It does not sign in. The email must be a university one (R23).
+    /// </summary>
+    public async Task RegisterStudentAsync(HttpClient client, string email, string name = "Ana Pop", string password = TestPassword)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+
+        (await client.PostAsJsonAsync("/api/v1/accounts/register/code", new SendRegistrationCodeRequest(email, name, password)))
+            .EnsureSuccessStatusCode();
+        var code = LatestCodeFor(email);
+        (await client.PostAsJsonAsync("/api/v1/accounts/register/verify", new VerifyRegistrationRequest(email, code)))
+            .EnsureSuccessStatusCode();
+    }
 
     /// <summary>
     /// Makes a new account with <paramref name="role"/> (straight in the database, as the staff seed does; a student could
