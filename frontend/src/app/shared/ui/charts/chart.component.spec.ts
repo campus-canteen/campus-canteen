@@ -8,11 +8,16 @@ import { CHART_FACTORY, ChartHandle, ChartOptions } from './echarts';
 /** A chart that records what it was asked to do, in place of ECharts (specs test the options, not the drawing). */
 class FakeChart implements ChartHandle {
   readonly options: ChartOptions[] = [];
+  /** What it was asked, in order: `resize` and `draw`. */
+  readonly calls: string[] = [];
   disposed = false;
   setOption(options: ChartOptions): void {
     this.options.push(options);
+    this.calls.push('draw');
   }
-  resize(): void {}
+  resize(): void {
+    this.calls.push('resize');
+  }
   dispose(): void {
     this.disposed = true;
   }
@@ -44,7 +49,7 @@ describe('ChartComponent', () => {
     expect(charts.length).toBe(1);
     expect(charts[0].element.getAttribute('role')).toBe('img');
     expect(charts[0].chart.options.length).toBe(1);
-    expect(charts[0].chart.options[0]['series']).toEqual([{ type: 'bar', data: [1] }]);
+    expect(charts[0].chart.options[0]['series']).toEqual([{ type: 'bar', data: [1], universalTransition: { enabled: false, divideShape: 'clone' } }]);
   });
 
   it('given a spec, when rendered, then its summary is the chart\'s accessible name', async () => {
@@ -93,6 +98,41 @@ describe('ChartComponent', () => {
 
     expect(fallback).toBe('16rem');
     expect(plot().style.height).toBe('12rem');
+  });
+
+  describe('fitted to its height', () => {
+    // jsdom lays nothing out: an element is as tall as its style says (1 rem = 16 px) and 400 px wide.
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return (parseFloat(this.style.height) || 0) * 16;
+      });
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('given a drawn chart, when a taller form comes, then the plot takes the new height and is fitted to it before it is drawn', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      fixture.componentRef.setInput('spec', spec('Donut.', '18rem'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(charts[0].chart.calls).toEqual(['draw', 'resize', 'draw']);
+      expect(charts[0].element.style.height).toBe('18rem');
+    });
+
+    it('given a drawn chart, when a form of the same height comes, then it is drawn without a resize, so its morph runs', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      fixture.componentRef.setInput('spec', spec('Columns.'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(charts[0].chart.calls).toEqual(['draw', 'draw']);
+    });
   });
 
   it('given one series, when rendered, then no legend is drawn', () => {

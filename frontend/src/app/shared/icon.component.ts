@@ -27,6 +27,19 @@ import { Component, input } from '@angular/core';
       @case ('eye') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg> }
       @case ('eye-off') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.9 0 3.5-.6 4.9-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M4 4l16 16"/></svg> }
       @case ('close') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m6 6 12 12M18 6 6 18"/></svg> }
+      <!-- A chart's forms (D54, cc-chart-choice): each drawn as the marks it shows. -->
+      @case ('form-bar') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="9" width="18" height="6"/><path d="M10 9v6M16 9v6"/></svg> }
+      @case ('form-donut') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4v4.5M19 16l-3.9-2.2"/></svg> }
+      @case ('form-pie') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l6.9 4"/></svg> }
+      @case ('form-stacked') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 12h12M4 18h8M12 4v4M9 10v4M6 16v4"/></svg> }
+      @case ('form-side-by-side') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h14M4 9h9M4 15h16M4 19h7"/></svg> }
+      @case ('form-percent') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 12h16M4 18h16M14 4v4M9 10v4M16 16v4"/></svg> }
+      @case ('form-share') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M11 5a8 8 0 1 0 8 8h-8V5Z"/><path d="M14.5 2.5a7 7 0 0 1 7 7h-7v-7Z"/></svg> }
+      @case ('form-columns') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 20h16M7 20v-8M11 20V6M15 20v-9M19 20v-5"/></svg> }
+      @case ('form-line') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m4 17 5-6 4 3 7-8"/></svg> }
+      @case ('form-lines') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m4 14 5-6 4 3 7-7"/><path d="m4 20 5-3 4 1 7-5" stroke-dasharray="2 2.5"/></svg> }
+      @case ('form-fill') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/><path d="M5 13h5M14 8h5"/></svg> }
+      @case ('form-difference') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 12h18M7 12V5M12 12v6M17 12V8"/></svg> }
       @default { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/></svg> }
     }
   `,

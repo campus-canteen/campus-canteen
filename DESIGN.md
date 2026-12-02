@@ -26,6 +26,14 @@ colors:
   chart-1: "#1E3F66"
   chart-2: "#5A86B6"
   chart-grid: "#D3D9DF"
+  chart-cat-1: "#1E3F66"
+  chart-cat-2: "#D0661A"
+  chart-cat-3: "#0B8276"
+  chart-cat-4: "#7A4FC9"
+  chart-cat-5: "#C13A6A"
+  chart-cat-6: "#8C7A00"
+  chart-cat-7: "#3A8FD0"
+  chart-cat-8: "#3D8A2A"
 typography:
   display:
     fontFamily: "Archivo Variable, ui-sans-serif, system-ui, sans-serif"
@@ -162,6 +170,7 @@ Every colour is a CSS variable stored as RGB channels (Tailwind's opacity modifi
 - **Chart steel blue** (`chart-1`, `#1E3F66` / `#A9CBF0`; `chart-2`, `#5A86B6` / `#4A78AA`): two steps of one muted steel blue for plain series, the strong step first (in dark the light step is the strong one). They are told apart by lightness (colour-blind ΔE about 24 in both themes, checked with the `dataviz` skill's validator), by the legend and by their labels, never by hue: the food colours are the only saturated ones, so a chart never borrows them for a series that is not food. Both are at 3:1 or more on `surface`, where charts sit.
 - **Chart grid** (`chart-grid`, `#D3D9DF` / `#2C3238`): the grid's hairlines and the track behind a column (a window's capacity); recessive on purpose, so it carries no data and has no contrast pair.
 - A neutral reference series (the baseline) is `rim-strong`, drawn dashed.
+- **Categorical** (`chart-cat-1` to `chart-cat-8`, D54; light `#1E3F66 #D0661A #0B8276 #7A4FC9 #C13A6A #8C7A00 #3A8FD0 #3D8A2A`, dark `#A9CBF0 #E8823A #26B39C #A58BF2 #F0779F #CFAE2E #3F7FCF #78C25E`): eight hues for the parts of a whole that are not states, a dish's share in a donut, always in this order and each part by its place in the list, never by its rank. Neighbours, the eighth beside the first included, are checked with the `dataviz` validator (colour-blind ΔE 9.4 light, 12.6 dark; normal vision 19.8 and 16.8), so a donut keeps its parts in the page's order, never sorted by size, which would put any two side by side. Each is at 3:1 or more on `surface`. The first is `chart-1`; the validator's lightness and chroma checks fail on that steel by design, as on every chart token.
 
 ### Named rules
 - **Food means food.** The four food colours are the only saturated colours and appear only where a dish or its category is shown. A state is never shown in a food colour, and a food colour never shows a state.
@@ -254,6 +263,11 @@ An **expanded row** holds a row's editor (a published menu's, a dish's): one cel
 
 ### Charts (D51)
 `cc-chart` draws a spec from the option builders in `shared/ui/charts/` as SVG. Marks: bars and columns at most 24 px with a 2 px rounded free end, square at the baseline; a stacked bar square throughout; lines 2 px with 8 px dots ringed in the panel colour; a 2 px gap in the panel colour between stacked parts; the range as a whisker with caps in the text colour, or as a 12 % wash of `chart-1`. Text: dish names and dates in the body face, every value and tick in the display face, all in text colours; a value at a bar's tip or on a column's cap, at a column's foot when whiskers are drawn over it. A legend only for two series or more, in HTML above the plot (not ECharts'): it wraps like text on a phone and pushes the plot down, and each key is drawn as its series is (a 12 px square with 2 px corners for bars, a line or a dashed line, a band, a whisker), so identity never rests on colour alone. The tooltip has 4 px corners. The tooltip is a steel panel with a control rim. Beside horizontal bars a long name breaks onto a second line.
+
+**Pies and donuts (D54)**, only for the parts of one whole and at most 8: from 12 o'clock, clockwise, the parts in the order given; a 2 px gap in the panel colour between slices, square-edged; each slice's share outside it in the display face on a short leader line (short enough for a phone: a name there was cut to "…" at 360 px), and the legend naming each part with its value and share ("Picked up 88 (58 %)"); a zero part not drawn, but kept in the legend and the words; the donut's hole holds the total in the display face and what it counts in muted text. Other D54 forms: bars side by side (each part from the baseline), 100 % bars (each thing its own whole), a window's fill (booked as a share of a full-height track, *Full* in words) and columns above and below zero (the difference, a minus sign below). Switching a chart's form morphs its marks into the new form's (ECharts' universal transition), off under reduced motion; `cc-chart` takes a new form's height before drawing it, or the resize would cut the morph.
+
+### Show as (D54)
+`cc-chart-choice`, in a chart's header: *Show as* and a segmented control (one 4 px-cornered frame with a control rim, square segments inside), a `radiogroup` of buttons, each a drawn icon of its form and its name, 44 px tall; the chosen one in the action fill. On a phone only the chosen one keeps its name in view (the others' stay for screen readers and as a tip), so four forms fit in 360 px. Arrow keys, Home and End choose, and only the chosen one is in the tab order. Not shown for a chart with one form. The choice is remembered per browser, per chart (`ChartChoiceStore`).
 
 ### The KPI tile
 `cc-kpi`: a figure, not a record, on a tile with 4 px corners: the label in the muted label face, the number in the display face at 2.25rem (counting up as it arrives), "of N" muted beside it, a change signed in words ("+3 since the last refresh"), `ok` or `danger` only by whether that direction is good, and a sparkline (a muted 2 px line, its last point in `chart-1`). On a live page (`pulse`, Today) a number that changes after it first showed **pulses once**: a ring in the `action` colour widens from the tile and fades (`animate-pulse-once`), while the number counts to its new value.

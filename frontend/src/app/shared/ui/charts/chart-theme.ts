@@ -22,6 +22,8 @@ export interface ChartTheme {
   series: [string, string];
   /** A reference series (the baseline): neutral, drawn dashed. */
   reference: string;
+  /** Eight hues for the parts of a whole that are not states (each dish's share), in their fixed order (D54). */
+  categorical: string[];
   food: Record<Exclude<FoodTone, 'none'>, string>;
   state: { ok: string; danger: string; soldout: string; closed: string };
   /** The body face for labels; the display face (Archivo, tabular figures) for numbers. */
@@ -45,6 +47,7 @@ export function chartTheme(read: TokenReader): ChartTheme {
     axis: color('rim-strong'),
     series: [color('chart-1'), color('chart-2')],
     reference: color('rim-strong'),
+    categorical: [1, 2, 3, 4, 5, 6, 7, 8].map(slot => color(`chart-cat-${slot}`)),
     food: { soup: color('soup'), main: color('main'), side: color('side'), dessert: color('dessert') },
     state: { ok: color('ok'), danger: color('danger'), soldout: color('soldout'), closed: color('closed') },
     font: '"Public Sans Variable", ui-sans-serif, system-ui, sans-serif',
