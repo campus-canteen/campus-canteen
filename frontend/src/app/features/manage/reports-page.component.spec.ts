@@ -46,8 +46,15 @@ describe('ReportsPageComponent', () => {
     slots: [{ start: '12:15:00', end: '12:30:00', capacity: 20, booked: 20 }, { start: '12:00:00', end: '12:15:00', capacity: 20, booked: 3 }]
   });
 
+  const choose = (section: string, form: string) => {
+    (fixture.nativeElement.querySelector(`[aria-labelledby="${section}"] [data-form="${form}"]`) as HTMLButtonElement).click();
+    fixture.detectChanges();
+  };
+  const offered = (section: string) => all(`[aria-labelledby="${section}"] [role="radio"]`).map(radio => radio.dataset['form']);
+
   beforeEach(async () => {
     saved = [];
+    localStorage.clear();
     const fake = { setOption: () => {}, resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
     TestBed.configureTestingModule({
       providers: [
@@ -91,6 +98,58 @@ describe('ReportsPageComponent', () => {
 
   it('given a report, when shown, then the dish chart says where each dish\'s portions stand', () => {
     expect(summaries()[0]).toBe('Portions per dish: Tomato soup: picked up 1, to collect 1, no-show 1, left 17; Unnamed dish: picked up 0, to collect 0, no-show 0, left 5.');
+  });
+
+  describe('each chart\'s form, the viewer\'s (D54)', () => {
+    it('given two dishes, when shown, then the dishes offer four forms and the windows three, the defaults checked', () => {
+      expect(offered('report-dishes-heading')).toEqual(['stacked', 'side-by-side', 'percent', 'share']);
+      expect(offered('report-windows-heading')).toEqual(['columns', 'line', 'fill']);
+      expect(all('[role="radio"][aria-checked="true"]').map(radio => radio.dataset['form'])).toEqual(['stacked', 'columns']);
+    });
+
+    it('given the dishes, when 100 % is chosen, then each dish is its own whole, the counts kept and their shares added', () => {
+      choose('report-dishes-heading', 'percent');
+
+      expect(summaries()[0]).toBe('Portions per dish: Tomato soup: picked up 1 (5 %), to collect 1 (5 %), no-show 1 (5 %), left 17 (85 %); Unnamed dish: picked up 0 (0 %), to collect 0 (0 %), no-show 0 (0 %), left 5 (100 %).');
+    });
+
+    it('given the dishes, when Share is chosen, then a donut says each dish\'s share of the portions cooked, and the table stays', () => {
+      choose('report-dishes-heading', 'share');
+
+      expect(summaries()[0]).toBe('Share of the portions cooked, 25 cooked: Tomato soup 20 (80 %), Unnamed dish 5 (20 %).');
+      expect(rows('data-dishes')).toEqual(['Tomato soup 20 17 3 1 1 1 4', 'Unnamed dish 5 5 0 0 0 0 0']);
+    });
+
+    it('given the dishes, when Side by side is chosen, then the words are the stacked bar\'s', () => {
+      choose('report-dishes-heading', 'side-by-side');
+
+      expect(summaries()[0]).toBe('Portions per dish: Tomato soup: picked up 1, to collect 1, no-show 1, left 17; Unnamed dish: picked up 0, to collect 0, no-show 0, left 5.');
+    });
+
+    it('given Share chosen, when a day with one dish is shown, then Share is not offered and the default shows, quietly', async () => {
+      choose('report-dishes-heading', 'share');
+
+      await showReport('2026-11-03');
+      reportRequest('2026-11-03').flush(report({ date: '2026-11-03', dishes: [day.dishes[1]], slots: day.slots }));
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(offered('report-dishes-heading')).toEqual(['stacked', 'side-by-side', 'percent']);
+      expect(summaries()[0]).toMatch(/^Portions per dish: Tomato soup:/);
+    });
+
+    it('given the windows, when Fill is chosen, then each is its share of its places, full said, no window marked now', () => {
+      choose('report-windows-heading', 'fill');
+
+      expect(summaries()[1]).toBe('Orders booked per pickup window: 12:00 3 of 20 (15 %), 12:15 20 of 20 (full).');
+      expect(all('cc-chart [data-legend] li').map(words)).not.toContain('Window now');
+    });
+
+    it('given the windows, when Line is chosen, then booked and places are two lines', () => {
+      choose('report-windows-heading', 'line');
+
+      expect(summaries()[1]).toBe('Orders booked per pickup window: 12:00: booked 3, places 20; 12:15: booked 20, places 20.');
+    });
   });
 
   it('given the dish table, when a number\'s header is pressed, then the rows sort by it and the header says so; again, the other way', async () => {

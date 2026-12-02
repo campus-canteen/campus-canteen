@@ -4,7 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { TODAY_REFRESH_MS, TodayPageComponent } from './today-page.component';
 import { CanteenSettings, DailyReport, Product } from '../../core/models/api.models';
-import { CHART_FACTORY, ChartHandle } from '../../shared/ui/charts/echarts';
+import { CHART_FACTORY, ChartHandle, ChartOptions } from '../../shared/ui/charts/echarts';
+import { CHART_KEY_PREFIX } from '../../core/state/chart-choice.store';
 import { problem, product, report, settings } from '../../../testing/api-fakes';
 
 const SOUP = '0195d000-0000-7000-8000-000000000001';
@@ -28,6 +29,15 @@ describe('TodayPageComponent', () => {
   const summaries = () => all('cc-chart [role="img"]').map(chart => chart.getAttribute('aria-label'));
   const rows = (table: string) => all(`table[${table}] tbody tr`).map(words);
   const button = (name: string) => all('button').find(b => b.textContent!.includes(name)) as HTMLButtonElement;
+  /** Every option set drawn, in order; the last one per chart is what shows. */
+  let drawn: ChartOptions[];
+  const lastSeries = () => drawn[drawn.length - 1]['series'] as Record<string, unknown>[];
+  /** Picks a form in a section's *Show as*, the way a person does. */
+  const choose = (section: string, form: string) => {
+    (fixture.nativeElement.querySelector(`[aria-labelledby="${section}"] [data-form="${form}"]`) as HTMLButtonElement).click();
+    fixture.detectChanges();
+  };
+  const offered = (section: string) => all(`[aria-labelledby="${section}"] [role="radio"]`).map(radio => radio.dataset['form']);
   const products: Product[] = [product({ id: SOUP, name: 'Tomato soup', category: 'Soup' }), product({ id: PASTA, name: 'Pasta', category: 'Main', price: 22 })];
   const today = report({
     date: '2026-11-02', portionsTotal: 30, portionsOrdered: 12, toCollect: 7, pickedUp: 4, noShow: 1, turnedAway: 0,
@@ -49,7 +59,9 @@ describe('TodayPageComponent', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const fake: ChartHandle = { setOption: () => {}, resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
+    localStorage.clear();
+    drawn = [];
+    const fake: ChartHandle = { setOption: (options: ChartOptions) => drawn.push(options), resize: () => {}, dispose: () => {} } as unknown as ChartHandle;
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: CHART_FACTORY, useValue: () => fake }]
     });
@@ -138,6 +150,94 @@ describe('TodayPageComponent', () => {
     const marked = all('table[data-windows] tr[aria-current="time"]');
     expect(marked.map(words)).toEqual(['12:15 to 12:30 Now 3 20']);
     expect(all('cc-chart [data-legend] li').map(words)).toContain('Window now');
+  });
+
+  describe('each chart\'s form, the viewer\'s (D54)', () => {
+    it('given nothing chosen, when loaded, then each chart offers its forms, the defaults checked', async () => {
+      await answer(today);
+
+      expect(offered('split-heading')).toEqual(['bar', 'donut', 'pie']);
+      expect(offered('line-heading')).toEqual(['stacked', 'side-by-side', 'share']);
+      expect(offered('windows-heading')).toEqual(['columns', 'line', 'fill']);
+      expect(all('[role="radio"][aria-checked="true"]').map(radio => radio.dataset['form'])).toEqual(['bar', 'stacked', 'columns']);
+    });
+
+    it('given the split, when Donut is chosen, then it is a donut of the same four parts with the portions cooked in its hole, and remembered', async () => {
+      await answer(today);
+
+      choose('split-heading', 'donut');
+
+      expect(summaries()[0]).toMatch(/^Portions cooked today, 30 cooked: Picked up 4 \(1\d %\), To collect 7 \(23 %\), No-show 1 \(3 %\), Left 18 \(60 %\)\.$/);
+      expect(localStorage.getItem(`${CHART_KEY_PREFIX}today-split`)).toBe('donut');
+    });
+
+    it('given the split, when Pie is chosen, then it is a pie with no hole', async () => {
+      await answer(today);
+
+      choose('split-heading', 'pie');
+      await fixture.whenStable();
+
+      expect(lastSeries()).toHaveLength(1);
+      expect(lastSeries()[0]['type']).toBe('pie');
+    });
+
+    it('given Donut remembered, when the page refreshes itself, then the split stays a donut with the new numbers', async () => {
+      localStorage.setItem(`${CHART_KEY_PREFIX}today-split`, 'donut');
+      await answer(today);
+
+      vi.advanceTimersByTime(TODAY_REFRESH_MS);
+      await answer({ ...today, pickedUp: 5, toCollect: 6 });
+      fixture.detectChanges();
+
+      expect(summaries()[0]).toContain('Picked up 5');
+      expect(summaries()[0]).toMatch(/^Portions cooked today, 30 cooked/);
+    });
+
+    it('given the dishes, when Share is chosen, then a donut says each dish\'s share of the portions ordered in serving-line order, sold out said', async () => {
+      await answer(today);
+
+      choose('line-heading', 'share');
+
+      expect(summaries()[1]).toBe('Share of the portions ordered, 12 ordered: Tomato soup 2 (17 %), Pasta (sold out) 10 (83 %).');
+      expect(rows('data-dishes')).toEqual(['Tomato soup Soup 2 18 20', 'Pasta Main Sold out 10 0 10']);
+    });
+
+    it('given the dishes, when Side by side is chosen, then ordered and left are bars of their own, not stacked, with the same words', async () => {
+      await answer(today);
+
+      choose('line-heading', 'side-by-side');
+      await fixture.whenStable();
+
+      expect(summaries()[1]).toBe('Portions per dish: Tomato soup: ordered 2, left 18; Pasta (sold out): ordered 10, left 0.');
+      expect(lastSeries().map(part => part['stack'])).toEqual([undefined, undefined]);
+    });
+
+    it('given one dish, when loaded, then Share is not offered, and a remembered Share shows the default quietly', async () => {
+      localStorage.setItem(`${CHART_KEY_PREFIX}today-dishes`, 'share');
+
+      await answer({ ...today, dishes: [today.dishes[1]] });
+
+      expect(offered('line-heading')).toEqual(['stacked', 'side-by-side']);
+      expect(summaries()[1]).toBe('Portions per dish: Tomato soup: ordered 2, left 18.');
+      expect(text()).not.toContain('Share of the portions ordered');
+    });
+
+    it('given the window now, when Line is chosen, then booked and places are lines and the window now is named on its label', async () => {
+      await answer(today, { nowLocal: '12:20:00', todayOrdersClosed: true });
+
+      choose('windows-heading', 'line');
+
+      expect(summaries()[2]).toBe('Orders booked per pickup window: 12:00: booked 20, places 20; 12:15 (now): booked 3, places 20.');
+    });
+
+    it('given the window now, when Fill is chosen, then each window is its share of its places, full said, the window now still marked', async () => {
+      await answer(today, { nowLocal: '12:20:00', todayOrdersClosed: true });
+
+      choose('windows-heading', 'fill');
+
+      expect(summaries()[2]).toBe('Orders booked per pickup window: 12:00 20 of 20 (full), 12:15 3 of 20 (15 %).');
+      expect(all('cc-chart [data-legend] li').map(words)).toContain('Window now');
+    });
   });
 
   it('given a menu without windows, when loaded, then it says so instead of a chart', async () => {
