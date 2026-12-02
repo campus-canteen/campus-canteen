@@ -238,6 +238,22 @@ public sealed class SendRegistrationCodeEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Given_GmailsTokenAnsweredWithAPage_When_AskingForACode_Then_Returns503SendsAndStoresNothing()
+    {
+        await using var gmail = TestGmailApi.AnsweringTheTokenWithAPage();
+        using var factory = new CanteenApiFactory(gmail.Settings());
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            ApiClientExtensions.RegisterCode, new SendRegistrationCodeRequest(Email, "Ana", "correct-horse"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await response.ReadProblemCodeAsync()).Should().Be("Email.SendFailed");
+        gmail.Sent.Should().BeEmpty();
+        (await factory.InDatabaseAsync(db => db.PendingRegistrations.CountAsync())).Should().Be(0);
+    }
+
+    [Fact]
     public async Task Given_GmailFailingTheSend_When_AskingForACode_Then_Returns503AndStoresNothing()
     {
         await using var gmail = TestGmailApi.FailingTheSend();

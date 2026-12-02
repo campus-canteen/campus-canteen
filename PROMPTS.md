@@ -920,6 +920,13 @@ Entries 1–7 are Sprint 2 (all five skills, run in the assignment's order); ent
 - **Result, second half (D56):** `GmailApiEmailSender` (`Email:Mode` `GmailApi`, now `http-live-mail`'s): the refresh token of `Email:Gmail` for an access token, kept until a minute before it expires (one refresh at a time); the same MIME message base64url in `raw`; two plain `HttpClient` calls (named client `gmail-api`), no Google package; a refused token, an error status, a network failure or the timeout is `Email.SendFailed`, logged with Google's error; a 401 drops the kept token. Google's two addresses are settings, so **`TestGmailApi`** answers for them on a free localhost port (Kestrel in the test process). M1 set up the Google side (the consent screen stays in Testing with the team account as test user: publishing needs a homepage and a privacy policy; the token lasts 7 days, README §17 says how to renew it). The MailKit adapter stays as `Mode` `Smtp`. Checks: build and `dotnet format` clean, clock grep clean; 1071 tests (702 unit, 369 integration), 100 % (2034/2034 lines, 696/696 branches, 357 methods, 32 handlers). **Live check (M1):** the code reached a real `@info.uaic.ro` inbox (not spam) through Gmail's API, and the student signed in with it; M1 judged the wrong-token check unneeded (its path is the integration tests' `invalid_grant`). Newman and the end-to-end tests were green twice on one fresh database before the Gmail adapter (313 requests / 737 assertions; 36 runs + 1 skipped) and were left to CI after it, the pickup folder being unchanged.
 - **Skill change:** *Context* only: `cqrs` (the email files), `unit-testing` (`Common/Email`, outside the coverage scope, which is the domain, Forecasting and `Api.Features`; the plan's "100 % with no new exclusion" held trivially, the adapters' tests are what prove them), `integration-testing` (`TestSmtpServer`, `TestGmailApi`, 369 tests). No wrong output from a skill. Two lessons for docs, both now in README §17: a placeholder written as `<…>` gets typed with its brackets, so examples use bare words; and `Email:From` without `<…>` around the address is refused, so the example is the bare address.
 
+### 87 · 2026-12-02 · The Sprint 6 review and its fixes (Sprint 6 item 7, RV)
+
+- **Asked:** "start the review", then "go ahead with the fix PR".
+- **Skills:** `code-review` (sprint-end mode on `main` at `fae48f7`, everything since `6c333f5`, #100–#133: Sprint 6's entry in `REVIEW.md`), then `cqrs`, `unit-testing`, `integration-testing`, `angular-frontend` and `frontend-testing` for the fixes.
+- **Result:** three findings, each fixed with a test that fails without the fix. **1 (Critical):** `UpdateOrder` checked the cutoff with one `clock.UtcNow`, then, after the menu and dish reads, called `order.Change` with a second one and threw its result away. If the cutoff passed in between, the menu's moved portions and booking were saved and the order was not. The handler now reads the clock once per attempt and passes that instant to `CanBeChanged` and `Change`. The `_ =` stays: with one instant `Change` cannot fail, and a checked branch would be unreachable under the 100 % branch gate. Test: the dish read moves the fake clock 31 minutes (`FakeMenuItemRepository.WhileReadingByIds`); without the fix the order kept 3 portions while the menu gave them back. **2 (Major):** `GmailApiEmailSender` threw `JsonException` (500) on a 200 token answer that is not JSON. It is now `Email.SendFailed` (503); `TestGmailApi.AnsweringTheTokenWithAPage` proves it (500 without the fix). **3 (Minor):** when the code verified but the sign-in after it failed, the register page said the account could not be created. It now opens `/sign-in?reason=created`, which says *Your account was created. Sign in with your email and password.* Two specs; README §8.5. Checks: build 0 warnings, `dotnet format` clean, clock grep clean; 1073 tests (703 unit, 370 integration), 100 % (2035/2035 lines, 696/696 branches, 357 methods, 32 handlers); `npm test` 1035/1035 in 58 files, `npm run build` clean. Newman and the end-to-end tests are left to CI: no route, request or e2e flow changed.
+- **Skill change:** `cqrs` rule 5 (improvement 14) and `angular-frontend` rule 11 (improvement 15), both with a before and after below; `cqrs` *Context* (the Gmail adapter's non-JSON token answer); the test counts in `frontend-testing` and `integration-testing` *Context*.
+
 <!--
 Template for the next entries:
 
@@ -1268,3 +1275,36 @@ grep -E "Registration" coverage/report/Summary.txt
 ```text
 33 handlers at 100 %; SendRegistrationCodeHandler 100 %; 2041/2041 lines, 704/704 branches
 ```
+
+### 14 · `cqrs`: one instant per attempt
+
+**Before** (rule 5):
+
+> "Time comes from the injected `CanteenClock` (…), never `DateTime.Now` (a hook rejects it). A handler that has `CanteenClock` does not inject `TimeProvider` as well."
+
+**Bad output it produced.** `UpdateOrderHandler` (R20) checked `CanBeChanged(clock.UtcNow, …)` when it loaded the order, then awaited the menu and the dishes, moved portions and the booking on the menu, and called `_ = order.Change(…, clock.UtcNow, …)`, with the comment "Change cannot fail here". A change that crossed the cutoff during those awaits got `Order.OrdersClosed` from `Change`, thrown away, and the menu was saved changed with the order not (Sprint 6 review, finding 1).
+
+```text
+Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndTheMenuChangeTogether
+  Expected order.Lines.Single().Quantity to be 1, but found 3.
+```
+
+**After:**
+
+> "… **Read the clock once per attempt** (`var now = clock.UtcNow;` at the top of the flow) and pass that instant to every domain call that checks it (…). A result discarded with `_ =` is allowed only when every input of that call was already checked with the same values, and the comment says which check."
+
+**Re-run:** the test passes; 359 handler tests, 2035/2035 lines, 696/696 branches.
+
+### 15 · `angular-frontend`: the second of two chained requests
+
+**Before** (rule 11):
+
+> "One banner at a time per page: a success clears the last error and an error clears the last success (a private `notify(message, error = '')`). …"
+
+**Bad output it produced.** The register page chains `verifyRegistration` and `signIn` with `switchMap` and handled one `error` for both. A sign-in that failed after the account was made said *Your account could not be created. Try again.*, which was not true; trying again answered `Account.RegistrationNotFound`, and sending the details again `Account.EmailTaken` (Sprint 6 review, finding 3).
+
+**After:**
+
+> "… When two requests are chained (`switchMap`) and the first one changes state, a failure of the second never says the first failed: the page knows the first succeeded (a flag set in `tap`) and says what is now true (…)."
+
+**Re-run:** `register-page.component.spec.ts` *given the code verified, when the sign-in after it fails, then the sign-in page opens saying the account was created* passes; 1035/1035 specs.

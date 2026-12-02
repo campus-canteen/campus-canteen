@@ -301,6 +301,12 @@ describe('SignInPageComponent', () => {
     expect(doc().querySelector('[role="status"]')!.textContent).toContain('Your sign-in has ended.');
   });
 
+  it('given the register page made the account but could not sign in, when shown, then it says the account was created', async () => {
+    harness = await RouterTestingHarness.create('/sign-in?reason=created');
+
+    expect(doc().querySelector('[role="status"]')!.textContent).toContain('Your account was created. Sign in with your email and password.');
+  });
+
   it('given nothing ended, when shown, then no notice shows', async () => {
     harness = await RouterTestingHarness.create('/sign-in');
 

@@ -42,8 +42,14 @@ public sealed class FakeMenuItemRepository(params MenuItem[] items) : IMenuItemR
     public Task<IReadOnlyList<MenuItem>> GetAllAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<MenuItem>>([.. _items.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)]);
 
-    public Task<IReadOnlyList<MenuItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<MenuItem>>([.. _items.Where(item => ids.Contains(item.Id))]);
+    /// <summary>Runs while the dishes are read, for a test that moves the clock during a handler's reads.</summary>
+    public Action? WhileReadingByIds { get; set; }
+
+    public Task<IReadOnlyList<MenuItem>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        WhileReadingByIds?.Invoke();
+        return Task.FromResult<IReadOnlyList<MenuItem>>([.. _items.Where(item => ids.Contains(item.Id))]);
+    }
 
     public Task<bool> ExistsWithNameAsync(string name, Guid? excludingId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_items.Exists(item =>

@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { switchMap } from 'rxjs';
+import { switchMap, tap } from 'rxjs';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
 import { AuthApiService } from '../../core/api/auth-api.service';
@@ -137,13 +137,18 @@ export class RegisterPageComponent {
     this.send('A new code is on its way. Only the newest code works.');
   }
 
-  /** Step 2: the code creates the account, then the page signs in with the kept password. */
+  /**
+   * Step 2: the code creates the account, then the page signs in with the kept password. When the account was created
+   * but the sign-in fails, the account exists: the student signs in on the sign-in page, which says so.
+   */
   verify(): void {
     if (this.busy() || this.code().trim() === '') return;
     this.start();
     const email = this.sentTo();
     const password = this.password();
+    let created = false;
     this.accounts.verifyRegistration({ email, code: this.code().trim() }).pipe(
+      tap(() => { created = true; }),
       switchMap(() => this.auth.signIn({ email, password }))
     ).subscribe({
       next: account => {
@@ -151,6 +156,10 @@ export class RegisterPageComponent {
         void this.router.navigateByUrl(HOME[account.role]);
       },
       error: (error: unknown) => {
+        if (created) {
+          void this.router.navigate([this.signInPath], { queryParams: { reason: 'created' } });
+          return;
+        }
         // A sign-up the API no longer holds (verified elsewhere, or replaced) starts again from the details.
         if (problemCode(error) === 'Account.RegistrationNotFound') this.step.set('details');
         this.fail(error, 'Your account could not be created. Try again.');

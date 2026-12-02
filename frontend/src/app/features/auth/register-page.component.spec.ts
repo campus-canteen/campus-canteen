@@ -182,6 +182,18 @@ describe('RegisterPageComponent', () => {
     expect(TestBed.inject(SessionStore).account()?.name).toBe('Ana Pop (SYNTHETIC)');
   });
 
+  it('given the code verified, when the sign-in after it fails, then the sign-in page opens saying the account was created', async () => {
+    await toCodeStep();
+
+    await enterCode('123456');
+    http.expectOne(VERIFY).flush(account(), { status: 201, statusText: 'Created' });
+    refuse('/api/v1/auth/sign-in', 'Server.Error', 500);
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/sign-in?reason=created');
+    expect(TestBed.inject(SessionStore).account()).toBeUndefined();
+  });
+
   it('given the code step, when no code is typed, then Create account is disabled', async () => {
     await toCodeStep();
 

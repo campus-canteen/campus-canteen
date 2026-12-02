@@ -17,8 +17,8 @@ namespace CampusCanteen.Api.Common.Email;
 /// Email through Gmail's HTTP API (D56): the refresh token of <c>Email:Gmail</c> buys an access token (kept until a
 /// minute before it expires), then <c>users.messages.send</c> takes the whole message, base64url-encoded, the same one
 /// <see cref="MimeMessageFactory"/> builds for SMTP. The whole email has <c>Email:Gmail:TimeoutSeconds</c>. A refused
-/// token, an error status, a network failure or the timeout is <c>Email.SendFailed</c> (503), logged with Google's own
-/// words; never the token, the secret or the code.
+/// token, a token answer that is not JSON (a proxy's page), an error status, a network failure or the timeout is
+/// <c>Email.SendFailed</c> (503), logged with Google's own words; never the token, the secret or the code.
 /// </summary>
 public sealed partial class GmailApiEmailSender(
     IHttpClientFactory httpClients, IOptions<EmailOptions> options, TimeProvider time, ILogger<GmailApiEmailSender> logger)
@@ -92,7 +92,7 @@ public sealed partial class GmailApiEmailSender(
                 return null;
             }
 
-            var token = JsonSerializer.Deserialize<TokenResponse>(body);
+            var token = ReadToken(body);
             if (token?.AccessToken is not { Length: > 0 } accessToken)
             {
                 LogSendFailed(logger, "TokenRefused", "the answer had no access token", null);
@@ -135,6 +135,19 @@ public sealed partial class GmailApiEmailSender(
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         LogSendFailed(logger, "SendRefused", $"{(int)response.StatusCode} {SendError(body)}", null);
         return EmailErrors.SendFailed;
+    }
+
+    // Google's token answer, or null when the body is not JSON (a proxy or a captive portal answering 200 with a page).
+    private static TokenResponse? ReadToken(string body)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<TokenResponse>(body);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     // Google's token errors: {"error": "invalid_grant", "error_description": "..."}.

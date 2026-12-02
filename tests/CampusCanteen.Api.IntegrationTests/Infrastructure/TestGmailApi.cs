@@ -52,6 +52,7 @@ public sealed class TestGmailApi : IAsyncDisposable
     {
         Accepting,
         RefusingTheToken,
+        AnsweringTheTokenWithAPage,
         FailingTheSend,
         RefusingTheFirstSendAsUnauthorised,
         Silent,
@@ -70,6 +71,9 @@ public sealed class TestGmailApi : IAsyncDisposable
 
     /// <summary>Refuses the refresh token, as Google does an expired or revoked one (<c>invalid_grant</c>).</summary>
     public static TestGmailApi RefusingTheToken() => new(Behaviour.RefusingTheToken);
+
+    /// <summary>Answers the token request with 200 and an HTML page, as a proxy or a captive portal does.</summary>
+    public static TestGmailApi AnsweringTheTokenWithAPage() => new(Behaviour.AnsweringTheTokenWithAPage);
 
     /// <summary>Gives a token, then fails every send with a 500.</summary>
     public static TestGmailApi FailingTheSend() => new(Behaviour.FailingTheSend);
@@ -110,6 +114,11 @@ public sealed class TestGmailApi : IAsyncDisposable
         if (_behaviour == Behaviour.RefusingTheToken)
         {
             return Results.Json(new { error = "invalid_grant", error_description = "Token has been expired or revoked." }, statusCode: 400);
+        }
+
+        if (_behaviour == Behaviour.AnsweringTheTokenWithAPage)
+        {
+            return Results.Content("<!DOCTYPE html><html><body>Sign in to the network</body></html>", "text/html");
         }
 
         var number = Interlocked.Increment(ref _tokensIssued);
