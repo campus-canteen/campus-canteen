@@ -2,6 +2,12 @@
 
   <!-- Minimal API host: endpoints (Features/), DI wiring, configuration, Result → HTTP mapping. -->
 
+  <PropertyGroup>
+    <!-- User secrets (D55): the team mail account's user name, app password and sender on a machine that sends real
+         email (README §17). Development only; never a committed file. -->
+    <UserSecretsId>3f247ff0-911d-4cfd-b8e4-6d0c791f6fcb</UserSecretsId>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\CampusCanteen.Domain\CampusCanteen.Domain.csproj" />
     <ProjectReference Include="..\CampusCanteen.Forecasting\CampusCanteen.Forecasting.csproj" />
@@ -12,6 +18,11 @@
     <!-- Design time only (D23): lets `dotnet ef` build this host to read the DbContext. The migrations themselves live in
          CampusCanteen.Infrastructure (Persistence/Migrations). Not shipped with the app. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Email through SMTP (D55): MailKit (MIT), with MimeKit.Core for the message. -->
+    <PackageReference Include="MailKit" />
   </ItemGroup>
 
 </Project>

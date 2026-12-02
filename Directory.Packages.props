@@ -41,6 +41,11 @@
     <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Email (D55): MailKit (MIT) sends through SMTP, with MimeKit.Core for the message; it replaced System.Net.Mail.SmtpClient,
+         which Microsoft does not recommend for new code. -->
+    <PackageVersion Include="MailKit" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Sprint 2: FluentAssertions must stay on 7.x (Apache 2.0). Never upgrade to 8. -->
     <PackageVersion Include="FluentAssertions" Version="7.*" />
     <!-- Tests (unit-testing skill): versions checked together on net11.0. No mocking library. -->
@@ -50,5 +55,7 @@
     <PackageVersion Include="coverlet.collector" Version="10.1.0" />
     <!-- Integration tests: same patch as EF Core and the installed runtime (11.0.0). -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
+    <!-- Integration tests of the SMTP adapter (D55): a real SMTP server in the test process (MIT). -->
+    <PackageVersion Include="SmtpServer" Version="11.1.0" />
   </ItemGroup>
 </Project>

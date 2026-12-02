@@ -19,6 +19,16 @@
         "ASPNETCORE_ENVIRONMENT": "Development",
         "Canteen__OrderCutoffLocal": "23:59"
       }
+    },
+    "http-live-mail": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5080",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Email__Mode": "GmailApi"
+      }
     }
   }
 }

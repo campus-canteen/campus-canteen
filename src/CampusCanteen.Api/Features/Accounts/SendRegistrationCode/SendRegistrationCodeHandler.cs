@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Net;
+
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Accounts.Shared;
@@ -108,7 +111,20 @@ public sealed class SendRegistrationCodeHandler(
 
             If you did not sign up, ignore this email: no account is made without the code.
             """;
-        return email.SendAsync(new EmailMessage(to, $"Your CampusCanteen code: {code}", body), cancellationToken);
+
+        // The same words as HTML (D55): the code large, nothing else (no images, links or tracking), every value encoded.
+        var html = $"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <body style="font-family: Arial, Helvetica, sans-serif; color: #1f2933;">
+            <p>Your CampusCanteen sign-up code is</p>
+            <p style="font-family: Consolas, 'Courier New', monospace; font-size: 32px; font-weight: bold; letter-spacing: 6px;">{WebUtility.HtmlEncode(code)}</p>
+            <p>Type it on the sign-up page within {WebUtility.HtmlEncode(minutes.ToString(CultureInfo.InvariantCulture))} minutes.</p>
+            <p>If you did not sign up, ignore this email: no account is made without the code.</p>
+            </body>
+            </html>
+            """;
+        return email.SendAsync(new EmailMessage(to, $"Your CampusCanteen code: {code}", body, html), cancellationToken);
     }
 
     private async Task<Result<SendRegistrationCodeResponse>> SaveAsync(
