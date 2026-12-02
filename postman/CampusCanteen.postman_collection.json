@@ -151,14 +151,6 @@
       "value": ""
     },
     {
-      "key": "accountEmail",
-      "value": ""
-    },
-    {
-      "key": "accountEmailLower",
-      "value": ""
-    },
-    {
       "key": "authEmail",
       "value": ""
     },
@@ -2498,14 +2490,22 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// A new student every run: registering does not sign in, the request itself does.",
-                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
                       "pm.collectionVariables.set('dailyStudentEmail', email);",
                       "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
-                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
                       "    if (err) { throw err; }",
-                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
-                      "});"
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
                     ]
                   }
                 },
@@ -3009,14 +3009,22 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// A new student every run: registering does not sign in, the request itself does.",
-                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
                       "pm.collectionVariables.set('orderStudentEmail', email);",
                       "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
-                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
                       "    if (err) { throw err; }",
-                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
-                      "});"
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
                     ]
                   }
                 },
@@ -3132,14 +3140,22 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// A new student every run: registering does not sign in, the request itself does.",
-                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
                       "pm.collectionVariables.set('orderOtherEmail', email);",
                       "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
-                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
                       "    if (err) { throw err; }",
-                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
-                      "});"
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
                     ]
                   }
                 },
@@ -3386,14 +3402,22 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// A new student every run: registering does not sign in, the request itself does.",
-                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
                       "pm.collectionVariables.set('orderOtherEmail', email);",
                       "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
-                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
                       "    if (err) { throw err; }",
-                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
-                      "});"
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
                     ]
                   }
                 },
@@ -3877,14 +3901,22 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// A new student every run: registering does not sign in, the request itself does.",
-                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
                       "pm.collectionVariables.set('orderOtherEmail', email);",
                       "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
-                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
                       "    if (err) { throw err; }",
-                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
-                      "});"
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
                     ]
                   }
                 },
@@ -4521,14 +4553,22 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// A new student every run: registering does not sign in, the request itself does.",
-                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
                       "pm.collectionVariables.set('changeStudentEmail', email);",
                       "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
-                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
                       "    if (err) { throw err; }",
-                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
-                      "});"
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
                     ]
                   }
                 },
@@ -5084,14 +5124,22 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// A new student every run: registering does not sign in, the request itself does.",
-                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
                       "pm.collectionVariables.set('changeOtherEmail', email);",
                       "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
-                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
                       "    if (err) { throw err; }",
-                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
-                      "});"
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
                     ]
                   }
                 },
@@ -5430,14 +5478,22 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// A new student every run: registering does not sign in, the request itself does.",
-                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
                       "pm.collectionVariables.set('reportStudentEmail', email);",
                       "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
-                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
                       "    if (err) { throw err; }",
-                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
-                      "});"
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
                     ]
                   }
                 },
@@ -5513,14 +5569,22 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "// A new student every run: registering does not sign in, the request itself does.",
-                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
                       "pm.collectionVariables.set('reportStudentEmail', email);",
                       "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
-                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
                       "    if (err) { throw err; }",
-                      "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
-                      "});"
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
                     ]
                   }
                 },
@@ -6435,7 +6499,7 @@
     },
     {
       "name": "Accounts",
-      "description": "RegisterStudent (D42), the sign-up with a code (SendRegistrationCode, VerifyRegistration: R23, R24, D53; the code read back from the Development-only GET /api/v1/dev/mail/latest-code) and the administrator's staff accounts (R18): GET, POST /api/v1/accounts/staff and PUT /api/v1/accounts/staff/{id}. Setup signs in as the SYNTHETIC administrator with its password and TOTP code ({{adminCode}}, computed before every request by the collection's pre-request script). Each run registers a new student and makes a new staff account, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two writes at the same moment; the handlers' unit tests cover it).",
+      "description": "A student's sign-up with a code (SendRegistrationCode, VerifyRegistration: R15, R23, R24, D53; the old POST /api/v1/accounts/register is retired; the code read back from the Development-only GET /api/v1/dev/mail/latest-code) and the administrator's staff accounts (R18): GET, POST /api/v1/accounts/staff and PUT /api/v1/accounts/staff/{id}. Setup signs in as the SYNTHETIC administrator with its password and TOTP code ({{adminCode}}, computed before every request by the collection's pre-request script). Each run registers a new student and makes a new staff account, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two writes at the same moment; the handlers' unit tests cover it).",
       "item": [
         {
           "name": "Setup",
@@ -6466,308 +6530,6 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"code\": \"{{adminCode}}\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "name": "RegisterStudent",
-          "item": [
-            {
-              "name": "Register - happy path",
-              "event": [
-                {
-                  "listen": "prerequest",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "// A new email every run, in mixed case: the API stores it lower case (R15).",
-                      "pm.collectionVariables.set('accountEmail', 'Ana.' + Date.now().toString(36) + '@Student.Example');"
-                    ]
-                  }
-                },
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
-                      "const json = pm.response.json();",
-                      "pm.test('email is stored trimmed and lower case', function () { pm.expect(json.email).to.eql(pm.collectionVariables.get('accountEmail').toLowerCase()); });",
-                      "pm.test('role is Student', function () { pm.expect(json.role).to.eql('Student'); });",
-                      "pm.test('name is Ana Pop', function () { pm.expect(json.name).to.eql('Ana Pop'); });",
-                      "pm.test('no password or hash in the answer', function () { pm.expect(Object.keys(json)).to.have.members(['id', 'email', 'name', 'role']); });",
-                      "pm.collectionVariables.set('accountStudentId', json.id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/accounts/register",
-                "description": "Registers this run's student; the email is new every run and typed in mixed case with spaces.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"  {{accountEmail}} \",\n  \"name\": \" Ana Pop \",\n  \"password\": \"correct-horse\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Register - same email in lower case -> 409",
-              "event": [
-                {
-                  "listen": "prerequest",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.collectionVariables.set('accountEmailLower', pm.collectionVariables.get('accountEmail').toLowerCase());"
-                    ]
-                  }
-                },
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
-                      "pm.test('error code is Account.EmailTaken', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailTaken'); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/accounts/register",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{accountEmailLower}}\",\n  \"name\": \"Another Ana\",\n  \"password\": \"another-password\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Register - no email -> 400",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
-                      "pm.test('error code is Account.EmailRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailRequired'); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/accounts/register",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Register - not an email -> 400",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
-                      "pm.test('error code is Account.EmailInvalid', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailInvalid'); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/accounts/register",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"ana-at-student.example\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Register - no name -> 400",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
-                      "pm.test('error code is Account.NameRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.NameRequired'); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/accounts/register",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"name\": \"  \",\n  \"password\": \"correct-horse\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Register - name over 100 characters -> 400",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
-                      "pm.test('error code is Account.NameTooLong', function () { pm.expect(pm.response.json().code).to.eql('Account.NameTooLong'); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/accounts/register",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"name\": \"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\",\n  \"password\": \"correct-horse\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Register - password under 8 characters -> 400",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
-                      "pm.test('error code is Account.PasswordTooShort', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooShort'); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/accounts/register",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"short\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Register - password over 128 characters -> 400",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
-                      "pm.test('error code is Account.PasswordTooLong', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooLong'); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": "{{baseUrl}}/api/v1/accounts/register",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{accountEmail}}\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -7028,6 +6790,142 @@
                   }
                 }
               }
+            },
+            {
+              "name": "Send - not an email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailInvalid', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailInvalid'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"ana-at-info.uaic.ro\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Send - no name -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.NameRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.NameRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpEmail}}\",\n  \"name\": \"  \",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Send - name over 100 characters -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.NameTooLong', function () { pm.expect(pm.response.json().code).to.eql('Account.NameTooLong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpEmail}}\",\n  \"name\": \"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Send - password over 128 characters -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.PasswordTooLong', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooLong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpEmail}}\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
             }
           ]
         },
@@ -7199,7 +7097,8 @@
                       "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
                       "const json = pm.response.json();",
                       "pm.test('a student with this email', function () { pm.expect(json.email).to.eql(pm.collectionVariables.get('signUpEmail')); pm.expect(json.role).to.eql('Student'); });",
-                      "pm.test('no password or hash in the answer', function () { pm.expect(Object.keys(json)).to.have.members(['id', 'email', 'name', 'role']); });"
+                      "pm.test('no password or hash in the answer', function () { pm.expect(Object.keys(json)).to.have.members(['id', 'email', 'name', 'role']); });",
+                      "pm.collectionVariables.set('accountStudentId', json.id);"
                     ]
                   }
                 }
@@ -8190,14 +8089,26 @@
               }
             },
             {
-              "name": "Setup - register the auth student",
+              "name": "Setup - sign up the auth student",
               "event": [
                 {
                   "listen": "prerequest",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.collectionVariables.set('authEmail', 'auth.' + Date.now().toString(36) + '@student.example');"
+                      "// A new university email every run (R23); the code is asked for here and read from the Development mailbox (D53).",
+                      "pm.collectionVariables.set('authEmail', 'auth.' + Date.now().toString(36) + '@info.uaic.ro');",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const body = { email: pm.collectionVariables.get('authEmail'), name: 'Auth Student', password: 'correct-horse' };",
+                      "pm.sendRequest({ url: api + '/accounts/register/code', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 202) { throw new Error('asking for the code returned ' + res.code); }",
+                      "    pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err2, mail) => {",
+                      "        if (err2) { throw err2; }",
+                      "        if (mail.code !== 200) { throw new Error('reading the code returned ' + mail.code); }",
+                      "        pm.variables.set('authCode', mail.json().code);",
+                      "    });",
+                      "});"
                     ]
                   }
                 },
@@ -8219,16 +8130,17 @@
                     "value": "application/json"
                   }
                 ],
-                "url": "{{baseUrl}}/api/v1/accounts/register",
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{authEmail}}\",\n  \"name\": \"Auth Student\",\n  \"password\": \"correct-horse\"\n}",
+                  "raw": "{\n  \"email\": \"{{authEmail}}\",\n  \"code\": \"{{authCode}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
                     }
                   }
-                }
+                },
+                "description": "Signs up this folder's student: the code is asked for and read back in the pre-request, this request verifies it (201)."
               }
             }
           ]
@@ -8690,14 +8602,22 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// A new student every run: registering does not sign in, the request itself does.",
-                  "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@student.example';",
+                  "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                  "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
                   "pm.collectionVariables.set('authzStudentEmail', email);",
                   "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
-                  "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/accounts/register', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(body) } }, (err, res) => {",
+                  "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                  "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                  "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
                   "    if (err) { throw err; }",
-                  "    if (res.code !== 201) { throw new Error('registering the student returned ' + res.code); }",
-                  "});"
+                  "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                  "    next(res);",
+                  "});",
+                  "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                  "    if (err) { throw err; }",
+                  "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                  "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                  "}));"
                 ]
               }
             },

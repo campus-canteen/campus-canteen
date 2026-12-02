@@ -16,7 +16,7 @@ public sealed class CreateStaffAccountHandler(IAccountRepository accounts, IPass
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        // The request first, as RegisterStudent: email, name, password, then the role. Nothing is hashed before.
+        // The request first, as SendRegistrationCode: email, name, password, then the role. Nothing is hashed before.
         var valid = Account.CanCreate(command.Email, command.Name, command.Password);
         if (valid.IsFailure)
         {

@@ -1,4 +1,3 @@
-using CampusCanteen.Api.Features.Accounts.RegisterStudent;
 using CampusCanteen.Api.Features.Accounts.Shared;
 using CampusCanteen.Api.Features.Auth.SignIn;
 using CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
@@ -18,9 +17,7 @@ public static class ApiClientExtensions
     public const string MenuItems = "/api/v1/menu-items";
     public const string DailyMenus = "/api/v1/daily-menus";
     public const string Orders = "/api/v1/orders";
-    public const string Register = "/api/v1/accounts/register";
-
-    /// <summary>Sign-up with a code (R24, D53): ask for the code, then verify it.</summary>
+    /// <summary>Sign-up with a code (R24, D53): ask for the code, then verify it. The old <c>/register</c> is retired (EV2).</summary>
     public const string RegisterCode = "/api/v1/accounts/register/code";
 
     public const string RegisterVerify = "/api/v1/accounts/register/verify";
@@ -93,12 +90,6 @@ public static class ApiClientExtensions
     public static Task<HttpResponseMessage> MarkNoShowAsync(this HttpClient client, Guid orderId) =>
         client.PostAsync($"{Orders}/{orderId}/no-show", content: null);
 
-    /// <summary>Registers a student (it does not sign in).</summary>
-    public static async Task RegisterStudentAsync(this HttpClient client, string email, string password = "correct-horse")
-    {
-        var response = await client.PostAsJsonAsync(Register, new RegisterStudentRequest(email, "Ana Pop", password));
-        response.EnsureSuccessStatusCode();
-    }
 
     /// <summary>The id of the account <paramref name="client"/> is signed in as (<c>GET /auth/me</c>).</summary>
     public static async Task<Guid> AccountIdAsync(this HttpClient client) =>

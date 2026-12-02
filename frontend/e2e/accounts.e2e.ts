@@ -1,28 +1,36 @@
 import { expect, Page, test } from '@playwright/test';
 import { staff } from './support/api';
-import { fillSignIn, register, signInThroughPage, signOut } from './support/auth';
+import { enterCode, fillSignIn, sendDetails, signInThroughPage, signOut } from './support/auth';
 import { totpCode } from './support/totp';
 
-// Accounts through the pages (D42, Sprint 5 step B3): a student registers from a page they asked for, cannot open the
+// Accounts through the pages (D42, Sprint 5 step B3): a student signs up with the code emailed to them (R23, R24, D53)
+// from a page they asked for, cannot open the
 // manager's area, signs out and back in; staff sign in to their own areas on their own page, and an account on another
 // kind's page is pointed to its own (the administrator by the API, which asks for its code, R17). Runs on a desktop and on a phone (playwright.config.ts).
 test.describe('accounts', () => {
   const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
-  test('student: asked to sign in, registers, cannot open /manage, signs out and back in → the page asked for', async ({ page }) => {
+  test('student: asked to sign in, signs up with a university email and its code, cannot open /manage, signs out and back in → the page asked for', async ({ page }) => {
     await page.goto('/orders');
     await expect(page).toHaveURL(/\/sign-in\?next=%2Forders$/);
     await expect(heading(page)).toHaveText('Sign in');
 
     await page.getByRole('link', { name: 'Create an account' }).click();
     await expect(heading(page)).toHaveText('Create an account');
-    const student = await register(page, undefined, 'not-the-same-password');
+    const student = await sendDetails(page, undefined, 'not-the-same-password');
     await expect(page.getByText('The passwords do not match.')).toBeVisible();
     await expect(page.getByLabel('Confirm password', { exact: true })).toHaveAttribute('aria-invalid', 'true');
     await expect(page).toHaveURL(/\/register$/);
     await page.getByRole('button', { name: 'Show password' }).first().click();
     await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
-    await register(page, student);
+    await sendDetails(page, { ...student, email: student.email.replace('@info.uaic.ro', '@student.example') });
+    await expect(page.getByText('Students sign up with a university email')).toBeVisible();
+    await sendDetails(page, student);
+    await expect(page.getByText(student.email, { exact: true })).toBeVisible();
+    await page.getByLabel('Code', { exact: true }).fill('000000');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByText(/That code is not right|Too many wrong codes/)).toBeVisible();
+    await enterCode(page, student.email);
     await expect(page).toHaveURL(/\/$/);
 
     await page.goto('/manage');
@@ -42,7 +50,7 @@ test.describe('accounts', () => {
 
     await signOut(page, 'student');
     await page.goto('/register');
-    await register(page, student);
+    await sendDetails(page, student);
     await expect(page.getByText('An account with this email already exists.')).toBeVisible();
   });
 

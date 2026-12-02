@@ -33,8 +33,8 @@ public sealed class GetMeEndpointTests : IDisposable
     [Fact]
     public async Task Given_ASignedInStudent_When_GettingMe_Then_Returns200WithTheStoredAccount()
     {
-        await _client.RegisterStudentAsync("ana@student.example");
-        await _client.SignInAsync("ana@student.example");
+        await _factory.RegisterStudentAsync(_client, "ana@info.uaic.ro");
+        await _client.SignInAsync("ana@info.uaic.ro");
 
         var response = await _client.GetAsync(ApiClientExtensions.Me);
 
@@ -47,8 +47,8 @@ public sealed class GetMeEndpointTests : IDisposable
     [Fact]
     public async Task Given_NoRequestForMoreThan14Days_When_GettingMe_Then_Returns401BecauseTheSignInExpired()
     {
-        await _client.RegisterStudentAsync("ana@student.example");
-        await _client.SignInAsync("ana@student.example");
+        await _factory.RegisterStudentAsync(_client, "ana@info.uaic.ro");
+        await _client.SignInAsync("ana@info.uaic.ro");
         _factory.Clock.Advance(TimeSpan.FromDays(14) + TimeSpan.FromMinutes(1));
 
         var response = await _client.GetAsync(ApiClientExtensions.Me);
@@ -62,8 +62,8 @@ public sealed class GetMeEndpointTests : IDisposable
     [Trait("Rule", "R18")]
     public async Task Given_TheAccountWasDeletedAfterSignIn_When_GettingMe_Then_Returns401AndTheSessionEnded()
     {
-        await _client.RegisterStudentAsync("ana@student.example");
-        await _client.SignInAsync("ana@student.example");
+        await _factory.RegisterStudentAsync(_client, "ana@info.uaic.ro");
+        await _client.SignInAsync("ana@info.uaic.ro");
         await _factory.InDatabaseAsync(db => db.Accounts.ExecuteDeleteAsync());
 
         var response = await _client.GetAsync(ApiClientExtensions.Me);

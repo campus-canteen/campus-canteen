@@ -43,12 +43,20 @@ describe('API services', () => {
     expect(http.expectOne('/api/v1/auth/me').request.method).toBe('GET');
   });
 
-  it('given AccountsApiService, when registering, then it POSTs the new account to /api/v1/accounts/register', () => {
-    TestBed.inject(AccountsApiService).register({ email: 'ana.pop@student.example', name: 'Ana Pop', password: 'correct horse' }).subscribe();
+  it('given AccountsApiService, when asking for a sign-up code, then it POSTs the details to /api/v1/accounts/register/code', () => {
+    TestBed.inject(AccountsApiService).sendRegistrationCode({ email: 'ana.pop@info.uaic.ro', name: 'Ana Pop', password: 'correct horse' }).subscribe();
 
-    const request = http.expectOne('/api/v1/accounts/register').request;
+    const request = http.expectOne('/api/v1/accounts/register/code').request;
     expect(request.method).toBe('POST');
-    expect(request.body).toEqual({ email: 'ana.pop@student.example', name: 'Ana Pop', password: 'correct horse' });
+    expect(request.body).toEqual({ email: 'ana.pop@info.uaic.ro', name: 'Ana Pop', password: 'correct horse' });
+  });
+
+  it('given AccountsApiService, when verifying a sign-up, then it POSTs the email and code to /api/v1/accounts/register/verify', () => {
+    TestBed.inject(AccountsApiService).verifyRegistration({ email: 'ana.pop@info.uaic.ro', code: '123456' }).subscribe();
+
+    const request = http.expectOne('/api/v1/accounts/register/verify').request;
+    expect(request.method).toBe('POST');
+    expect(request.body).toEqual({ email: 'ana.pop@info.uaic.ro', code: '123456' });
   });
 
   it('given AccountsApiService, when getting the staff, then it GETs /api/v1/accounts/staff', () => {

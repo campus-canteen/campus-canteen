@@ -14,7 +14,6 @@ public sealed class RouteAuthorizationTests : IDisposable
 
     private static readonly (string Method, string Url, string Who)[] Routes =
     [
-        ("POST", "/api/v1/accounts/register", Open),
         ("POST", "/api/v1/accounts/register/code", Open),
         ("POST", "/api/v1/accounts/register/verify", Open),
         ("POST", "/api/v1/auth/sign-in", Open),

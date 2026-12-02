@@ -37,7 +37,8 @@ const messages: Record<string, string> = {
   // The length codes (Account.NameTooLong, Account.PasswordTooShort, Account.PasswordTooLong) keep the API's detail:
   // it names the limit, which is the API's to set (R15). So does Forecast.InvalidLogRange (the longest log download),
   // Report.PeriodTooLong (the longest report period), Forecast.InvalidAccuracyDays (how many days the accuracy checks)
-  // and MenuItem.DescriptionTooLong (the longest dish description, R21).
+  // and MenuItem.DescriptionTooLong (the longest dish description, R21). Account.EmailDomainNotAllowed names the
+  // university domains a student signs up with and Account.CodeResendTooSoon the seconds to wait: both are the API's (R23, R24).
   'Account.InvalidCredentials': 'That email and password do not match an account. Check both and try again.',
   'Account.EmailTaken': 'An account with this email already exists. Sign in instead.',
   'Account.EmailRequired': 'Enter your email.',
@@ -46,6 +47,11 @@ const messages: Record<string, string> = {
   'Account.NotFound': 'This account no longer exists. Sign in with another one.',
   'Account.RoleNotStaff': 'Choose Manager or Counter staff.',
   'Account.CodeRequired': 'Enter the 6-digit code your authenticator app shows now. Each code works for about 30 seconds.',
+  'Account.RegistrationNotFound': 'There is no sign-up waiting for this email any more. Enter your details again for a new code.',
+  'Account.CodeWrong': 'That code is not right. Check the newest email from CampusCanteen and try again.',
+  'Account.CodeExpired': 'This code has expired. Send a new code.',
+  'Account.CodeAttemptsExceeded': 'Too many wrong codes, so this one no longer works. Send a new code.',
+  'Email.SendFailed': 'The email with your code could not be sent just now. Try again in a moment.',
   'Auth.SignInRequired':'Your sign-in has ended. Sign in again to continue.',
   'Auth.Forbidden': 'Your account cannot do this. Sign in with an account that can.',
   'Concurrency.Conflict': 'Someone else changed this at the same moment. Please try again.',

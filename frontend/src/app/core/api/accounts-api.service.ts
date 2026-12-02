@@ -1,15 +1,23 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Account, CreateStaffAccountRequest, Guid, RegisterStudentRequest, StaffAccount, UpdateStaffAccountRequest } from '../models/api.models';
+import {
+  Account, CreateStaffAccountRequest, Guid, RegistrationCodeSent, SendRegistrationCodeRequest, StaffAccount, UpdateStaffAccountRequest,
+  VerifyRegistrationRequest
+} from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
 export class AccountsApiService {
   private readonly http = inject(HttpClient);
 
-  /** A student creates their own account (R15); it does not sign in. */
-  register(request: RegisterStudentRequest): Observable<Account> {
-    return this.http.post<Account>('/api/v1/accounts/register', request);
+  /** A student's sign-up, step 1 (R23, R24): the API keeps the details and emails a 6-digit code to the address. */
+  sendRegistrationCode(request: SendRegistrationCodeRequest): Observable<RegistrationCodeSent> {
+    return this.http.post<RegistrationCodeSent>('/api/v1/accounts/register/code', request);
+  }
+
+  /** Step 2: the emailed code creates the student's account (R15); it does not sign in. */
+  verifyRegistration(request: VerifyRegistrationRequest): Observable<Account> {
+    return this.http.post<Account>('/api/v1/accounts/register/verify', request);
   }
 
   /** The administrator's staff accounts, active or not, by name (R18). */
