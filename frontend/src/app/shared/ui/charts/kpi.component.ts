@@ -1,4 +1,5 @@
-import { Component, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { formatNumber } from '@angular/common';
+import { Component, LOCALE_ID, booleanAttribute, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { REDUCED_MOTION, counted } from '../motion';
 import { ChartThemeStore } from './chart-theme';
 import { ChartComponent } from './chart.component';
@@ -28,9 +29,9 @@ export type DeltaSense = 'up-good' | 'up-bad' | 'neutral';
       [attr.data-pulse]="pulsing() ? '' : null" (animationend)="pulsing.set(false)">
       <p class="text-sm font-semibold text-fg-muted">{{ label() }}</p>
       <p class="flex flex-wrap items-baseline gap-x-2 font-display text-fg">
-        <span class="text-4xl font-bold leading-none" aria-hidden="true" data-kpi-value>{{ shown() }}</span>
-        <span class="sr-only">{{ value() }}</span>
-        @if (of() !== null) { <span class="text-base font-semibold text-fg-muted" i18n="@@kpi.of">of {{ of() }}</span> }
+        <span class="text-4xl font-bold leading-none" aria-hidden="true" data-kpi-value>{{ number(shown()) }}</span>
+        <span class="sr-only">{{ number(value()) }}</span>
+        @if (of() !== null) { <span class="text-base font-semibold text-fg-muted" i18n="@@kpi.of">of {{ number(of()!) }}</span> }
       </p>
       @if (delta() !== null) {
         <p class="font-display text-sm font-semibold" [class]="deltaClass()">{{ deltaText() }}</p>
@@ -55,9 +56,15 @@ export class KpiComponent {
   readonly pulse = input(false, { transform: booleanAttribute });
 
   private readonly reduced = inject(REDUCED_MOTION);
+  private readonly locale = inject(LOCALE_ID);
   private readonly themes = inject(ChartThemeStore);
   readonly shown = counted(() => this.value());
   readonly pulsing = signal(false);
+
+  /** A tile's number in the app's locale, to one decimal at most ("6,3" in Romanian and French, "6.3" in English). */
+  number(value: number): string {
+    return formatNumber(value, this.locale, '1.0-1');
+  }
 
   readonly deltaText = computed(() => {
     const delta = this.delta() ?? 0;

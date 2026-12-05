@@ -11,7 +11,7 @@ import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { addDays, formatMenuDate, PickupWindow, pickupWindows } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
-import { FOOD_FILL, foodTone } from '../../shared/ui/food';
+import { FOOD_FILL, categoryLabel, foodTone } from '../../shared/ui/food';
 import { DAYS_AHEAD, servingLine } from '../menu/serving-line';
 import { splitForecast } from './forecast-split';
 import { PublishedMenusComponent } from './published-menus.component';
@@ -54,7 +54,7 @@ function publishedText(date: string, count: number): string {
             <cc-field label="Search dishes" i18n-label="@@dishes.search" class="w-full sm:w-64"><input ccInput type="search" [(ngModel)]="search" placeholder="Name or category" i18n-placeholder="@@dishes.searchPlaceholder"></cc-field>
           </div>
           @for (group of groups(); track group.category) {
-            <h3 class="mt-6 text-sm font-semibold text-fg-muted">{{ group.category }}</h3>
+            <h3 class="mt-6 text-sm font-semibold text-fg-muted">{{ categoryLabel(group.category) }}</h3>
             <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-3">
               @for (product of group.dishes; track product.id) {
                 <button type="button" (click)="toggle(product.id)" [attr.aria-pressed]="selected().has(product.id)"
@@ -206,6 +206,8 @@ export class MenusPageComponent {
     });
     this.loadForecast();
   }
+
+  protected readonly categoryLabel = categoryLabel;
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];

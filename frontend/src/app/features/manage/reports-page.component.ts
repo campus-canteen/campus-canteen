@@ -27,33 +27,33 @@ export const PERIOD_DEFAULT_DAYS = 7;
   imports: [FormsModule, ButtonComponent, ChipComponent, FieldComponent, InputDirective, DayReportComponent, PeriodReportComponent],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Reports</h1>
-      <p class="mt-3 max-w-[65ch] text-base text-fg-muted">Portions cooked, ordered, collected, not collected and turned away sold out, on one day with a menu or over a period.</p>
+      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.reports">Reports</h1>
+      <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@reports.intro">Portions cooked, ordered, collected, not collected and turned away sold out, on one day with a menu or over a period.</p>
 
-      <div class="mt-6 flex flex-wrap gap-2" role="group" aria-label="Report over">
-        <button ccChip type="button" [pressed]="view() === 'day'" (click)="show('day')">Day</button>
-        <button ccChip type="button" [pressed]="view() === 'period'" (click)="show('period')">Period</button>
+      <div class="mt-6 flex flex-wrap gap-2" role="group" aria-label="Report over" i18n-aria-label="@@reports.over">
+        <button ccChip type="button" [pressed]="view() === 'day'" (click)="show('day')" i18n="@@orders.day">Day</button>
+        <button ccChip type="button" [pressed]="view() === 'period'" (click)="show('period')" i18n="@@reports.period">Period</button>
       </div>
 
       @if (view() === 'day') {
         <form (ngSubmit)="load()" class="mt-6 flex flex-wrap items-end gap-3">
-          <cc-field label="Report date" class="w-52"><input ccInput type="date" name="date" [(ngModel)]="date"></cc-field>
-          <button ccButton type="submit" [disabled]="loading() || !date()">{{ loading() ? 'Loading' : 'Show report' }}</button>
+          <cc-field label="Report date" i18n-label="@@reports.date" class="w-52"><input ccInput type="date" name="date" [(ngModel)]="date"></cc-field>
+          <button ccButton type="submit" [disabled]="loading() || !date()">@if (loading()) { <ng-container i18n="@@reports.loading">Loading</ng-container> } @else { <ng-container i18n="@@reports.show">Show report</ng-container> }</button>
         </form>
 
         @if (error()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
         @if (noMenu()) {
           <div class="mt-8 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
-            <p class="font-display text-xl font-bold text-fg">No menu was published for {{ format(noMenu()) }}.</p>
-            <p class="mt-1 text-sm text-fg-muted">A report exists only for a day with a menu. Pick another date.</p>
+            <p class="font-display text-xl font-bold text-fg" i18n="@@reports.noMenu">No menu was published for {{ format(noMenu()) }}.</p>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@reports.noMenuHint">A report exists only for a day with a menu. Pick another date.</p>
           </div>
         }
         @if (report(); as shown) { <cc-day-report class="mt-10" [report]="shown" /> }
       } @else {
         <form (ngSubmit)="loadPeriod()" class="mt-6 flex flex-wrap items-end gap-3">
-          <cc-field label="From" class="w-52"><input ccInput type="date" name="from" [(ngModel)]="from"></cc-field>
-          <cc-field label="To" class="w-52"><input ccInput type="date" name="to" [(ngModel)]="to"></cc-field>
-          <button ccButton type="submit" [disabled]="periodLoading() || !from() || !to()">{{ periodLoading() ? 'Loading' : 'Show period' }}</button>
+          <cc-field label="From" i18n-label="@@field.from" class="w-52"><input ccInput type="date" name="from" [(ngModel)]="from"></cc-field>
+          <cc-field label="To" i18n-label="@@field.to" class="w-52"><input ccInput type="date" name="to" [(ngModel)]="to"></cc-field>
+          <button ccButton type="submit" [disabled]="periodLoading() || !from() || !to()">@if (periodLoading()) { <ng-container i18n="@@reports.loading">Loading</ng-container> } @else { <ng-container i18n="@@reports.showPeriod">Show period</ng-container> }</button>
         </form>
 
         @if (periodError()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ periodError() }}</p> }
@@ -93,7 +93,7 @@ export class ReportsPageComponent {
         this.load();
         if (this.view() === 'period') this.loadPeriod();
       },
-      error: (error: unknown) => this.error.set(problemMessage(error, 'The canteen settings could not be loaded.'))
+      error: (error: unknown) => this.error.set(problemMessage(error, $localize`:@@menus.settingsFailed:The canteen settings could not be loaded.`))
     });
   }
 
@@ -115,7 +115,7 @@ export class ReportsPageComponent {
         this.loading.set(false);
         this.report.set(null);
         if (problemCode(error) === 'DailyMenu.NotFound') this.noMenu.set(date);
-        else this.error.set(problemMessage(error, 'The report could not be loaded. Try again.'));
+        else this.error.set(problemMessage(error, $localize`:@@reports.loadFailed:The report could not be loaded. Try again.`));
       }
     });
   }
@@ -131,7 +131,7 @@ export class ReportsPageComponent {
       error: (error: unknown) => {
         this.periodLoading.set(false);
         this.period.set(null);
-        this.periodError.set(problemMessage(error, 'The period report could not be loaded. Try again.'));
+        this.periodError.set(problemMessage(error, $localize`:@@reports.periodFailed:The period report could not be loaded. Try again.`));
       }
     });
   }

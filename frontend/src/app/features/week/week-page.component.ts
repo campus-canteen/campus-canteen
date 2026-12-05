@@ -9,7 +9,7 @@ import { DailyMenu, IsoDate, MenuDish, Product } from '../../core/models/api.mod
 import { addDays, dayLabel, formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
-import { FOOD_FILL, foodTone } from '../../shared/ui/food';
+import { FOOD_FILL, categoryLabel, foodTone } from '../../shared/ui/food';
 import { plural } from '../../core/state/plural';
 import { DAYS_AHEAD, dishesOf, servingLine } from '../menu/serving-line';
 
@@ -69,7 +69,7 @@ interface WeekDay { menu: DailyMenu; left: ReadonlyMap<string, number> }
                       <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(dish.category)" aria-hidden="true"></span>
                       <span class="min-w-0">
                         <span class="block font-semibold text-fg">{{ dish.name }}</span>
-                        <span class="block text-fg-muted">{{ dish.category }}</span>
+                        <span class="block text-fg-muted">{{ categoryLabel(dish.category) }}</span>
                       </span>
                     </span>
                   </td>
@@ -151,6 +151,8 @@ export class WeekPageComponent {
     const day = this.clock.day();
     return !!day && isClosed(date, day);
   }
+
+  protected readonly categoryLabel = categoryLabel;
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];

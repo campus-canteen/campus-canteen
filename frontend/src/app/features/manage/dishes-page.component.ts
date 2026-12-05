@@ -8,7 +8,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
-import { FOOD_FILL, foodTone } from '../../shared/ui/food';
+import { FOOD_FILL, categoryLabel, foodTone } from '../../shared/ui/food';
 import { ALLERGEN_NAMES, NO_ALLERGENS, allergenWords } from '../../shared/ui/allergens';
 import { RonPipe } from '../../shared/ui/ron.pipe';
 import { AllergenPickerComponent } from './allergen-picker.component';
@@ -151,7 +151,7 @@ const LABELS = {
                         @if (dish.description) { <span class="block w-0 min-w-full truncate text-fg-muted" [title]="dish.description" data-dish-description>{{ dish.description }}</span> }
                       </td>
                       <td class="whitespace-nowrap">
-                        <span class="mr-2 inline-block h-2.5 w-2.5 rounded-sm" [class]="fill(dish.category)" aria-hidden="true"></span>{{ dish.category }}
+                        <span class="mr-2 inline-block h-2.5 w-2.5 rounded-sm" [class]="fill(dish.category)" aria-hidden="true"></span>{{ categoryLabel(dish.category) }}
                       </td>
                       <td class="min-w-[10rem]" [class.text-fg-muted]="!dish.allergens.length" data-dish-allergens>{{ words(dish.allergens) }}</td>
                       <td class="cc-num">{{ dish.price | ron }}</td>
@@ -234,6 +234,8 @@ export class DishesPageComponent {
   readonly confirming = signal('');
 
   constructor() { this.load(); }
+
+  protected readonly categoryLabel = categoryLabel;
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];

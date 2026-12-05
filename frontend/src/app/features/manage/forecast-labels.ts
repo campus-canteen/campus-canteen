@@ -1,10 +1,10 @@
 import { DemandForecast } from '../../core/models/api.models';
 
-/** Which forecaster answered, in words, by the forecast's `mode`. */
+/** Which forecaster answered, in words (in the app's language, D57), by the forecast's `mode`. */
 export const MODE_LABELS: Readonly<Record<DemandForecast['mode'], string>> = {
-  ml: 'SSA model (ML.NET)',
-  baseline: 'Baseline: the same weekday last week',
-  fake: 'Test forecaster'
+  ml: $localize`:@@forecast.mode.ml:SSA model (ML.NET)`,
+  baseline: $localize`:@@forecast.mode.baseline:Baseline: the same weekday last week`,
+  fake: $localize`:@@forecast.mode.fake:Test forecaster`
 };
 
 /** The seasonal-naive baseline's `model` name (D44): the accuracy route compares every forecaster with it. */

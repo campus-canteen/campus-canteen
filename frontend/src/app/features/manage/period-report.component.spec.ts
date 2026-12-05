@@ -50,7 +50,7 @@ describe('PeriodReportComponent', () => {
   it('given the API\'s no-show rate, when shown, then it is said as a percentage with one decimal', () => {
     show();
 
-    expect(fixture.nativeElement.querySelector('[data-no-show-rate]').textContent).toBe('7.7 % of the portions picked up or missed were no-shows.');
+    expect(fixture.nativeElement.querySelector('[data-no-show-rate]').textContent).toBe('7.7\u00a0% of the portions picked up or missed were no-shows.');
   });
 
   it('given nothing picked up or missed yet, when shown, then the rate is not said as 0 %', () => {

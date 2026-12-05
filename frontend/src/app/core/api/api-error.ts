@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { plural } from '../state/plural';
 
 /**
  * Messages for the API's error codes (README §7), in the UI's language (D57); any other code falls back to the API's
@@ -39,7 +40,7 @@ const messages: Record<string, string> = {
   'MenuItem.UnknownAllergen': $localize`:@@error.MenuItem.UnknownAllergen:One of the allergens is not on the list of 14. Reload the page and choose them again.`,
   // The length codes (Account.NameTooLong, Account.PasswordTooShort, Account.PasswordTooLong) keep the API's detail:
   // it names the limit, which is the API's to set (R15). So does Forecast.InvalidLogRange (the longest log download),
-  // Report.PeriodTooLong (the longest report period), Forecast.InvalidAccuracyDays (how many days the accuracy checks)
+  // Forecast.InvalidAccuracyDays (how many days the accuracy checks)
   // and MenuItem.DescriptionTooLong (the longest dish description, R21). Account.EmailDomainNotAllowed names the
   // university domains a student signs up with and Account.CodeResendTooSoon the seconds to wait: both are the API's (R23, R24).
   'Account.InvalidCredentials': $localize`:@@error.Account.InvalidCredentials:That email and password do not match an account. Check both and try again.`,
@@ -59,15 +60,57 @@ const messages: Record<string, string> = {
   'Auth.Forbidden': $localize`:@@error.Auth.Forbidden:Your account cannot do this. Sign in with an account that can.`,
   'Concurrency.Conflict': $localize`:@@error.Concurrency.Conflict:Someone else changed this at the same moment. Please try again.`,
   'Report.PeriodRequired': $localize`:@@error.Report.PeriodRequired:Enter the first and the last day of the period.`,
-  'Report.InvalidPeriod': $localize`:@@error.Report.InvalidPeriod:The period’s first day must be on or before its last day.`,
-  'Forecast.NotEnoughHistory': $localize`:@@error.Forecast.NotEnoughHistory:Not enough order history for a forecast yet: it needs at least 5 past working days with orders.`
+  'Report.InvalidPeriod': $localize`:@@error.Report.InvalidPeriod:The period’s first day must be on or before its last day.`
 };
+
+/**
+ * Codes whose message holds a number the API sets (its minimum history, its longest period): the UI words the message
+ * and takes the numbers from the API's detail, in their order, so it never hardcodes a limit (rule 3). A detail whose
+ * numbers cannot be read keeps the API's own words.
+ */
+const numbered: Record<string, (numbers: number[]) => string | null> = {
+  'Forecast.NotEnoughHistory': numbers => {
+    const shortfall = historyText(numbers);
+    return shortfall && `${$localize`:@@error.Forecast.NotEnoughHistory:Not enough order history for a forecast yet.`} ${shortfall}`;
+  },
+  'Report.PeriodTooLong': ([max]) => (max === undefined ? null : plural(max, {
+    one: $localize`:@@error.Report.PeriodTooLong.one:A report period covers at most ${max}:max: day. Pick a shorter one.`,
+    few: $localize`:@@error.Report.PeriodTooLong.few:A report period covers at most ${max}:max: days. Pick a shorter one.`,
+    other: $localize`:@@error.Report.PeriodTooLong.other:A report period covers at most ${max}:max: days. Pick a shorter one.`
+  }))
+};
+
+/** The whole numbers in the API's detail, in order ("needs at least 10 working days …; there are 3." gives 10, 3). */
+function detailNumbers(error: unknown): number[] {
+  return (problemDetail(error).match(/\d+/g) ?? []).map(Number);
+}
+
+/** How much order history the forecast needs and has, from `Forecast.NotEnoughHistory`'s numbers (need, have). */
+function historyText([need, have]: number[]): string | null {
+  if (need === undefined || have === undefined) return null;
+  return plural(need, {
+    one: $localize`:@@error.history.one:It needs at least ${need}:need: working day with orders; so far: ${have}:have:.`,
+    few: $localize`:@@error.history.few:It needs at least ${need}:need: working days with orders; so far: ${have}:have:.`,
+    other: $localize`:@@error.history.other:It needs at least ${need}:need: working days with orders; so far: ${have}:have:.`
+  });
+}
+
+/**
+ * The history a forecast or its accuracy check needs and has, in the UI's language, for `Forecast.NotEnoughHistory`
+ * ("It needs at least 10 working days with orders; so far: 3."), or the API's own detail when its numbers cannot be read.
+ * The accuracy's empty state uses it under its own heading, since the app-wide message speaks of the forecast.
+ */
+export function historyShortfall(error: unknown): string {
+  return historyText(detailNumbers(error)) ?? problemDetail(error);
+}
 
 /** A message for a failed API call: the code's message, else the API's detail, else the fallback. */
 export function problemMessage(error: unknown, fallback: string): string {
   if (!(error instanceof HttpErrorResponse)) return fallback;
   const problem = error.error as { code?: string; detail?: string } | null;
   if (problem?.code && messages[problem.code]) return messages[problem.code];
+  const withNumbers = problem?.code ? numbered[problem.code]?.(detailNumbers(error)) : null;
+  if (withNumbers) return withNumbers;
   if (error.status === 0) return $localize`:@@error.unreachable:The canteen server is not reachable. Is the API running?`;
   return problem?.detail || fallback;
 }

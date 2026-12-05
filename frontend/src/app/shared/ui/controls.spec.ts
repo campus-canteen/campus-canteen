@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ButtonComponent, ButtonVariant } from './button.component';
 import { ChipComponent } from './chip.component';
 import { FieldComponent, InputDirective } from './field.component';
-import { foodTone } from './food';
+import { categoryLabel, foodTone } from './food';
 
 @Component({
   imports: [ButtonComponent, ChipComponent, FieldComponent, InputDirective],
@@ -96,6 +96,21 @@ describe('base controls', () => {
     expect(message.textContent).toContain('Give the dish a name.');
     expect(fixture.nativeElement.textContent).not.toContain('As students will see it.');
     expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+});
+
+describe('categoryLabel', () => {
+  it('given one of the four known categories in any case and spacing, when labelled, then it is the app\'s word for it', () => {
+    expect(categoryLabel('Soup')).toBe('Soup');
+    expect(categoryLabel('  main ')).toBe('Main');
+    expect(categoryLabel('SIDE')).toBe('Side');
+    expect(categoryLabel('dessert')).toBe('Dessert');
+  });
+
+  it('given any other category, when labelled, then it stays as typed', () => {
+    expect(categoryLabel('Main course')).toBe('Main course');
+    expect(categoryLabel('Salads')).toBe('Salads');
+    expect(categoryLabel('constructor')).toBe('constructor');
   });
 });
 

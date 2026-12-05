@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ForecastApiService } from '../../core/api/forecast-api.service';
-import { problemCode, problemDetail, problemMessage } from '../../core/api/api-error';
+import { historyShortfall, problemCode, problemMessage } from '../../core/api/api-error';
 import { DemandForecast, ForecastAccuracy, ForecastDay, ForecastDish, Guid, IsoDate } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { formatMenuDate } from '../../core/time/canteen-time';
@@ -18,6 +18,7 @@ import { ACCURACY_FORMS } from './forecast-accuracy.component';
 export const FORECAST_DAY_FORMS: readonly ChartForm[] = ['columns', 'line'];
 import { ForecastAccuracyComponent } from './forecast-accuracy.component';
 import { MODE_LABELS } from './forecast-labels';
+import { MANAGE_WORDS, dateSpan, rangeText } from './manage-words';
 
 /** A dish of the published menus with its forecast on each day it is served (by date). */
 export interface DishRow {
@@ -29,19 +30,22 @@ export interface DishRow {
 const hasRange = (value: { lower: number; upper: number }) => value.lower < value.upper;
 
 const DAY_CSV: readonly CsvColumn<ForecastDay>[] = [
-  { header: 'Date', value: day => day.date },
-  { header: 'Portions', value: day => day.portions },
-  { header: 'Likely low', value: day => day.lower },
-  { header: 'Likely high', value: day => day.upper }
+  { header: MANAGE_WORDS.date, value: day => day.date },
+  { header: MANAGE_WORDS.portions, value: day => day.portions },
+  { header: MANAGE_WORDS.likelyLow, value: day => day.lower },
+  { header: MANAGE_WORDS.likelyHigh, value: day => day.upper }
 ];
 
 const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
-  { header: 'Date', value: dish => dish.date },
-  { header: 'Dish', value: dish => dish.name },
-  { header: 'Portions', value: dish => dish.portions },
-  { header: 'Likely low', value: dish => dish.lower },
-  { header: 'Likely high', value: dish => dish.upper }
+  { header: MANAGE_WORDS.date, value: dish => dish.date },
+  { header: MANAGE_WORDS.dish, value: dish => dish.name },
+  { header: MANAGE_WORDS.portions, value: dish => dish.portions },
+  { header: MANAGE_WORDS.likelyLow, value: dish => dish.lower },
+  { header: MANAGE_WORDS.likelyHigh, value: dish => dish.upper }
 ];
+
+/** The chart's name, its accessible name's start too. */
+const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per working day`;
 
 /**
  * The AI module's answer for the kitchen (UC-10, README §10; D51, step UI3): the total portions for each of the next
@@ -55,22 +59,23 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
   imports: [RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Forecast</h1>
-      <p class="mt-3 max-w-[65ch] text-base text-fg-muted">Portions the whole canteen is likely to sell on each of the next working days, from past orders. A suggestion for planning: the portions you publish are always yours to set.</p>
+      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.forecast">Forecast</h1>
+      <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@forecast.intro">Portions the whole canteen is likely to sell on each of the next working days, from past orders. A suggestion for planning: the portions you publish are always yours to set.</p>
 
       @if (error()) {
         <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p>
       } @else if (forecast(); as result) {
         <section aria-labelledby="chart-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6">
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <h2 id="chart-heading" class="font-display text-2xl font-bold text-fg">Portions per day, next {{ result.days.length }} working days</h2>
+            <!-- The API answers 1 to 10 days (5 by default): Romanian's "few" form, so one message, no plural. -->
+            <h2 id="chart-heading" class="font-display text-2xl font-bold text-fg" i18n="@@forecast.daysHeading">Portions per day, next {{ result.days.length }} working days</h2>
             <cc-chart-choice chartId="forecast-days" [forms]="dayForms" />
           </div>
           <cc-chart class="mt-4" [spec]="daySpec()" />
-          <cc-table-frame class="mt-6" label="Forecast portions per working day">
+          <cc-table-frame class="mt-6" label="Forecast portions per working day" i18n-label="@@forecast.daysTable">
             <cc-export-csv ccTableToolbar class="ml-auto" [table]="dayCsv()" />
             <table ccTable data-days>
-              <thead><tr><th scope="col">Day</th><th scope="col" class="text-right">Portions</th><th scope="col" class="text-right">Likely range</th></tr></thead>
+              <thead><tr><th scope="col" i18n="@@orders.day">Day</th><th scope="col" class="text-right" i18n="@@manage.portions">Portions</th><th scope="col" class="text-right" i18n="@@chart.likelyRange">Likely range</th></tr></thead>
               <tbody>
                 @for (day of result.days; track day.date) {
                   <tr>
@@ -85,20 +90,20 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
         </section>
 
         <section aria-labelledby="dishes-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 md:p-6" data-per-dish>
-          <h2 id="dishes-heading" class="font-display text-2xl font-bold text-fg">Per dish</h2>
-          <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">Each published menu shares out its day by how each dish has sold beside the others on past menus.</p>
+          <h2 id="dishes-heading" class="font-display text-2xl font-bold text-fg" i18n="@@forecast.perDish">Per dish</h2>
+          <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@forecast.perDishHint">Each published menu shares out its day by how each dish has sold beside the others on past menus.</p>
           @if (unpublished().length) {
-            <p class="mt-2 max-w-[65ch] text-sm text-fg" data-unpublished>No menu published yet for {{ unpublished().join(', ') }}. <a routerLink="/manage/menus" class="font-semibold text-fg underline underline-offset-2">Menus</a> shares out the total over the dishes you choose.</p>
+            <p class="mt-2 max-w-[65ch] text-sm text-fg" data-unpublished i18n="@@forecast.unpublished">No menu published yet for {{ unpublished().join(', ') }}. <a routerLink="/manage/menus" class="font-semibold text-fg underline underline-offset-2">Menus</a> shares out the total over the dishes you choose.</p>
           }
           @if (dishRows().length) {
-            <cc-table-frame class="mt-4" label="Forecast portions per dish and day">
+            <cc-table-frame class="mt-4" label="Forecast portions per dish and day" i18n-label="@@forecast.dishTable">
               <cc-export-csv ccTableToolbar class="ml-auto" [table]="dishCsv()" />
               <table ccTable [stickyFirst]="true" data-dish-days>
                 <thead>
                   <tr>
-                    <th scope="col">Dish</th>
+                    <th scope="col" i18n="@@dishes.dish">Dish</th>
                     @for (day of result.days; track day.date) {
-                      <th scope="col" class="whitespace-nowrap text-right">{{ format(day.date) }}@if (!day.dishes.length) {<span class="block font-normal">No menu yet</span>}</th>
+                      <th scope="col" class="whitespace-nowrap text-right">{{ format(day.date) }}@if (!day.dishes.length) {<span class="block font-normal" i18n="@@forecast.noMenuYet">No menu yet</span>}</th>
                     }
                   </tr>
                 </thead>
@@ -110,9 +115,9 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
                         <td class="cc-num">
                           @if (row.byDate.get(day.date); as dish) {
                             <span class="block font-semibold">{{ dish.portions }}</span>
-                            @if (hasRange(dish)) { <span class="block whitespace-nowrap text-fg-muted">{{ dish.lower }} to {{ dish.upper }}</span> }
+                            @if (hasRange(dish)) { <span class="block whitespace-nowrap text-fg-muted">{{ range(dish) }}</span> }
                           } @else {
-                            <span aria-hidden="true" class="text-fg-muted">–</span><span class="sr-only">Not on this menu</span>
+                            <span aria-hidden="true" class="text-fg-muted">–</span><span class="sr-only" i18n="@@forecast.notOnMenu">Not on this menu</span>
                           }
                         </td>
                       }
@@ -124,31 +129,33 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
           }
         </section>
         <dl class="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-          <div><dt class="text-fg-muted">Forecaster</dt><dd class="mt-0.5 font-semibold text-fg">{{ modeLabel() }}</dd></div>
-          <div><dt class="text-fg-muted">History read</dt><dd class="mt-0.5 text-fg"><span class="font-display">{{ result.historyDays }}</span> working days, {{ format(result.historyFrom) }} to {{ format(result.historyTo) }}</dd></div>
+          <div><dt class="text-fg-muted" i18n="@@forecast.forecaster">Forecaster</dt><dd class="mt-0.5 font-semibold text-fg">{{ modeLabel() }}</dd></div>
+          <!-- At least 5 days (the API's minimum history), so English needs no singular; Romanian words it as "zile lucrătoare: {n}". -->
+          <div><dt class="text-fg-muted" i18n="@@forecast.historyRead">History read</dt><dd class="mt-0.5 text-fg" i18n="@@forecast.history"><span class="font-display">{{ result.historyDays }}</span> working days, {{ historySpan() }}</dd></div>
         </dl>
-        <p class="mt-4 max-w-[65ch] text-sm text-fg">{{ result.note }}</p>
+        <!-- The API's note is always this one sentence (R10), so the UI says it in its own language. -->
+        <p class="mt-4 max-w-[65ch] text-sm text-fg" i18n="@@forecast.note">Suggestion only. Stock is never changed automatically.</p>
       } @else {
-        <p class="mt-8 text-sm text-fg-muted">Loading the forecast.</p>
+        <p class="mt-8 text-sm text-fg-muted" i18n="@@forecast.loading">Loading the forecast.</p>
       }
 
       <section aria-labelledby="accuracy-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" data-accuracy>
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 id="accuracy-heading" class="font-display text-2xl font-bold text-fg">How accurate it has been</h2>
+          <h2 id="accuracy-heading" class="font-display text-2xl font-bold text-fg" i18n="@@accuracy.heading">How accurate it has been</h2>
           @if (accuracy()) { <cc-chart-choice chartId="forecast-accuracy" [forms]="accuracyForms" /> }
         </div>
-        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">The last working days with orders, each forecast the way it would have been the working day before, from the orders until then, against the portions ordered.</p>
+        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@accuracy.intro">The last working days with orders, each forecast the way it would have been the working day before, from the orders until then, against the portions ordered.</p>
         @if (accuracyError()) {
           <p role="alert" class="mt-4 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ accuracyError() }}</p>
         } @else if (accuracyShort()) {
           <div class="mt-4 rounded border border-dashed border-rim-strong p-6" data-accuracy-short>
-            <p class="font-display text-xl font-bold text-fg">Not enough days with orders to check it yet.</p>
+            <p class="font-display text-xl font-bold text-fg" i18n="@@accuracy.short">Not enough days with orders to check it yet.</p>
             <p class="mt-1 text-sm text-fg-muted">{{ accuracyShort() }}</p>
           </div>
         } @else if (accuracy(); as checked) {
           <cc-forecast-accuracy [accuracy]="checked" />
         } @else {
-          <p class="mt-4 text-sm text-fg-muted">Checking the forecast against past orders.</p>
+          <p class="mt-4 text-sm text-fg-muted" i18n="@@accuracy.loading">Checking the forecast against past orders.</p>
         }
       </section>
     </main>
@@ -186,16 +193,16 @@ export class ForecastPageComponent {
     const categories = days.map(day => formatMenuDate(day.date));
     if (this.dayForm() === 'line') {
       return lineChart({
-        title: 'Portions forecast per working day',
+        title: DAY_CHART_TITLE,
         categories,
-        series: [{ name: 'Portions', values: days.map(day => day.portions), tone: 'series-1' }],
-        ...(days.some(hasRange) ? { band: { name: 'Likely range', lower: days.map(day => day.lower), upper: days.map(day => day.upper) } } : {}),
+        series: [{ name: MANAGE_WORDS.portions, values: days.map(day => day.portions), tone: 'series-1' }],
+        ...(days.some(hasRange) ? { band: { name: MANAGE_WORDS.likelyRange, lower: days.map(day => day.lower), upper: days.map(day => day.upper) } } : {}),
         theme
       });
     }
     return columnChart({
-      title: 'Portions forecast per working day',
-      valueName: 'Portions',
+      title: DAY_CHART_TITLE,
+      valueName: MANAGE_WORDS.portions,
       categories,
       values: days.map(day => day.portions),
       ranges: days.map(day => (hasRange(day) ? { lower: day.lower, upper: day.upper } : null)),
@@ -227,20 +234,26 @@ export class ForecastPageComponent {
     const api = inject(ForecastApiService);
     api.getForecast().subscribe({
       next: forecast => this.forecast.set(forecast),
-      error: (error: unknown) => this.error.set(problemMessage(error, 'The forecast could not be loaded.'))
+      error: (error: unknown) => this.error.set(problemMessage(error, $localize`:@@forecast.loadFailed:The forecast could not be loaded.`))
     });
     // The app-wide message for Forecast.NotEnoughHistory is the forecast's; the accuracy needs other days, which the
-    // API's detail counts, so the empty state keeps that detail.
+    // API's detail counts, so the empty state says how many under its own heading.
     api.getAccuracy().subscribe({
       next: accuracy => this.accuracy.set(accuracy),
       error: (error: unknown) => (problemCode(error) === 'Forecast.NotEnoughHistory'
-        ? this.accuracyShort.set(problemDetail(error))
-        : this.accuracyError.set(problemMessage(error, 'How accurate the forecast has been could not be loaded.')))
+        ? this.accuracyShort.set(historyShortfall(error))
+        : this.accuracyError.set(problemMessage(error, $localize`:@@accuracy.loadFailed:How accurate the forecast has been could not be loaded.`)))
     });
   }
 
-  range(day: ForecastDay): string {
-    return hasRange(day) ? `${day.lower} to ${day.upper}` : 'No range';
+  /** The history the forecast read, from its first day to its last. */
+  historySpan(): string {
+    const result = this.forecast();
+    return result ? dateSpan(formatMenuDate(result.historyFrom), formatMenuDate(result.historyTo)) : '';
+  }
+
+  range(value: { lower: number; upper: number }): string {
+    return hasRange(value) ? rangeText(value.lower, value.upper) : $localize`:@@forecast.noRange:No range`;
   }
 
   private fileName(what: string): string {

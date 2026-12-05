@@ -326,13 +326,13 @@ describe('ReportsPageComponent', () => {
       expect(fixture.nativeElement.querySelector('cc-period-report')).toBeNull();
     });
 
-    it('given a period too long, when the API refuses it, then its detail, which names the limit, shows', async () => {
+    it('given a period too long, when the API refuses it, then the UI\'s message names the API\'s limit', async () => {
       await choosePeriod();
-      const refused = problem('Report.PeriodTooLong', 400, 'A report period can be at most 92 days.');
+      const refused = problem('Report.PeriodTooLong', 400, 'The period cannot exceed 92 days.');
       periodRequest('2026-10-27', '2026-11-02').flush(refused.body, refused.init);
       await fixture.whenStable();
 
-      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('A report period can be at most 92 days.');
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent.trim()).toBe('A report period covers at most 92 days. Pick a shorter one.');
     });
 
     it('given the period failed, when Period is chosen again, then it waits for Show period instead of asking again', async () => {
