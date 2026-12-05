@@ -23,13 +23,13 @@ export const FORECAST_LOG_DEFAULT_DAYS = 30;
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective, IconComponent],
   template: `
     <section aria-labelledby="forecast-log-heading" class="rounded-lg border border-rim bg-surface p-4 md:p-6">
-      <h2 id="forecast-log-heading" class="font-display text-2xl font-bold text-fg">Forecast log</h2>
-      <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">Every demand forecast the manager asked for, with what it answered, as a CSV file. Days without a forecast give a file with only its header row.</p>
+      <h2 id="forecast-log-heading" class="font-display text-2xl font-bold text-fg" i18n="@@forecastLog.heading">Forecast log</h2>
+      <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@forecastLog.intro">Every demand forecast the manager asked for, with what it answered, as a CSV file. Days without a forecast give a file with only its header row.</p>
       <form (ngSubmit)="download()" novalidate class="mt-5 flex flex-wrap items-end gap-x-5 gap-y-4">
-        <cc-field label="From" class="w-52"><input ccInput type="date" name="from" [(ngModel)]="from"></cc-field>
-        <cc-field label="To" class="w-52"><input ccInput type="date" name="to" [(ngModel)]="to"></cc-field>
+        <cc-field label="From" i18n-label="@@field.from" class="w-52"><input ccInput type="date" name="from" [(ngModel)]="from"></cc-field>
+        <cc-field label="To" i18n-label="@@field.to" class="w-52"><input ccInput type="date" name="to" [(ngModel)]="to"></cc-field>
         <button ccButton variant="secondary" type="submit" [disabled]="downloading() || !complete()">
-          <cc-icon name="download" />{{ downloading() ? 'Downloading' : 'Download CSV' }}
+          <cc-icon name="download" />@if (downloading()) { <ng-container i18n="@@forecastLog.downloading">Downloading</ng-container> } @else { <ng-container i18n="@@forecastLog.download">Download CSV</ng-container> }
         </button>
       </form>
       <div aria-live="polite">
@@ -58,7 +58,7 @@ export class ForecastLogComponent {
         if (!this.to()) this.to.set(settings.today);
         if (!this.from()) this.from.set(addDays(settings.today, 1 - FORECAST_LOG_DEFAULT_DAYS));
       },
-      error: (error: unknown) => this.notify('', problemMessage(error, 'The canteen settings could not be loaded. Choose both dates.'))
+      error: (error: unknown) => this.notify('', problemMessage(error, $localize`:@@forecastLog.settingsFailed:The canteen settings could not be loaded. Choose both dates.`))
     });
   }
 
@@ -70,11 +70,12 @@ export class ForecastLogComponent {
       next: file => {
         this.downloading.set(false);
         this.save(file.fileName, file.blob);
-        this.notify(`Saved ${file.fileName}.`);
+        const name = file.fileName;
+        this.notify($localize`:@@forecastLog.saved:Saved ${name}:name:.`);
       },
       error: (error: unknown) => {
         this.downloading.set(false);
-        this.notify('', problemMessage(error, 'The forecast log could not be downloaded. Try again.'));
+        this.notify('', problemMessage(error, $localize`:@@forecastLog.failed:The forecast log could not be downloaded. Try again.`));
       }
     });
   }

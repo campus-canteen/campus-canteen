@@ -52,8 +52,14 @@ function fold(text: string): string {
 
 /** The status in the counter's words. */
 export const STATUS_LABEL: Record<DayOrder['status'], string> = {
-  Placed: 'To collect',
-  PickedUp: 'Picked up',
-  NoShow: 'No-show',
-  Cancelled: 'Cancelled'
+  Placed: $localize`:@@counter.status.placed:To collect`,
+  PickedUp: $localize`:@@orders.status.pickedUp:Picked up`,
+  NoShow: $localize`:@@orders.status.noShow:No-show`,
+  Cancelled: $localize`:@@orders.status.cancelled:Cancelled`
 };
+
+/** A student the API could not name (an account removed since). */
+export const UNKNOWN_STUDENT = $localize`:@@counter.unknownStudent:Unknown student`;
+
+/** A dish the API could not name (deleted since the order). */
+export const UNKNOWN_DISH = $localize`:@@counter.unknownDish:A dish no longer on the list`;

@@ -241,6 +241,19 @@ describe('StaffAccountsPageComponent', () => {
     expect(status()).toContain('Maria Manager (SYNTHETIC) is now counter staff. They sign in again to continue.');
   });
 
+  it('given counter staff, when switching the role, then the API gets Manager and a message says they are now manager', async () => {
+    await answerLoad([counter]);
+
+    button('Make Ion Counter (SYNTHETIC) manager').click();
+    const request = http.expectOne(`${STAFF}/${counter.id}`);
+    request.flush({ ...counter, role: 'Manager' });
+    await fixture.whenStable();
+
+    expect(request.request.body).toEqual({ role: 'Manager' });
+    expect(rows()[0]).toContain('Manager Deactivated');
+    expect(status()).toContain('Ion Counter (SYNTHETIC) is now manager. They sign in again to continue.');
+  });
+
   it('given an active manager, when deactivating, then the API gets isActive false and the row says Deactivated with Reactivate', async () => {
     await answerLoad([manager]);
 

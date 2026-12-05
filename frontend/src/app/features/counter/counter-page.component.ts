@@ -14,18 +14,25 @@ import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { IconComponent } from '../../shared/icon.component';
-import { CounterWindow, STATUS_LABEL, counterWindows, matchesStudent } from './counter';
+import { CounterWindow, STATUS_LABEL, UNKNOWN_DISH, UNKNOWN_STUDENT, counterWindows, matchesStudent } from './counter';
 
 /** How often the counter asks the API again while it is open and seen (D51: a live page refreshes itself, CR1). */
 export const COUNTER_REFRESH_MS = 30_000;
 
 /** The day's orders as the export holds them: one row per order, its dishes in one cell. */
 const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
-  { header: 'Window', value: order => `${order.pickupStart.slice(0, 5)} to ${order.pickupEnd.slice(0, 5)}` },
-  { header: 'Student', value: order => order.studentName ?? 'Unknown student' },
-  { header: 'Dishes', value: order => order.lines.map(line => `${line.quantity} × ${line.name ?? 'A dish no longer on the list'}`).join('; ') },
-  { header: 'Status', value: order => STATUS_LABEL[order.status] }
+  { header: $localize`:@@counter.csv.window:Window`, value: order => windowText(order.pickupStart, order.pickupEnd) },
+  { header: $localize`:@@counter.student:Student`, value: order => order.studentName ?? UNKNOWN_STUDENT },
+  { header: $localize`:@@order.dishes:Dishes`, value: order => order.lines.map(line => `${line.quantity} × ${line.name ?? UNKNOWN_DISH}`).join('; ') },
+  { header: $localize`:@@orders.status:Status`, value: order => STATUS_LABEL[order.status] }
 ];
+
+/** A pickup window in words ("12:00 to 12:15"). */
+function windowText(start: string, end: string): string {
+  const from = start.slice(0, 5);
+  const to = end.slice(0, 5);
+  return $localize`:@@counter.window:${from}:start: to ${to}:end:`;
+}
 
 /**
  * The counter (README §8.5, UC-06, UC-07, UC-19): today's orders by pickup window, the window being served first, to
@@ -45,16 +52,14 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Counter</h1>
+          <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.counter">Counter</h1>
           @if (clock.day(); as day) {
-            <p class="mt-2 text-base text-fg-muted">
-              <span class="font-display font-semibold text-fg">{{ format(day.today) }}</span>. Hand out each order in its pickup window.
-            </p>
+            <p class="mt-2 text-base text-fg-muted" i18n="@@counter.intro"><span class="font-display font-semibold text-fg">{{ format(day.today) }}</span>. Hand out each order in its pickup window.</p>
           }
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          @if (updatedAt()) { <p class="text-sm text-fg-muted" data-updated>Updated <span class="font-display">{{ updatedAt() }}</span>, refreshes every 30 seconds</p> }
-          <button ccButton variant="secondary" type="button" (click)="load()" [disabled]="loading()">{{ loading() ? 'Refreshing' : 'Refresh' }}</button>
+          @if (updatedAt()) { <p class="text-sm text-fg-muted" data-updated i18n="@@counter.updated">Updated <span class="font-display">{{ updatedAt() }}</span>, refreshes every 30 seconds</p> }
+          <button ccButton variant="secondary" type="button" (click)="load()" [disabled]="loading()">@if (loading()) { <ng-container i18n="@@counter.refreshing">Refreshing</ng-container> } @else { <ng-container i18n="@@counter.refresh">Refresh</ng-container> }</button>
         </div>
       </div>
 
@@ -63,44 +68,40 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
 
       @if (noMenu()) {
         <div class="mt-8 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
-          <p class="font-display text-xl font-bold text-fg">No menu is published for today.</p>
-          <p class="mt-1 max-w-prose text-sm text-fg-muted">There are no orders to hand out. The canteen manager publishes the menus.</p>
+          <p class="font-display text-xl font-bold text-fg" i18n="@@counter.noMenu">No menu is published for today.</p>
+          <p class="mt-1 max-w-prose text-sm text-fg-muted" i18n="@@counter.noMenuHint">There are no orders to hand out. The canteen manager publishes the menus.</p>
         </div>
       } @else if (orders(); as all) {
-        <p class="mt-6 text-base text-fg-muted">
-          <span class="font-display font-semibold text-fg">{{ count('Placed') }}</span> to collect,
-          <span class="font-display font-semibold text-fg">{{ count('PickedUp') }}</span> picked up,
-          <span class="font-display font-semibold text-fg">{{ count('NoShow') }}</span> no-show.
-        </p>
+        <p class="mt-6 text-base text-fg-muted" i18n="@@counter.counts"><span class="font-display font-semibold text-fg">{{ count('Placed') }}</span> to collect, <span class="font-display font-semibold text-fg">{{ count('PickedUp') }}</span> picked up, <span class="font-display font-semibold text-fg">{{ count('NoShow') }}</span> no-show.</p>
 
         @if (!all.length) {
           <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
-            <p class="font-display text-xl font-bold text-fg">No orders for today yet.</p>
+            <p class="font-display text-xl font-bold text-fg" i18n="@@counter.noOrders">No orders for today yet.</p>
             <p class="mt-1 max-w-prose text-sm text-fg-muted">
-              @if (clock.day()?.todayClosed) { Ordering for today has closed, and nobody ordered. }
-              @else { Students can still order. New orders show here by themselves. }
+              @if (clock.day()?.todayClosed) { <ng-container i18n="@@counter.noOrdersClosed">Ordering for today has closed, and nobody ordered.</ng-container> }
+              @else { <ng-container i18n="@@counter.noOrdersOpen">Students can still order. New orders show here by themselves.</ng-container> }
             </p>
           </div>
         } @else {
           @if (!count('Placed')) {
-            <p class="mt-4 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">Every order is handed out or marked a no-show.</p>
+            <p class="mt-4 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" i18n="@@counter.allDone">Every order is handed out or marked a no-show.</p>
           }
 
           <div class="mt-6 flex flex-wrap items-end justify-between gap-4">
-            <cc-field label="Find a student" hint="Type part of a name." class="block w-full max-w-md">
+            <cc-field label="Find a student" i18n-label="@@counter.search" hint="Type part of a name." i18n-hint="@@counter.searchHint" class="block w-full max-w-md">
               <input ccInput type="search" name="search" autocomplete="off" [(ngModel)]="search" (focus)="typing.set(true)" (blur)="typing.set(false)" />
             </cc-field>
-            <cc-export-csv [table]="csv()" note="Holds students’ names: keep it inside the canteen." />
+            <cc-export-csv [table]="csv()" note="Holds students’ names: keep it inside the canteen." i18n-note="@@counter.csvNote" />
           </div>
 
           @for (window of shown(); track window.start) {
             @if (window.state === 'ended' && !searching()) {
               <details class="group mt-6 rounded-lg border border-rim bg-surface" data-window>
                 <summary class="flex min-h-tap cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-                  <span class="font-display text-lg font-bold text-fg">{{ time(window.start) }} to {{ time(window.end) }}</span>
-                  <span class="text-sm text-fg-muted">Ended,
-                    @if (window.toCollect) { <span class="font-display font-semibold text-fg">{{ window.toCollect }}</span> still to collect }
-                    @else { nothing left to collect }
+                  <span class="whitespace-nowrap font-display text-lg font-bold text-fg">{{ windowLabel(window) }}</span>
+                  <span class="text-sm text-fg-muted">
+                    @if (window.toCollect) { <ng-container i18n="@@counter.endedToCollect">Ended, <span class="font-display font-semibold text-fg">{{ window.toCollect }}</span> still to collect</ng-container> }
+                    @else { <ng-container i18n="@@counter.endedNothing">Ended, nothing left to collect</ng-container> }
                   </span>
                   <cc-icon name="chevron" class="ml-auto text-fg transition-transform duration-quick ease-out group-open:rotate-180" />
                 </summary>
@@ -111,17 +112,17 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
             } @else {
               <section class="mt-8" [attr.aria-labelledby]="'window-' + window.start" data-window>
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <h2 [id]="'window-' + window.start" class="font-display text-2xl font-bold text-fg">{{ time(window.start) }} to {{ time(window.end) }}</h2>
-                  @if (window.state === 'now') { <span class="rounded bg-sunken px-2 py-0.5 text-sm font-semibold text-fg">Now</span> }
-                  @else if (window.state === 'ended') { <span class="rounded bg-sunken px-2 py-0.5 text-sm font-semibold text-fg-muted">Ended</span> }
-                  <span class="text-sm text-fg-muted"><span class="font-display font-semibold text-fg">{{ window.toCollect }}</span> to collect</span>
+                  <h2 [id]="'window-' + window.start" class="font-display text-2xl font-bold text-fg">{{ windowLabel(window) }}</h2>
+                  @if (window.state === 'now') { <span class="rounded bg-sunken px-2 py-0.5 text-sm font-semibold text-fg" i18n="@@counter.now">Now</span> }
+                  @else if (window.state === 'ended') { <span class="rounded bg-sunken px-2 py-0.5 text-sm font-semibold text-fg-muted" i18n="@@counter.ended">Ended</span> }
+                  <span class="text-sm text-fg-muted" i18n="@@counter.toCollect"><span class="font-display font-semibold text-fg">{{ window.toCollect }}</span> to collect</span>
                   @if (window.orders.length) {
                     <!-- The window's progress: orders handed out or marked a no-show, of its orders; the words say it too. -->
                     <span class="flex w-full items-center gap-3 sm:ml-auto sm:w-auto" data-progress>
                       <span class="block h-2 w-full bg-sunken sm:w-40" aria-hidden="true">
                         <span class="block h-full rounded-r-sm bg-ok" [style.width.%]="done(window) / window.orders.length * 100"></span>
                       </span>
-                      <span class="shrink-0 whitespace-nowrap text-sm text-fg-muted"><span class="font-display font-semibold text-fg">{{ done(window) }}</span> of <span class="font-display">{{ window.orders.length }}</span> done</span>
+                      <span class="shrink-0 whitespace-nowrap text-sm text-fg-muted" i18n="@@counter.done"><span class="font-display font-semibold text-fg">{{ done(window) }}</span> of <span class="font-display">{{ window.orders.length }}</span> done</span>
                     </span>
                   }
                 </div>
@@ -129,34 +130,34 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
               </section>
             }
           } @empty {
-            <p class="mt-6 text-sm text-fg-muted">No order today is for a student named “{{ search().trim() }}”.</p>
+            <p class="mt-6 text-sm text-fg-muted" i18n="@@counter.noMatch">No order today is for a student named “{{ search().trim() }}”.</p>
           }
         }
       } @else if (loading()) {
-        <p class="mt-8 text-sm text-fg-muted">Loading today’s orders.</p>
+        <p class="mt-8 text-sm text-fg-muted" i18n="@@counter.loading">Loading today’s orders.</p>
       }
     </main>
 
     <ng-template #list let-window>
       @if (visible(window).length) {
-        <cc-table-frame [label]="'Orders from ' + time(window.start)">
+        <cc-table-frame [label]="ordersFrom(window)">
           <table ccTable [stickyFirst]="true" data-orders>
             <thead>
               <tr>
-                <th scope="col">Student</th>
-                <th scope="col">Dishes</th>
-                <th scope="col">Status</th>
-                <th scope="col"><span class="sr-only">Actions</span></th>
+                <th scope="col" i18n="@@counter.student">Student</th>
+                <th scope="col" i18n="@@order.dishes">Dishes</th>
+                <th scope="col" i18n="@@orders.status">Status</th>
+                <th scope="col"><span class="sr-only" i18n="@@orders.actions">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               @for (order of visible(window); track order.id) {
                 <tr data-order>
-                  <td class="min-w-[9rem] font-display text-base font-bold text-fg">{{ order.studentName ?? 'Unknown student' }}</td>
+                  <td class="min-w-[9rem] font-display text-base font-bold text-fg">{{ order.studentName ?? unknownStudent }}</td>
                   <td class="min-w-[11rem] text-base">
                     <ul class="space-y-0.5">
                       @for (line of order.lines; track line.menuItemId) {
-                        <li><span class="font-display font-semibold">{{ line.quantity }}</span> {{ line.name ?? 'A dish no longer on the list' }}</li>
+                        <li><span class="font-display font-semibold">{{ line.quantity }}</span>&ngsp;{{ line.name ?? unknownDish }}</li>
                       }
                     </ul>
                   </td>
@@ -164,9 +165,9 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
                   <td class="w-px">
                     @if (order.status === 'Placed') {
                       <div class="flex flex-nowrap justify-end gap-2">
-                        <button ccButton type="button" class="whitespace-nowrap" (click)="pickUp(order)" [disabled]="busy() !== null">{{ busy() === order.id ? 'Saving' : 'Mark picked up' }}</button>
+                        <button ccButton type="button" class="whitespace-nowrap" (click)="pickUp(order)" [disabled]="busy() !== null">@if (busy() === order.id) { <ng-container i18n="@@counter.saving">Saving</ng-container> } @else { <ng-container i18n="@@counter.pickUp">Mark picked up</ng-container> }</button>
                         @if (window.state === 'ended') {
-                          <button ccButton variant="secondary" type="button" class="whitespace-nowrap" (click)="noShow(order)" [disabled]="busy() !== null">Mark no-show</button>
+                          <button ccButton variant="secondary" type="button" class="whitespace-nowrap" (click)="noShow(order)" [disabled]="busy() !== null" i18n="@@counter.noShow">Mark no-show</button>
                         }
                       </div>
                     }
@@ -177,7 +178,7 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
           </table>
         </cc-table-frame>
       } @else {
-        <p class="text-sm text-fg-muted">No orders in this window.</p>
+        <p class="text-sm text-fg-muted" i18n="@@counter.emptyWindow">No orders in this window.</p>
       }
     </ng-template>
   `
@@ -251,7 +252,17 @@ export class CounterPageComponent {
     return (this.orders() ?? []).filter(order => order.status === status).length;
   }
 
-  time(value: string): string { return value.slice(0, 5); }
+  protected readonly unknownStudent = UNKNOWN_STUDENT;
+  protected readonly unknownDish = UNKNOWN_DISH;
+
+  /** The window as its heading says it ("12:00 to 12:15"). */
+  windowLabel(window: CounterWindow): string { return windowText(window.start, window.end); }
+
+  /** The name of a window's table, for a keyboard reaching its frame. */
+  ordersFrom(window: CounterWindow): string {
+    const start = window.start.slice(0, 5);
+    return $localize`:@@counter.ordersFrom:Orders from ${start}:start:`;
+  }
 
   /** Refresh: today from the API's clock, then today's menu (for its windows) and orders together. */
   load(): void {
@@ -260,11 +271,17 @@ export class CounterPageComponent {
   }
 
   pickUp(order: DayOrder): void {
-    this.act(order, this.ordersApi.markPickedUp(order.id), `${this.nameOf(order)}: picked up.`, 'The order could not be marked picked up.');
+    const name = order.studentName;
+    this.act(order, this.ordersApi.markPickedUp(order.id),
+      name ? $localize`:@@counter.pickedUp:${name}:name:: picked up.` : $localize`:@@counter.pickedUpUnnamed:The order is picked up.`,
+      $localize`:@@counter.pickUpFailed:The order could not be marked picked up.`);
   }
 
   noShow(order: DayOrder): void {
-    this.act(order, this.ordersApi.markNoShow(order.id), `${this.nameOf(order)}: marked a no-show.`, 'The order could not be marked a no-show.');
+    const name = order.studentName;
+    this.act(order, this.ordersApi.markNoShow(order.id),
+      name ? $localize`:@@counter.markedNoShow:${name}:name:: marked a no-show.` : $localize`:@@counter.markedNoShowUnnamed:The order is marked a no-show.`,
+      $localize`:@@counter.noShowFailed:The order could not be marked a no-show.`);
   }
 
   /** Sends one action, shows its result, then reads the list again whatever the answer. */
@@ -302,9 +319,9 @@ export class CounterPageComponent {
           }
           finish();
         },
-        error: (error: unknown) => this.failed(id, error, 'Today’s orders could not be loaded. Try Refresh.', finish)
+        error: (error: unknown) => this.failed(id, error, $localize`:@@counter.loadFailed:Today’s orders could not be loaded. Try Refresh.`, finish)
       }),
-      error: (error: unknown) => this.failed(id, error, 'The canteen settings could not be loaded. Try Refresh.', finish)
+      error: (error: unknown) => this.failed(id, error, $localize`:@@counter.settingsFailed:The canteen settings could not be loaded. Try Refresh.`, finish)
     });
   }
 
@@ -322,8 +339,6 @@ export class CounterPageComponent {
     }
     finish();
   }
-
-  private nameOf(order: DayOrder): string { return order.studentName ?? 'The order'; }
 
   /** One banner at a time: a success clears the last error and an error the last success. */
   private notify(message: string, error = ''): void {

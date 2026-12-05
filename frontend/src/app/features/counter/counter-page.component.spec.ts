@@ -202,6 +202,28 @@ describe('CounterPageComponent', () => {
     expect(card('Ana').textContent).toContain('No-show');
   });
 
+  it('given an order whose student the API cannot name, when it is picked up, then the message speaks of the order', async () => {
+    const unnamed = { ...stefan, studentName: null };
+    await answer([unnamed]);
+
+    button(card('Unknown student'), 'Mark picked up')!.click();
+    http.expectOne(`/api/v1/orders/${unnamed.id}/pickup`).flush(null);
+    await answer([{ ...unnamed, status: 'PickedUp' }]);
+
+    expect(text()).toContain('The order is picked up.');
+  });
+
+  it('given an order whose student the API cannot name, when it is marked a no-show, then the message speaks of the order', async () => {
+    const unnamed = { ...ana, studentName: null };
+    await answer([unnamed]);
+
+    button(card('Unknown student'), 'Mark no-show')!.click();
+    http.expectOne(`/api/v1/orders/${unnamed.id}/no-show`).flush(null);
+    await answer([{ ...unnamed, status: 'NoShow' }]);
+
+    expect(text()).toContain('The order is marked a no-show.');
+  });
+
   it('given an action running, when shown, then every action waits', async () => {
     await answer([ana, stefan]);
 

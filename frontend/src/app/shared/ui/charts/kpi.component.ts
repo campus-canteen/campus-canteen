@@ -4,6 +4,11 @@ import { ChartThemeStore } from './chart-theme';
 import { ChartComponent } from './chart.component';
 import { sparkline } from './chart-options';
 
+/** The sparkline's name: the tile's label and that it is a trend. */
+function trendTitle(label: string): string {
+  return $localize`:@@kpi.trend:${label}:label:, trend`;
+}
+
 /** How a KPI's change reads: up is good (picked up), up is bad (no-shows), or neither (orders). */
 export type DeltaSense = 'up-good' | 'up-bad' | 'neutral';
 
@@ -25,7 +30,7 @@ export type DeltaSense = 'up-good' | 'up-bad' | 'neutral';
       <p class="flex flex-wrap items-baseline gap-x-2 font-display text-fg">
         <span class="text-4xl font-bold leading-none" aria-hidden="true" data-kpi-value>{{ shown() }}</span>
         <span class="sr-only">{{ value() }}</span>
-        @if (of() !== null) { <span class="text-base font-semibold text-fg-muted">of {{ of() }}</span> }
+        @if (of() !== null) { <span class="text-base font-semibold text-fg-muted" i18n="@@kpi.of">of {{ of() }}</span> }
       </p>
       @if (delta() !== null) {
         <p class="font-display text-sm font-semibold" [class]="deltaClass()">{{ deltaText() }}</p>
@@ -66,7 +71,7 @@ export class KpiComponent {
     return (delta > 0) === (sense === 'up-good') ? 'text-ok' : 'text-danger';
   });
   readonly sparkSpec = computed(() => (this.trend().length > 1
-    ? sparkline({ title: `${this.label()}, trend`, values: this.trend(), theme: this.themes.theme() })
+    ? sparkline({ title: trendTitle(this.label()), values: this.trend(), theme: this.themes.theme() })
     : null));
 
   constructor() {
