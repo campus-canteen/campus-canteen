@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-03 (Sprint 7, item 1)
 - **README:** §15 D57 · §3 · §12 Sprint 7 (item 1) · later §8.5 and §11 in the item's PRs
+- **Amended by:** [ADR-060](060-the-cart-in-the-database.md) (the cart for a new order is kept in the database, per student and menu day, instead of `sessionStorage`; a change of a placed order in progress stays in `sessionStorage`)
 
 ## Context
 
@@ -24,7 +25,7 @@ Chosen by M1 on 2 Dec 2026 (the languages, what is translated, the switch with a
 - **One build, translations loaded at start.** `main.ts` picks the language, loads its file with `loadTranslations` before `bootstrapApplication`, registers its locale data and provides `LOCALE_ID`, and sets `<html lang>`. English needs no file. One build, one dev server and one set of end-to-end tests stay as today; Angular's build-per-language would need a server that picks a folder per language and a run of the tests per build.
 - **Which language:** the one the person chose, kept in `localStorage`; on a first visit, the first of the browser's languages (`navigator.languages`) that is Romanian, English or French, else **English**.
 - **The switch:** a language control (*Română*, *English*, *Français*, each named in its own language) on the sign-in and register pages, in the student's *Me* and in the staff rail. Choosing a language stores it and **reloads** the page.
-- **The cart survives the reload:** `CartStore` keeps its state in `sessionStorage` (this tab only, gone when the tab closes) and reads it back at start; signing out still empties it. A change of order in progress (R20) is kept the same way.
+- **The cart survives the reload:** `CartStore` keeps its state in `sessionStorage` (this tab only, gone when the tab closes) and reads it back at start; signing out still empties it. A change of order in progress (R20) is kept the same way. *(Amended by D60, 5 Dec 2026: the cart for a new order is kept in the database instead; the change in progress stays here.)*
 - **Emails in the page's language:** a request that sends an email (the sign-up code, D53; the password-reset code, D58) carries `language` (`ro`, `en` or `fr`; anything else or none is English), and the API writes the message, its subject and its HTML part in that language. These three message texts are the only translated text in the API.
 - **Checks:** CI fails when a text marked for translation has no Romanian or French translation (`ng extract-i18n`, then a comparison of the message ids with both files), so a new text cannot ship untranslated. The specs and the end-to-end tests run in English; one end-to-end test switches the language and checks the page and the kept cart.
 
