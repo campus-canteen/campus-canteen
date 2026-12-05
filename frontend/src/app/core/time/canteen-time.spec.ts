@@ -1,4 +1,4 @@
-import { addDays, canteenDay, cutoffShare, formatCountdown, formatMenuDate, isClosed, orderDeadline, pickupWindows, secondsOfDay } from './canteen-time';
+import { addDays, canteenDay, dayLabel, cutoffShare, formatCountdown, formatMenuDate, isClosed, orderDeadline, pickupWindows, secondsOfDay } from './canteen-time';
 import { settings } from '../../../testing/api-fakes';
 import { useLanguage } from '../state/language.store';
 
@@ -69,6 +69,15 @@ describe('canteen-time', () => {
     });
   }
 
+  it('given the canteen\'s today, when labelling it, then it says today before the date', () => {
+    expect(dayLabel('2026-11-02', '2026-11-02')).toBe('Today, Mon 2 Nov');
+  });
+
+  it('given another day, or no today yet, when labelling it, then it is the date alone', () => {
+    expect(dayLabel('2026-11-04', '2026-11-02')).toBe('Wed 4 Nov');
+    expect(dayLabel('2026-11-04', undefined)).toBe('Wed 4 Nov');
+  });
+
   it('given API times with and without seconds, when counting seconds since midnight, then both read right', () => {
     expect(secondsOfDay('09:41:12')).toBe(34872);
     expect(secondsOfDay('10:00')).toBe(36000);
@@ -76,8 +85,8 @@ describe('canteen-time', () => {
 
   const countdowns: [number, string][] = [[0, '0 s'], [45, '45 s'], [60, '1 min'], [61, '2 min'], [720, '12 min'], [3600, '1 h'], [3900, '1 h 5 min'], [3601, '1 h 1 min']];
   for (const [seconds, words] of countdowns) {
-    it(`given ${seconds} s left, when formatting the countdown, then it reads "${words}"`, () => {
-      expect(formatCountdown(seconds)).toBe(words);
+    it(`given ${seconds} s left, when formatting the countdown, then it reads "${words}", each number joined to its unit`, () => {
+      expect(formatCountdown(seconds)).toBe(words.replace(/(\d) /g, '$1\u00a0'));
     });
   }
 

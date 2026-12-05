@@ -27,6 +27,15 @@ describe('LanguageSwitchComponent', () => {
     expect(buttons.map(button => button.lang)).toEqual(['ro', 'en', 'fr']);
   });
 
+  it('given the three languages, when shown, then each name has its flag before it, hidden from screen readers', () => {
+    const { buttons } = show();
+
+    const flags = buttons.map(button => button.querySelector('img[data-flag]') as HTMLImageElement);
+    expect(flags.map(flag => flag.getAttribute('src'))).toEqual(['/flags/ro.svg', '/flags/en.svg', '/flags/fr.svg']);
+    expect(flags.every(flag => flag.alt === '' && flag.getAttribute('aria-hidden') === 'true')).toBe(true);
+    expect(buttons.every(button => button.firstElementChild?.matches('img[data-flag]'))).toBe(true);
+  });
+
   it('given the app in French, when shown, then only Français is pressed', () => {
     useLanguage('fr');
 

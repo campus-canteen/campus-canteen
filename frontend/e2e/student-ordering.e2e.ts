@@ -39,7 +39,7 @@ test.describe('student ordering', () => {
     await page.getByRole('button', { name: /Place pre-order/ }).click();
 
     await expect(page.getByText('Lunch is on its way.')).toBeVisible();
-    await expect(page.getByText(`Pick it up ${formatMenuDate(date)}`)).toBeVisible();
+    await expect(page.getByText(`Pick it up on ${formatMenuDate(date)}`)).toBeVisible();
     await expect(page.getByText('12:15', { exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}\?placed=1$/);
     await expect(page.locator('section[data-printed]')).toBeVisible();

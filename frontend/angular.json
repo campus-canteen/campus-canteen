@@ -20,6 +20,11 @@
                 "glob": "messages.*.json",
                 "input": "src/locale",
                 "output": "locale"
+              },
+              {
+                "glob": "*.svg",
+                "input": "src/flags",
+                "output": "flags"
               }
             ],
             "styles": [

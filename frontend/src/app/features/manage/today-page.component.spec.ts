@@ -78,7 +78,7 @@ describe('TodayPageComponent', () => {
     await answer(today);
 
     expect(text()).toContain('Mon 2 Nov');
-    expect(text()).toContain('Students can order for another 30 min, until 10:00.');
+    expect(text()).toContain('Students can order for another 30 min, until 10:00.');
   });
 
   it('given today closed, when loaded, then it says ordering closed at the cutoff', async () => {

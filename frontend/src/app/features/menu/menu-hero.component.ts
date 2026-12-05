@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 import { arrived, counted } from '../../shared/ui/motion';
 import { cutoffShare } from '../../core/time/canteen-time';
+import { plural } from '../../core/state/plural';
 import { CategoryPortions } from './serving-line';
 
 /** The ring's circumference in SVG units (`pathLength`), so the dash is a percentage. */
@@ -23,7 +24,7 @@ const RING = 100;
       <div class="p-5 md:p-8">
         <h1 id="menu-title" class="font-display text-3xl font-bold leading-[1.05] text-fg md:text-5xl">{{ heading() }}</h1>
         @if (cutoff()) {
-          <p class="mt-3 max-w-prose text-base text-fg-muted">One order per day. You can change or cancel it in My orders until {{ cutoff() }} on its day.</p>
+          <p class="mt-3 max-w-prose text-base text-fg-muted" i18n="@@hero.intro">One order per day. You can change or cancel it in My orders until {{ cutoff() }} on its day.</p>
         }
       </div>
 
@@ -44,7 +45,7 @@ const RING = 100;
               <span class="block font-display text-3xl font-bold leading-tight">{{ stateValue() }}</span>
               <span class="block text-sm" [class.text-fg-muted]="!closed()">{{ stateTail() }}</span>
             </p>
-            <p class="sr-only">{{ deadline() }}@if (closed()) {<span> You can still look, or pick a later day.</span>}</p>
+            <p class="sr-only">{{ deadline() }}@if (closed()) {<span>&#32;{{ closedHint }}</span>}</p>
           </div>
 
           @if (portionsTotal() > 0) {
@@ -52,7 +53,7 @@ const RING = 100;
               <p class="flex flex-wrap items-baseline gap-x-2 font-display text-fg">
                 <span class="text-3xl font-bold leading-tight" aria-hidden="true">{{ shownLeft() }}</span>
                 <span class="sr-only">{{ portionsLeft() }}</span>
-                <span class="font-sans text-sm text-fg-muted">of {{ portionsTotal() }} portions left on this menu</span>
+                <span class="font-sans text-sm text-fg-muted">{{ portionsOf() }}</span>
               </p>
               <div class="mt-3 flex h-3 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
                 @for (part of portions(); track part.category) {
@@ -60,7 +61,7 @@ const RING = 100;
                     [class]="fill(part.category)" [style.width.%]="arrivedShare(part)"></span>
                 }
               </div>
-              <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg" aria-label="Portions left by category">
+              <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg" aria-label="Portions left by category" i18n-aria-label="@@hero.byCategory">
                 @for (part of portions(); track part.category) {
                   <li class="flex items-center gap-1.5">
                     <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(part.category)" aria-hidden="true"></span>{{ part.category }}
@@ -69,7 +70,7 @@ const RING = 100;
                 }
               </ul>
               @if (soldOut() > 0) {
-                <p class="mt-2 text-sm font-semibold text-soldout">{{ soldOut() }} {{ soldOut() === 1 ? 'dish' : 'dishes' }} sold out</p>
+                <p class="mt-2 text-sm font-semibold text-soldout">{{ soldOutText() }}</p>
               }
             </div>
           }
@@ -113,16 +114,42 @@ export class MenuHeroComponent {
     return RING * (1 - (this.arrived() ? share : 1));
   });
 
-  readonly stateLead = computed(() => (this.closed() ? 'Ordering closed' : 'Orders close'));
+  /** What a closed day still allows, said after its deadline. */
+  readonly closedHint = $localize`:@@hero.closedHint:You can still look, or pick a later day.`;
+
+  /** "of 120 portions left on this menu", after the count. */
+  readonly portionsOf = computed(() => {
+    const total = this.portionsTotal();
+    return plural(total, {
+      one: $localize`:@@hero.portionsOf.one:of ${total}:total: portion left on this menu`,
+      few: $localize`:@@hero.portionsOf.few:of ${total}:total: portions left on this menu`,
+      other: $localize`:@@hero.portionsOf.other:of ${total}:total: portions left on this menu`
+    });
+  });
+  readonly soldOutText = computed(() => {
+    const count = this.soldOut();
+    return plural(count, {
+      one: $localize`:@@hero.soldOut.one:${count}:count: dish sold out`,
+      few: $localize`:@@hero.soldOut.few:${count}:count: dishes sold out`,
+      other: $localize`:@@hero.soldOut.other:${count}:count: dishes sold out`
+    });
+  });
+
+  // The state's three lines ("Orders close" / "in 1 h 5 min" / "at 10:00 today") are shown only; a screen reader reads
+  // `deadline`, one whole sentence, instead.
+  readonly stateLead = computed(() => (this.closed() ? $localize`:@@hero.lead.closed:Ordering closed` : $localize`:@@hero.lead.open:Orders close`));
   readonly stateValue = computed(() => {
-    if (this.closed()) return `at ${this.cutoff()}`;
-    if (this.today() && this.countdown()) return `in ${this.countdown()}`;
-    return `at ${this.cutoff()}`;
+    const cutoff = this.cutoff();
+    const countdown = this.countdown();
+    if (!this.closed() && this.today() && countdown) return $localize`:@@hero.value.in:in ${countdown}:countdown:`;
+    return $localize`:@@hero.value.at:at ${cutoff}:cutoff:`;
   });
   readonly stateTail = computed(() => {
-    if (this.closed()) return 'You can still look, or pick a later day.';
-    if (this.today()) return this.countdown() ? `at ${this.cutoff()} today` : 'today';
-    return `on ${this.dayLabel()}`;
+    const cutoff = this.cutoff();
+    const day = this.dayLabel();
+    if (this.closed()) return this.closedHint;
+    if (this.today()) return this.countdown() ? $localize`:@@hero.tail.atToday:at ${cutoff}:cutoff: today` : $localize`:@@hero.tail.today:today`;
+    return $localize`:@@hero.tail.on:on ${day}:date:`;
   });
 
   fill(category: string): string {

@@ -175,12 +175,13 @@ Every colour is a CSS variable stored as RGB channels (Tailwind's opacity modifi
 ### Named rules
 - **Food means food.** The four food colours are the only saturated colours and appear only where a dish or its category is shown. A state is never shown in a food colour, and a food colour never shows a state.
 - **One strong fill per decision.** `action` marks the primary action or the chosen option; nothing else uses it.
+- **Flags are pictures, not colours (D57).** The language switch's three flags (`src/flags/*.svg`, 18 × 12 px, `rounded-sm`, a `rim` ring so white and red never melt into the panel) keep their own colours in both themes; they are the only colours that are not tokens, and nothing else may borrow them.
 
 ## Typography
 
 Two faces, bundled from `@fontsource-variable` (OFL, no CDN), both with tabular figures and the Romanian letters ș ț ă î â:
 
-- **Archivo**, set semi-condensed (`font-display`: `font-stretch: 87.5%`, tabular numbers): headings and **every number** (prices, counts, times, the order number), like the stamped plate on a steel counter.
+- **Archivo**, set semi-condensed (`font-display`: `font-stretch: 87.5%`, tabular numbers): headings and **every number** (prices, counts, times, the order number), like the stamped plate on a steel counter. A price is the number in the language's format, a no-break space, then *RON* (`12,50 RON` in Romanian and French, `12.50 RON` in English, the `ron` pipe); never the currency pipe, which moves the unit by language.
 - **Public Sans**: everything else. The whole page uses tabular numbers (`font-variant-numeric: tabular-nums` on `:root`).
 
 ### Hierarchy

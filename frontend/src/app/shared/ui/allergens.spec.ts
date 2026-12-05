@@ -1,4 +1,5 @@
-import { NO_ALLERGENS, allergenWords } from './allergens';
+import { ALLERGENS } from '../../core/models/api.models';
+import { ALLERGEN_NAMES, NO_ALLERGENS, allergenWords } from './allergens';
 
 describe('allergenWords', () => {
   it('given allergens, when put in words, then they are joined in their order', () => {
@@ -12,5 +13,10 @@ describe('allergenWords', () => {
 
     expect(result).toBe('No allergens listed');
     expect(NO_ALLERGENS).toBe(result);
+  });
+
+  it('given the 14 allergens, when named, then each has a name to translate', () => {
+    expect(Object.keys(ALLERGEN_NAMES)).toEqual([...ALLERGENS]);
+    expect(ALLERGENS.every(allergen => ALLERGEN_NAMES[allergen].length > 0)).toBe(true);
   });
 });

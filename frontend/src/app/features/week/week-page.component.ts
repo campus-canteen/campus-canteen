@@ -6,10 +6,11 @@ import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { DailyMenu, IsoDate, MenuDish, Product } from '../../core/models/api.models';
-import { addDays, formatMenuDate, isClosed } from '../../core/time/canteen-time';
+import { addDays, dayLabel, formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
+import { plural } from '../../core/state/plural';
 import { DAYS_AHEAD, dishesOf, servingLine } from '../menu/serving-line';
 
 /** One published day of the week page: its menu, and the portions left of each dish on it. */
@@ -26,29 +27,34 @@ interface WeekDay { menu: DailyMenu; left: ReadonlyMap<string, number> }
   imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">This week</h1>
-      <p class="mt-3 max-w-prose text-base text-fg-muted">Every menu the canteen has published for the next two weeks.</p>
+      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@week.title">This week</h1>
+      <p class="mt-3 max-w-prose text-base text-fg-muted" i18n="@@week.intro">Every menu the canteen has published for the next two weeks.</p>
 
       @if (loading()) {
-        <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status">Loading the menus…</div>
+        <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status" i18n="@@menus.loading">Loading the menus…</div>
       } @else if (error()) {
         <div class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger" role="alert">{{ error() }}</div>
       } @else if (days().length) {
-        <cc-table-frame class="mt-8" label="Menus by day">
+        <cc-table-frame class="mt-8" label="Menus by day" i18n-label="@@week.table">
           <table ccTable [stickyFirst]="true" data-week>
             <thead>
               <tr>
-                <th scope="col" class="align-bottom">Dish</th>
+                <th scope="col" class="align-bottom" i18n="@@week.dish">Dish</th>
                 @for (day of days(); track day.menu.id) {
                   <th scope="col" class="min-w-[9.5rem] align-top" [attr.data-day]="day.menu.date">
                     <span class="block font-display text-base font-bold text-fg">{{ label(day.menu.date) }}</span>
                     <span class="mt-1 inline-block rounded px-2 py-0.5 font-semibold" [class]="closed(day.menu.date) ? 'bg-closed-soft text-closed' : 'bg-ok-soft text-ok'">
-                      {{ closed(day.menu.date) ? 'Closed' : 'Open until ' + clock.day()?.cutoff }}
+                      @if (closed(day.menu.date)) { <ng-container i18n="@@week.closed">Closed</ng-container> }
+                      @else { <ng-container i18n="@@week.openUntil">Open until {{ clock.day()?.cutoff }}</ng-container> }
                     </span>
                     <!-- Its own block: the button's inline-flex would win over a flex class and sit beside the label. -->
                     <span class="mt-2 block">
                       <a ccButton [variant]="closed(day.menu.date) ? 'secondary' : 'primary'" [routerLink]="['/']" [queryParams]="{ day: day.menu.date }" class="w-full no-underline">
-                        {{ closed(day.menu.date) ? 'See the menu' : 'Order' }}<span class="sr-only">&#32;{{ orderFor(day.menu.date) }}</span>
+                        @if (closed(day.menu.date)) {
+                          <ng-container i18n="@@week.seeMenu">See the menu<span class="sr-only"> {{ forDay(day.menu.date) }}</span></ng-container>
+                        } @else {
+                          <ng-container i18n="@@week.order">Order<span class="sr-only"> {{ forDay(day.menu.date) }}</span></ng-container>
+                        }
                       </a>
                     </span>
                   </th>
@@ -71,11 +77,11 @@ interface WeekDay { menu: DailyMenu; left: ReadonlyMap<string, number> }
                     @let left = day.left.get(dish.id);
                     <td class="font-display">
                       @if (left === undefined) {
-                        <span class="text-fg-muted" aria-hidden="true">–</span><span class="sr-only">Not on this menu</span>
+                        <span class="text-fg-muted" aria-hidden="true">–</span><span class="sr-only" i18n="@@week.notOnMenu">Not on this menu</span>
                       } @else if (left > 0) {
-                        <span class="font-semibold text-fg">{{ left }}</span>&ngsp;<span class="text-fg-muted">left</span>
+                        <span class="font-semibold text-fg">{{ left }}</span>&ngsp;<span class="text-fg-muted">{{ leftWord(left) }}</span>
                       } @else {
-                        <span class="font-bold text-soldout">Sold out</span>
+                        <span class="font-bold text-soldout" i18n="@@dish.soldOut">Sold out</span>
                       }
                     </td>
                   }
@@ -86,8 +92,8 @@ interface WeekDay { menu: DailyMenu; left: ReadonlyMap<string, number> }
         </cc-table-frame>
       } @else {
         <div class="mt-8 rounded-lg border border-dashed border-rim-strong p-10 text-center">
-          <p class="font-display text-xl font-bold text-fg">No menu published yet</p>
-          <p class="mt-1 text-sm text-fg-muted">The canteen has not published a menu for the next two weeks. Check again later.</p>
+          <p class="font-display text-xl font-bold text-fg" i18n="@@menus.none">No menu published yet</p>
+          <p class="mt-1 text-sm text-fg-muted" i18n="@@week.noneHint">The canteen has not published a menu for the next two weeks. Check again later.</p>
         </div>
       }
     </main>
@@ -110,7 +116,7 @@ export class WeekPageComponent {
         products: this.productsApi.getProducts()
       })),
       catchError((error: unknown) => {
-        this.error.set(problemMessage(error, 'The menus could not be loaded. Please try again.'));
+        this.error.set(problemMessage(error, $localize`:@@menus.loadFailed:The menus could not be loaded. Please try again.`));
         return of({ menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] } });
       })
     ).subscribe(({ menus, products }) => {
@@ -123,12 +129,22 @@ export class WeekPageComponent {
   }
 
   label(date: IsoDate): string {
-    return date === this.clock.day()?.today ? `Today, ${formatMenuDate(date)}` : formatMenuDate(date);
+    return dayLabel(date, this.clock.day()?.today);
   }
 
-  /** The link's full name, for a screen reader: "for today" or "for Tue 3 Nov". */
-  orderFor(date: IsoDate): string {
-    return date === this.clock.day()?.today ? 'for today' : `for ${formatMenuDate(date)}`;
+  /** The end of the link's full name, for a screen reader: "for today" or "for Tue 3 Nov". */
+  forDay(date: IsoDate): string {
+    const formatted = formatMenuDate(date);
+    return date === this.clock.day()?.today ? $localize`:@@week.forToday:for today` : $localize`:@@week.forDate:for ${formatted}:date:`;
+  }
+
+  /** The word after a count of portions left ("12 left"). */
+  leftWord(left: number): string {
+    return plural(left, {
+      one: $localize`:@@week.left.one:left`,
+      few: $localize`:@@week.left.few:left`,
+      other: $localize`:@@week.left.other:left`
+    });
   }
 
   closed(date: IsoDate): boolean {

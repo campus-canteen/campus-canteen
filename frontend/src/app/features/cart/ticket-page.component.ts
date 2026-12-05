@@ -22,24 +22,26 @@ import { CartPanelComponent } from './cart-panel.component';
   imports: [RouterLink, ButtonComponent, CartPanelComponent],
   template: `
     <main class="mx-auto max-w-xl px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:pb-10">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Your ticket</h1>
+      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@ticket.title">Your ticket</h1>
       @if (cart.items().length === 0 && !cart.changing()) {
         <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-6">
-          <p class="font-display text-xl font-bold text-fg">Your ticket is empty</p>
-          <p class="mt-1 text-sm text-fg-muted">Add a dish from the menu to start it.</p>
-          <a ccButton variant="secondary" routerLink="/" class="mt-5 no-underline">Go to the menu</a>
+          <p class="font-display text-xl font-bold text-fg" i18n="@@ticket.empty">Your ticket is empty</p>
+          <p class="mt-1 text-sm text-fg-muted" i18n="@@ticket.emptyHint">Add a dish from the menu to start it.</p>
+          <a ccButton variant="secondary" routerLink="/" class="mt-5 no-underline" i18n="@@ticket.goToMenu">Go to the menu</a>
         </div>
       } @else if (loading()) {
-        <div class="mt-6 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status">Loading the pickup windows…</div>
+        <div class="mt-6 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status" i18n="@@ticket.loading">Loading the pickup windows…</div>
       } @else if (menu(); as dayMenu) {
         @if (error()) { <div class="mt-6 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger" role="alert">{{ error() }}</div> }
-        <cc-cart-panel class="mt-6" [titled]="false" [pinned]="true" [slots]="dayMenu.slots" [dateLabel]="label()" [deadline]="deadline()" [closed]="closed()" [placing]="placing()" (checkout)="placeOrder()" />
-        <a ccButton variant="quiet" [routerLink]="['/']" [queryParams]="{ day: dayMenu.date }" class="mt-4 w-full no-underline">Add more from the menu</a>
+        <cc-cart-panel class="mt-6" [titled]="false" [pinned]="true" [slots]="dayMenu.slots" [date]="dayMenu.date" [deadline]="deadline()" [closed]="closed()" [placing]="placing()" (checkout)="placeOrder()" />
+        <a ccButton variant="quiet" [routerLink]="['/']" [queryParams]="{ day: dayMenu.date }" class="mt-4 w-full no-underline" i18n="@@ticket.addMore">Add more from the menu</a>
       } @else {
         <div class="mt-6 rounded-lg border border-rim bg-surface p-6">
-          <p class="font-display text-xl font-bold text-fg">The menu for this ticket did not load</p>
-          <p class="mt-1 text-sm leading-6 text-fg-muted">{{ error() || 'The menu for ' + label() + ' is no longer published.' }}</p>
-          <a ccButton variant="secondary" routerLink="/" class="mt-5 no-underline">Go to the menu</a>
+          <p class="font-display text-xl font-bold text-fg" i18n="@@ticket.menuMissing">The menu for this ticket did not load</p>
+          <p class="mt-1 text-sm leading-6 text-fg-muted">
+            @if (error()) { {{ error() }} } @else { <ng-container i18n="@@ticket.menuGone">The menu for {{ menuDay() }} is no longer published.</ng-container> }
+          </p>
+          <a ccButton variant="secondary" routerLink="/" class="mt-5 no-underline" i18n="@@ticket.goToMenu">Go to the menu</a>
         </div>
       }
     </main>
@@ -55,10 +57,8 @@ export class TicketPageComponent {
   readonly placing = signal(false);
   readonly error = signal('');
 
-  readonly label = computed(() => {
-    const date = this.cart.date();
-    return date === this.clock.day()?.today ? `Today, ${formatMenuDate(date)}` : date ? formatMenuDate(date) : '';
-  });
+  /** The cart's day in a sentence ("Tue 24 Nov"); shown only while the cart has a day. */
+  readonly menuDay = computed(() => formatMenuDate(this.cart.date()));
   readonly closed = computed(() => {
     const day = this.clock.day();
     return !!day && isClosed(this.cart.date(), day);
@@ -84,7 +84,7 @@ export class TicketPageComponent {
       },
       error: (error: unknown) => {
         this.placing.set(false);
-        this.error.set(problemMessage(error, 'This order could not be saved. Please check availability and try again.'));
+        this.error.set(problemMessage(error, $localize`:@@order.saveFailed:This order could not be saved. Please check availability and try again.`));
         this.load(this.cart.date());
       }
     });
@@ -96,7 +96,7 @@ export class TicketPageComponent {
       switchMap(() => this.menusApi.getRange(date, date)),
       map(menus => menus.items.find(menu => menu.date === date) ?? null),
       catchError((error: unknown) => {
-        this.error.set(problemMessage(error, 'The pickup windows could not be loaded. Please try again.'));
+        this.error.set(problemMessage(error, $localize`:@@ticket.loadFailed:The pickup windows could not be loaded. Please try again.`));
         return of(null);
       })
     ).subscribe(menu => {

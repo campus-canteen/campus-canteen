@@ -1,11 +1,13 @@
 import { Component, computed, inject, input, output } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
 import { CartStore } from '../../core/state/cart.store';
-import { PickupSlot } from '../../core/models/api.models';
+import { CanteenClockStore } from '../../core/state/canteen-clock.store';
+import { IsoDate, PickupSlot } from '../../core/models/api.models';
+import { formatMenuDate } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { WindowSlotComponent } from '../../shared/ui/window-slot.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
+import { RonPipe } from '../../shared/ui/ron.pipe';
 
 /**
  * The cart as the student's ticket (D43): the dishes for the chosen menu day, the cutoff (a countdown on the day itself),
@@ -17,20 +19,20 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
  */
 @Component({
   selector: 'cc-cart-panel',
-  imports: [CurrencyPipe, IconComponent, ButtonComponent, WindowSlotComponent],
+  imports: [RonPipe, IconComponent, ButtonComponent, WindowSlotComponent],
   template: `
     <section class="rounded-lg border border-rim bg-surface p-4 text-fg shadow-lift md:p-6" aria-labelledby="ticket-title">
       <div class="flex items-start justify-between gap-4">
         <div>
-          <h2 id="ticket-title" class="font-display text-2xl font-bold leading-none" [class.sr-only]="!titled()">Your ticket</h2>
+          <h2 id="ticket-title" class="font-display text-2xl font-bold leading-none" [class.sr-only]="!titled()" i18n="@@ticket.title">Your ticket</h2>
           <p class="text-sm text-fg-muted" [class.mt-2]="titled()">{{ lunchLine() }}</p>
         </div>
         <span class="grid h-9 min-w-9 place-items-center rounded bg-action px-2 font-display font-bold text-on-action" aria-hidden="true">{{ cart.count() }}</span>
       </div>
       @if (cart.changing(); as change) {
         <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded border border-rim bg-sunken px-3 py-2" data-changing>
-          <p class="text-sm font-semibold">Changing order <span class="font-display">#{{ change.orderId.slice(-6).toUpperCase() }}</span></p>
-          <button ccButton variant="secondary" (click)="cart.clear()" [disabled]="placing()">Discard changes</button>
+          <p class="text-sm font-semibold" i18n="@@ticket.changing">Changing order <span class="font-display">#{{ change.orderId.slice(-6).toUpperCase() }}</span></p>
+          <button ccButton variant="secondary" (click)="cart.clear()" [disabled]="placing()" i18n="@@ticket.discard">Discard changes</button>
         </div>
       }
       @if (deadline()) {
@@ -43,23 +45,23 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
         <div class="my-10 text-center">
           <div class="mx-auto grid h-12 w-12 place-items-center rounded border border-rim bg-sunken text-fg-muted"><cc-icon name="bag"></cc-icon></div>
           @if (cart.changing()) {
-            <p class="mt-4 font-semibold">Every dish is off this order</p>
-            <p class="mt-1 text-sm text-fg-muted">Add a dish from the menu, or discard the changes and cancel the order in My orders.</p>
+            <p class="mt-4 font-semibold" i18n="@@ticket.allOff">Every dish is off this order</p>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@ticket.allOffHint">Add a dish from the menu, or discard the changes and cancel the order in My orders.</p>
           } @else {
-            <p class="mt-4 font-semibold">Your ticket is empty</p>
-            <p class="mt-1 text-sm text-fg-muted">Add a dish from the menu to start it.</p>
+            <p class="mt-4 font-semibold" i18n="@@ticket.empty">Your ticket is empty</p>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@ticket.emptyHint">Add a dish from the menu to start it.</p>
           }
         </div>
       } @else {
-        <ul class="mt-6 space-y-3" aria-label="Dishes on the ticket">
+        <ul class="mt-6 space-y-3" aria-label="Dishes on the ticket" i18n-aria-label="@@ticket.dishes">
           @for (item of cart.items(); track item.product.id) {
             <li class="flex items-center gap-3">
               <span class="h-8 w-1.5 shrink-0 rounded-sm" [class]="fill(item.product.category)" aria-hidden="true"></span>
-              <div class="min-w-0 flex-1"><p class="text-sm font-semibold leading-5">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ item.product.price | currency:'RON ':'symbol':'1.2-2' }}</p></div>
+              <div class="min-w-0 flex-1"><p class="text-sm font-semibold leading-5">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ item.product.price | ron }}</p></div>
               <div class="flex items-center gap-1 rounded border border-rim-strong">
-                <button (click)="cart.decrement(item.product.id)" [attr.aria-label]="'One less ' + item.product.name" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
+                <button (click)="cart.decrement(item.product.id)" [attr.aria-label]="oneLess(item.product.name)" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
                 <span class="w-5 text-center font-display font-bold">{{ item.quantity }}</span>
-                <button (click)="cart.add(item.product)" [disabled]="!cart.canAdd(item.product)" [attr.aria-label]="'One more ' + item.product.name" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken disabled:text-rim-strong"><cc-icon name="plus"></cc-icon></button>
+                <button (click)="cart.add(item.product)" [disabled]="!cart.canAdd(item.product)" [attr.aria-label]="oneMore(item.product.name)" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken disabled:text-rim-strong"><cc-icon name="plus"></cc-icon></button>
               </div>
             </li>
           }
@@ -67,7 +69,7 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 
         <div class="perforation -mx-4 mb-6 mt-6 md:-mx-6" aria-hidden="true"></div>
 
-        <p class="text-sm font-semibold" id="pickup-title">Pickup window</p>
+        <p class="text-sm font-semibold" id="pickup-title" i18n="@@ticket.pickupWindow">Pickup window</p>
         <div class="mt-3 flex max-h-80 flex-col gap-1.5 overflow-y-auto pr-1" role="group" aria-labelledby="pickup-title">
           @for (slot of shownSlots(); track slot.id) {
             <button ccWindowSlot [start]="slot.start" [end]="slot.end" [capacity]="slot.capacity" [booked]="slot.booked"
@@ -80,9 +82,9 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
             <div [class]="pinned() ? 'flex min-w-0 flex-1 items-end justify-between gap-3 lg:mt-6' : 'mt-6 flex items-end justify-between'">
               @if (chosen(); as slot) {
                 <p class="font-display font-bold leading-none" [class]="pinned() ? 'text-2xl sm:text-4xl lg:text-6xl' : 'text-6xl'">{{ slot.start.slice(0, 5) }}</p>
-                <p class="text-right text-sm text-fg-muted" [class.pb-1]="!pinned()">until {{ slot.end.slice(0, 5) }}<br><span class="font-display text-base font-bold text-fg">{{ cart.total() | currency:'RON ':'symbol':'1.2-2' }}</span></p>
+                <p class="text-right text-sm text-fg-muted" [class.pb-1]="!pinned()"><span class="whitespace-nowrap" i18n="@@ticket.until">until {{ slot.end.slice(0, 5) }}</span><br><span class="font-display text-base font-bold text-fg">{{ cart.total() | ron }}</span></p>
               } @else {
-                <p class="text-sm font-semibold">Every pickup window is full</p>
+                <p class="text-sm font-semibold" i18n="@@ticket.allFull">Every pickup window is full</p>
               }
             </div>
 
@@ -100,13 +102,17 @@ export class CartPanelComponent {
   readonly slots = input<PickupSlot[]>([]);
   /** False on the ticket page, whose own heading already says "Your ticket" (the panel keeps it for screen readers). */
   readonly titled = input(true);
-  /** The day as the menu's chips name it: "Today, Tue 24 Nov" or "Wed 25 Nov". */
-  readonly dateLabel = input('');
-  /** "Lunch today, Tue 24 Nov" or "Lunch on Wed 25 Nov", never "on Today". */
+  private readonly clock = inject(CanteenClockStore);
+  /** The ticket's menu day; empty before one is chosen. */
+  readonly date = input<IsoDate>('');
+  /** "Lunch today, Tue 24 Nov" or "Lunch on Wed 25 Nov", never "on Today"; "today" from the API's clock (D31). */
   readonly lunchLine = computed(() => {
-    const label = this.dateLabel();
-    if (!label) return 'Choose a day';
-    return label.startsWith('Today, ') ? `Lunch today, ${label.slice('Today, '.length)}` : `Lunch on ${label}`;
+    const date = this.date();
+    if (!date) return $localize`:@@ticket.chooseDay:Choose a day`;
+    const formatted = formatMenuDate(date);
+    return date === this.clock.day()?.today
+      ? $localize`:@@ticket.lunchToday:Lunch today, ${formatted}:date:`
+      : $localize`:@@ticket.lunchOn:Lunch on ${formatted}:date:`;
   });
   /** The cutoff line (`orderDeadline`), empty before the canteen's clock loads. */
   readonly deadline = input('');
@@ -125,8 +131,16 @@ export class CartPanelComponent {
   readonly shownSlots = computed(() => this.cart.slotsFor(this.slots()));
   readonly chosen = computed(() => this.shownSlots().find(slot => slot.start === this.cart.pickupStart()) ?? null);
   readonly actionText = computed(() => this.cart.changing()
-    ? (this.placing() ? 'Saving…' : 'Save changes')
-    : (this.placing() ? 'Placing…' : 'Place pre-order'));
+    ? (this.placing() ? $localize`:@@ticket.saving:Saving…` : $localize`:@@ticket.save:Save changes`)
+    : (this.placing() ? $localize`:@@ticket.placing:Placing…` : $localize`:@@ticket.place:Place pre-order`));
+
+  oneLess(name: string): string {
+    return $localize`:@@ticket.oneLess:One less ${name}:dish:`;
+  }
+
+  oneMore(name: string): string {
+    return $localize`:@@ticket.oneMore:One more ${name}:dish:`;
+  }
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];

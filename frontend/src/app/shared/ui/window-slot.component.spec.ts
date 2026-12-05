@@ -1,5 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { clearTranslations, loadTranslations } from '@angular/localize';
+import { useLanguage } from '../../core/state/language.store';
 import { WindowSlotComponent } from './window-slot.component';
 
 @Component({
@@ -55,4 +57,25 @@ describe('WindowSlotComponent', () => {
     expect(button().textContent).toContain('35 left');
     expect(button().querySelector('[aria-hidden="true"]')).toBeNull();
   });
+
+  const romanian: [number, string][] = [[1, '1 loc'], [3, '3 locuri'], [20, '20 de locuri']];
+  for (const [left, expected] of romanian) {
+    it(`given the app in Romanian and ${left} place(s) left, when shown, then it reads "${expected}" (D57's plural forms)`, () => {
+      loadTranslations({
+        'slot.left.one': '{$count} loc',
+        'slot.left.few': '{$count} locuri',
+        'slot.left.other': '{$count} de locuri'
+      });
+      useLanguage('ro');
+      fixture.componentInstance.capacity.set(left);
+      fixture.componentInstance.booked.set(0);
+
+      fixture.detectChanges();
+
+      const text = button().textContent;
+      useLanguage('en');
+      clearTranslations();
+      expect(text).toContain(expected);
+    });
+  }
 });
