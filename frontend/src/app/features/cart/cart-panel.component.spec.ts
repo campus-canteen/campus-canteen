@@ -15,7 +15,7 @@ describe('CartPanelComponent', () => {
     cart = TestBed.inject(CartStore);
     cart.forDate('2026-11-03');
     fixture.componentRef.setInput('slots', [slot('12:00', { capacity: 2, booked: 2 }), slot('12:15', { capacity: 2, booked: 1 })]);
-    fixture.componentRef.setInput('dateLabel', 'Tue 3 Nov');
+    fixture.componentRef.setInput('date', '2026-11-03');
   });
 
   it('given an empty cart, when shown, then it says the ticket is empty and offers no checkout', () => {
@@ -23,6 +23,20 @@ describe('CartPanelComponent', () => {
 
     expect(text()).toContain('Your ticket is empty');
     expect(buttons().length).toBe(0);
+  });
+
+  it('given a later menu day, when shown, then the ticket names the lunch on that day', () => {
+    fixture.detectChanges();
+
+    expect(text()).toContain('Lunch on Tue 3 Nov');
+  });
+
+  it('given no menu day yet, when shown, then the ticket asks for a day', () => {
+    fixture.componentRef.setInput('date', '');
+
+    fixture.detectChanges();
+
+    expect(text()).toContain('Choose a day');
   });
 
   it('given a deadline, when shown, then the cutoff line shows it', () => {
@@ -93,7 +107,7 @@ describe('CartPanelComponent', () => {
 
     fixture.detectChanges();
 
-    expect(text()).toContain('12:15until 12:30RON 12.50');
+    expect(text()).toContain('12:15until 12:3012.50 RON');
   });
 
   it('given pinned (the ticket page) and a window picked, when shown, then the window, the total and Place pre-order are in the ticket bar', () => {
@@ -106,7 +120,7 @@ describe('CartPanelComponent', () => {
     const bar = fixture.nativeElement.querySelector('[data-ticket-bar]') as HTMLElement;
     expect(bar.classList).toContain('fixed');
     expect(bar.classList).toContain('lg:static');
-    expect(bar.textContent!.replace(/\s+/g, ' ')).toContain('12:15until 12:30RON 12.50');
+    expect(bar.textContent!).toContain('12:15until 12:3012.50\u00a0RON');
     expect(bar.querySelector('button')!.textContent!.trim()).toBe('Place pre-order');
   });
 

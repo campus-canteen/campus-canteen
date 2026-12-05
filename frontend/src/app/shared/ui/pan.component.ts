@@ -1,9 +1,10 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, computed, input, signal } from '@angular/core';
 import { Allergen } from '../../core/models/api.models';
+import { plural } from '../../core/state/plural';
 import { allergenWords } from './allergens';
 import { FOOD_FILL, foodTone } from './food';
 import { arrived } from './motion';
+import { RonPipe } from './ron.pipe';
 
 export type PanState = 'full' | 'low' | 'soldout';
 
@@ -32,7 +33,7 @@ export function panState(left: number, total: number): PanState {
  */
 @Component({
   selector: 'cc-pan',
-  imports: [CurrencyPipe],
+  imports: [RonPipe],
   template: `
     <article class="flex h-full flex-col rounded border border-rim bg-surface" [attr.data-state]="state()">
       <div class="flex items-center gap-2 border-b border-rim px-4 py-2">
@@ -42,28 +43,32 @@ export function panState(left: number, total: number): PanState {
       <div class="flex flex-1 flex-col gap-4 p-4">
         <div>
           <h3 class="font-display text-lg font-bold leading-snug text-fg">{{ name() }}</h3>
-          <p class="mt-1 font-display text-base text-fg">{{ price() | currency:'RON ':'symbol':'1.2-2' }}</p>
+          <p class="mt-1 font-display text-base text-fg">{{ price() | ron }}</p>
           @if (description()) {
             <p [id]="descriptionId" class="mt-2 text-sm text-fg-muted" [class.line-clamp-1]="long() && !expanded()" data-pan-description>{{ description() }}</p>
             @if (long()) {
               <button type="button" class="-my-2 inline-flex min-h-tap items-center text-sm font-semibold text-fg underline underline-offset-2"
                 [attr.aria-expanded]="expanded()" [attr.aria-controls]="descriptionId" (click)="expanded.set(!expanded())" data-pan-more>
-                {{ expanded() ? 'Less' : 'More' }}<span class="sr-only">&ngsp;about {{ name() }}</span>
+                @if (expanded()) {
+                  <ng-container i18n="@@pan.less">Less<span class="sr-only"> about {{ name() }}</span></ng-container>
+                } @else {
+                  <ng-container i18n="@@pan.more">More<span class="sr-only"> about {{ name() }}</span></ng-container>
+                }
               </button>
             }
           }
           <p class="mt-2 text-sm" [class]="allergens().length ? 'text-fg' : 'text-fg-muted'" data-pan-allergens>
-            @if (allergens().length) { <span class="font-semibold">Allergens:</span>&ngsp; }{{ allergenText() }}
+            @if (allergens().length) { <span class="font-semibold" i18n="@@pan.allergens">Allergens:</span>&ngsp; }{{ allergenText() }}
           </p>
         </div>
         <div class="mt-auto">
-          <div role="meter" aria-label="Portions left" [attr.aria-valuenow]="shownLeft()" aria-valuemin="0" [attr.aria-valuemax]="total()"
+          <div role="meter" aria-label="Portions left" i18n-aria-label="@@pan.portionsLeft" [attr.aria-valuenow]="shownLeft()" aria-valuemin="0" [attr.aria-valuemax]="total()"
             [attr.aria-valuetext]="label()" class="h-3 overflow-hidden rounded-sm bg-sunken" [class.hatch]="state() === 'soldout'">
             <div class="h-full transition-[width] duration-reveal ease-out" [class]="fill()" [style.width.%]="shownPercent()" data-pan-fill></div>
           </div>
           <p class="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 font-display text-base">
             <span class="font-bold" [class]="state() === 'soldout' ? 'text-soldout' : 'text-fg'">{{ label() }}</span>
-            <span class="text-sm text-fg-muted">of {{ total() }}</span>
+            <span class="text-sm text-fg-muted" i18n="@@pan.of">of {{ total() }}</span>
           </p>
         </div>
         <ng-content />
@@ -97,6 +102,18 @@ export class PanComponent {
   readonly shownPercent = computed(() => (this.arrived() ? this.percent() : 0));
   readonly label = computed(() => {
     const state = this.state();
-    return state === 'soldout' ? 'Sold out' : state === 'low' ? `Only ${this.left()} left` : `${this.left()} left`;
+    const left = this.left();
+    if (state === 'soldout') return $localize`:@@dish.soldOut:Sold out`;
+    return state === 'low'
+      ? plural(left, {
+        one: $localize`:@@pan.onlyLeft.one:Only ${left}:count: left`,
+        few: $localize`:@@pan.onlyLeft.few:Only ${left}:count: left`,
+        other: $localize`:@@pan.onlyLeft.other:Only ${left}:count: left`
+      })
+      : plural(left, {
+        one: $localize`:@@pan.left.one:${left}:count: left`,
+        few: $localize`:@@pan.left.few:${left}:count: left`,
+        other: $localize`:@@pan.left.other:${left}:count: left`
+      });
   });
 }

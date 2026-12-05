@@ -32,5 +32,7 @@ export class ProductCardComponent {
   readonly add = output<void>();
   readonly canAdd = computed(() => !this.closed() && this.inCart() < this.portionsLeft() + this.ownPortions());
   readonly buttonText = computed(() =>
-    this.closed() ? 'Ordering closed' : this.canAdd() ? 'Add to cart' : this.inCart() > 0 ? 'All portions in your cart' : 'Sold out');
+    this.closed() ? $localize`:@@dish.orderingClosed:Ordering closed`
+      : this.canAdd() ? $localize`:@@dish.addToCart:Add to cart`
+        : this.inCart() > 0 ? $localize`:@@dish.allInCart:All portions in your cart` : $localize`:@@dish.soldOut:Sold out`);
 }

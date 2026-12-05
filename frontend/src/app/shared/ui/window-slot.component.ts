@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { IsoTime } from '../../core/models/api.models';
+import { plural } from '../../core/state/plural';
 
 /** Above this many places a slot shows a count instead of one mark per place. */
 export const MAX_MARKS = 24;
@@ -13,7 +14,7 @@ export const MAX_MARKS = 24;
 @Component({
   selector: 'button[ccWindowSlot]',
   template: `
-    <span class="font-display text-base font-bold leading-none">{{ start().slice(0, 5) }}<span class="font-normal"> to {{ end().slice(0, 5) }}</span></span>
+    <span class="shrink-0 font-display text-base font-bold leading-none" i18n="@@slot.window">{{ start().slice(0, 5) }}<span class="font-normal"> to {{ end().slice(0, 5) }}</span></span>
     <span class="flex min-w-0 flex-1 items-center justify-end gap-3">
       @if (capacity() <= maxMarks) {
         <!-- One row whatever the width: each mark narrows (down to 2 px) instead of the row wrapping. -->
@@ -23,7 +24,7 @@ export const MAX_MARKS = 24;
           }
         </span>
       }
-      <span class="w-16 text-right text-sm" [class.font-semibold]="full()">{{ full() ? 'Full' : left() + ' left' }}</span>
+      <span class="w-24 shrink-0 text-right text-sm" [class.font-semibold]="full()">{{ placesText() }}</span>
     </span>
   `,
   host: { '[class]': 'classes()', '[attr.aria-pressed]': 'selected()', '[disabled]': 'full()' }
@@ -38,6 +39,16 @@ export class WindowSlotComponent {
 
   readonly full = computed(() => this.booked() >= this.capacity());
   readonly left = computed(() => Math.max(0, this.capacity() - this.booked()));
+  /** "Full", or the places left ("3 left"). */
+  readonly placesText = computed(() => {
+    const left = this.left();
+    if (this.full()) return $localize`:@@slot.full:Full`;
+    return plural(left, {
+      one: $localize`:@@slot.left.one:${left}:count: left`,
+      few: $localize`:@@slot.left.few:${left}:count: left`,
+      other: $localize`:@@slot.left.other:${left}:count: left`
+    });
+  });
   readonly marks = computed(() => Array.from({ length: this.capacity() }, (_, index) => index < this.booked()));
   readonly classes = computed(() => {
     const base = 'flex min-h-tap w-full items-center gap-3 rounded border px-3 py-2 text-left transition-colors duration-quick ease-out ';

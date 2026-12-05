@@ -1,5 +1,4 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of, switchMap } from 'rxjs';
@@ -8,19 +7,21 @@ import { CartPanelComponent } from '../cart/cart-panel.component';
 import { ChipComponent } from '../../shared/ui/chip.component';
 import { IconComponent } from '../../shared/icon.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
+import { RonPipe } from '../../shared/ui/ron.pipe';
+import { plural } from '../../core/state/plural';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { CartStore } from '../../core/state/cart.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
-import { addDays, formatMenuDate, isClosed, orderDeadline } from '../../core/time/canteen-time';
+import { addDays, dayLabel, formatMenuDate, isClosed, orderDeadline } from '../../core/time/canteen-time';
 import { DailyMenu, Guid, IsoDate, Product, StudentOrder, StudentOrdersResponse } from '../../core/models/api.models';
 import { DAYS_AHEAD, dishesOf, portionsByCategory, servingLine } from './serving-line';
 import { MenuHeroComponent } from './menu-hero.component';
 
 /** Shown once per menu page (D49): the UI never says a dish is safe. */
-export const ALLERGEN_NOTE = 'Allergens are entered by the canteen. If you have an allergy, check at the counter.';
+export const ALLERGEN_NOTE = $localize`:@@menu.allergenNote:Allergens are entered by the canteen. If you have an allergy, check at the counter.`;
 
 /**
  * The student's menu (D43's serving line): the published menus from the canteen's today on as day chips, the chosen
@@ -35,34 +36,39 @@ export const ALLERGEN_NOTE = 'Allergens are entered by the canteen. If you have 
  */
 @Component({
   selector: 'cc-student-menu-page',
-  imports: [CurrencyPipe, FormsModule, RouterLink, ProductCardComponent, MenuHeroComponent, CartPanelComponent, ChipComponent, IconComponent],
+  imports: [RonPipe, FormsModule, RouterLink, ProductCardComponent, MenuHeroComponent, CartPanelComponent, ChipComponent, IconComponent],
   template: `
     <main class="mx-auto grid max-w-[1560px] grid-cols-1 gap-8 px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-12 xl:px-12">
       <section aria-labelledby="menu-title">
-        <cc-menu-hero [heading]="menuDate() ? heading(menuDate()) : 'Lunch menus'" [cutoff]="clock.day()?.cutoff ?? ''" [deadline]="deadline()"
+        <cc-menu-hero [heading]="menuDate() ? heading(menuDate()) : lunchMenus" [cutoff]="clock.day()?.cutoff ?? ''" [deadline]="deadline()"
           [today]="!!menuDate() && menuDate() === clock.day()?.today" [closed]="closed(menuDate())" [secondsToCutoff]="clock.secondsToCutoff()"
           [countdown]="clock.countdown()" [dayLabel]="menuDate() ? label(menuDate()) : ''" [portions]="portions()" [soldOut]="soldOut()" />
 
         @if (loading()) {
-          <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status">Loading the menus…</div>
+          <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status" i18n="@@menus.loading">Loading the menus…</div>
         } @else if (menus().length === 0) {
           <div class="mt-8 rounded-lg border border-rim bg-surface p-6 md:p-10">
-            <p class="font-display text-2xl font-bold text-fg">{{ error() ? 'The menus did not load' : 'No menu published yet' }}</p>
-            <p class="mt-2 max-w-prose text-sm leading-6 text-fg-muted">{{ error() || 'The canteen has not published a menu for today or the next two weeks. Check again later in the day.' }}</p>
+            @if (error()) {
+              <p class="font-display text-2xl font-bold text-fg" i18n="@@menus.didNotLoad">The menus did not load</p>
+              <p class="mt-2 max-w-prose text-sm leading-6 text-fg-muted">{{ error() }}</p>
+            } @else {
+              <p class="font-display text-2xl font-bold text-fg" i18n="@@menus.none">No menu published yet</p>
+              <p class="mt-2 max-w-prose text-sm leading-6 text-fg-muted" i18n="@@menu.noneHint">The canteen has not published a menu for today or the next two weeks. Check again later in the day.</p>
+            }
           </div>
         } @else {
-          <div class="mt-6 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap" role="group" aria-label="Menu days">
+          <div class="mt-6 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap" role="group" aria-label="Menu days" i18n-aria-label="@@menu.days">
             @for (menu of menus(); track menu.id) {
               <button ccChip class="shrink-0" (click)="selectDate(menu.date)" [pressed]="menu.date === menuDate()">
-                {{ label(menu.date) }}@if (closed(menu.date)) {<span class="font-normal">closed</span>}
+                {{ label(menu.date) }}@if (closed(menu.date)) {<span class="font-normal" i18n="@@menu.dayClosed">closed</span>}
               </button>
             }
           </div>
 
           <label class="relative mt-5 block sm:w-72">
-            <span class="sr-only">Search this menu</span>
+            <span class="sr-only" i18n="@@menu.search">Search this menu</span>
             <cc-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
-            <input type="search" [(ngModel)]="search" placeholder="Search this menu"
+            <input type="search" [(ngModel)]="search" placeholder="Search this menu" i18n-placeholder="@@menu.search"
               class="h-tap w-full rounded border border-rim-strong bg-surface pl-10 pr-3 text-base text-fg transition-colors duration-quick ease-out placeholder:text-fg-muted hover:border-fg">
           </label>
 
@@ -83,7 +89,7 @@ export const ALLERGEN_NOTE = 'Allergens are entered by the canteen. If you have 
               </div>
             </section>
           } @empty {
-            <div class="mt-8 rounded border border-dashed border-rim-strong p-10 text-center text-fg-muted">No dish on this menu matches “{{ search() }}”.</div>
+            <div class="mt-8 rounded border border-dashed border-rim-strong p-10 text-center text-fg-muted" i18n="@@menu.noMatch">No dish on this menu matches “{{ search() }}”.</div>
           }
         }
       </section>
@@ -92,7 +98,7 @@ export const ALLERGEN_NOTE = 'Allergens are entered by the canteen. If you have 
         <div class="hidden lg:block">
           <div class="lg:sticky lg:top-24">
             @if (checkoutError()) { <div class="mb-4 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger" role="alert">{{ checkoutError() }}</div> }
-            <cc-cart-panel [slots]="menu.slots" [dateLabel]="label(menu.date)" [deadline]="deadline()" [closed]="closed(menu.date)" [placing]="placing()"
+            <cc-cart-panel [slots]="menu.slots" [date]="menu.date" [deadline]="deadline()" [closed]="closed(menu.date)" [placing]="placing()"
               (checkout)="placeOrder()"></cc-cart-panel>
           </div>
         </div>
@@ -102,8 +108,8 @@ export const ALLERGEN_NOTE = 'Allergens are entered by the canteen. If you have 
     @if (cart.count() || cart.changing()) {
       <div class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-rim bg-surface px-4 py-3 shadow-lift md:bottom-0 md:px-8 lg:hidden">
         <a routerLink="/ticket" class="mx-auto flex min-h-tap max-w-2xl items-center justify-between gap-4 rounded bg-action px-4 font-semibold text-on-action no-underline">
-          <span>{{ cart.changing() ? 'Changing order' : 'Ticket' }}, {{ cart.count() }} {{ cart.count() === 1 ? 'dish' : 'dishes' }}</span>
-          <span class="flex items-center gap-3"><span class="font-display font-bold">{{ cart.total() | currency:'RON ':'symbol':'1.2-2' }}</span><span class="hidden sm:inline">Choose a window</span></span>
+          <span>{{ ticketBar() }}</span>
+          <span class="flex items-center gap-3"><span class="font-display font-bold">{{ cart.total() | ron }}</span><span class="hidden sm:inline" i18n="@@menu.chooseWindow">Choose a window</span></span>
         </a>
       </div>
     }
@@ -132,6 +138,17 @@ export class StudentMenuPageComponent {
   readonly checkoutError = signal('');
   /** D49: the canteen enters the allergens, so a student with an allergy checks at the counter. */
   readonly allergenNote = ALLERGEN_NOTE;
+  readonly lunchMenus = $localize`:@@menu.lunchMenus:Lunch menus`;
+  /** The ticket bar's words: "Ticket, 2 dishes" or "Changing order, 2 dishes". */
+  readonly ticketBar = computed(() => {
+    const count = this.cart.count();
+    const name = this.cart.changing() ? $localize`:@@menu.changingOrder:Changing order` : $localize`:@@nav.ticket:Ticket`;
+    return name + plural(count, {
+      one: $localize`:@@shell.student.ticketCount.one:, ${count}:count: dish`,
+      few: $localize`:@@shell.student.ticketCount.few:, ${count}:count: dishes`,
+      other: $localize`:@@shell.student.ticketCount.other:, ${count}:count: dishes`
+    });
+  });
 
   readonly selectedMenu = computed(() => this.menus().find(menu => menu.date === this.menuDate()) ?? null);
   readonly dishes = computed(() => {
@@ -161,11 +178,12 @@ export class StudentMenuPageComponent {
 
   /** "Today's menu, Tue 24 Nov" or "Menu for Wed 25 Nov". */
   heading(date: IsoDate): string {
-    return date === this.clock.day()?.today ? `Today’s menu, ${formatMenuDate(date)}` : `Menu for ${formatMenuDate(date)}`;
+    const formatted = formatMenuDate(date);
+    return date === this.clock.day()?.today ? $localize`:@@menu.headingToday:Today’s menu, ${formatted}:date:` : $localize`:@@menu.heading:Menu for ${formatted}:date:`;
   }
 
   label(date: IsoDate): string {
-    return date === this.clock.day()?.today ? `Today, ${formatMenuDate(date)}` : formatMenuDate(date);
+    return dayLabel(date, this.clock.day()?.today);
   }
 
   closed(date: IsoDate): boolean {
@@ -198,7 +216,7 @@ export class StudentMenuPageComponent {
       },
       error: (error: unknown) => {
         this.placing.set(false);
-        this.checkoutError.set(problemMessage(error, 'This order could not be saved. Please check availability and try again.'));
+        this.checkoutError.set(problemMessage(error, $localize`:@@order.saveFailed:This order could not be saved. Please check availability and try again.`));
         this.load(menu.date);
       }
     });
@@ -220,7 +238,7 @@ export class StudentMenuPageComponent {
         orders: changeId ? this.ordersApi.getMyOrders() : of(noOrders)
       })),
       catchError((error: unknown) => {
-        this.error.set(problemMessage(error, 'The menus could not be loaded. Please try again.'));
+        this.error.set(problemMessage(error, $localize`:@@menus.loadFailed:The menus could not be loaded. Please try again.`));
         return of({ menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] }, orders: noOrders });
       })
     ).subscribe(({ menus, products, orders }) => {
@@ -243,11 +261,11 @@ export class StudentMenuPageComponent {
   private startChange(order: StudentOrder | undefined, date: IsoDate): void {
     const menu = this.selectedMenu();
     if (!order || order.status !== 'Placed' || order.menuDate !== date || !menu || this.closed(date)) {
-      this.error.set('This order can no longer be changed. My orders shows where it stands.');
+      this.error.set($localize`:@@menu.cannotChange:This order can no longer be changed. My orders shows where it stands.`);
       return;
     }
 
     const left = this.cart.startChange(order, dishesOf(menu, this.products()));
-    if (left) this.error.set('A dish of this order is no longer offered, so saving the change takes it off the order.');
+    if (left) this.error.set($localize`:@@menu.dishGone:A dish of this order is no longer offered, so saving the change takes it off the order.`);
   }
 }

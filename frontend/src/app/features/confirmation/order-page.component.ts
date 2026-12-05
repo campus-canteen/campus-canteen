@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { StudentOrder } from '../../core/models/api.models';
+import { OrderStatus, StudentOrder } from '../../core/models/api.models';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
@@ -35,33 +35,45 @@ function flag(value: unknown): boolean {
               <span class="grid h-12 w-12 shrink-0 place-items-center rounded bg-ok-soft text-ok"><cc-icon name="check" class="h-6 w-6" /></span>
             }
             <div>
-              <h1 class="font-display text-3xl font-bold leading-tight">{{ placed.status !== 'Placed' ? 'Order ' + number() : changed() ? 'Order changed.' : 'Lunch is on its way.' }}</h1>
+              <h1 class="font-display text-3xl font-bold leading-tight">
+                @if (placed.status !== 'Placed') { <ng-container i18n="@@order.heading">Order {{ number() }}</ng-container> }
+                @else if (changed()) { <ng-container i18n="@@order.changed">Order changed.</ng-container> }
+                @else { <ng-container i18n="@@order.onItsWay">Lunch is on its way.</ng-container> }
+              </h1>
               <p class="text-sm text-fg-muted">
-                @if (placed.status === 'Placed') { Order <span class="font-display font-bold text-fg">{{ number() }}</span> is with the kitchen. }
+                @if (placed.status === 'Placed') { <ng-container i18n="@@order.withKitchen">Order <span class="font-display font-bold text-fg">{{ number() }}</span> is with the kitchen.</ng-container> }
                 @else { {{ statusText(placed.status) }} }
               </p>
             </div>
           </div>
           <div class="perforation -mx-6 mb-6 mt-7 md:-mx-10" aria-hidden="true"></div>
-          <p class="text-sm font-semibold">Pick it up {{ day() }}</p>
+          <p class="text-sm font-semibold">
+            @if (isToday()) { <ng-container i18n="@@order.pickUpToday">Pick it up today</ng-container> }
+            @else { <ng-container i18n="@@order.pickUpOn">Pick it up on {{ day() }}</ng-container> }
+          </p>
           <p class="mt-1 font-display text-6xl font-bold leading-none md:text-7xl">{{ placed.pickupStart.slice(0, 5) }}</p>
-          <ul class="mt-6 flex flex-wrap gap-2" aria-label="Dishes">
-            @for (line of placed.lines; track line.menuItemId) { <li class="rounded border border-rim bg-canvas px-3 py-1 text-sm"><span class="font-display font-bold">{{ line.quantity }}</span> × {{ line.name || 'Menu item' }}</li> }
+          <ul class="mt-6 flex flex-wrap gap-2" aria-label="Dishes" i18n-aria-label="@@order.dishes">
+            @for (line of placed.lines; track line.menuItemId) { <li class="rounded border border-rim bg-canvas px-3 py-1 text-sm"><span class="font-display font-bold">{{ line.quantity }}</span> × {{ line.name || menuItem }}</li> }
           </ul>
           @if (canChange()) {
-            <p class="mt-6 max-w-sm text-sm leading-6 text-fg-muted">Changed your mind? Change or cancel it{{ canteen() ? ' until ' + canteen()!.cutoff : '' }} {{ day() === 'today' ? 'today' : 'on ' + day() }}.</p>
-            <a ccButton variant="secondary" routerLink="/" [queryParams]="{ day: placed.menuDate, change: placed.id }" class="mt-4 no-underline">Change order</a>
+            <p class="mt-6 max-w-sm text-sm leading-6 text-fg-muted">
+              @if (isToday()) { <ng-container i18n="@@order.changeUntilToday">Changed your mind? Change or cancel it until {{ canteen()?.cutoff }} today.</ng-container> }
+              @else { <ng-container i18n="@@order.changeUntilOn">Changed your mind? Change or cancel it until {{ canteen()?.cutoff }} on {{ day() }}.</ng-container> }
+            </p>
+            <a ccButton variant="secondary" routerLink="/" [queryParams]="{ day: placed.menuDate, change: placed.id }" class="mt-4 no-underline" i18n="@@order.change">Change order</a>
           }
           <div class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <a ccButton variant="secondary" routerLink="/orders" class="no-underline">My orders</a>
-            <a ccButton routerLink="/" class="no-underline">Back to menu</a>
+            <a ccButton variant="secondary" routerLink="/orders" class="no-underline" i18n="@@nav.myOrders">My orders</a>
+            <a ccButton routerLink="/" class="no-underline" i18n="@@order.backToMenu">Back to menu</a>
           </div>
         </section>
       } @else if (!loading()) {
         <section class="w-full max-w-[520px] rounded-lg border border-rim bg-surface p-6 md:p-10">
-          <h1 class="font-display text-3xl font-bold text-fg">Order not found</h1>
-          <p class="mt-2 text-sm leading-6 text-fg-muted">{{ error() || 'This order is not among your orders.' }}</p>
-          <a ccButton variant="secondary" routerLink="/orders" class="mt-6 no-underline">My orders</a>
+          <h1 class="font-display text-3xl font-bold text-fg" i18n="@@order.notFound">Order not found</h1>
+          <p class="mt-2 text-sm leading-6 text-fg-muted">
+            @if (error()) { {{ error() }} } @else { <ng-container i18n="@@order.notYours">This order is not among your orders.</ng-container> }
+          </p>
+          <a ccButton variant="secondary" routerLink="/orders" class="mt-6 no-underline" i18n="@@nav.myOrders">My orders</a>
         </section>
       }
     </main>
@@ -82,11 +94,12 @@ export class OrderPageComponent {
   readonly canteen = this.clock.day;
   readonly loading = signal(true);
   readonly error = signal('');
-  readonly day = computed(() => {
-    const order = this.order();
-    if (!order) return '';
-    return order.menuDate === this.canteen()?.today ? 'today' : formatMenuDate(order.menuDate);
-  });
+  /** A dish the API no longer names. */
+  readonly menuItem = $localize`:@@order.menuItem:Menu item`;
+  /** The order is for the canteen's today (D31). */
+  readonly isToday = computed(() => !!this.order() && this.order()!.menuDate === this.canteen()?.today);
+  /** The order's day in a sentence ("Wed 25 Nov"); read only while an order shows. */
+  readonly day = computed(() => formatMenuDate(this.order()!.menuDate));
   readonly number = computed(() => `#${(this.order()?.id ?? '').slice(-6).toUpperCase()}`);
   /** A hint only (R20): a placed order before its day's cutoff, from the API's clock. */
   readonly canChange = computed(() => {
@@ -100,8 +113,16 @@ export class OrderPageComponent {
     effect(() => this.load(this.id()));
   }
 
-  statusText(status: string): string {
-    return status === 'PickedUp' ? 'Picked up.' : status === 'NoShow' ? 'Not collected.' : `${status}.`;
+  /** An order's status as a sentence, beside its number. */
+  private readonly statusTexts: Record<OrderStatus, string> = {
+    Placed: $localize`:@@order.status.placed:Placed.`,
+    PickedUp: $localize`:@@order.status.pickedUp:Picked up.`,
+    NoShow: $localize`:@@order.status.noShow:Not collected.`,
+    Cancelled: $localize`:@@order.status.cancelled:Cancelled.`
+  };
+
+  statusText(status: OrderStatus): string {
+    return this.statusTexts[status];
   }
 
   private load(id: string): void {
@@ -114,7 +135,7 @@ export class OrderPageComponent {
       },
       error: (error: unknown) => {
         this.order.set(null);
-        this.error.set(problemMessage(error, 'Your orders could not be loaded. Please try again.'));
+        this.error.set(problemMessage(error, $localize`:@@orders.loadFailed:Your orders could not be loaded. Please try again.`));
         this.loading.set(false);
       }
     });

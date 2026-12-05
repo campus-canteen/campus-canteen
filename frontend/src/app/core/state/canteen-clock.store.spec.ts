@@ -40,7 +40,7 @@ describe('CanteenClockStore', () => {
 
     expect(clock.day()).toEqual({ today: '2026-11-02', todayClosed: false, cutoff: '10:00' });
     expect(clock.secondsToCutoff()).toBe(690);
-    expect(clock.countdown()).toBe('12 min');
+    expect(clock.countdown()).toBe('12\u00a0min');
   });
 
   it('given the time from the API, when time passes, then the time now adds the elapsed seconds, also once today is closed', () => {
@@ -72,7 +72,7 @@ describe('CanteenClockStore', () => {
     pass(15_000);
 
     expect(clock.secondsToCutoff()).toBe(45);
-    expect(clock.countdown()).toBe('45 s');
+    expect(clock.countdown()).toBe('45\u00a0s');
   });
 
   it('given the countdown reaches zero, when the next second ticks, then it asks the API again, which closes today', () => {

@@ -164,7 +164,7 @@ describe('StudentMenuPageComponent', () => {
   it('given today open, when loaded, then the cutoff line counts down from the API\'s time', () => {
     answerLoad(settings({ nowLocal: '08:55:00' }), [today], [soup]);
 
-    expect(text()).toContain('Orders close in 1 h 5 min, at 10:00.');
+    expect(text()).toContain('Orders close in 1 h 5 min, at 10:00.');
   });
 
   it('given a later day chosen, when shown, then the cutoff line names that day\'s cutoff', () => {
@@ -201,7 +201,7 @@ describe('StudentMenuPageComponent', () => {
     fixture.detectChanges();
 
     const bar: HTMLAnchorElement = fixture.nativeElement.querySelector('a[href="/ticket"]');
-    expect(bar.textContent!.replace(/\s+/g, ' ')).toContain('Ticket, 1 dishRON 12.50');
+    expect(bar.textContent!.replace(/\s+/g, ' ')).toContain('Ticket, 1 dish12.50 RON');
   });
 
   it('given a search that matches nothing, when typing, then it says no dish matches', () => {

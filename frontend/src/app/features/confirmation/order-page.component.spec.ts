@@ -33,7 +33,7 @@ describe('OrderPageComponent', () => {
     show(order.id, settings({ orderCutoffLocal: '11:30:00' }), [studentOrder(), order]);
 
     expect(text()).toContain('Lunch is on its way.');
-    expect(text()).toContain('Pick it up Tue 3 Nov');
+    expect(text()).toContain('Pick it up on Tue 3 Nov');
     expect(text()).toContain('12:15');
     expect(text()).toContain('until 11:30 on Tue 3 Nov');
   });
@@ -56,6 +56,14 @@ describe('OrderPageComponent', () => {
     expect(text()).toContain('Cancelled.');
     expect(text()).not.toContain('Lunch is on its way.');
     expect(text()).not.toContain('Changed your mind?');
+  });
+
+  it('given an order not collected, when shown, then it says so', () => {
+    const order = studentOrder({ status: 'NoShow' });
+
+    show(order.id, settings(), [order]);
+
+    expect(text()).toContain('Not collected.');
   });
 
   it('given an id that is not among the student\'s orders, when shown, then it says the order was not found', () => {

@@ -54,6 +54,12 @@ export function formatMenuDate(date: IsoDate): string {
   return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(localeOf(activeLanguage()), { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+/** A menu day as a label (a chip, a column's heading): "Today, Tue 24 Nov" for the canteen's today, else "Wed 25 Nov". */
+export function dayLabel(date: IsoDate, today: IsoDate | undefined): string {
+  const formatted = formatMenuDate(date);
+  return date === today ? $localize`:@@shell.student.todayLabel:Today, ${formatted}:date:` : formatted;
+}
+
 /** Seconds since midnight of an API time (`"09:41:12"`, or `"10:00"`). */
 export function secondsOfDay(time: IsoTime | string): number {
   const [hours, minutes, seconds = 0] = time.split(':').map(Number);
@@ -63,15 +69,16 @@ export function secondsOfDay(time: IsoTime | string): number {
 /**
  * The time left to the cutoff in words: "1 h 5 min", "12 min", "45 s". Minutes are rounded up, so the countdown
  * never shows less time than is left; the last minute counts seconds. The units are the SI symbols, the same in all
- * three languages (D57), so nothing here is translated.
+ * three languages (D57), so nothing here is translated. A no-break space joins each number to its unit, so a line never
+ * ends between them ("7 h 4" / "min" in French, L2's shots).
  */
 export function formatCountdown(seconds: number): string {
-  if (seconds < 60) return `${Math.max(0, seconds)} s`;
+  if (seconds < 60) return `${Math.max(0, seconds)}\u00a0s`;
   const minutes = Math.ceil(seconds / 60);
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  if (!hours) return `${minutes} min`;
-  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+  if (!hours) return `${minutes}\u00a0min`;
+  return rest ? `${hours}\u00a0h ${rest}\u00a0min` : `${hours}\u00a0h`;
 }
 
 /**
