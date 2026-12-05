@@ -4,18 +4,18 @@ import { IconComponent } from '../../icon.component';
 
 /** What the control says for each form, and its drawn icon (`cc-icon`). */
 export const CHART_FORMS: Record<ChartForm, { label: string; icon: string }> = {
-  bar: { label: 'Bar', icon: 'form-bar' },
-  donut: { label: 'Donut', icon: 'form-donut' },
-  pie: { label: 'Pie', icon: 'form-pie' },
-  stacked: { label: 'Stacked', icon: 'form-stacked' },
-  'side-by-side': { label: 'Side by side', icon: 'form-side-by-side' },
-  percent: { label: '100 %', icon: 'form-percent' },
-  share: { label: 'Share', icon: 'form-share' },
-  columns: { label: 'Columns', icon: 'form-columns' },
-  line: { label: 'Line', icon: 'form-line' },
-  lines: { label: 'Lines', icon: 'form-lines' },
-  fill: { label: 'Fill', icon: 'form-fill' },
-  difference: { label: 'Difference', icon: 'form-difference' }
+  bar: { label: $localize`:@@chart.form.bar:Bar`, icon: 'form-bar' },
+  donut: { label: $localize`:@@chart.form.donut:Donut`, icon: 'form-donut' },
+  pie: { label: $localize`:@@chart.form.pie:Pie`, icon: 'form-pie' },
+  stacked: { label: $localize`:@@chart.form.stacked:Stacked`, icon: 'form-stacked' },
+  'side-by-side': { label: $localize`:@@chart.form.sideBySide:Side by side`, icon: 'form-side-by-side' },
+  percent: { label: $localize`:@@chart.form.percent:100 %`, icon: 'form-percent' },
+  share: { label: $localize`:@@chart.form.share:Share`, icon: 'form-share' },
+  columns: { label: $localize`:@@chart.form.columns:Columns`, icon: 'form-columns' },
+  line: { label: $localize`:@@chart.form.line:Line`, icon: 'form-line' },
+  lines: { label: $localize`:@@chart.form.lines:Lines`, icon: 'form-lines' },
+  fill: { label: $localize`:@@chart.form.fill:Fill`, icon: 'form-fill' },
+  difference: { label: $localize`:@@chart.form.difference:Difference`, icon: 'form-difference' }
 };
 
 let nextId = 0;
@@ -33,7 +33,7 @@ let nextId = 0;
   template: `
     @if (forms().length > 1) {
       <div class="flex items-center gap-2">
-        <span class="text-sm text-fg-muted" [id]="labelId">Show as</span>
+        <span class="text-sm text-fg-muted" [id]="labelId" i18n="@@chart.showAs">Show as</span>
         <div class="inline-flex overflow-hidden rounded border border-rim-strong" role="radiogroup" [attr.aria-labelledby]="labelId"
              (keydown)="onKey($event)">
           @for (form of forms(); track form; let first = $first) {

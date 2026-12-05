@@ -6,17 +6,18 @@ import { LANGUAGES, LanguageStore } from '../../core/state/language.store';
  * (and marked so, `lang`), so a person who cannot read the current language still finds theirs. Before each name its
  * flag (Romania, the United Kingdom, France), drawn as an SVG file in `src/flags/` (served at `/flags/`), never an emoji,
  * which Windows shows as two letters; the flag is decoration (`alt=""`, `aria-hidden`), the name stays the button's
- * label. The flags are the only colours in the UI that are not tokens: they stay the same in both themes. Choosing
+ * label. The buttons wrap instead of sharing three columns: in the staff rail a third of its width is narrower than a
+ * flag and *Français*, which overlapped there (L3's shots); each grows to fill its line. The flags are the only colours in the UI that are not tokens: they stay the same in both themes. Choosing
  * another language stores it and reloads the app (`LanguageStore`).
  */
 @Component({
   selector: 'cc-language-switch',
   template: `
-    <div class="grid grid-cols-3 gap-1" role="group" aria-label="Language" i18n-aria-label="@@language.title">
+    <div class="flex flex-wrap gap-1" role="group" aria-label="Language" i18n-aria-label="@@language.title">
       @for (option of languages; track option.code) {
         <button type="button" (click)="language.choose(option.code)" [attr.aria-pressed]="language.current() === option.code" [attr.lang]="option.code"
           [attr.data-language]="option.code"
-          class="inline-flex min-h-tap items-center justify-center gap-1.5 rounded border px-2 text-sm font-semibold transition-colors duration-quick ease-out"
+          class="inline-flex min-h-tap grow items-center justify-center gap-1.5 whitespace-nowrap rounded border px-2 text-sm font-semibold transition-colors duration-quick ease-out"
           [class]="language.current() === option.code ? 'border-action bg-action text-on-action' : 'border-rim-strong text-fg hover:bg-sunken'">
           <img [src]="'/flags/' + option.code + '.svg'" alt="" aria-hidden="true" width="18" height="12" class="h-3 w-[1.125rem] shrink-0 rounded-sm ring-1 ring-rim" data-flag>
           <span>{{ option.name }}</span>

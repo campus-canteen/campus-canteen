@@ -15,13 +15,40 @@ import { ForecastLogComponent } from './forecast-log.component';
 type Field = 'name' | 'email' | 'password';
 
 /** How each staff role reads on the page. */
-export const STAFF_ROLE_LABEL: Readonly<Record<StaffRole, string>> = { Manager: 'Manager', CounterStaff: 'Counter staff' };
+export const STAFF_ROLE_LABEL: Readonly<Record<StaffRole, string>> = {
+  Manager: $localize`:@@staff.role.manager:Manager`,
+  CounterStaff: $localize`:@@staff.role.counterStaff:Counter staff`
+};
+
+const ACTIVE = $localize`:@@staff.active:Active`;
+const DEACTIVATED = $localize`:@@staff.deactivated:Deactivated`;
+
+/**
+ * The sentences that name a role, one whole sentence per role (rule 17: never a role's label dropped into a sentence,
+ * since its case and article change with the language).
+ */
+const ROLE_TEXTS: Readonly<Record<StaffRole, {
+  make: string; makeNamed: (name: string) => string; created: (name: string) => string; switched: (name: string) => string;
+}>> = {
+  Manager: {
+    make: $localize`:@@staff.make.manager:Make manager`,
+    makeNamed: name => $localize`:@@staff.makeNamed.manager:Make ${name}:name: manager`,
+    created: name => $localize`:@@staff.created.manager:${name}:name: can now sign in at Staff sign-in as manager.`,
+    switched: name => $localize`:@@staff.switched.manager:${name}:name: is now manager. They sign in again to continue.`
+  },
+  CounterStaff: {
+    make: $localize`:@@staff.make.counterStaff:Make counter staff`,
+    makeNamed: name => $localize`:@@staff.makeNamed.counterStaff:Make ${name}:name: counter staff`,
+    created: name => $localize`:@@staff.created.counterStaff:${name}:name: can now sign in at Staff sign-in as counter staff.`,
+    switched: name => $localize`:@@staff.switched.counterStaff:${name}:name: is now counter staff. They sign in again to continue.`
+  }
+};
 
 const STAFF_CSV: readonly CsvColumn<StaffAccount>[] = [
-  { header: 'Name', value: account => account.name },
-  { header: 'Email', value: account => account.email },
-  { header: 'Role', value: account => STAFF_ROLE_LABEL[account.role] },
-  { header: 'Status', value: account => (account.isActive ? 'Active' : 'Deactivated') }
+  { header: $localize`:@@field.name:Name`, value: account => account.name },
+  { header: $localize`:@@field.email:Email`, value: account => account.email },
+  { header: $localize`:@@staff.roleColumn:Role`, value: account => STAFF_ROLE_LABEL[account.role] },
+  { header: $localize`:@@orders.status:Status`, value: account => (account.isActive ? ACTIVE : DEACTIVATED) }
 ];
 
 /** The field a create error belongs to (`Account.Email*` to the email, and so on); anything else is a banner. */
@@ -37,8 +64,8 @@ function fieldOf(code: string): Field | null {
  * account, so it says what happened to that account instead.
  */
 const PAGE_MESSAGES: Readonly<Record<string, string>> = {
-  'Account.EmailTaken': 'An account with this email already exists, a student’s or a staff member’s. Use another email.',
-  'Account.NotFound': 'That account is not a staff account any more. The list below is up to date again.'
+  'Account.EmailTaken': $localize`:@@staff.error.emailTaken:An account with this email already exists, a student’s or a staff member’s. Use another email.`,
+  'Account.NotFound': $localize`:@@staff.error.notFound:That account is not a staff account any more. The list below is up to date again.`
 };
 
 function messageOf(error: unknown, fallback: string): string {
@@ -58,8 +85,8 @@ function messageOf(error: unknown, fallback: string): string {
   imports: [FormsModule, ButtonComponent, ChipComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Staff accounts</h1>
-      <p class="mt-3 max-w-[65ch] text-base text-fg-muted">The canteen manager and counter staff. A change applies at the person’s next step: a deactivated account is signed out and cannot sign in again until it is reactivated.</p>
+      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.staffAccounts">Staff accounts</h1>
+      <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@staff.intro">The canteen manager and counter staff. A change applies at the person’s next step: a deactivated account is signed out and cannot sign in again until it is reactivated.</p>
 
       <div aria-live="polite">
         @if (message()) { <p role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</p> }
@@ -67,21 +94,21 @@ function messageOf(error: unknown, fallback: string): string {
       </div>
 
       <section aria-labelledby="add-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6">
-        <h2 id="add-heading" class="font-display text-2xl font-bold text-fg">Add a staff account</h2>
+        <h2 id="add-heading" class="font-display text-2xl font-bold text-fg" i18n="@@staff.add">Add a staff account</h2>
         <form (ngSubmit)="create()" novalidate class="mt-5 grid gap-5 md:grid-cols-2">
-          <cc-field label="Name" [error]="fieldError().name ?? ''">
+          <cc-field label="Name" i18n-label="@@field.name" [error]="fieldError().name ?? ''">
             <input ccInput name="name" autocomplete="off" [(ngModel)]="name">
           </cc-field>
-          <cc-field label="Email" [error]="fieldError().email ?? ''">
+          <cc-field label="Email" i18n-label="@@field.email" [error]="fieldError().email ?? ''">
             <input ccInput type="email" name="email" autocomplete="off" spellcheck="false" [(ngModel)]="email">
           </cc-field>
-          <cc-field label="First password" hint="8 characters or more. Tell it to the person; they sign in at Staff sign-in." [error]="fieldError().password ?? ''">
+          <cc-field label="First password" i18n-label="@@staff.firstPassword" hint="8 characters or more. Tell it to the person; they sign in at Staff sign-in." i18n-hint="@@staff.firstPasswordHint" [error]="fieldError().password ?? ''">
             <!-- Hidden like every password; the administrator shows it to read it out (item 10). -->
             <input ccInput ccSecret #secret="ccSecret" type="password" name="password" autocomplete="new-password" spellcheck="false" [(ngModel)]="password">
             <button ccReveal [secret]="secret"></button>
           </cc-field>
           <fieldset>
-            <legend class="text-sm font-semibold text-fg">Role</legend>
+            <legend class="text-sm font-semibold text-fg" i18n="@@staff.roleColumn">Role</legend>
             <div class="mt-1 flex flex-wrap gap-2">
               @for (option of roles; track option) {
                 <button ccChip type="button" [pressed]="role() === option" (click)="role.set(option)">{{ label(option) }}</button>
@@ -89,33 +116,33 @@ function messageOf(error: unknown, fallback: string): string {
             </div>
           </fieldset>
           <div class="md:col-span-2">
-            <button ccButton type="submit" [disabled]="creating() || !complete()">{{ creating() ? 'Adding' : 'Add account' }}</button>
+            <button ccButton type="submit" [disabled]="creating() || !complete()">@if (creating()) { <ng-container i18n="@@staff.adding">Adding</ng-container> } @else { <ng-container i18n="@@staff.addAccount">Add account</ng-container> }</button>
           </div>
         </form>
       </section>
 
       <section aria-labelledby="list-heading" class="mt-10">
         <h2 id="list-heading" class="font-display text-2xl font-bold text-fg">
-          Accounts @if (staff().length) { <span class="font-normal text-fg-muted">({{ activeCount() }} active of {{ staff().length }})</span> }
+          <ng-container i18n="@@staff.accounts">Accounts</ng-container>@if (staff().length) {&ngsp;<span class="font-normal text-fg-muted" i18n="@@staff.activeOf">({{ activeCount() }} active of {{ staff().length }})</span> }
         </h2>
         @if (loading() && !staff().length) {
-          <p class="mt-4 text-sm text-fg-muted">Loading the staff accounts.</p>
+          <p class="mt-4 text-sm text-fg-muted" i18n="@@staff.loading">Loading the staff accounts.</p>
         } @else if (!staff().length && !error()) {
           <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center">
-            <p class="font-display text-xl font-bold text-fg">No staff accounts yet.</p>
-            <p class="mt-1 text-sm text-fg-muted">Add the canteen manager and the counter staff above.</p>
+            <p class="font-display text-xl font-bold text-fg" i18n="@@staff.none">No staff accounts yet.</p>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@staff.noneHint">Add the canteen manager and the counter staff above.</p>
           </div>
         } @else {
-          <cc-table-frame class="mt-4" label="Staff accounts">
+          <cc-table-frame class="mt-4" label="Staff accounts" i18n-label="@@nav.staffAccounts">
             <cc-export-csv ccTableToolbar class="ml-auto" [table]="csv()" />
             <table ccTable [stickyFirst]="true" data-staff>
               <thead>
                 <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Email</th>
-                  <th scope="col">Role</th>
-                  <th scope="col">Status</th>
-                  <th scope="col"><span class="sr-only">Actions</span></th>
+                  <th scope="col" i18n="@@field.name">Name</th>
+                  <th scope="col" i18n="@@field.email">Email</th>
+                  <th scope="col" i18n="@@staff.roleColumn">Role</th>
+                  <th scope="col" i18n="@@orders.status">Status</th>
+                  <th scope="col"><span class="sr-only" i18n="@@orders.actions">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -127,21 +154,21 @@ function messageOf(error: unknown, fallback: string): string {
                     <td class="whitespace-nowrap">{{ label(account.role) }}</td>
                     <td class="whitespace-nowrap">
                       @if (account.isActive) {
-                        <span class="rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok">Active</span>
+                        <span class="rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok" i18n="@@staff.active">Active</span>
                       } @else {
-                        <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg-muted">Deactivated</span>
+                        <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg-muted" i18n="@@staff.deactivated">Deactivated</span>
                       }
                     </td>
                     <td class="w-px">
                       <div class="flex flex-nowrap justify-end gap-2">
                         <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="switchRole(account)"
-                                [attr.aria-label]="'Make ' + account.name + ' ' + label(otherRole(account)).toLowerCase()">Make {{ label(otherRole(account)).toLowerCase() }}</button>
+                                [attr.aria-label]="roleTexts[otherRole(account)].makeNamed(account.name)">{{ roleTexts[otherRole(account)].make }}</button>
                         @if (account.isActive) {
                           <button ccButton variant="danger" type="button" [disabled]="busy() === account.id" (click)="setActive(account, false)"
-                                  [attr.aria-label]="'Deactivate ' + account.name">Deactivate</button>
+                                  [attr.aria-label]="deactivateNamed(account.name)" i18n="@@staff.deactivate">Deactivate</button>
                         } @else {
                           <button ccButton variant="secondary" type="button" [disabled]="busy() === account.id" (click)="setActive(account, true)"
-                                  [attr.aria-label]="'Reactivate ' + account.name">Reactivate</button>
+                                  [attr.aria-label]="reactivateNamed(account.name)" i18n="@@staff.reactivate">Reactivate</button>
                         }
                       </div>
                     </td>
@@ -182,9 +209,15 @@ export class StaffAccountsPageComponent {
 
   constructor() { this.load(); }
 
+  protected readonly roleTexts = ROLE_TEXTS;
+
   label(role: StaffRole): string {
     return STAFF_ROLE_LABEL[role];
   }
+
+  deactivateNamed(name: string): string { return $localize`:@@staff.deactivateNamed:Deactivate ${name}:name:`; }
+
+  reactivateNamed(name: string): string { return $localize`:@@staff.reactivateNamed:Reactivate ${name}:name:`; }
 
   otherRole(account: StaffAccount): StaffRole {
     return account.role === 'Manager' ? 'CounterStaff' : 'Manager';
@@ -194,7 +227,7 @@ export class StaffAccountsPageComponent {
     this.loading.set(true);
     this.accounts.getStaff().subscribe({
       next: staff => { this.staff.set(staff); this.loading.set(false); },
-      error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, 'The staff accounts could not be loaded. Try again.')); }
+      error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, $localize`:@@staff.loadFailed:The staff accounts could not be loaded. Try again.`)); }
     });
   }
 
@@ -211,12 +244,12 @@ export class StaffAccountsPageComponent {
         this.email.set('');
         this.password.set('');
         this.role.set(null);
-        this.notify(`${account.name} can now sign in at Staff sign-in as ${this.label(account.role).toLowerCase()}.`);
+        this.notify(ROLE_TEXTS[account.role].created(account.name));
         this.load();
       },
       error: (error: unknown) => {
         this.creating.set(false);
-        const message = messageOf(error, 'The account could not be added. Try again.');
+        const message = messageOf(error, $localize`:@@staff.addFailed:The account could not be added. Try again.`);
         const field = fieldOf(problemCode(error));
         if (field) this.fieldError.set({ [field]: message });
         else this.notify('', message);
@@ -226,13 +259,13 @@ export class StaffAccountsPageComponent {
 
   switchRole(account: StaffAccount): void {
     const role = this.otherRole(account);
-    this.change(account, { role }, `${account.name} is now ${this.label(role).toLowerCase()}. They sign in again to continue.`);
+    this.change(account, { role }, ROLE_TEXTS[role].switched(account.name));
   }
 
   setActive(account: StaffAccount, isActive: boolean): void {
     this.change(account, { isActive }, isActive
-      ? `${account.name} is active again and can sign in.`
-      : `${account.name} is deactivated and signed out. Reactivate the account to let them sign in again.`);
+      ? $localize`:@@staff.reactivated:${account.name}:name: is active again and can sign in.`
+      : $localize`:@@staff.deactivated.done:${account.name}:name: is deactivated and signed out. Reactivate the account to let them sign in again.`);
   }
 
   private change(account: StaffAccount, request: { role?: StaffRole; isActive?: boolean }, done: string): void {
@@ -246,7 +279,7 @@ export class StaffAccountsPageComponent {
       },
       error: (error: unknown) => {
         this.busy.set('');
-        this.notify('', messageOf(error, 'The account could not be changed. Try again.'));
+        this.notify('', messageOf(error, $localize`:@@staff.changeFailed:The account could not be changed. Try again.`));
         this.load();
       }
     });

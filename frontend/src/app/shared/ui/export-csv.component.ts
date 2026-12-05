@@ -15,7 +15,7 @@ import { ButtonComponent } from './button.component';
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       @if (note()) { <p class="text-sm text-fg-muted">{{ note() }}</p> }
       <button ccButton variant="secondary" type="button" [disabled]="!table().rows.length" (click)="export()">
-        <cc-icon name="download" />Export CSV
+        <cc-icon name="download" /><ng-container i18n="@@export.csv">Export CSV</ng-container>
       </button>
     </div>
   `,

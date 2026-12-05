@@ -153,6 +153,31 @@ export interface BarDatum {
   note?: string;
 }
 
+/**
+ * The words the builders add themselves (D57): legend names, *Full* on a column, and the joints of a summary. Each
+ * joint is a whole phrase with its numbers ("12 of 20", "(likely 350 to 460)"), so a language can reorder it.
+ */
+const WORDS = {
+  now: $localize`:@@chart.now:Now`,
+  capacity: $localize`:@@chart.capacity:Capacity`,
+  likelyRange: $localize`:@@chart.likelyRange:Likely range`,
+  places: $localize`:@@chart.places:Places`,
+  full: $localize`:@@chart.full:Full`,
+  fullInSentence: $localize`:@@chart.fullInSentence:full`,
+  inAll: $localize`:@@chart.inAll:in all`,
+  none: $localize`:@@chart.none:none`
+};
+
+/** "12 of 20": a value out of a whole. */
+function outOf(value: number, whole: number): string {
+  return $localize`:@@chart.outOf:${value}:value: of ${whole}:whole:`;
+}
+
+/** "(likely 350 to 460)": a likely range in a summary. */
+function likelyText(lower: number, upper: number): string {
+  return $localize`:@@chart.likely:(likely ${lower}:lower: to ${upper}:upper:)`;
+}
+
 const named = (datum: { label: string; note?: string }) => (datum.note ? `${datum.label} (${datum.note})` : datum.label);
 
 /** Named things as horizontal bars, first on top, each with its value at the tip (`title`: what is counted). */
@@ -193,20 +218,20 @@ export function columnChart(config: {
   title: string; valueName: string; categories: string[]; values: number[]; theme: ChartTheme;
   ranges?: (Range | null)[]; capacity?: number[]; highlight?: number; highlightName?: string;
 }): ChartSpec {
-  const { title, valueName, categories, values, theme, ranges, capacity, highlight, highlightName = 'Now' } = config;
+  const { title, valueName, categories, values, theme, ranges, capacity, highlight, highlightName = WORDS.now } = config;
   const whiskers = (ranges ?? []).flatMap((range, index) => (range && range.lower < range.upper ? [[index, range.lower, range.upper]] : []));
   const marked = highlight !== undefined;
   const legend: LegendItem[] = [
-    ...(capacity ? [{ name: 'Capacity', color: theme.grid, mark: 'square' as const }] : []),
+    ...(capacity ? [{ name: WORDS.capacity, color: theme.grid, mark: 'square' as const }] : []),
     { name: valueName, color: marked ? theme.series[1] : theme.series[0], mark: 'square' },
     ...(marked ? [{ name: highlightName, color: theme.series[0], mark: 'square' as const }] : []),
-    ...(whiskers.length ? [{ name: 'Likely range', color: theme.text, mark: 'whisker' as const }] : [])
+    ...(whiskers.length ? [{ name: WORDS.likelyRange, color: theme.text, mark: 'whisker' as const }] : [])
   ];
   const summary = `${title}: ${categories.map((category, index) => {
     const range = ranges?.[index];
-    const of = capacity ? ` of ${capacity[index]}` : '';
-    const likely = range && range.lower < range.upper ? ` (likely ${range.lower} to ${range.upper})` : '';
-    return `${category} ${values[index]}${of}${likely}`;
+    const value = capacity ? outOf(values[index], capacity[index]) : `${values[index]}`;
+    const likely = range && range.lower < range.upper ? ` ${likelyText(range.lower, range.upper)}` : '';
+    return `${category} ${value}${likely}`;
   }).join(', ')}.`;
   const colour = (index: number) => toneColor(theme, highlight === undefined || highlight === index ? 'series-1' : 'series-2');
   return {
@@ -218,7 +243,7 @@ export function columnChart(config: {
       yAxis: valueAxis(theme),
       series: [
         ...(capacity ? [{
-          type: 'bar' as const, name: 'Capacity', data: capacity, barMaxWidth: BAR_MAX, barGap: '-100%', z: 1,
+          type: 'bar' as const, name: WORDS.capacity, data: capacity, barMaxWidth: BAR_MAX, barGap: '-100%', z: 1,
           itemStyle: { color: theme.grid, borderRadius: [MARK_RADIUS, MARK_RADIUS, 0, 0] }
         }] : []),
         {
@@ -238,7 +263,7 @@ export function columnChart(config: {
 function whiskerSeries(theme: ChartTheme, data: number[][]): CustomSeriesOption {
   return {
     type: 'custom',
-    name: 'Likely range',
+    name: WORDS.likelyRange,
     z: 3,
     itemStyle: { color: theme.text },
     encode: { x: 0, y: [1, 2] },
@@ -302,9 +327,9 @@ export function lineChart(config: {
   band?: { name: string; lower: number[]; upper: number[] };
 }): ChartSpec {
   const { title, categories, series, theme, band } = config;
-  const likely = (index: number) => (band && band.lower[index] < band.upper[index] ? ` (likely ${band.lower[index]} to ${band.upper[index]})` : '');
+  const likely = (index: number) => (band && band.lower[index] < band.upper[index] ? ` ${likelyText(band.lower[index], band.upper[index])}` : '');
   const summary = `${title}: ${categories.map((category, index) =>
-    `${category}: ${series.map(line => `${line.name.toLowerCase()} ${line.values[index] ?? 'none'}`).join(', ')}${likely(index)}`).join('; ')}.`;
+    `${category}: ${series.map(line => `${line.name.toLowerCase()} ${line.values[index] ?? WORDS.none}`).join(', ')}${likely(index)}`).join('; ')}.`;
   const bandSeries = band ? [
     { type: 'line' as const, name: `${band.name} (low)`, stack: 'band', data: band.lower, symbol: 'none', silent: true,
       lineStyle: { opacity: 0 }, tooltip: { show: false } },
@@ -391,7 +416,7 @@ export function fitsPie(parts: number): boolean {
  * should not offer the form (`fitsPie`).
  */
 export function pieChart(config: { title: string; parts: BarDatum[]; theme: ChartTheme; donut?: boolean; totalLabel?: string }): ChartSpec {
-  const { title, parts, theme, donut = false, totalLabel = 'in all' } = config;
+  const { title, parts, theme, donut = false, totalLabel = WORDS.inAll } = config;
   if (parts.length > PIE_MAX) throw new RangeError(`A pie has at most ${PIE_MAX} parts, not ${parts.length}.`);
   const total = parts.reduce((sum, part) => sum + part.value, 0);
   const shares = percents(parts.map(part => part.value));
@@ -531,17 +556,17 @@ export function fillColumns(config: {
   title: string; valueName: string; categories: string[]; booked: number[]; places: number[]; theme: ChartTheme;
   highlight?: number; highlightName?: string;
 }): ChartSpec {
-  const { title, valueName, categories, booked, places, theme, highlight, highlightName = 'Now' } = config;
+  const { title, valueName, categories, booked, places, theme, highlight, highlightName = WORDS.now } = config;
   const share = (index: number) => (places[index] > 0 ? Math.min(100, Math.round((booked[index] / places[index]) * 100)) : 0);
   const full = (index: number) => places[index] > 0 && booked[index] >= places[index];
   const marked = highlight !== undefined;
   const summary = `${title}: ${categories.map((category, index) =>
-    `${category} ${booked[index]} of ${places[index]} (${full(index) ? 'full' : `${share(index)} %`})`).join(', ')}.`;
+    `${category} ${outOf(booked[index], places[index])} (${full(index) ? WORDS.fullInSentence : `${share(index)} %`})`).join(', ')}.`;
   const colour = (index: number) => toneColor(theme, highlight === undefined || highlight === index ? 'series-1' : 'series-2');
   return {
     summary,
     legend: [
-      { name: 'Places', color: theme.grid, mark: 'square' },
+      { name: WORDS.places, color: theme.grid, mark: 'square' },
       { name: valueName, color: marked ? theme.series[1] : theme.series[0], mark: 'square' },
       ...(marked ? [{ name: highlightName, color: theme.series[0], mark: 'square' as const }] : [])
     ],
@@ -551,7 +576,7 @@ export function fillColumns(config: {
       yAxis: percentAxis(theme),
       series: [
         {
-          type: 'bar' as const, name: 'Places', data: categories.map(() => 100), barMaxWidth: BAR_MAX, barGap: '-100%', z: 1,
+          type: 'bar' as const, name: WORDS.places, data: categories.map(() => 100), barMaxWidth: BAR_MAX, barGap: '-100%', z: 1,
           silent: true, tooltip: { show: false }, itemStyle: { color: theme.grid, borderRadius: [MARK_RADIUS, MARK_RADIUS, 0, 0] }
         },
         {
@@ -560,7 +585,7 @@ export function fillColumns(config: {
           data: categories.map((_, index) => ({
             value: share(index),
             itemStyle: { color: colour(index) },
-            label: { ...valueLabel(theme, 'top'), formatter: full(index) ? 'Full' : `${share(index)} %` }
+            label: { ...valueLabel(theme, 'top'), formatter: full(index) ? WORDS.full : `${share(index)} %` }
           }))
         }
       ]
