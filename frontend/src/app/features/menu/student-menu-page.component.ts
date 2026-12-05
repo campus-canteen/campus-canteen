@@ -201,7 +201,7 @@ export class StudentMenuPageComponent {
     if (date === this.menuDate()) return;
     this.menuDate.set(date);
     this.checkoutError.set('');
-    this.cart.forDate(date);
+    this.cart.forDate(date, this.dishes(), this.selectedMenu()?.slots ?? []);
     this.cart.keepPickupIn(this.selectedMenu()?.slots ?? []);
   }
 
@@ -227,11 +227,11 @@ export class StudentMenuPageComponent {
   /**
    * Loads the canteen's clock, then the menus from its today on and the active dishes, and the student's orders when
    * `changeId` asks to change one. It keeps `keepDate` (the asked day, else the cart's day) when that is published;
-   * otherwise it chooses the first open day. Then it starts the change, when the order is still placed and its day is
-   * shown.
+   * otherwise it chooses the first open day, whose saved cart the cart loads (D60). Then it starts the change, when the
+   * order is still placed and its day is shown.
    */
   private load(keepDate?: IsoDate, changeId?: Guid): void {
-    const wanted = keepDate ?? (this.cart.items().length || this.cart.changing() ? this.cart.date() : undefined);
+    const wanted = keepDate ?? (this.cart.date() || undefined);
     const noOrders: StudentOrdersResponse = { items: [], page: 1, pageSize: 0, totalCount: 0 };
     this.clock.load().pipe(
       switchMap(settings => forkJoin({
@@ -249,8 +249,8 @@ export class StudentMenuPageComponent {
       this.products.set(products.items);
       const dates = menus.items.map(menu => menu.date);
       const date = wanted && dates.includes(wanted) ? wanted : dates.find(d => !this.closed(d)) ?? dates[0] ?? '';
-      this.cart.forDate(date);
       this.menuDate.set(date);
+      this.cart.forDate(date, this.dishes(), this.selectedMenu()?.slots ?? []);
       if (changeId) this.startChange(orders.items.find(order => order.id === changeId), date);
       this.cart.keepPickupIn(this.selectedMenu()?.slots ?? []);
     });

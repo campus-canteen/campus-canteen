@@ -77,7 +77,8 @@ export const RELOAD = new InjectionToken<() => void>('RELOAD', { providedIn: 'ro
 
 /**
  * The language the app runs in, and the switch (D57): choosing another one stores it and reloads, since the
- * translations are loaded before the app starts. The cart survives the reload (`CartStore`, `sessionStorage`).
+ * translations are loaded before the app starts. The cart survives the reload: a new order's in the API (the switch
+ * sends a change still waiting first), a change of a placed order in `sessionStorage` (`CartStore`, D60).
  */
 @Injectable({ providedIn: 'root' })
 export class LanguageStore {

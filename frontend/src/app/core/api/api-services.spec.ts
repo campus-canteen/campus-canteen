@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { AccountsApiService } from './accounts-api.service';
 import { AuthApiService } from './auth-api.service';
 import { CanteenApiService } from './canteen-api.service';
+import { CartsApiService } from './carts-api.service';
 import { DailyMenusApiService } from './daily-menus-api.service';
 import { ForecastApiService } from './forecast-api.service';
 import { MenuItemsApiService } from './menu-items-api.service';
@@ -150,6 +151,24 @@ describe('API services', () => {
     const request = http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001').request;
     expect(request.method).toBe('PUT');
     expect(request.body).toEqual(change);
+  });
+
+  it('given CartsApiService, when reading the cart of a day, then it GETs /api/v1/cart with the date', () => {
+    TestBed.inject(CartsApiService).getCart('2026-11-03').subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/cart').request;
+    expect(request.method).toBe('GET');
+    expect(request.params.get('date')).toBe('2026-11-03');
+  });
+
+  it('given CartsApiService, when saving a cart, then it PUTs the whole cart to /api/v1/cart', () => {
+    const cart = { date: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', quantity: 2 }] };
+
+    TestBed.inject(CartsApiService).saveCart(cart).subscribe();
+
+    const request = http.expectOne('/api/v1/cart').request;
+    expect(request.method).toBe('PUT');
+    expect(request.body).toEqual(cart);
   });
 
   it('given OrdersApiService, when reading the orders of a day, then it GETs /api/v1/orders with the date', () => {

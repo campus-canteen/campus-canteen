@@ -5,6 +5,7 @@ import { Account } from '../models/api.models';
 import { CartStore } from './cart.store';
 import { SessionStore } from './session.store';
 import { account, dish, problem } from '../../../testing/api-fakes';
+import { loadCart } from '../../../testing/cart';
 
 describe('SessionStore', () => {
   let store: SessionStore;
@@ -60,11 +61,10 @@ describe('SessionStore', () => {
     expect(answer!.role).toBe('Manager');
   });
 
-  it('given a student with a cart, when signing out, then the API signs out, nobody is signed in and the cart is empty', () => {
+  it('given a student with a cart, when signing out, then the API signs out, nobody is signed in and the cart is empty here', () => {
     store.signedIn(account());
     const cart = TestBed.inject(CartStore);
-    cart.forDate('2026-11-03');
-    cart.add(dish());
+    loadCart(cart, http, '2026-11-03', [[dish(), 1]]);
 
     store.signOut().subscribe();
     const request = http.expectOne('/api/v1/auth/sign-out');
@@ -73,6 +73,33 @@ describe('SessionStore', () => {
     expect(request.request.method).toBe('POST');
     expect(store.account()).toBeNull();
     expect(cart.count()).toBe(0);
+    expect(cart.date()).toBe('');
+  });
+
+  it('given a cart change waiting to be saved, when signing out, then it is saved first and the API signs out after', () => {
+    store.signedIn(account());
+    const cart = TestBed.inject(CartStore);
+    loadCart(cart, http, '2026-11-03');
+    cart.add(dish({ id: 'soup' }));
+
+    store.signOut().subscribe();
+    http.expectNone('/api/v1/auth/sign-out');
+    const save = http.expectOne({ method: 'PUT', url: '/api/v1/cart' });
+    save.flush(null);
+    http.expectOne('/api/v1/auth/sign-out').flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(save.request.body.lines).toEqual([{ menuItemId: 'soup', quantity: 1 }]);
+    expect(store.account()).toBeNull();
+  });
+
+  it('given the sign-in ended, when the API says so, then the cart is forgotten here', () => {
+    const cart = TestBed.inject(CartStore);
+    loadCart(cart, http, '2026-11-03', [[dish(), 1]]);
+
+    store.ended();
+
+    expect(cart.count()).toBe(0);
+    expect(cart.date()).toBe('');
   });
 
   it('given signing out fails, when the API is unreachable, then the account stays', () => {

@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { StudentShellComponent } from './student-shell.component';
 import { CartStore } from '../../core/state/cart.store';
 import { dish, problem, settings } from '../../../testing/api-fakes';
+import { loadCart } from '../../../testing/cart';
 
 describe('StudentShellComponent', () => {
   let fixture: ComponentFixture<StudentShellComponent>;
@@ -57,10 +58,7 @@ describe('StudentShellComponent', () => {
 
   it('given dishes in the cart, when shown, then Ticket carries the count', () => {
     http.expectOne('/api/v1/canteen/settings').flush(settings());
-    const cart = TestBed.inject(CartStore);
-    cart.forDate('2026-11-03');
-    cart.add(dish());
-    cart.add(dish());
+    loadCart(TestBed.inject(CartStore), http, '2026-11-03', [[dish(), 1], [dish(), 1]]);
 
     fixture.detectChanges();
 

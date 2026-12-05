@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
-import { LANGUAGES, LanguageStore } from '../../core/state/language.store';
+import { CartStore } from '../../core/state/cart.store';
+import { Language, LANGUAGES, LanguageStore } from '../../core/state/language.store';
 
 /**
  * Română, English or Français (D57), as three pressed-or-not buttons like the theme's, each name in its own language
@@ -8,14 +9,15 @@ import { LANGUAGES, LanguageStore } from '../../core/state/language.store';
  * which Windows shows as two letters; the flag is decoration (`alt=""`, `aria-hidden`), the name stays the button's
  * label. The buttons wrap instead of sharing three columns: in the staff rail a third of its width is narrower than a
  * flag and *Français*, which overlapped there (L3's shots); each grows to fill its line. The flags are the only colours in the UI that are not tokens: they stay the same in both themes. Choosing
- * another language stores it and reloads the app (`LanguageStore`).
+ * another language stores it and reloads the app (`LanguageStore`), after sending a cart change still waiting to be
+ * saved (D60), which the reload would otherwise lose.
  */
 @Component({
   selector: 'cc-language-switch',
   template: `
     <div class="flex flex-wrap gap-1" role="group" aria-label="Language" i18n-aria-label="@@language.title">
       @for (option of languages; track option.code) {
-        <button type="button" (click)="language.choose(option.code)" [attr.aria-pressed]="language.current() === option.code" [attr.lang]="option.code"
+        <button type="button" (click)="choose(option.code)" [attr.aria-pressed]="language.current() === option.code" [attr.lang]="option.code"
           [attr.data-language]="option.code"
           class="inline-flex min-h-tap grow items-center justify-center gap-1.5 whitespace-nowrap rounded border px-2 text-sm font-semibold transition-colors duration-quick ease-out"
           [class]="language.current() === option.code ? 'border-action bg-action text-on-action' : 'border-rim-strong text-fg hover:bg-sunken'">
@@ -29,4 +31,10 @@ import { LANGUAGES, LanguageStore } from '../../core/state/language.store';
 export class LanguageSwitchComponent {
   readonly language = inject(LanguageStore);
   readonly languages = LANGUAGES;
+  private readonly cart = inject(CartStore);
+
+  choose(code: Language): void {
+    if (code === this.language.current()) return;
+    this.cart.saveNow().subscribe(() => this.language.choose(code));
+  }
 }

@@ -3,9 +3,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { TicketPageComponent } from './ticket-page.component';
-import { CartStore } from '../../core/state/cart.store';
+import { CART_KEY, CartStore } from '../../core/state/cart.store';
 import { CanteenSettings, DailyMenu } from '../../core/models/api.models';
 import { dish, entry, menu, placedOrder, problem, settings, slot, studentOrder } from '../../../testing/api-fakes';
+import { answerCart, loadCart } from '../../../testing/cart';
 
 describe('TicketPageComponent', () => {
   let fixture: ComponentFixture<TicketPageComponent>;
@@ -16,19 +17,19 @@ describe('TicketPageComponent', () => {
   const text = () => (fixture.nativeElement.textContent as string).replace(/\s+/g, ' ');
   const buttonWith = (label: string) => (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.trim().startsWith(label))!;
 
-  /** Answers the page's loads: the canteen's clock, then the cart day's menu. */
+  /** Answers the page's loads: the canteen's clock, then the cart day's menu and the active dishes. */
   function answerLoad(canteen: CanteenSettings, menus: DailyMenu[]): void {
     http.expectOne('/api/v1/canteen/settings').flush(canteen);
     const range = http.expectOne(r => r.url === '/api/v1/daily-menus');
     expect(range.request.params.get('from')).toBe('2026-11-03');
     expect(range.request.params.get('to')).toBe('2026-11-03');
     range.flush({ items: menus });
+    http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup] });
     fixture.detectChanges();
   }
 
   function openWithSoup(): void {
-    cart.forDate('2026-11-03');
-    cart.add(soup);
+    loadCart(cart, http, '2026-11-03', [[soup, 1]]);
     fixture = TestBed.createComponent(TicketPageComponent);
     fixture.detectChanges();
   }
@@ -48,6 +49,35 @@ describe('TicketPageComponent', () => {
 
     expect(text()).toContain('Your ticket is empty');
     expect(fixture.nativeElement.querySelector('a[href="/"]').textContent).toContain('Go to the menu');
+  });
+
+  it('given the cart day known but its saved cart not read yet (after a reload), when loaded, then it reads it and shows its dishes', () => {
+    sessionStorage.setItem(CART_KEY, JSON.stringify({ items: [], date: '2026-11-03', pickup: '', change: null }));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    cart = TestBed.inject(CartStore);
+    fixture = TestBed.createComponent(TicketPageComponent);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Loading the pickup windows…');
+    answerLoad(settings(), [tomorrow]);
+    answerCart(http, '2026-11-03', [{ menuItemId: soup.id, quantity: 2 }], '12:15:00');
+    fixture.detectChanges();
+
+    expect(text()).toContain('Tomato soup');
+    expect(cart.count()).toBe(2);
+    expect(cart.pickupStart()).toBe('12:15:00');
+  });
+
+  it('given the cart day with nothing saved, when loaded, then the ticket is empty', () => {
+    loadCart(cart, http, '2026-11-03');
+    fixture = TestBed.createComponent(TicketPageComponent);
+    fixture.detectChanges();
+
+    answerLoad(settings(), [tomorrow]);
+
+    expect(text()).toContain('Your ticket is empty');
   });
 
   it('given dishes in the cart, while the windows load, then it says so', () => {
