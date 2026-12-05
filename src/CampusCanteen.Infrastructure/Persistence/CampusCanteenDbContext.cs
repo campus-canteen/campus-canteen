@@ -1,4 +1,5 @@
 using CampusCanteen.Domain.Accounts;
+using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
@@ -32,6 +33,9 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
 
     /// <summary>Student sign-ups waiting for their code (R24, D53).</summary>
     public DbSet<PendingRegistration> PendingRegistrations => Set<PendingRegistration>();
+
+    /// <summary>The students' carts, one per student and menu date (D60).</summary>
+    public DbSet<Cart> Carts => Set<Cart>();
 
     /// <summary>The forecast log (README §10.8, D37): telemetry, written by <c>EfForecastLog</c> only.</summary>
     public DbSet<ForecastLogEntry> ForecastLogs => Set<ForecastLogEntry>();

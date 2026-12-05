@@ -973,6 +973,13 @@ Template for the next entries:
 - **Result:** frontend only. Marked and translated (84 texts): Forecast (the page, `MODE_LABELS`, `cc-forecast-accuracy` with its sentence as two whole messages and three verdicts), the period report and the Reports page, with the forecast's, accuracy's and period's export headers; `MANAGE_WORDS` grew the forecast's columns, with `rangeText` and `dateSpan`. The forecast's note is the UI's own sentence (the API's `note` is a constant). `categoryLabel` in `food.ts` shows exactly *Soup*, *Main*, *Side*, *Dessert* in the language wherever a category shows (M1's answer after L4); data, search, exports and the colour keep the typed word. `Forecast.NotEnoughHistory` and `Report.PeriodTooLong` became messages of the UI's own with the numbers read from the API's `detail` (`numbered`, `historyShortfall`; the detail when they cannot be read), so the forecast's message no longer says *at least 5* itself. `cc-kpi`, the accuracy's sentence and the period's no-show rate write numbers in the locale (*6,3*). The sweep for unmarked text (a script over every inline template's text and text attributes, and a grep of string literals in code) found nothing left: its hits were inside marked parents, the product's name and data values. `npm run build` clean · `npm run i18n:check` 680 of 680 in both · 1110/1110 specs (9 new: the numbered messages, `historyShortfall`, `categoryLabel`, a Romanian KPI).
 - **Skill change:** `angular-frontend`: rule 3 (a limit the API sets, said in the language, through `numbered`), rule 17 (every number through the locale) and *Context* (what L5 translated, `categoryLabel`, the numbered messages, `MANAGE_WORDS`' additions). `frontend-testing`: *Context* (the count). Wrong output: the skill had no rule that a number follows the locale, so `cc-kpi` printed the accuracy's *6.3* in Romanian and French, and rule 3's exception left two codes in the API's English with no way to say them in the language (improvement 17).
 
+### 93 · 2026-12-05 · The cart in the database: the API (Sprint 7 item 7, step C1, D60, R28)
+
+- **Asked:** "start C1".
+- **Skills:** `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`.
+- **Result:** the `Cart` aggregate (`CartLine`, `CartErrors`, `ICartRepository`), the `Carts` table with its lines as one JSON column (EF Core's complex collection on the `_lines` field; migration `AddCarts`, M1's), routes 35 `GetCart` and 36 `SaveCart` for students, `PlaceOrder` removing the day's cart in its save. An empty cart deletes the day's cart with no menu or clock check; two first saves at once are retried once on the unique index, so the last save wins. 1182 tests (43 unit, 41 integration more), 100 % (2224/2224 lines, 768/768 branches, 34 handlers); the `Carts` Postman folder (26 requests), Newman 347 requests and 801 assertions twice on one database. README §5 (R28, R16), §6.2 (UC-25, UC-26), §7, §8.2, §9.2, §11.
+- **Skill change:** `cqrs`: rule 7 (a list element in a request body is a `readonly record struct`) and *Context* (the `Carts` resource, the `Cart` aggregate, the two slices' rows). `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`: *Context* (the table and its JSON mapping, `EfCartRepository`, `FakeCartRepository`, the helpers and counts, the folder and its variables). Wrong output: `SaveCartLineRequest` was a class, so a `null` line was a 500; the integration test for it caught it (skill improvement 18). `PlaceOrderLineRequest` and `UpdateOrderLineRequest` are classes too: the same 500, left for its own fix.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1371,3 +1378,15 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > Rule 3: "… Where the UI must say it in the language (D57), the message goes into `numbered` with the numbers read from the detail, falling back to the detail when they cannot be read (…); the message never writes the number itself." Rule 17: "**Every number the UI writes follows the locale:** `formatNumber(value, LOCALE_ID, …)` or the `ron` pipe, never `${value}` or `{{ value }}` for a number that can have decimals (…)."
 
 **Re-run:** `kpi.component.spec.ts` *given a value with a decimal, when shown, then it is written in the locale* reads *6,3* under `ro`; `api-error.spec.ts` words both codes with the API's numbers and falls back to the detail; 1110/1110 specs.
+
+### 18 · `cqrs`: a list element in a request body is a value type
+
+**Before** (rule 7): nothing about the elements of a list in a request body. `MenuEntryRequest` and `PickupSlotRequest` were value types with a comment saying why, but the rule lived only in those comments.
+
+**Bad output it produced.** `SaveCartLineRequest` came out as a `sealed record` class, as `PlaceOrderLineRequest` is. `{"lines": [null]}` reached `SaveCartRequest.ToCommand` as a null reference and answered 500 `Server.Unexpected`.
+
+**After:**
+
+> "**A list element in a request body is a `readonly record struct`** (`MenuEntryRequest`, `SaveCartLineRequest`): a `null` element then fails JSON binding (400 `Request.Malformed`); as a class it reaches `ToCommand` as a null reference, a 500."
+
+**Re-run:** `SaveCartEndpointTests` *given a null line, when saving a cart, then 400 Malformed* passes; 416/416 integration tests.

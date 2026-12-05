@@ -1,5 +1,7 @@
 using CampusCanteen.Api.Features.Accounts.Shared;
 using CampusCanteen.Api.Features.Auth.SignIn;
+using CampusCanteen.Api.Features.Carts.GetCart;
+using CampusCanteen.Api.Features.Carts.SaveCart;
 using CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
 using CampusCanteen.Api.Features.DailyMenus.Shared;
 using CampusCanteen.Api.Features.MenuItems.CreateMenuItem;
@@ -32,6 +34,12 @@ public static class ApiClientExtensions
 
     /// <summary><c>GetMyOrders</c>: the signed-in student's orders.</summary>
     public const string MyOrders = "/api/v1/me/orders";
+
+    /// <summary><c>SaveCart</c> (route 36, D60): the signed-in student's whole cart of one day.</summary>
+    public const string Cart = "/api/v1/cart";
+
+    /// <summary><c>GetCart</c> (route 35) for <paramref name="date"/>.</summary>
+    public static string CartOn(DateOnly date) => $"{Cart}?date={date:yyyy-MM-dd}";
 
     /// <summary><c>GetDailyReport</c> for <paramref name="date"/>.</summary>
     public static string DailyReport(DateOnly date) => $"/api/v1/reports/daily?date={date:yyyy-MM-dd}";
@@ -80,6 +88,20 @@ public static class ApiClientExtensions
         client.PutAsJsonAsync(
             $"{Orders}/{orderId}",
             new UpdateOrderRequest(pickupStart, [.. lines.Select(line => new UpdateOrderLineRequest(line.DishId, line.Quantity))]));
+
+    /// <summary><c>SaveCart</c> (R28): the day's window (or none) and its full lines, each a dish and its quantity.</summary>
+    public static Task<HttpResponseMessage> SaveCartAsync(
+        this HttpClient client,
+        DateOnly date,
+        TimeOnly? pickupStart,
+        params (Guid DishId, int Quantity)[] lines) =>
+        client.PutAsJsonAsync(
+            Cart,
+            new SaveCartRequest(date, pickupStart, [.. lines.Select(line => new SaveCartLineRequest(line.DishId, line.Quantity))]));
+
+    /// <summary><c>GetCart</c>: the signed-in student's cart for <paramref name="date"/>.</summary>
+    public static async Task<GetCartResponse> GetCartAsync(this HttpClient client, DateOnly date) =>
+        (await client.GetFromJsonAsync<GetCartResponse>(CartOn(date)))!;
 
     public static Task<HttpResponseMessage> CancelOrderAsync(this HttpClient client, Guid orderId) =>
         client.PostAsync($"{Orders}/{orderId}/cancel", content: null);

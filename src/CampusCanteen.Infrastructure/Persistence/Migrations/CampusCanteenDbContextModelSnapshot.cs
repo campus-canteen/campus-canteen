@@ -16,7 +16,7 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202013241_AddPendingRegistrations";
+    public override string LastMigrationId => "20261205214158_AddCarts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -104,6 +104,44 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("PendingRegistrations");
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Carts.Cart", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateOnly>("MenuDate")
+                    .HasColumnType("TEXT");
+
+                b.Property<TimeOnly?>("PickupStart")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.ComplexCollection(typeof(List<Dictionary<string, object>>), "_lines", "CampusCanteen.Domain.Carts.Cart._lines#CartLine", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid>("MenuItemId");
+
+                        b1.Property<int>("Quantity");
+
+                        b1
+                            .ToJson("Lines")
+                            .HasColumnType("TEXT");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("StudentId", "MenuDate")
+                    .IsUnique();
+
+                b.ToTable("Carts");
             });
 
         modelBuilder.Entity("CampusCanteen.Domain.DailyMenus.DailyMenu", b =>
@@ -389,6 +427,15 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AtUtc");
 
                 b.ToTable("ForecastLogs");
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Carts.Cart", b =>
+            {
+                b.HasOne("CampusCanteen.Domain.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("CampusCanteen.Domain.DailyMenus.DailyMenuEntry", b =>

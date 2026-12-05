@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Orders.Shared;
+using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
@@ -11,12 +12,14 @@ namespace CampusCanteen.Api.Features.Orders.PlaceOrder;
 /// <summary>
 /// UC-04: validates the request, then checks the cutoff (R1), one active order per student (R11) and the dishes, lets
 /// the menu reserve stock (R4) and book the slot (R3), and saves once. A lost race (R5) is retried once (D1). A sold-out
-/// dish is recorded as demand turned away (R19, D47).
+/// dish is recorded as demand turned away (R19, D47). The student's cart for the day goes in the same save (D60), so a
+/// refused order keeps it.
 /// </summary>
 public sealed class PlaceOrderHandler(
     IOrderRepository orders,
     IDailyMenuRepository dailyMenus,
     IMenuItemRepository menuItems,
+    ICartRepository carts,
     IUnitOfWork unitOfWork,
     ISoldOutLog soldOutLog,
     CanteenClock clock) : ICommandHandler<PlaceOrderCommand, PlaceOrderResponse>
@@ -96,6 +99,9 @@ public sealed class PlaceOrderHandler(
         {
             return added.Error;
         }
+
+        // D60: the day's cart has become this order.
+        await carts.RemoveAsync(command.StudentId, command.MenuDate, cancellationToken);
 
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         return saved.IsSuccess ? PlaceOrderResponse.From(order) : saved.Error;
