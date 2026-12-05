@@ -1,4 +1,5 @@
 import { CanteenSettings, IsoDate, IsoTime } from '../models/api.models';
+import { activeLanguage, localeOf } from '../state/language.store';
 
 /** One pickup window of a new menu, before the publisher gives it a capacity. */
 export interface PickupWindow {
@@ -44,10 +45,13 @@ export function addDays(date: IsoDate, days: number): IsoDate {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
-/** "Wed 11 Nov" for a menu date (calendar arithmetic in UTC, so the browser's zone never shifts the day). */
+/**
+ * "Wed 11 Nov" for a menu date, in the app's language ("mie., 11 nov.", "mer. 11 nov."; D57). Calendar arithmetic in
+ * UTC, so the browser's zone never shifts the day.
+ */
 export function formatMenuDate(date: IsoDate): string {
   const [year, month, day] = date.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(localeOf(activeLanguage()), { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 /** Seconds since midnight of an API time (`"09:41:12"`, or `"10:00"`). */
@@ -58,7 +62,8 @@ export function secondsOfDay(time: IsoTime | string): number {
 
 /**
  * The time left to the cutoff in words: "1 h 5 min", "12 min", "45 s". Minutes are rounded up, so the countdown
- * never shows less time than is left; the last minute counts seconds.
+ * never shows less time than is left; the last minute counts seconds. The units are the SI symbols, the same in all
+ * three languages (D57), so nothing here is translated.
  */
 export function formatCountdown(seconds: number): string {
   if (seconds < 60) return `${Math.max(0, seconds)} s`;
@@ -74,10 +79,12 @@ export function formatCountdown(seconds: number): string {
  * later day. `countdown` is `CanteenClockStore.countdown()` (empty when not counting).
  */
 export function orderDeadline(menuDate: IsoDate, day: CanteenDay, countdown: string): string {
-  if (isClosed(menuDate, day)) return `Ordering closed at ${day.cutoff}.`;
-  if (menuDate === day.today && countdown) return `Orders close in ${countdown}, at ${day.cutoff}.`;
-  if (menuDate === day.today) return `Orders close today at ${day.cutoff}.`;
-  return `Orders close at ${day.cutoff} on ${formatMenuDate(menuDate)}.`;
+  const cutoff = day.cutoff;
+  if (isClosed(menuDate, day)) return $localize`:@@deadline.closed:Ordering closed at ${cutoff}:cutoff:.`;
+  if (menuDate === day.today && countdown) return $localize`:@@deadline.countdown:Orders close in ${countdown}:countdown:, at ${cutoff}:cutoff:.`;
+  if (menuDate === day.today) return $localize`:@@deadline.today:Orders close today at ${cutoff}:cutoff:.`;
+  const date = formatMenuDate(menuDate);
+  return $localize`:@@deadline.later:Orders close at ${cutoff}:cutoff: on ${date}:date:.`;
 }
 
 /**

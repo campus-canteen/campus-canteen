@@ -8,6 +8,7 @@ import { RailStore } from '../../core/state/rail.store';
 import { AccountCardComponent } from './account-card.component';
 import { BrandComponent } from './brand.component';
 import { ThemeSwitchComponent } from './theme-switch.component';
+import { LanguageSwitchComponent } from '../../shared/ui/language-switch.component';
 import { STAFF_AREAS, StaffArea } from './areas';
 
 /**
@@ -22,13 +23,13 @@ import { STAFF_AREAS, StaffArea } from './areas';
 @Component({
   selector: 'cc-staff-shell',
   host: { '(document:keydown.escape)': 'open.set(false)' },
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, AccountCardComponent, BrandComponent, ThemeSwitchComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, AccountCardComponent, BrandComponent, ThemeSwitchComponent, LanguageSwitchComponent],
   template: `
-    <a href="#content" class="sr-only rounded bg-action px-4 py-3 text-on-action focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50">Skip to content</a>
+    <a href="#content" class="sr-only rounded bg-action px-4 py-3 text-on-action focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50" i18n="@@shell.skipToContent">Skip to content</a>
     <header class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-rim bg-surface px-4 lg:hidden">
       <button (click)="open.set(!open())" [attr.aria-expanded]="open()" aria-controls="staff-rail"
         class="flex min-h-tap items-center gap-2 rounded border border-rim-strong px-3 text-sm font-semibold text-fg transition-colors duration-quick ease-out hover:bg-sunken">
-        <cc-icon [name]="open() ? 'close' : 'bars'" />Menu
+        <cc-icon [name]="open() ? 'close' : 'bars'" /><ng-container i18n="@@shell.staff.menuButton">Menu</ng-container>
       </button>
       <cc-brand [home]="home()" />
       <span class="ml-auto truncate text-sm text-fg-muted">{{ config().title }}</span>
@@ -61,15 +62,19 @@ import { STAFF_AREAS, StaffArea } from './areas';
         <div [class]="narrow() ? 'lg:hidden' : fade()" class="mt-8 space-y-6 border-t border-rim pt-6 lg:mt-auto" data-rail-foot>
           <cc-account-card class="px-3" />
           <div>
-            <p class="px-3 pb-2 text-sm text-fg-muted">Theme</p>
+            <p class="px-3 pb-2 text-sm text-fg-muted" i18n="@@shell.theme">Theme</p>
             <cc-theme-switch />
+          </div>
+          <div>
+            <p class="px-3 pb-2 text-sm text-fg-muted" i18n="@@language.title">Language</p>
+            <cc-language-switch />
           </div>
         </div>
         <button type="button" (click)="toggleRail()" [attr.aria-expanded]="!rail.collapsed()" aria-controls="staff-rail" data-rail-toggle
           [class]="narrow() ? 'order-first mb-4 justify-center px-0' : 'mt-4 px-3'"
           class="group relative hidden min-h-tap items-center gap-3 rounded text-sm font-semibold text-fg-muted transition-colors duration-quick ease-out hover:bg-sunken hover:text-fg lg:flex">
-          <cc-icon [name]="rail.collapsed() ? 'chevron-right' : 'chevron-left'" /><span [class]="label()" class="whitespace-nowrap">{{ rail.collapsed() ? 'Show menu' : 'Hide menu' }}</span>
-          @if (narrow()) { <span aria-hidden="true" [class]="tip">Show menu</span> }
+          <cc-icon [name]="rail.collapsed() ? 'chevron-right' : 'chevron-left'" /><span [class]="label()" class="whitespace-nowrap">{{ rail.collapsed() ? showMenu : hideMenu }}</span>
+          @if (narrow()) { <span aria-hidden="true" [class]="tip">{{ showMenu }}</span> }
         </button>
       </aside>
       <div id="content" tabindex="-1" class="min-w-0 outline-none"><router-outlet /></div>
@@ -99,6 +104,9 @@ export class StaffShellComponent {
   readonly tip = 'pointer-events-none absolute left-full top-1/2 z-30 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded border border-rim-strong '
     + 'bg-surface px-2 py-1 text-sm font-semibold text-fg opacity-0 shadow-lift transition-opacity duration-quick ease-out '
     + 'group-hover:opacity-100 group-focus-visible:opacity-100 lg:block';
+
+  readonly showMenu = $localize`:@@shell.staff.showMenu:Show menu`;
+  readonly hideMenu = $localize`:@@shell.staff.hideMenu:Hide menu`;
 
   private timer: ReturnType<typeof setTimeout> | undefined;
 

@@ -1,9 +1,20 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { OrdersApiService } from '../api/orders-api.service';
 import {
   CartItem, Guid, IsoDate, IsoTime, MenuDish, PickupSlot, PlaceOrderRequest, StudentOrder, UpdateOrderRequest
 } from '../models/api.models';
+
+/** Where the cart is kept for this tab (D57): `sessionStorage`, so it survives the reload a language switch makes. */
+export const CART_KEY = 'cc.cart';
+
+/** What is kept: the whole state, read back as it was. */
+interface SavedCart {
+  items: CartItem[];
+  date: IsoDate;
+  pickup: IsoTime | '';
+  change: OrderChange | null;
+}
 
 /** The placed order the cart is changing (R20): what it held when the change started. */
 export interface OrderChange {
@@ -17,14 +28,17 @@ export interface OrderChange {
  * portions left (R4). It lives at the root, so it survives moving between pages (the menu, the ticket); choosing another
  * day empties it. While it changes a placed order (`startChange`, R20), the order's own portions and its place in its
  * window count as available, since the order gives them back when it changes; the API decides.
+ * The state is kept in this tab's `sessionStorage` and read back when the app starts, so a reload (the language switch,
+ * D57) keeps the cart and a change in progress; closing the tab or signing out (`clear`) empties it.
  */
 @Injectable({ providedIn: 'root' })
 export class CartStore {
   private readonly ordersApi = inject(OrdersApiService);
-  private readonly itemsState = signal<CartItem[]>([]);
-  private readonly dateState = signal<IsoDate>('');
-  private readonly pickupState = signal<IsoTime | ''>('');
-  private readonly changeState = signal<OrderChange | null>(null);
+  private readonly saved = readSaved();
+  private readonly itemsState = signal<CartItem[]>(this.saved?.items ?? []);
+  private readonly dateState = signal<IsoDate>(this.saved?.date ?? '');
+  private readonly pickupState = signal<IsoTime | ''>(this.saved?.pickup ?? '');
+  private readonly changeState = signal<OrderChange | null>(this.saved?.change ?? null);
   readonly items = this.itemsState.asReadonly();
   /** The chosen pickup window's start; empty when none is chosen. */
   readonly pickupStart = this.pickupState.asReadonly();
@@ -34,6 +48,16 @@ export class CartStore {
   readonly changing = this.changeState.asReadonly();
   readonly count = computed(() => this.itemsState().reduce((sum, item) => sum + item.quantity, 0));
   readonly total = computed(() => this.itemsState().reduce((sum, item) => sum + item.product.price * item.quantity, 0));
+
+  constructor() {
+    effect(() => {
+      const cart: SavedCart = { items: this.itemsState(), date: this.dateState(), pickup: this.pickupState(), change: this.changeState() };
+      try {
+        if (!cart.items.length && !cart.date && !cart.change) sessionStorage.removeItem(CART_KEY);
+        else sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
+      } catch { /* storage unavailable or full: the cart lasts until the page reloads */ }
+    });
+  }
 
   quantityOf(dishId: string): number {
     return this.itemsState().find(item => item.product.id === dishId)?.quantity ?? 0;
@@ -152,5 +176,18 @@ export class CartStore {
     this.itemsState.set([]);
     this.pickupState.set('');
     this.changeState.set(null);
+  }
+}
+
+/** The kept cart, or null when there is none, it cannot be read, or it is not a cart's shape. */
+function readSaved(): SavedCart | null {
+  try {
+    const raw = sessionStorage.getItem(CART_KEY);
+    if (!raw) return null;
+    const cart = JSON.parse(raw) as Partial<SavedCart> | null;
+    if (!cart || !Array.isArray(cart.items) || typeof cart.date !== 'string' || typeof cart.pickup !== 'string') return null;
+    return { items: cart.items, date: cart.date, pickup: cart.pickup, change: cart.change ?? null };
+  } catch {
+    return null;
   }
 }

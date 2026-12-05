@@ -1,5 +1,6 @@
 import { addDays, canteenDay, cutoffShare, formatCountdown, formatMenuDate, isClosed, orderDeadline, pickupWindows, secondsOfDay } from './canteen-time';
 import { settings } from '../../../testing/api-fakes';
+import { useLanguage } from '../state/language.store';
 
 describe('canteen-time', () => {
   const openDay = { today: '2026-11-02', todayClosed: false, cutoff: '10:00' };
@@ -56,6 +57,17 @@ describe('canteen-time', () => {
 
     expect(label).toBe('Wed 11 Nov');
   });
+
+  for (const [language, expected] of [['ro', 'mie., 11 nov.'], ['fr', 'mer. 11 nov.']] as const) {
+    it(`given the app in ${language}, when formatting a menu date, then it is in that language's words and order`, () => {
+      useLanguage(language);
+
+      const label = formatMenuDate('2026-11-11');
+
+      useLanguage('en');
+      expect(label).toBe(expected);
+    });
+  }
 
   it('given API times with and without seconds, when counting seconds since midnight, then both read right', () => {
     expect(secondsOfDay('09:41:12')).toBe(34872);

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { CartStore } from './cart.store';
+import { CART_KEY, CartStore } from './cart.store';
 import { dish, placedOrder, problem, slot, studentOrder } from '../../../testing/api-fakes';
 
 describe('CartStore', () => {
@@ -268,5 +268,78 @@ describe('CartStore', () => {
     expect(request.request.method).toBe('POST');
     expect(result).toEqual({ orderId: 'new-order', changed: false });
     expect(cart.items()).toEqual([]);
+  });
+
+  describe('kept in this tab (D57)', () => {
+    /** A second store, as the app makes after a reload, reading what the first one kept. */
+    function afterReload(): CartStore {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      http = TestBed.inject(HttpTestingController);
+      return TestBed.inject(CartStore);
+    }
+
+    it('given dishes and a window in the cart, when the app reloads, then the cart has them again', () => {
+      const soup = dish({ price: 12.5 });
+      cart.forDate('2026-11-03');
+      cart.add(soup);
+      cart.add(soup);
+      cart.choosePickup('12:15:00');
+      TestBed.tick();
+
+      const reloaded = afterReload();
+
+      expect(reloaded.date()).toBe('2026-11-03');
+      expect(reloaded.quantityOf(soup.id)).toBe(2);
+      expect(reloaded.pickupStart()).toBe('12:15:00');
+      expect(reloaded.total()).toBe(25);
+    });
+
+    it('given a change of a placed order in progress, when the app reloads, then it is still a change of that order', () => {
+      const soup = dish();
+      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:30:00', lines: [{ menuItemId: soup.id, name: soup.name, quantity: 1 }] });
+      cart.startChange(order, [soup]);
+      TestBed.tick();
+
+      const reloaded = afterReload();
+
+      expect(reloaded.changing()?.orderId).toBe('order-1');
+      expect(reloaded.ownPortions(soup.id)).toBe(1);
+    });
+
+    it('given a cart, when it is emptied with nothing left of it, then nothing is kept', () => {
+      cart.add(dish());
+      TestBed.tick();
+
+      cart.clear();
+      cart.forDate('');
+      TestBed.tick();
+
+      expect(sessionStorage.getItem(CART_KEY)).toBeNull();
+    });
+
+    it('given a cart, when it is cleared on sign-out, then a reload finds it empty', () => {
+      cart.forDate('2026-11-03');
+      cart.add(dish());
+      TestBed.tick();
+
+      cart.clear();
+      TestBed.tick();
+      const reloaded = afterReload();
+
+      expect(reloaded.count()).toBe(0);
+      expect(reloaded.changing()).toBeNull();
+    });
+
+    for (const [what, kept] of [['not JSON', '{oops'], ['not a cart', '{"items":"soup"}'], ['null', 'null']]) {
+      it(`given what is kept is ${what}, when the app starts, then the cart starts empty`, () => {
+        sessionStorage.setItem(CART_KEY, kept);
+
+        const reloaded = afterReload();
+
+        expect(reloaded.count()).toBe(0);
+        expect(reloaded.date()).toBe('');
+      });
+    }
   });
 });

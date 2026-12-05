@@ -10,23 +10,23 @@ export type StaffArea = 'manage' | 'counter' | 'admin';
 
 /** The student's four places on a phone's bottom bar (README §8.5); the desktop top bar adds My orders. */
 export const STUDENT_NAV: readonly NavItem[] = [
-  { path: '/', label: 'Menu', icon: 'pan', exact: true },
-  { path: '/week', label: 'Week', icon: 'calendar' },
-  { path: '/ticket', label: 'Ticket', icon: 'ticket' },
-  { path: '/me', label: 'Me', icon: 'user' }
+  { path: '/', label: $localize`:@@nav.menu:Menu`, icon: 'pan', exact: true },
+  { path: '/week', label: $localize`:@@nav.week:Week`, icon: 'calendar' },
+  { path: '/ticket', label: $localize`:@@nav.ticket:Ticket`, icon: 'ticket' },
+  { path: '/me', label: $localize`:@@nav.me:Me`, icon: 'user' }
 ];
 
 export const STAFF_AREAS: Readonly<Record<StaffArea, { title: string; nav: readonly NavItem[] }>> = {
   manage: {
-    title: 'Manager',
+    title: $localize`:@@area.manager:Manager`,
     nav: [
-      { path: '/manage', label: 'Today', icon: 'clock', exact: true },
-      { path: '/manage/menus', label: 'Menus', icon: 'pan' },
-      { path: '/manage/dishes', label: 'Dishes', icon: 'list' },
-      { path: '/manage/forecast', label: 'Forecast', icon: 'chart' },
-      { path: '/manage/reports', label: 'Reports', icon: 'report' }
+      { path: '/manage', label: $localize`:@@nav.today:Today`, icon: 'clock', exact: true },
+      { path: '/manage/menus', label: $localize`:@@nav.menus:Menus`, icon: 'pan' },
+      { path: '/manage/dishes', label: $localize`:@@nav.dishes:Dishes`, icon: 'list' },
+      { path: '/manage/forecast', label: $localize`:@@nav.forecast:Forecast`, icon: 'chart' },
+      { path: '/manage/reports', label: $localize`:@@nav.reports:Reports`, icon: 'report' }
     ]
   },
-  counter: { title: 'Counter staff', nav: [{ path: '/counter', label: 'Counter', icon: 'counter', exact: true }] },
-  admin: { title: 'Administrator', nav: [{ path: '/admin', label: 'Staff accounts', icon: 'user', exact: true }] }
+  counter: { title: $localize`:@@area.counterStaff:Counter staff`, nav: [{ path: '/counter', label: $localize`:@@nav.counter:Counter`, icon: 'counter', exact: true }] },
+  admin: { title: $localize`:@@area.administrator:Administrator`, nav: [{ path: '/admin', label: $localize`:@@nav.staffAccounts:Staff accounts`, icon: 'user', exact: true }] }
 };
