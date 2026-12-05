@@ -97,6 +97,15 @@ export interface UpdateOrderRequest {
 }
 /** The order after the change, in `PlaceOrder`'s shape. */
 export type UpdateOrderResponse = PlaceOrderResponse;
+/** One dish of a saved cart (D60): the dish and how many. */
+export interface CartLine { menuItemId: Guid; quantity: number; }
+/**
+ * `GET /api/v1/cart?date=` (route 35, `GetCartResponse`): the signed-in student's cart of a menu day as saved, dishes since
+ * taken off the menu included; no cart, or a day whose orders have closed, is no window and no lines.
+ */
+export interface CartResponse { date: IsoDate; pickupStart: IsoTime | null; lines: CartLine[]; }
+/** `PUT /api/v1/cart` (route 36, `SaveCartRequest`): the whole cart of a day; no lines and no window deletes it (R28). */
+export type SaveCartRequest = CartResponse;
 export interface StudentOrder {
   id: Guid;
   menuDate: IsoDate;

@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, catchError, of, tap } from 'rxjs';
+import { Observable, catchError, of, switchMap, tap } from 'rxjs';
 import { AuthApiService } from '../api/auth-api.service';
 import { Account } from '../models/api.models';
 import { CartStore } from './cart.store';
@@ -36,14 +36,17 @@ export class SessionStore {
     this.state.set(account);
   }
 
-  /** The API said the sign-in ended (a 401 on another route). */
+  /** The API said the sign-in ended (a 401 on another route): the cart is forgotten here, the API keeps it (D60). */
   ended(): void {
     this.state.set(null);
-    this.cart.clear();
+    this.cart.reset();
   }
 
-  /** Signs out on the API (always 204), then forgets the account and empties the cart. */
+  /**
+   * Sends a cart change still waiting to be saved, signs out on the API (always 204), then forgets the account and the
+   * cart here; the API keeps the cart for the next sign-in (D60).
+   */
   signOut(): Observable<void> {
-    return this.auth.signOut().pipe(tap(() => this.ended()));
+    return this.cart.saveNow().pipe(switchMap(() => this.auth.signOut()), tap(() => this.ended()));
   }
 }

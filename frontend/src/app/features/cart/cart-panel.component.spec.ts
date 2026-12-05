@@ -1,21 +1,51 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CartPanelComponent } from './cart-panel.component';
-import { CartStore } from '../../core/state/cart.store';
+import { CART_SAVE_DELAY_MS, CartStore } from '../../core/state/cart.store';
 import { dish, slot, studentOrder } from '../../../testing/api-fakes';
+import { loadCart } from '../../../testing/cart';
 
 describe('CartPanelComponent', () => {
   let fixture: ComponentFixture<CartPanelComponent>;
   let cart: CartStore;
+  let http: HttpTestingController;
   const text = () => (fixture.nativeElement.textContent as string).replace(/\s+/g, ' ');
   const buttons = () => Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
   const buttonWith = (label: string) => buttons().find(b => b.textContent!.trim().startsWith(label))!;
 
   beforeEach(() => {
+    // The cart saves CART_SAVE_DELAY_MS after a change (D60): the clock moves only when a spec moves it.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CartPanelComponent);
     cart = TestBed.inject(CartStore);
-    cart.forDate('2026-11-03');
+    loadCart(cart, http, '2026-11-03');
     fixture.componentRef.setInput('slots', [slot('12:00', { capacity: 2, booked: 2 }), slot('12:15', { capacity: 2, booked: 1 })]);
     fixture.componentRef.setInput('date', '2026-11-03');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  it('given a cart the API could not save, when shown, then the ticket says so and keeps the dish', () => {
+    cart.add(dish({ name: 'Tomato soup' }));
+    vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+    http.expectOne({ method: 'PUT', url: '/api/v1/cart' }).flush(null, { status: 500, statusText: 'Server Error' });
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-sync-error]').textContent).toContain('Your ticket could not be saved');
+    expect(text()).toContain('Tomato soup');
+  });
+
+  it('given a cart saved, when shown, then no save message shows', () => {
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-sync-error]')).toBeNull();
   });
 
   it('given an empty cart, when shown, then it says the ticket is empty and offers no checkout', () => {

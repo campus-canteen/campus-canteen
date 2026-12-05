@@ -680,6 +680,12 @@
     "category.soup": "Soupe",
     "category.main": "Plat principal",
     "category.side": "Accompagnement",
-    "category.dessert": "Dessert"
+    "category.dessert": "Dessert",
+    "error.Cart.MenuDateRequired": "Choisissez d’abord un jour pour votre ticket.",
+    "error.Cart.MenuItemRequired": "Un des plats de votre ticket est inconnu. Retirez-le et ajoutez-le à nouveau depuis le menu.",
+    "error.Cart.InvalidQuantity": "Chaque plat de votre ticket doit avoir au moins une portion.",
+    "error.Cart.DuplicateLine": "Un plat figure deux fois sur votre ticket. Retirez-en un et réessayez.",
+    "cart.loadFailed": "Le ticket enregistré pour ce jour n’a pas pu être chargé : il commence donc vide ici. Rechargez la page pour réessayer.",
+    "cart.saveFailed": "Votre ticket n’a pas pu être enregistré : il n’est pour l’instant que sur cet appareil. Votre prochaine modification réessaiera."
   }
 }

@@ -1,14 +1,19 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
+import { BehaviorSubject, Observable, catchError, filter, map, take } from 'rxjs';
+import { CartsApiService } from '../api/carts-api.service';
 import { OrdersApiService } from '../api/orders-api.service';
+import { problemMessage } from '../api/api-error';
 import {
-  CartItem, Guid, IsoDate, IsoTime, MenuDish, PickupSlot, PlaceOrderRequest, StudentOrder, UpdateOrderRequest
+  CartItem, Guid, IsoDate, IsoTime, MenuDish, PickupSlot, PlaceOrderRequest, SaveCartRequest, StudentOrder, UpdateOrderRequest
 } from '../models/api.models';
 
-/** Where the cart is kept for this tab (D57): `sessionStorage`, so it survives the reload a language switch makes. */
+/** Where this tab keeps the cart's day and a change of a placed order in progress (D57, D60): `sessionStorage`. */
 export const CART_KEY = 'cc.cart';
 
-/** What is kept: the whole state, read back as it was. */
+/** How long after the student's last change the cart is saved (D60: about half a second). */
+export const CART_SAVE_DELAY_MS = 500;
+
+/** What the tab keeps: the day, and the whole cart only while it changes a placed order. */
 interface SavedCart {
   items: CartItem[];
   date: IsoDate;
@@ -25,20 +30,39 @@ export interface OrderChange {
 
 /**
  * The student's cart for one menu day, with the pickup window chosen for it. It never holds more of a dish than the
- * portions left (R4). It lives at the root, so it survives moving between pages (the menu, the ticket); choosing another
- * day empties it. While it changes a placed order (`startChange`, R20), the order's own portions and its place in its
+ * portions left (R4). It lives at the root, so it survives moving between pages (the menu, the ticket).
+ *
+ * A cart for a new order is the API's (D60, R28): `forDate` reads the day's cart (route 35) and every change the student
+ * makes is saved whole (route 36) `CART_SAVE_DELAY_MS` after the last one, one save at a time, so it is found again after
+ * signing out or on another device. A failed load or save says so (`syncError`) and the cart stays as it is here.
+ * While it changes a placed order (`startChange`, R20), nothing is saved to the API: the change is kept in this tab's
+ * `sessionStorage` (so a reload, the language switch, D57, keeps it), and the order's own portions and its place in its
  * window count as available, since the order gives them back when it changes; the API decides.
- * The state is kept in this tab's `sessionStorage` and read back when the app starts, so a reload (the language switch,
- * D57) keeps the cart and a change in progress; closing the tab or signing out (`clear`) empties it.
+ * Signing out (`reset`) empties the cart here, never on the API.
  */
 @Injectable({ providedIn: 'root' })
 export class CartStore {
   private readonly ordersApi = inject(OrdersApiService);
+  private readonly cartsApi = inject(CartsApiService);
   private readonly saved = readSaved();
   private readonly itemsState = signal<CartItem[]>(this.saved?.items ?? []);
   private readonly dateState = signal<IsoDate>(this.saved?.date ?? '');
   private readonly pickupState = signal<IsoTime | ''>(this.saved?.pickup ?? '');
   private readonly changeState = signal<OrderChange | null>(this.saved?.change ?? null);
+  private readonly syncErrorState = signal('');
+  /** The day whose saved cart was asked for since the app started or the student signed out. */
+  private fetchedDate: IsoDate = '';
+  /** Counts the student's own changes, so a load answering after one does not undo it. */
+  private edits = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The save waiting for its delay to pass. */
+  private pending: SaveCartRequest | null = null;
+  private sending = false;
+  /** True while no save is on its way or waiting for one, for `saveNow`. */
+  private readonly idle = new BehaviorSubject(true);
+  /** The save waiting for the one being sent to answer. */
+  private queued: SaveCartRequest | null = null;
+
   readonly items = this.itemsState.asReadonly();
   /** The chosen pickup window's start; empty when none is chosen. */
   readonly pickupStart = this.pickupState.asReadonly();
@@ -46,17 +70,24 @@ export class CartStore {
   readonly date = this.dateState.asReadonly();
   /** The placed order being changed, or null when the cart makes a new order. */
   readonly changing = this.changeState.asReadonly();
+  /** Why the cart could not be loaded from or saved to the API; empty when it could. */
+  readonly syncError = this.syncErrorState.asReadonly();
   readonly count = computed(() => this.itemsState().reduce((sum, item) => sum + item.quantity, 0));
   readonly total = computed(() => this.itemsState().reduce((sum, item) => sum + item.product.price * item.quantity, 0));
 
   constructor() {
     effect(() => {
-      const cart: SavedCart = { items: this.itemsState(), date: this.dateState(), pickup: this.pickupState(), change: this.changeState() };
+      const date = this.dateState();
+      const change = this.changeState();
+      const cart: SavedCart = change
+        ? { items: this.itemsState(), date, pickup: this.pickupState(), change }
+        : { items: [], date, pickup: '', change: null };
       try {
-        if (!cart.items.length && !cart.date && !cart.change) sessionStorage.removeItem(CART_KEY);
+        if (!date && !change) sessionStorage.removeItem(CART_KEY);
         else sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
-      } catch { /* storage unavailable or full: the cart lasts until the page reloads */ }
+      } catch { /* storage unavailable or full: the day and a change last until the page reloads */ }
     });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 
   quantityOf(dishId: string): number {
@@ -80,24 +111,50 @@ export class CartStore {
         ? items.map(item => item.product.id === dish.id ? { ...item, quantity: item.quantity + 1 } : item)
         : [...items, { product: dish, quantity: 1 }];
     });
+    this.changed();
   }
 
   decrement(dishId: string): void {
     this.itemsState.update(items => items
       .map(item => item.product.id === dishId ? { ...item, quantity: item.quantity - 1 } : item)
       .filter(item => item.quantity > 0));
+    this.changed();
   }
 
   /**
-   * Makes the cart the one for `date`: the same day keeps its dishes and window, another day starts empty (and stops
-   * changing an order, which stays as it was).
+   * Makes the cart the one for `date`: the same day keeps its dishes and window; another day (or the same day the first
+   * time since the app started or the student signed in) starts empty, stops changing an order (which stays as it was)
+   * and loads the day's saved cart (route 35). Its lines are matched to `dishes`, the day's menu: a dish no longer on it
+   * is left out. Its window replaces the one chosen meanwhile, if it has one, and is then kept in `slots`, the day's
+   * windows, as `keepPickupIn` does. A change still waiting to be saved for the day before is sent first.
    */
-  forDate(date: IsoDate): void {
-    if (date === this.dateState()) return;
+  forDate(date: IsoDate, dishes: MenuDish[], slots: PickupSlot[] = []): void {
+    if (date === this.dateState() && (this.changeState() || this.fetchedDate === date)) return;
+    this.sendPending();
     this.dateState.set(date);
     this.itemsState.set([]);
     this.pickupState.set('');
     this.changeState.set(null);
+    this.syncErrorState.set('');
+    this.fetchedDate = date;
+    if (!date) return;
+
+    const edits = this.edits;
+    const answered = () => this.dateState() === date && this.edits === edits && !this.changeState();
+    this.cartsApi.getCart(date).subscribe({
+      next: cart => {
+        if (!answered()) return;
+        this.itemsState.set(cart.lines.flatMap(line => {
+          const dish = dishes.find(candidate => candidate.id === line.menuItemId);
+          return dish ? [{ product: dish, quantity: line.quantity }] : [];
+        }));
+        if (cart.pickupStart) this.pickupState.set(cart.pickupStart);
+        if (slots.length) this.keepPickupIn(slots);
+      },
+      error: (error: unknown) => {
+        if (answered()) this.syncErrorState.set(problemMessage(error, $localize`:@@cart.loadFailed:Your saved ticket for this day could not be loaded, so it starts empty here. Reload the page to try again.`));
+      }
+    });
   }
 
   /**
@@ -106,8 +163,10 @@ export class CartStore {
    * the answer is how many lines were left out, so the page can say so.
    */
   startChange(order: StudentOrder, dishes: MenuDish[]): number {
+    this.cancelPending();
     this.dateState.set(order.menuDate);
     this.pickupState.set(order.pickupStart);
+    this.syncErrorState.set('');
     this.changeState.set({
       orderId: order.id,
       pickupStart: order.pickupStart,
@@ -121,7 +180,11 @@ export class CartStore {
     return order.lines.length - items.length;
   }
 
-  choosePickup(start: IsoTime): void { this.pickupState.set(start); }
+  /** The student chooses a window: saved like a dish. */
+  choosePickup(start: IsoTime): void {
+    this.pickupState.set(start);
+    this.changed();
+  }
 
   /**
    * The menu's `slots` as this cart sees them: while an order is changed, the place it holds in its own window is free
@@ -134,7 +197,7 @@ export class CartStore {
 
   /**
    * Keeps the chosen window when it still has a free place in the menu's `slots` (the API's numbers, R3), else chooses
-   * the first window with one, else none.
+   * the first window with one, else none. Not saved by itself: the student's next change saves it.
    */
   keepPickupIn(slots: PickupSlot[]): void {
     const free = this.slotsFor(slots).filter(slot => slot.booked < slot.capacity);
@@ -157,36 +220,126 @@ export class CartStore {
 
   /**
    * Sends the ticket: places a new order, or saves the change to the order being changed. On success the cart is
-   * emptied; the answer names the order and whether it was a change, for the page that shows it.
+   * emptied (placing the order deleted the saved cart, R28); the answer names the order and whether it was a change,
+   * for the page that shows it. A save still waiting is not sent first, since the order carries the whole cart; if the
+   * order is refused, the cart is saved again.
    */
   checkout(): Observable<{ orderId: Guid; changed: boolean }> {
     const change = this.changeState();
+    const unsaved = this.cancelPending();
     const sent = change ? this.ordersApi.updateOrder(change.orderId, this.toUpdate()) : this.ordersApi.placeOrder(this.toOrder());
-    return sent.pipe(map(order => {
-      this.clear();
-      return { orderId: order.id, changed: !!change };
-    }));
+    return sent.pipe(
+      map(order => {
+        this.clear();
+        return { orderId: order.id, changed: !!change };
+      }),
+      catchError((error: unknown) => {
+        if (unsaved) this.send(this.toSave());
+        throw error;
+      })
+    );
   }
 
   /**
    * Empties the cart, forgets the window and stops changing an order, for the same day (after an order is placed or
-   * changed, when a change is discarded, or on sign-out).
+   * changed, or when a change is discarded). Nothing is sent: the API's cart was deleted with the order, or never held
+   * the change.
    */
   clear(): void {
+    this.cancelPending();
     this.itemsState.set([]);
     this.pickupState.set('');
     this.changeState.set(null);
+    this.syncErrorState.set('');
+  }
+
+  /**
+   * Sends at once a save still waiting for its delay and answers once no save is on its way, for signing out (the
+   * sign-in a save needs is about to end) and the language switch (its reload would cancel a save on its way). It never
+   * fails: a refused save says so as usual and leaves the API's cart as it was.
+   */
+  saveNow(): Observable<void> {
+    this.sendPending();
+    return this.idle.pipe(filter(Boolean), take(1), map(() => undefined));
+  }
+
+  /** Signing out, or the sign-in ended: the cart is forgotten here, day included; the API keeps it (D60). */
+  reset(): void {
+    this.clear();
+    this.dateState.set('');
+    this.fetchedDate = '';
+  }
+
+  /** The student changed the cart: a new order's cart is saved after the delay; a change of an order is not saved. */
+  private changed(): void {
+    this.edits++;
+    if (this.changeState() || !this.dateState()) return;
+    this.cancelPending();
+    this.pending = this.toSave();
+    this.timer = setTimeout(() => this.sendPending(), CART_SAVE_DELAY_MS);
+  }
+
+  /** The whole cart as route 36 takes it; with no dish it holds no window either, so the API deletes it. */
+  private toSave(): SaveCartRequest {
+    const lines = this.toUpdate().lines;
+    return { date: this.dateState(), pickupStart: lines.length ? this.pickupState() || null : null, lines };
+  }
+
+  private sendPending(): void {
+    const request = this.cancelPending();
+    if (request) this.send(request);
+  }
+
+  /** Stops the waiting save and returns it (null when none was waiting). */
+  private cancelPending(): SaveCartRequest | null {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    const request = this.pending;
+    this.pending = null;
+    return request;
+  }
+
+  /** One save at a time, so the API's last save is the student's last change; a newer one waits for the answer. */
+  private send(request: SaveCartRequest): void {
+    if (this.sending) {
+      this.queued = request;
+      return;
+    }
+
+    this.sending = true;
+    this.idle.next(false);
+    const done = () => {
+      this.sending = false;
+      const next = this.queued;
+      this.queued = null;
+      if (next) this.send(next);
+      else this.idle.next(true);
+    };
+    this.cartsApi.saveCart(request).subscribe({
+      next: () => {
+        if (request.date === this.dateState()) this.syncErrorState.set('');
+        done();
+      },
+      error: (error: unknown) => {
+        if (request.date === this.dateState()) {
+          this.syncErrorState.set(problemMessage(error, $localize`:@@cart.saveFailed:Your ticket could not be saved, so it is only on this device for now. Your next change tries again.`));
+        }
+        done();
+      }
+    });
   }
 }
 
-/** The kept cart, or null when there is none, it cannot be read, or it is not a cart's shape. */
+/** The kept day and change, or null when there is none, it cannot be read, or it is not a cart's shape. */
 function readSaved(): SavedCart | null {
   try {
     const raw = sessionStorage.getItem(CART_KEY);
     if (!raw) return null;
     const cart = JSON.parse(raw) as Partial<SavedCart> | null;
     if (!cart || !Array.isArray(cart.items) || typeof cart.date !== 'string' || typeof cart.pickup !== 'string') return null;
-    return { items: cart.items, date: cart.date, pickup: cart.pickup, change: cart.change ?? null };
+    return cart.change
+      ? { items: cart.items, date: cart.date, pickup: cart.pickup, change: cart.change }
+      : { items: [], date: cart.date, pickup: '', change: null };
   } catch {
     return null;
   }

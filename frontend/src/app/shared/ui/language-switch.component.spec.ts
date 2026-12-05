@@ -1,17 +1,27 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { CartStore } from '../../core/state/cart.store';
+import { dish } from '../../../testing/api-fakes';
+import { loadCart } from '../../../testing/cart';
 import { LANGUAGE_KEY, RELOAD, useLanguage } from '../../core/state/language.store';
 import { LanguageSwitchComponent } from './language-switch.component';
 
 describe('LanguageSwitchComponent', () => {
   let reloads: number;
+  let http: HttpTestingController;
 
   beforeEach(() => {
     localStorage.clear();
     reloads = 0;
-    TestBed.configureTestingModule({ providers: [{ provide: RELOAD, useValue: () => reloads++ }] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: RELOAD, useValue: () => reloads++ }] });
+    http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => useLanguage('en'));
+  afterEach(() => {
+    useLanguage('en');
+    http.verify();
+  });
 
   function show() {
     const fixture = TestBed.createComponent(LanguageSwitchComponent);
@@ -56,6 +66,21 @@ describe('LanguageSwitchComponent', () => {
     buttons[0].click();
 
     expect(localStorage.getItem(LANGUAGE_KEY)).toBe('ro');
+    expect(reloads).toBe(1);
+  });
+
+  it('given a cart change waiting to be saved, when pressing Română, then the cart is saved first and the page reloads after (D60)', () => {
+    const cart = TestBed.inject(CartStore);
+    loadCart(cart, http, '2026-11-03');
+    cart.add(dish({ id: 'soup' }));
+    const { buttons } = show();
+
+    buttons[0].click();
+    expect(reloads).toBe(0);
+    const save = http.expectOne({ method: 'PUT', url: '/api/v1/cart' });
+    save.flush(null);
+
+    expect(save.request.body.lines).toEqual([{ menuItemId: 'soup', quantity: 1 }]);
     expect(reloads).toBe(1);
   });
 

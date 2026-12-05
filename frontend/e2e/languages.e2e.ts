@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, Page, test } from '@playwright/test';
-import { createDish, freeMenuDates, publishMenu, runId, signInAsManager } from './support/api';
+import { createDish, deleteMenu, freeMenuDates, publishMenu, runId, signInAsManager } from './support/api';
 import { latestCode, newStudent } from './support/auth';
 
 // The UI in three languages (D57) through the real UI and API: the switch on the sign-in page reloads the app in
 // Romanian (`<html lang="ro">`, the page's words translated), a student signs up in Romanian and the code arrives in a
-// Romanian email the mail folder still reads (L6), the cart survives a switch to French in Me (the reload keeps it in
-// `sessionStorage`), and English comes back. The words are read from the translation files by their ids, so a reworded
-// translation does not break the test; the two headings are written out to show the files really load.
+// Romanian email the mail folder still reads (L6), the cart survives a switch to French in Me (the switch saves it to
+// the API before the reload, D60), and English comes back. The words are read from the translation files by their ids,
+// so a reworded translation does not break the test; the two headings are written out to show the files really load.
+// The test gives its menu day back, so two runs on one database stay within the free days (frontend-testing skill).
 type Translations = Record<string, string>;
 const words = (language: 'ro' | 'fr'): Translations =>
   (JSON.parse(readFileSync(`src/locale/messages.${language}.json`, 'utf-8')) as { translations: Translations }).translations;
@@ -24,11 +25,20 @@ const switchTo = (page: Page, name: 'Română' | 'Français' | 'English') => pag
 const profile = (page: Page) => page.getByRole('navigation').filter({ visible: true }).getByRole('link', { name: /^Profil\b/ });
 
 test.describe('languages', () => {
+  let published = '';
+  test.afterEach(async ({ request }) => {
+    if (!published) return;
+    await signInAsManager(request);
+    await deleteMenu(request, published);
+    published = '';
+  });
+
   test('Romanian from the sign-in page, a Romanian sign-up email, the cart kept across French, then English', async ({ page, request }) => {
     await signInAsManager(request);
     const [date] = await freeMenuDates(request, 1);
     const soup = await createDish(request, `Language soup ${runId}`, 'Soup', 9.5);
     await publishMenu(request, date, [soup.id], { portions: 1, capacity: 5 });
+    published = date;
 
     await page.goto('/sign-in');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');

@@ -3,8 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { StudentMenuPageComponent } from './student-menu-page.component';
-import { CanteenSettings, DailyMenu, Product } from '../../core/models/api.models';
-import { CartStore } from '../../core/state/cart.store';
+import { CanteenSettings, CartLine, DailyMenu, Product } from '../../core/models/api.models';
+import { CART_SAVE_DELAY_MS, CartStore } from '../../core/state/cart.store';
 import { words } from '../../../testing/dom';
 import { entry, menu, placedOrder, problem, product, settings, slot, studentOrder } from '../../../testing/api-fakes';
 
@@ -20,22 +20,40 @@ describe('StudentMenuPageComponent', () => {
   const buttons = () => Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
   const buttonWith = (label: string) => buttons().find(b => b.textContent!.includes(label))!;
 
-  /** Answers the page's three loads: the canteen settings, then the menus and the active dishes. */
-  function answerLoad(canteen: CanteenSettings, menus: DailyMenu[], products: Product[]): void {
+  /**
+   * Answers the cart's reads of a day's saved cart (route 35, D60) sent so far: `lines` for every day asked, and returns
+   * the days asked.
+   */
+  function answerCarts(lines: CartLine[] = []): string[] {
+    return http.match(r => r.url === '/api/v1/cart' && r.method === 'GET').map(request => {
+      const date = request.request.params.get('date')!;
+      request.flush({ date, pickupStart: null, lines });
+      return date;
+    });
+  }
+
+  /** Answers the page's three loads: the canteen settings, then the menus and the active dishes; then the chosen day's cart. */
+  function answerLoad(canteen: CanteenSettings, menus: DailyMenu[], products: Product[], lines: CartLine[] = []): void {
     http.expectOne('/api/v1/canteen/settings').flush(canteen);
     http.expectOne(r => r.url === '/api/v1/daily-menus').flush({ items: menus });
     http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: products });
+    answerCarts(lines);
     fixture.detectChanges();
   }
 
   beforeEach(() => {
+    // The cart saves CART_SAVE_DELAY_MS after a change (D60): the clock moves only when a spec moves it.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(StudentMenuPageComponent);
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
 
   it('given the API settings, when loading, then it asks for the menus from the API\'s today to 14 days later', () => {
     http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-30' }));
@@ -83,6 +101,7 @@ describe('StudentMenuPageComponent', () => {
     answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, pasta]);
 
     buttonWith('Today, Mon 2 Nov').click();
+    answerCarts();
     fixture.detectChanges();
 
     expect(text()).toContain('Ordering closed at 10:00. You can still look, or pick a later day.');
@@ -138,6 +157,7 @@ describe('StudentMenuPageComponent', () => {
   it('given dishes in the cart for a later day, when the page is shown again, then that day and its dishes are kept', () => {
     answerLoad(settings(), [today, tomorrow], [soup, pasta]);
     buttonWith('Tue 3 Nov').click();
+    answerCarts();
     fixture.detectChanges();
     buttons().filter(b => b.textContent!.includes('Add to cart'))[0].click();
 
@@ -171,6 +191,7 @@ describe('StudentMenuPageComponent', () => {
     answerLoad(settings(), [today, tomorrow], [soup, pasta]);
 
     buttonWith('Tue 3 Nov').click();
+    answerCarts();
     fixture.detectChanges();
 
     expect(text()).toContain('Orders close at 10:00 on Tue 3 Nov.');
@@ -231,10 +252,54 @@ describe('StudentMenuPageComponent', () => {
 
     buttonWith('Place pre-order').click();
     http.expectOne('/api/v1/orders').flush(refusal.body, refusal.init);
+    const save = http.expectOne({ method: 'PUT', url: '/api/v1/cart' });
+    save.flush(null);
     answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, pasta]);
 
     expect(text()).toContain('You already have an order for this day.');
     expect(text()).toContain('Menu for Tue 3 Nov');
+    expect(save.request.body.lines).toEqual([{ menuItemId: soup.id, quantity: 1 }]);
+  });
+
+  describe('the saved cart (D60)', () => {
+    it('given a saved cart for the day chosen, when loaded, then it is read for that day and the ticket holds it', () => {
+      answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, pasta]);
+      fixture = TestBed.createComponent(StudentMenuPageComponent);
+      TestBed.inject(CartStore).reset();
+      fixture.detectChanges();
+
+      http.expectOne('/api/v1/canteen/settings').flush(settings({ todayOrdersClosed: true }));
+      http.expectOne(r => r.url === '/api/v1/daily-menus').flush({ items: [today, tomorrow] });
+      http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup, pasta] });
+      const days = answerCarts([{ menuItemId: pasta.id, quantity: 2 }]);
+      fixture.detectChanges();
+
+      expect(days).toEqual(['2026-11-03']);
+      expect(TestBed.inject(CartStore).quantityOf(pasta.id)).toBe(2);
+      expect(fixture.nativeElement.querySelector('a[href="/ticket"]').textContent).toContain('Ticket, 2 dishes');
+    });
+
+    it('given another day chosen, when it opens, then that day’s saved cart is read', () => {
+      answerLoad(settings(), [today, tomorrow], [soup, pasta]);
+
+      buttonWith('Tue 3 Nov').click();
+      const days = answerCarts([{ menuItemId: soup.id, quantity: 1 }]);
+      fixture.detectChanges();
+
+      expect(days).toEqual(['2026-11-03']);
+      expect(TestBed.inject(CartStore).quantityOf(soup.id)).toBe(1);
+    });
+
+    it('given a dish added, when the delay has passed, then the day’s whole cart is saved with the window shown', () => {
+      answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, pasta]);
+
+      buttons().filter(b => b.textContent!.includes('Add to cart'))[1].click();
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      const save = http.expectOne({ method: 'PUT', url: '/api/v1/cart' });
+      expect(save.request.body).toEqual({ date: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: pasta.id, quantity: 1 }] });
+      save.flush(null);
+    });
   });
 
   describe('?change= (R20)', () => {
@@ -250,6 +315,7 @@ describe('StudentMenuPageComponent', () => {
       http.expectOne(r => r.url === '/api/v1/daily-menus').flush({ items: [today, tomorrow] });
       http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: products });
       http.expectOne(r => r.url === '/api/v1/me/orders').flush({ items: orders, page: 1, pageSize: 20, totalCount: orders.length });
+      answerCarts([{ menuItemId: pasta.id, quantity: 3 }]);
       fixture.detectChanges();
     }
 

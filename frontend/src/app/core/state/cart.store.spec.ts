@@ -1,20 +1,29 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { CART_KEY, CartStore } from './cart.store';
+import { CART_KEY, CART_SAVE_DELAY_MS, CartStore } from './cart.store';
 import { dish, placedOrder, problem, slot, studentOrder } from '../../../testing/api-fakes';
+import { answerCart, loadCart } from '../../../testing/cart';
 
 describe('CartStore', () => {
   let cart: CartStore;
   let http: HttpTestingController;
 
   beforeEach(() => {
+    // The save waits CART_SAVE_DELAY_MS: the clock moves only when a spec moves it.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     cart = TestBed.inject(CartStore);
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  /** The saves sent so far (`PUT /api/v1/cart`), unanswered. */
+  const saves = () => http.match(r => r.method === 'PUT' && r.url === '/api/v1/cart');
 
   it('given two portions left, when adding the dish three times, then the cart holds two', () => {
     const soup = dish({ portionsLeft: 2 });
@@ -64,31 +73,129 @@ describe('CartStore', () => {
     expect(cart.count()).toBe(0);
   });
 
-  it('given a cart for a day, when made the cart of the same day, then it keeps its dishes', () => {
-    cart.forDate('2026-11-03');
-    cart.add(dish());
+  describe('the day\'s saved cart (D60)', () => {
+    const soup = dish({ id: 'soup', price: 12.5 });
+    const pasta = dish({ id: 'pasta', price: 20 });
 
-    cart.forDate('2026-11-03');
+    it('given a day, when the cart is made that day\'s, then it asks the API for the day\'s cart', () => {
+      cart.forDate('2026-11-03', [soup]);
 
-    expect(cart.count()).toBe(1);
-    expect(cart.date()).toBe('2026-11-03');
-  });
+      const request = answerCart(http, '2026-11-03');
 
-  it('given a cart for a day, when made the cart of another day, then it is empty and for that day', () => {
-    cart.forDate('2026-11-03');
-    cart.add(dish());
+      expect(request.request.method).toBe('GET');
+      expect(cart.date()).toBe('2026-11-03');
+    });
 
-    cart.forDate('2026-11-04');
+    it('given a saved cart, when it loads, then the cart holds its dishes and window, matched to the menu', () => {
+      cart.forDate('2026-11-03', [soup, pasta]);
 
-    expect(cart.count()).toBe(0);
-    expect(cart.date()).toBe('2026-11-04');
+      answerCart(http, '2026-11-03', [{ menuItemId: 'pasta', quantity: 2 }, { menuItemId: 'soup', quantity: 1 }], '12:15:00');
+
+      expect(cart.items().map(item => [item.product.name, item.quantity])).toEqual([[pasta.name, 2], [soup.name, 1]]);
+      expect(cart.total()).toBe(52.5);
+      expect(cart.pickupStart()).toBe('12:15:00');
+    });
+
+    it('given a window chosen while the cart loads and none saved, when it loads, then the chosen window stays', () => {
+      cart.forDate('2026-11-03', [soup], [slot('12:00')]);
+      cart.keepPickupIn([slot('12:00')]);
+
+      answerCart(http, '2026-11-03', [{ menuItemId: 'soup', quantity: 1 }]);
+
+      expect(cart.pickupStart()).toBe('12:00:00');
+    });
+
+    it('given the saved window full now, when it loads, then the first window with a place is chosen', () => {
+      cart.forDate('2026-11-03', [soup], [slot('12:00', { capacity: 1, booked: 1 }), slot('12:15')]);
+
+      answerCart(http, '2026-11-03', [{ menuItemId: 'soup', quantity: 1 }], '12:00:00');
+
+      expect(cart.pickupStart()).toBe('12:15:00');
+    });
+
+    it('given a saved dish no longer on the menu, when it loads, then it is left out', () => {
+      cart.forDate('2026-11-03', [soup]);
+
+      answerCart(http, '2026-11-03', [{ menuItemId: 'gone', quantity: 1 }, { menuItemId: 'soup', quantity: 1 }]);
+
+      expect(cart.items().map(item => item.product.id)).toEqual(['soup']);
+    });
+
+    it('given a saved cart with more than is left, when it loads, then it keeps the saved quantity (the API decides on placing)', () => {
+      const lastOne = dish({ id: 'last', portionsLeft: 1 });
+      cart.forDate('2026-11-03', [lastOne]);
+
+      answerCart(http, '2026-11-03', [{ menuItemId: 'last', quantity: 3 }]);
+
+      expect(cart.quantityOf('last')).toBe(3);
+      expect(cart.canAdd(lastOne)).toBe(false);
+    });
+
+    it('given a cart for a day, when made the cart of the same day, then it keeps its dishes and asks nothing', () => {
+      loadCart(cart, http, '2026-11-03', [[soup, 1]]);
+
+      cart.forDate('2026-11-03', [soup]);
+
+      expect(cart.count()).toBe(1);
+    });
+
+    it('given a cart for a day, when made the cart of another day, then it is that day\'s cart', () => {
+      loadCart(cart, http, '2026-11-03', [[soup, 1]], '12:15:00');
+
+      cart.forDate('2026-11-04', [soup, pasta]);
+      answerCart(http, '2026-11-04', [{ menuItemId: 'pasta', quantity: 1 }]);
+
+      expect(cart.date()).toBe('2026-11-04');
+      expect(cart.items().map(item => item.product.id)).toEqual(['pasta']);
+      expect(cart.pickupStart()).toBe('');
+    });
+
+    it('given another day while the day\'s cart loads, when the first answer arrives, then it changes nothing', () => {
+      cart.forDate('2026-11-03', [soup]);
+      cart.forDate('2026-11-04', [soup]);
+
+      answerCart(http, '2026-11-03', [{ menuItemId: 'soup', quantity: 1 }]);
+      answerCart(http, '2026-11-04');
+
+      expect(cart.date()).toBe('2026-11-04');
+      expect(cart.items()).toEqual([]);
+    });
+
+    it('given a dish added while the day\'s cart loads, when the answer arrives, then the student\'s dish stays', () => {
+      cart.forDate('2026-11-03', [soup, pasta]);
+      cart.add(soup);
+
+      answerCart(http, '2026-11-03', [{ menuItemId: 'pasta', quantity: 2 }]);
+
+      expect(cart.items().map(item => [item.product.id, item.quantity])).toEqual([['soup', 1]]);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      saves()[0].flush(null);
+    });
+
+    it('given the API cannot read the cart, when it loads, then the cart starts empty and says so', () => {
+      cart.forDate('2026-11-03', [soup]);
+
+      http.expectOne(r => r.url === '/api/v1/cart').flush(null, { status: 500, statusText: 'Server Error' });
+
+      expect(cart.items()).toEqual([]);
+      expect(cart.syncError()).toBe('Your saved ticket for this day could not be loaded, so it starts empty here. Reload the page to try again.');
+    });
+
+    it('given no day, when the cart is made the cart of no day, then it asks nothing', () => {
+      loadCart(cart, http, '2026-11-03', [[soup, 1]]);
+
+      cart.forDate('', []);
+
+      expect(cart.date()).toBe('');
+      expect(cart.count()).toBe(0);
+    });
   });
 
   it('given a window chosen, when made the cart of another day, then no window is chosen', () => {
-    cart.forDate('2026-11-03');
-    cart.choosePickup('12:15:00');
+    loadCart(cart, http, '2026-11-03', [[dish(), 1]], '12:15:00');
 
-    cart.forDate('2026-11-04');
+    cart.forDate('2026-11-04', []);
+    answerCart(http, '2026-11-04');
 
     expect(cart.pickupStart()).toBe('');
   });
@@ -128,11 +235,7 @@ describe('CartStore', () => {
   it('given dishes and a window, when making the order, then it carries the day, the window and one line per dish', () => {
     const soup = dish({ id: 'soup' });
     const pasta = dish({ id: 'pasta' });
-    cart.forDate('2026-11-03');
-    cart.add(soup);
-    cart.add(soup);
-    cart.add(pasta);
-    cart.choosePickup('12:15:00');
+    loadCart(cart, http, '2026-11-03', [[soup, 2], [pasta, 1]], '12:15:00');
 
     const order = cart.toOrder();
 
@@ -211,7 +314,8 @@ describe('CartStore', () => {
     it('given a change, when the cart moves to another day, then the change ends and the cart is empty', () => {
       cart.startChange(order, [soup]);
 
-      cart.forDate('2026-11-04');
+      cart.forDate('2026-11-04', [soup]);
+      answerCart(http, '2026-11-04');
 
       expect(cart.changing()).toBeNull();
       expect(cart.items()).toEqual([]);
@@ -256,9 +360,7 @@ describe('CartStore', () => {
   });
 
   it('given a new order, when checking out, then it sends POST and names the order as not changed', () => {
-    cart.forDate('2026-11-03');
-    cart.add(dish({ id: 'soup' }));
-    cart.choosePickup('12:00:00');
+    loadCart(cart, http, '2026-11-03', [[dish({ id: 'soup' }), 1]], '12:00:00');
     let result: { orderId: string; changed: boolean } | undefined;
 
     cart.checkout().subscribe(sent => result = sent);
@@ -270,7 +372,281 @@ describe('CartStore', () => {
     expect(cart.items()).toEqual([]);
   });
 
-  describe('kept in this tab (D57)', () => {
+  describe('saved as the student changes it (D60)', () => {
+    const soup = dish({ id: 'soup' });
+    const pasta = dish({ id: 'pasta' });
+
+    beforeEach(() => loadCart(cart, http, '2026-11-03', [], null));
+
+    it('given a dish added, before the delay has passed, then nothing is sent', () => {
+      cart.add(soup);
+
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS - 1);
+
+      expect(saves().length).toBe(0);
+      vi.advanceTimersByTime(1);
+      saves()[0].flush(null);
+    });
+
+    it('given several changes in a row, when the delay has passed after the last, then the whole cart is saved once', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS - 100);
+      cart.add(soup);
+      cart.add(pasta);
+      cart.choosePickup('12:15:00');
+
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      const sent = saves();
+      expect(sent.length).toBe(1);
+      expect(sent[0].request.body).toEqual({
+        date: '2026-11-03', pickupStart: '12:15:00',
+        lines: [{ menuItemId: 'soup', quantity: 2 }, { menuItemId: 'pasta', quantity: 1 }]
+      });
+      sent[0].flush(null);
+    });
+
+    it('given a dish and no window, when saved, then the window is null', () => {
+      cart.add(soup);
+
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      const [sent] = saves();
+      expect(sent.request.body.pickupStart).toBeNull();
+      sent.flush(null);
+    });
+
+    it('given the last dish taken off, when saved, then the cart is sent with no lines and no window, so the API deletes it', () => {
+      cart.add(soup);
+      cart.choosePickup('12:15:00');
+      cart.decrement('soup');
+
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      const [sent] = saves();
+      expect(sent.request.body).toEqual({ date: '2026-11-03', pickupStart: null, lines: [] });
+      sent.flush(null);
+    });
+
+    it('given the window kept or chosen for the student by the menu\'s numbers, then nothing is saved', () => {
+      cart.keepPickupIn([slot('12:00')]);
+
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      expect(cart.pickupStart()).toBe('12:00:00');
+      expect(saves().length).toBe(0);
+    });
+
+    it('given a save on its way, when another change is due, then it waits for the answer and goes next', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      const [first] = saves();
+      cart.add(pasta);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      expect(saves().length).toBe(0);
+      first.flush(null);
+
+      const [second] = saves();
+      expect(second.request.body.lines).toEqual([{ menuItemId: 'soup', quantity: 1 }, { menuItemId: 'pasta', quantity: 1 }]);
+      second.flush(null);
+    });
+
+    it('given the API refuses the save, then the cart says so and keeps its dishes', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      const refusal = problem('Order.OrdersClosed', 422);
+
+      saves()[0].flush(refusal.body, refusal.init);
+
+      expect(cart.syncError()).toBe('Ordering for this day has closed: its orders can no longer be placed or changed. Pick a later day.');
+      expect(cart.quantityOf('soup')).toBe(1);
+    });
+
+    it('given the API fails with no code, when saving, then the cart says it is only on this device', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      saves()[0].flush(null, { status: 500, statusText: 'Server Error' });
+
+      expect(cart.syncError()).toBe('Your ticket could not be saved, so it is only on this device for now. Your next change tries again.');
+    });
+
+    it('given a failed save, when the next one succeeds, then the message goes', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      saves()[0].error(new ProgressEvent('error'));
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      saves()[0].flush(null);
+
+      expect(cart.syncError()).toBe('');
+    });
+
+    it('given a change waiting, when the cart moves to another day, then the change is saved for its own day at once', () => {
+      cart.add(soup);
+
+      cart.forDate('2026-11-04', [soup]);
+      answerCart(http, '2026-11-04');
+
+      const [sent] = saves();
+      expect(sent.request.body).toEqual({ date: '2026-11-03', pickupStart: null, lines: [{ menuItemId: 'soup', quantity: 1 }] });
+      sent.flush(null);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      expect(saves().length).toBe(0);
+    });
+
+    it('given an earlier day\'s save refused after the cart moved on, then the new day shows no message', () => {
+      cart.add(soup);
+      cart.forDate('2026-11-04', [soup]);
+      answerCart(http, '2026-11-04');
+
+      saves()[0].error(new ProgressEvent('error'));
+
+      expect(cart.syncError()).toBe('');
+    });
+
+    it('given a change waiting, when the order is placed, then the cart is not saved (placing deletes it, R28)', () => {
+      cart.add(soup);
+      cart.choosePickup('12:00:00');
+
+      cart.checkout().subscribe();
+      http.expectOne('/api/v1/orders').flush(placedOrder());
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      expect(saves().length).toBe(0);
+    });
+
+    it('given a change waiting, when the order is refused, then the cart is saved again', () => {
+      cart.add(soup);
+      cart.choosePickup('12:00:00');
+      const refusal = problem('DailyMenu.SoldOut', 409);
+
+      cart.checkout().subscribe({ error: () => undefined });
+      http.expectOne('/api/v1/orders').flush(refusal.body, refusal.init);
+
+      const [sent] = saves();
+      expect(sent.request.body).toEqual({ date: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: 'soup', quantity: 1 }] });
+      sent.flush(null);
+    });
+
+    it('given nothing waiting, when the order is refused, then nothing is saved', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      saves()[0].flush(null);
+      const refusal = problem('DailyMenu.SoldOut', 409);
+
+      cart.checkout().subscribe({ error: () => undefined });
+      http.expectOne('/api/v1/orders').flush(refusal.body, refusal.init);
+
+      expect(saves().length).toBe(0);
+    });
+
+    it('given a change of a placed order, when the student changes it, then nothing is saved to the API', () => {
+      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', name: 'Soup', quantity: 1 }] });
+      cart.startChange(order, [soup, pasta]);
+
+      cart.add(pasta);
+      cart.choosePickup('12:00:00');
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      expect(saves().length).toBe(0);
+    });
+
+    it('given a new order\'s change waiting, when a change of a placed order starts, then the waiting save is dropped', () => {
+      cart.add(soup);
+      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', name: 'Soup', quantity: 1 }] });
+
+      cart.startChange(order, [soup]);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      expect(saves().length).toBe(0);
+    });
+
+    it('given a change waiting, when saving now (signing out), then it is sent at once and the answer comes back', () => {
+      cart.add(soup);
+      let done = false;
+
+      cart.saveNow().subscribe(() => done = true);
+      saves()[0].flush(null);
+
+      expect(done).toBe(true);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      expect(saves().length).toBe(0);
+    });
+
+    it('given a change waiting, when saving now fails, then it still answers', () => {
+      cart.add(soup);
+      let done = false;
+
+      cart.saveNow().subscribe(() => done = true);
+      saves()[0].error(new ProgressEvent('error'));
+
+      expect(done).toBe(true);
+    });
+
+    it('given a save on its way, when saving now, then it answers only once that save has answered', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      const [onItsWay] = saves();
+      let done = false;
+
+      cart.saveNow().subscribe(() => done = true);
+      expect(done).toBe(false);
+      onItsWay.flush(null);
+
+      expect(done).toBe(true);
+    });
+
+    it('given a save on its way and a change waiting, when saving now, then it answers once both have answered', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      const [first] = saves();
+      cart.add(pasta);
+      let done = false;
+
+      cart.saveNow().subscribe(() => done = true);
+      first.flush(null);
+      expect(done).toBe(false);
+      const [second] = saves();
+      second.flush(null);
+
+      expect(second.request.body.lines.length).toBe(2);
+      expect(done).toBe(true);
+    });
+
+    it('given nothing waiting, when saving now, then it answers and sends nothing', () => {
+      let done = false;
+
+      cart.saveNow().subscribe(() => done = true);
+
+      expect(done).toBe(true);
+      expect(saves().length).toBe(0);
+    });
+
+    it('given a cart, when it is reset on sign-out, then it is empty here, with no day, and nothing is sent', () => {
+      cart.add(soup);
+
+      cart.reset();
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      expect(cart.count()).toBe(0);
+      expect(cart.date()).toBe('');
+      expect(saves().length).toBe(0);
+    });
+
+    it('given a reset, when the same day opens again, then its saved cart is asked for again', () => {
+      cart.reset();
+
+      cart.forDate('2026-11-03', [soup]);
+      answerCart(http, '2026-11-03', [{ menuItemId: 'soup', quantity: 2 }]);
+
+      expect(cart.quantityOf('soup')).toBe(2);
+    });
+  });
+
+  describe('kept in this tab (D57, D60)', () => {
     /** A second store, as the app makes after a reload, reading what the first one kept. */
     function afterReload(): CartStore {
       TestBed.resetTestingModule();
@@ -279,56 +655,50 @@ describe('CartStore', () => {
       return TestBed.inject(CartStore);
     }
 
-    it('given dishes and a window in the cart, when the app reloads, then the cart has them again', () => {
-      const soup = dish({ price: 12.5 });
-      cart.forDate('2026-11-03');
-      cart.add(soup);
-      cart.add(soup);
-      cart.choosePickup('12:15:00');
+    it('given a new order\'s cart, when the app reloads, then only its day is kept and the day\'s cart is asked for again', () => {
+      const soup = dish({ id: 'soup' });
+      loadCart(cart, http, '2026-11-03', [[soup, 2]], '12:15:00');
       TestBed.tick();
 
       const reloaded = afterReload();
+      reloaded.forDate('2026-11-03', [soup]);
+      answerCart(http, '2026-11-03', [{ menuItemId: 'soup', quantity: 2 }], '12:15:00');
 
       expect(reloaded.date()).toBe('2026-11-03');
-      expect(reloaded.quantityOf(soup.id)).toBe(2);
+      expect(reloaded.quantityOf('soup')).toBe(2);
       expect(reloaded.pickupStart()).toBe('12:15:00');
-      expect(reloaded.total()).toBe(25);
+    });
+
+    it('given a new order\'s cart, when kept, then its dishes are not in the tab', () => {
+      loadCart(cart, http, '2026-11-03', [[dish({ id: 'soup' }), 2]]);
+      TestBed.tick();
+
+      expect(JSON.parse(sessionStorage.getItem(CART_KEY)!)).toEqual({ items: [], date: '2026-11-03', pickup: '', change: null });
     });
 
     it('given a change of a placed order in progress, when the app reloads, then it is still a change of that order', () => {
       const soup = dish();
       const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:30:00', lines: [{ menuItemId: soup.id, name: soup.name, quantity: 1 }] });
       cart.startChange(order, [soup]);
+      cart.add(soup);
       TestBed.tick();
 
       const reloaded = afterReload();
+      reloaded.forDate('2026-11-03', [soup]);
 
       expect(reloaded.changing()?.orderId).toBe('order-1');
-      expect(reloaded.ownPortions(soup.id)).toBe(1);
+      expect(reloaded.quantityOf(soup.id)).toBe(2);
+      expect(reloaded.pickupStart()).toBe('12:30:00');
     });
 
-    it('given a cart, when it is emptied with nothing left of it, then nothing is kept', () => {
-      cart.add(dish());
+    it('given a cart, when it is reset on sign-out, then nothing is kept', () => {
+      loadCart(cart, http, '2026-11-03', [[dish(), 1]]);
       TestBed.tick();
 
-      cart.clear();
-      cart.forDate('');
+      cart.reset();
       TestBed.tick();
 
       expect(sessionStorage.getItem(CART_KEY)).toBeNull();
-    });
-
-    it('given a cart, when it is cleared on sign-out, then a reload finds it empty', () => {
-      cart.forDate('2026-11-03');
-      cart.add(dish());
-      TestBed.tick();
-
-      cart.clear();
-      TestBed.tick();
-      const reloaded = afterReload();
-
-      expect(reloaded.count()).toBe(0);
-      expect(reloaded.changing()).toBeNull();
     });
 
     for (const [what, kept] of [['not JSON', '{oops'], ['not a cart', '{"items":"soup"}'], ['null', 'null']]) {

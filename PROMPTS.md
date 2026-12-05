@@ -980,6 +980,13 @@ Template for the next entries:
 - **Result:** the `Cart` aggregate (`CartLine`, `CartErrors`, `ICartRepository`), the `Carts` table with its lines as one JSON column (EF Core's complex collection on the `_lines` field; migration `AddCarts`, M1's), routes 35 `GetCart` and 36 `SaveCart` for students, `PlaceOrder` removing the day's cart in its save. An empty cart deletes the day's cart with no menu or clock check; two first saves at once are retried once on the unique index, so the last save wins. 1182 tests (43 unit, 41 integration more), 100 % (2224/2224 lines, 768/768 branches, 34 handlers); the `Carts` Postman folder (26 requests), Newman 347 requests and 801 assertions twice on one database. README §5 (R28, R16), §6.2 (UC-25, UC-26), §7, §8.2, §9.2, §11.
 - **Skill change:** `cqrs`: rule 7 (a list element in a request body is a `readonly record struct`) and *Context* (the `Carts` resource, the `Cart` aggregate, the two slices' rows). `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`: *Context* (the table and its JSON mapping, `EfCartRepository`, `FakeCartRepository`, the helpers and counts, the folder and its variables). Wrong output: `SaveCartLineRequest` was a class, so a `null` line was a 500; the integration test for it caught it (skill improvement 18). `PlaceOrderLineRequest` and `UpdateOrderLineRequest` are classes too: the same 500, left for its own fix.
 
+### 94 · 2026-12-06 · The cart in the database: the UI (Sprint 7 item 7, step C2, D60, R28)
+
+- **Asked:** "start C2".
+- **Skills:** `angular-frontend`, then `frontend-testing`.
+- **Result:** frontend only. `CartsApiService` (routes 35, 36) and its models; `CartStore` reads a day's saved cart in `forDate(date, dishes, slots)` (a dish no longer on the menu left out, the saved window kept in the day's windows) and saves the whole cart 500 ms after the student's last change, one `PUT` at a time, never while a placed order is changed (that stays in `sessionStorage`, with the cart's day); a failed read or save is said on the ticket (`syncError`) and the cart kept; sign-out sends a waiting save, then forgets the cart in the browser only; the ticket page reads the cart itself when opened after a reload. Messages for `Cart.MenuDateRequired`, `MenuItemRequired`, `InvalidQuantity`, `DuplicateLine` and the two cart sentences in three languages (686 texts). The new e2e `saved-cart` (fill, sign out, sign in: same dishes, total and window; desktop and phone); the languages test now gives its menu day back. `npm run build` clean · `npm run i18n:check` 686 of 686 · 1155/1156 specs (45 new; the one failure is `app.routes.spec.ts`' `/manage` timing out under a full run, which fails the same way on `main` and passes alone) · end to end 40 runs passed, 1 skipped, twice on one fresh database (Edge). README §8.2, §8.5, §11, §12 (item 7's deliverable ticked).
+- **Skill change:** `angular-frontend`: rule 10 (a delayed save goes before a reload or a sign-out) and *Context* (`carts`, the new `CartStore`, `saveNow`, `reset`, the switch). `frontend-testing`: *Context* (counts, `src/testing/cart.ts`, fake timers restored first, the free days). Wrong output, all found by the e2e runs, not the specs: the language switch reloaded while the cart's save was still waiting (a dish added just before was lost), then, once that save was sent first, while an earlier save was on its way (lost once in four runs): `saveNow` now waits until no save is on its way (improvement 19). Also found: since L6 each run held 8 free menu days and the second run on one database failed, so the languages test gives its day back.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1390,3 +1397,15 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "**A list element in a request body is a `readonly record struct`** (`MenuEntryRequest`, `SaveCartLineRequest`): a `null` element then fails JSON binding (400 `Request.Malformed`); as a class it reaches `ToCommand` as a null reference, a 500."
 
 **Re-run:** `SaveCartEndpointTests` *given a null line, when saving a cart, then 400 Malformed* passes; 416/416 integration tests.
+
+### 19 · `angular-frontend`: a delayed save goes before a reload
+
+**Before** (rule 10): "Root-level state only in `core/state/`: the cart (`CartStore`). `localStorage` only from a store there, wrapped in `try`/`catch`. (…)" Nothing about a store that saves to the API later than the change.
+
+**Bad output it produced.** C2's `CartStore` saved 500 ms after the last change, and sign-out sent a waiting save first, but the language switch did not: `languages.e2e.ts` added a dish, opened Profil and chose French within half a second, the reload dropped the waiting save and the French menu showed *Ajouter au ticket* (desktop and phone). With the switch sending the waiting save first, the test still failed once in four runs: the save had already gone out, `saveNow` found nothing waiting and the reload cancelled the request on its way.
+
+**After:**
+
+> "**A store that saves to the API after a delay** (the cart, D60) sends a save still waiting, and waits for one on its way, before anything that ends the page or the sign-in: signing out and the language switch's reload go through `saveNow()` first (…)."
+
+**Re-run:** `cart.store.spec.ts` *given a save on its way, when saving now, then it answers only once that save has answered* and `language-switch.component.spec.ts` *given a cart change waiting to be saved, when pressing Română, then the cart is saved first and the page reloads after* pass; the e2e suite passed twice on one database, the languages test included.

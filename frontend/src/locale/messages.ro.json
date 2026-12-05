@@ -680,6 +680,12 @@
     "category.soup": "Ciorbă / supă",
     "category.main": "Fel principal",
     "category.side": "Garnitură",
-    "category.dessert": "Desert"
+    "category.dessert": "Desert",
+    "error.Cart.MenuDateRequired": "Alege mai întâi o zi pentru bon.",
+    "error.Cart.MenuItemRequired": "Unul dintre preparatele de pe bon nu e cunoscut. Scoate-l și adaugă-l din nou din meniu.",
+    "error.Cart.InvalidQuantity": "Fiecare preparat de pe bon are nevoie de cel puțin o porție.",
+    "error.Cart.DuplicateLine": "Un preparat e de două ori pe bon. Scoate unul și încearcă din nou.",
+    "cart.loadFailed": "Bonul salvat pentru ziua aceasta nu s-a putut încărca, așa că aici începe gol. Reîncarcă pagina ca să încerci din nou.",
+    "cart.saveFailed": "Bonul nu s-a putut salva, așa că deocamdată e doar pe acest dispozitiv. Următoarea ta modificare încearcă din nou."
   }
 }

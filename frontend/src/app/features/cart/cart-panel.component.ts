@@ -15,7 +15,8 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
  * set large. The dishes and the window live in `CartStore`; the page that shows the ticket places the order on
  * `checkout`. On a desktop it is the menu's side panel; on a phone or tablet it is the ticket page, where `pinned` puts
  * the chosen window, the total and Place pre-order in a bar above the bottom bar. While it changes a placed order (R20),
- * it says which one, offers Discard changes (the order stays as it was) and saves instead of placing.
+ * it says which one, offers Discard changes (the order stays as it was) and saves instead of placing. When the cart
+ * could not be loaded from or saved to the API (D60), it says so under the cutoff.
  */
 @Component({
   selector: 'cc-cart-panel',
@@ -40,6 +41,9 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
           [class]="closed() ? 'border-closed/40 bg-closed-soft text-closed' : 'border-rim bg-sunken text-fg'">
           <cc-icon name="clock" class="shrink-0" />{{ deadline() }}
         </p>
+      }
+      @if (cart.syncError()) {
+        <p class="mt-4 rounded border border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold leading-6 text-danger" role="alert" data-sync-error>{{ cart.syncError() }}</p>
       }
       @if (cart.items().length === 0) {
         <div class="my-10 text-center">
