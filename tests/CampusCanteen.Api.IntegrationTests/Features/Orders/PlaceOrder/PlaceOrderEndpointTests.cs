@@ -251,6 +251,41 @@ public sealed class PlaceOrderEndpointTests : IAsyncLifetime, IDisposable
         (await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().Select(entry => entry.PortionsLeft).SingleAsync())).Should().Be(9);
     }
 
+    [Fact]
+    [Trait("Rule", "R28")]
+    public async Task Given_ACartForTheDayAndTomorrow_When_PlacingTheOrder_Then_DeletesOnlyThatDaysCart()
+    {
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        await _manager.PublishMenuAsync(Today.AddDays(1), dish.Id);
+        (await _student.SaveCartAsync(Today, new TimeOnly(12, 0), (dish.Id, 1))).EnsureSuccessStatusCode();
+        (await _student.SaveCartAsync(Today.AddDays(1), null, (dish.Id, 1))).EnsureSuccessStatusCode();
+
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, ApiClientExtensions.OrderRequest(Today, dish.Id));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await _factory.InDatabaseAsync(db => db.Carts.AsNoTracking().Select(cart => cart.MenuDate).ToListAsync()))
+            .Should().Equal(Today.AddDays(1));
+        (await _factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(1);
+    }
+
+    [Fact]
+    [Trait("Rule", "R28")]
+    public async Task Given_ACartForTheDay_When_TheOrderIsRefused_Then_KeepsTheCart()
+    {
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        (await _student.SaveCartAsync(Today, new TimeOnly(12, 0), (dish.Id, 11))).EnsureSuccessStatusCode();
+        var request = new PlaceOrderRequest(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 11)]);
+
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.SoldOut");
+        (await _factory.InDatabaseAsync(db => db.Carts.CountAsync())).Should().Be(1);
+        (await _factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(0);
+    }
+
     public async Task InitializeAsync()
     {
         _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);

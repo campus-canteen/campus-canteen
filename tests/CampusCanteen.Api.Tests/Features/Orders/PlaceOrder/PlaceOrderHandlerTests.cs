@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
+using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
@@ -12,6 +13,7 @@ public sealed class PlaceOrderHandlerTests
     private readonly TestClock _clock = TestClock.MondayMorning();
     private readonly MenuItem _soup = MenuItemBuilder.Active("Soup");
     private readonly FakeOrderRepository _orders = new();
+    private readonly FakeCartRepository _carts = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeSoldOutLog _soldOutLog = new();
 
@@ -41,6 +43,7 @@ public sealed class PlaceOrderHandlerTests
             _orders,
             new FakeDailyMenuRepository(),
             new FakeMenuItemRepository(),
+            _carts,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock());
@@ -61,6 +64,7 @@ public sealed class PlaceOrderHandlerTests
             _orders,
             new FakeDailyMenuRepository(DailyMenuBuilder.On(Monday, _soup.Id)),
             new FakeMenuItemRepository(_soup),
+            _carts,
             _unitOfWork,
             _soldOutLog,
             clock.ToCanteenClock());
@@ -78,6 +82,7 @@ public sealed class PlaceOrderHandlerTests
             _orders,
             new FakeDailyMenuRepository(),
             new FakeMenuItemRepository(_soup),
+            _carts,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock());
@@ -256,11 +261,42 @@ public sealed class PlaceOrderHandlerTests
         _unitOfWork.SaveCount.Should().Be(0);
     }
 
+    [Fact]
+    [Trait("Rule", "R28")]
+    public async Task Given_ACartForTheDayAndAnother_When_PlacingOrder_Then_RemovesOnlyThatDaysCart()
+    {
+        var studentId = Guid.CreateVersion7();
+        var tuesdayCart = CartOf(studentId, Monday.AddDays(1));
+        await _carts.AddAsync(CartOf(studentId, Monday));
+        await _carts.AddAsync(tuesdayCart);
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id, studentId: studentId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _carts.Carts.Should().Equal(tuesdayCart);
+    }
+
+    [Fact]
+    [Trait("Rule", "R28")]
+    public async Task Given_ACartForTheDay_When_TheOrderIsRefused_Then_KeepsTheCart()
+    {
+        var studentId = Guid.CreateVersion7();
+        await _carts.AddAsync(CartOf(studentId, Monday));
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 11, studentId: studentId), CancellationToken.None);
+
+        result.Error.Code.Should().Be("DailyMenu.SoldOut");
+        _carts.Carts.Should().ContainSingle();
+    }
+
     private PlaceOrderHandler CreateHandler(DailyMenu menu, params MenuItem[] dishes) =>
         new(
             _orders,
             new FakeDailyMenuRepository(menu),
             new FakeMenuItemRepository(dishes),
+            _carts,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock());
@@ -271,4 +307,7 @@ public sealed class PlaceOrderHandlerTests
         TimeOnly? pickupStart = null,
         Guid? studentId = null) =>
         new(studentId ?? Guid.CreateVersion7(), Monday, pickupStart ?? DailyMenuBuilder.Noon, [new(dishId, quantity)]);
+
+    private Cart CartOf(Guid studentId, DateOnly date) =>
+        Cart.Create(studentId, date, null, [new CartLine(_soup.Id, 1)], _clock.GetUtcNow().UtcDateTime).Value;
 }
