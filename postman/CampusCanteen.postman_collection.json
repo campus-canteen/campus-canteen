@@ -285,6 +285,14 @@
     {
       "key": "signUpOtherEmailWrong",
       "value": ""
+    },
+    {
+      "key": "signUpRoEmail",
+      "value": ""
+    },
+    {
+      "key": "signUpDeEmail",
+      "value": ""
     }
   ],
   "item": [
@@ -6619,6 +6627,110 @@
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/dev/mail/latest-code?to={{signUpEmail}}",
                 "description": "The Development-only route (D53) that Newman reads the code from: Newman cannot read the pickup folder."
+              }
+            },
+            {
+              "name": "Send - in Romanian",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('signUpRoEmail', 'ana.ro.' + Date.now().toString(36) + '@info.uaic.ro');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202', function () { pm.response.to.have.status(202); });",
+                      "pm.test('the answer is the same in every language', function () { pm.expect(Object.keys(pm.response.json())).to.have.members(['email', 'expiresAt', 'resendAt']); });",
+                      "// The email's subject is in the language and still holds the code as its own six digits, which the mailbox reads (D57).",
+                      "pm.sendRequest(pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/dev/mail/latest-code?to=' + encodeURIComponent(pm.collectionVariables.get('signUpRoEmail')), function (err, res) {",
+                      "    pm.test('the mailbox reads the code of the ro email', function () {",
+                      "        pm.expect(err).to.eql(null);",
+                      "        pm.expect(res.code).to.eql(200);",
+                      "        pm.expect(res.json().code).to.match(/^[0-9]{6}$/);",
+                      "    });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpRoEmail}}\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\",\n  \"language\": \"ro\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "D57: the email is written in Romanian; a new email every run."
+              }
+            },
+            {
+              "name": "Send - an unknown language is English",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('signUpDeEmail', 'ana.de.' + Date.now().toString(36) + '@info.uaic.ro');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202', function () { pm.response.to.have.status(202); });",
+                      "pm.test('the answer is the same in every language', function () { pm.expect(Object.keys(pm.response.json())).to.have.members(['email', 'expiresAt', 'resendAt']); });",
+                      "// The email's subject is in the language and still holds the code as its own six digits, which the mailbox reads (D57).",
+                      "pm.sendRequest(pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/dev/mail/latest-code?to=' + encodeURIComponent(pm.collectionVariables.get('signUpDeEmail')), function (err, res) {",
+                      "    pm.test('the mailbox reads the code of the de email', function () {",
+                      "        pm.expect(err).to.eql(null);",
+                      "        pm.expect(res.code).to.eql(200);",
+                      "        pm.expect(res.json().code).to.match(/^[0-9]{6}$/);",
+                      "    });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{signUpDeEmail}}\",\n  \"name\": \"Ana Pop\",\n  \"password\": \"correct-horse\",\n  \"language\": \"de\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "D57: a language other than ro, en or fr is not refused; the email is in English."
               }
             },
             {

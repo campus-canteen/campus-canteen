@@ -141,6 +141,44 @@ public sealed class SendRegistrationCodeEndpointTests : IDisposable
             .StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
+    [Theory]
+    [Trait("Decision", "D57")]
+    [InlineData("ro", "Codul tău CampusCanteen: ")]
+    [InlineData("fr", "Votre code CampusCanteen : ")]
+    [InlineData("en", "Your CampusCanteen code: ")]
+    [InlineData("de", "Your CampusCanteen code: ")]
+    public async Task Given_ALanguage_When_AskingForACode_Then_TheEmailIsInItAndTheMailFoldersCodeVerifies(string language, string subject)
+    {
+        var response = await _client.PostAsJsonAsync(
+            ApiClientExtensions.RegisterCode, new SendRegistrationCodeRequest(Email, "Ana", "correct-horse", language));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var code = _factory.LatestCodeFor(Email);
+        code.Should().MatchRegex("^[0-9]{6}$");
+        var mail = Directory.GetFiles(_factory.MailDirectory, "*.eml").Should().ContainSingle().Subject;
+        (await File.ReadAllTextAsync(mail)).Should().Contain($"Subject: {subject}{code}\r\n");
+        (await _client.PostAsJsonAsync(ApiClientExtensions.RegisterVerify, new VerifyRegistrationRequest(Email, code)))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    [Trait("Decision", "D57")]
+    public async Task Given_AnSmtpServerAndRomanian_When_AskingForACode_Then_TheSubjectAndHtmlArriveInRomanian()
+    {
+        using var smtp = TestSmtpServer.Accepting();
+        using var factory = new CanteenApiFactory(smtp.Settings());
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            ApiClientExtensions.RegisterCode, new SendRegistrationCodeRequest(Email, "Ana", "correct-horse", "ro"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var mail = smtp.Messages.Should().ContainSingle().Subject;
+        mail.Subject.Should().MatchRegex("^Codul tău CampusCanteen: [0-9]{6}$");
+        mail.TextBody.Should().Contain("în cel mult 15 minute.");
+        mail.HtmlBody.Should().Contain("<html lang=\"ro\">").And.Contain("Dacă nu ai cerut tu acest cod");
+    }
+
     [Fact]
     public async Task Given_AnSmtpServerThatRefusesTheSignIn_When_AskingForACode_Then_Returns503AndStoresNothing()
     {

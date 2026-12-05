@@ -6,6 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { RegisterPageComponent } from './register-page.component';
 import { SessionStore } from '../../core/state/session.store';
+import { useLanguage } from '../../core/state/language.store';
 import { account, problem } from '../../../testing/api-fakes';
 import { RegistrationCodeSent } from '../../core/models/api.models';
 
@@ -96,6 +97,19 @@ describe('RegisterPageComponent', () => {
     expect(submit().disabled).toBe(true);
   });
 
+  it('given the app in Romanian, when sending the code, then it asks for the email in Romanian (D57)', async () => {
+    useLanguage('ro');
+    try {
+      await fillAndSubmit();
+      const request = http.expectOne(SEND);
+
+      expect(request.request.body.language).toBe('ro');
+      request.flush(sent(), { status: 202, statusText: 'Accepted' });
+    } finally {
+      useLanguage('en');
+    }
+  });
+
   it('given the form filled, when sending the code, then it POSTs the trimmed details and asks for the code sent to the API\'s address', async () => {
     await fillAndSubmit();
     const request = http.expectOne(SEND);
@@ -103,7 +117,7 @@ describe('RegisterPageComponent', () => {
     await settle();
 
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ email: 'Ana.Pop@info.uaic.ro', name: 'Ana Pop (SYNTHETIC)', password: 'correct horse' });
+    expect(request.request.body).toEqual({ email: 'Ana.Pop@info.uaic.ro', name: 'Ana Pop (SYNTHETIC)', password: 'correct horse', language: 'en' });
     expect(heading()).toBe('Check your email');
     expect(doc().querySelector('[data-sent-to]')!.textContent).toContain('ana.pop@info.uaic.ro');
     expect(doc().querySelector('[data-spam-hint]')!.textContent).toContain('spam or junk folder');
@@ -267,7 +281,7 @@ describe('RegisterPageComponent', () => {
     request.flush(sent(), { status: 202, statusText: 'Accepted' });
     await settle();
 
-    expect(request.request.body).toEqual({ email: 'Ana.Pop@info.uaic.ro', name: 'Ana Pop (SYNTHETIC)', password: 'correct horse' });
+    expect(request.request.body).toEqual({ email: 'Ana.Pop@info.uaic.ro', name: 'Ana Pop (SYNTHETIC)', password: 'correct horse', language: 'en' });
     expect(status()!.textContent).toContain('A new code is on its way.');
     expect(input('Code').value).toBe('');
   });
