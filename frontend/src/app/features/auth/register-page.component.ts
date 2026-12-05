@@ -6,6 +6,7 @@ import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
 import { AuthApiService } from '../../core/api/auth-api.service';
 import { HOME, SIGN_IN_PATH } from '../../core/auth/access';
+import { activeLanguage } from '../../core/state/language.store';
 import { SessionStore } from '../../core/state/session.store';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
@@ -183,7 +184,7 @@ export class RegisterPageComponent {
 
   private send(notice: string): void {
     this.start();
-    this.accounts.sendRegistrationCode({ email: this.email().trim(), name: this.name().trim(), password: this.password() }).subscribe({
+    this.accounts.sendRegistrationCode({ email: this.email().trim(), name: this.name().trim(), password: this.password(), language: activeLanguage() }).subscribe({
       next: sent => {
         this.busy.set(false);
         this.sentTo.set(sent.email);

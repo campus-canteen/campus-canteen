@@ -45,6 +45,29 @@ public class SendRegistrationCodeHandlerTests
     }
 
     [Fact]
+    [Trait("Decision", "D57")]
+    public async Task Given_Romanian_When_AskingForACode_Then_TheEmailIsInRomanian()
+    {
+        var result = await Handler.HandleAsync(new SendRegistrationCodeCommand(Email, "Ana", Password, "ro"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _email.Sent.Should().ContainSingle().Which.Subject.Should().Be("Codul tău CampusCanteen: 123456");
+    }
+
+    [Fact]
+    [Trait("Decision", "D57")]
+    public async Task Given_ACodeSentInEnglish_When_AskingAgainInFrench_Then_TheNewEmailIsInFrench()
+    {
+        Pending();
+        _clock.Advance(TimeSpan.FromSeconds(60));
+
+        var result = await Handler.HandleAsync(new SendRegistrationCodeCommand(Email, "Ana", Password, "fr"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _email.Sent.Should().ContainSingle().Which.Subject.Should().Be("Votre code CampusCanteen : 123456");
+    }
+
+    [Fact]
     public async Task Given_AShortPassword_When_AskingForACode_Then_ReturnsPasswordTooShortHashesAndSendsNothing()
     {
         var result = await Handler.HandleAsync(new SendRegistrationCodeCommand(Email, "Ana", "short"), CancellationToken.None);

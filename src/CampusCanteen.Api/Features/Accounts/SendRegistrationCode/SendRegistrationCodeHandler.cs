@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Net;
-
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Accounts.Shared;
@@ -13,8 +10,8 @@ namespace CampusCanteen.Api.Features.Accounts.SendRegistrationCode;
 
 /// <summary>
 /// A student starts signing up (D53): the request as registering checks it (R15), a university email (R23), an email
-/// with no account, then a pending registration and a 6-digit code sent to the email (R24). Asking again for the same
-/// email sends a new code once the wait is over. The email is sent before anything is saved, so a code that could not be
+/// with no account, then a pending registration and a 6-digit code sent to the email (R24), in the language asked for
+/// (D57). Asking again for the same email sends a new code once the wait is over. The email is sent before anything is saved, so a code that could not be
 /// sent never exists.
 /// </summary>
 public sealed class SendRegistrationCodeHandler(
@@ -67,7 +64,7 @@ public sealed class SendRegistrationCodeHandler(
         var registration = PendingRegistration.Start(
             command.Email!, command.Name!, hasher.Hash(command.Password!), hasher.Hash(code), clock.UtcNow, _policy);
 
-        var sent = await SendAsync(registration.Email, code, cancellationToken);
+        var sent = await SendAsync(registration.Email, code, command.Language, cancellationToken);
         if (sent.IsFailure)
         {
             return sent.Error;
@@ -89,7 +86,7 @@ public sealed class SendRegistrationCodeHandler(
         }
 
         var code = codes.Next();
-        var sent = await SendAsync(registration.Email, code, cancellationToken);
+        var sent = await SendAsync(registration.Email, code, command.Language, cancellationToken);
         if (sent.IsFailure)
         {
             return sent.Error;
@@ -101,30 +98,10 @@ public sealed class SendRegistrationCodeHandler(
         return updated.IsFailure ? updated.Error : await SaveAsync(registration, cancellationToken);
     }
 
-    private Task<Result> SendAsync(string to, string code, CancellationToken cancellationToken)
+    private Task<Result> SendAsync(string to, string code, string? language, CancellationToken cancellationToken)
     {
         var minutes = (int)_policy.CodeLifetime.TotalMinutes;
-        var body = $"""
-            Your CampusCanteen sign-up code is {code}.
-
-            Type it on the sign-up page within {minutes} minutes.
-
-            If you did not sign up, ignore this email: no account is made without the code.
-            """;
-
-        // The same words as HTML (D55): the code large, nothing else (no images, links or tracking), every value encoded.
-        var html = $"""
-            <!DOCTYPE html>
-            <html lang="en">
-            <body style="font-family: Arial, Helvetica, sans-serif; color: #1f2933;">
-            <p>Your CampusCanteen sign-up code is</p>
-            <p style="font-family: Consolas, 'Courier New', monospace; font-size: 32px; font-weight: bold; letter-spacing: 6px;">{WebUtility.HtmlEncode(code)}</p>
-            <p>Type it on the sign-up page within {WebUtility.HtmlEncode(minutes.ToString(CultureInfo.InvariantCulture))} minutes.</p>
-            <p>If you did not sign up, ignore this email: no account is made without the code.</p>
-            </body>
-            </html>
-            """;
-        return email.SendAsync(new EmailMessage(to, $"Your CampusCanteen code: {code}", body, html), cancellationToken);
+        return email.SendAsync(SignUpCodeEmail.Create(to, code, minutes, language), cancellationToken);
     }
 
     private async Task<Result<SendRegistrationCodeResponse>> SaveAsync(
