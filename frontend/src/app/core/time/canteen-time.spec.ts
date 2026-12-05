@@ -1,4 +1,4 @@
-import { addDays, canteenDay, dayLabel, cutoffShare, formatCountdown, formatMenuDate, isClosed, orderDeadline, pickupWindows, secondsOfDay } from './canteen-time';
+import { addDays, canteenDay, dayLabel, cutoffShare, formatCountdown, formatMenuDate, isClosed, orderDeadline, pickupWindows, secondsOfDay, windowText } from './canteen-time';
 import { settings } from '../../../testing/api-fakes';
 import { useLanguage } from '../state/language.store';
 
@@ -104,6 +104,12 @@ describe('canteen-time', () => {
 
   it('given a later day, when writing its deadline, then it names that day\'s cutoff', () => {
     expect(orderDeadline('2026-11-04', openDay, '12 min')).toBe('Orders close at 10:00 on Wed 4 Nov.');
+  });
+});
+
+describe('windowText', () => {
+  it('given an API start and end with seconds, when worded, then it reads from one time to the other without seconds', () => {
+    expect(windowText('12:00:00', '12:15:00')).toBe('12:00 to 12:15');
   });
 });
 

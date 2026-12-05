@@ -22,8 +22,9 @@ let nextId = 0;
 
 /**
  * *Show as* (item 12, D54): the forms a chart offers as a segmented control in its header, a `radiogroup` whose radios
- * are buttons with an icon and the form's name. The chosen one is the action fill; on a phone only it keeps its name in
- * view (the others' names stay for screen readers and as a tip), so four forms fit in 360 px. Arrow keys move and
+ * are buttons with an icon and the form's name. The chosen one is the action fill; in a heading row under 30 rem (a
+ * phone, a narrow card) only it keeps its name in view (the others' names, `.cc-form-name` in `styles.css`, stay for
+ * screen readers and as a tip), so four forms fit in 360 px. Arrow keys move and
  * choose, as a radio group's do, and only the chosen radio is in the tab order. The choice goes to `ChartChoiceStore`
  * (remembered per browser); the page reads the form from there. Not shown when a chart offers one form.
  */
@@ -32,8 +33,8 @@ let nextId = 0;
   imports: [IconComponent],
   template: `
     @if (forms().length > 1) {
-      <div class="flex items-center gap-2">
-        <span class="text-sm text-fg-muted" [id]="labelId" i18n="@@chart.showAs">Show as</span>
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span class="whitespace-nowrap text-sm text-fg-muted" [id]="labelId" i18n="@@chart.showAs">Show as</span>
         <div class="inline-flex overflow-hidden rounded border border-rim-strong" role="radiogroup" [attr.aria-labelledby]="labelId"
              (keydown)="onKey($event)">
           @for (form of forms(); track form; let first = $first) {
@@ -43,7 +44,7 @@ let nextId = 0;
                       (first ? '' : 'border-l border-rim-strong ') +
                       (form === current() ? 'bg-action text-on-action' : 'bg-surface text-fg hover:bg-sunken')">
               <cc-icon [name]="icon(form)" />
-              <span [class]="form === current() ? '' : 'sr-only sm:not-sr-only'">{{ formLabel(form) }}</span>
+              <span [class]="form === current() ? '' : 'cc-form-name'">{{ formLabel(form) }}</span>
             </button>
           }
         </div>

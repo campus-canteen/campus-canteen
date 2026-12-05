@@ -15,6 +15,16 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 import { DAYS_AHEAD, servingLine } from '../menu/serving-line';
 import { splitForecast } from './forecast-split';
 import { PublishedMenusComponent } from './published-menus.component';
+import { plural } from '../../core/state/plural';
+
+/** The status after a publish: the day and how many dishes, a whole sentence per plural form (D57). */
+function publishedText(date: string, count: number): string {
+  return plural(count, {
+    one: $localize`:@@menus.publishedDone.one:Daily menu for ${date}:date: published with ${count}:count: dish.`,
+    few: $localize`:@@menus.publishedDone.few:Daily menu for ${date}:date: published with ${count}:count: dishes.`,
+    other: $localize`:@@menus.publishedDone.other:Daily menu for ${date}:date: published with ${count}:count: dishes.`
+  });
+}
 
 /**
  * Publish a daily menu (UC-6) and see the published ones (UC-15): a date from the canteen's today on (D31), the active dishes picked by category, one
@@ -28,8 +38,8 @@ import { PublishedMenusComponent } from './published-menus.component';
   imports: [FormsModule, DecimalPipe, NgTemplateOutlet, RouterLink, ButtonComponent, FieldComponent, InputDirective, PublishedMenusComponent],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Menus</h1>
-      <p class="mt-3 max-w-[65ch] text-base text-fg-muted">Choose a day and its dishes, set the portions and publish. @if (cutoff()) {Students can order until {{ cutoff() }} on the day.}</p>
+      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.menus">Menus</h1>
+      <p class="mt-3 max-w-[65ch] text-base text-fg-muted"><ng-container i18n="@@menus.intro">Choose a day and its dishes, set the portions and publish.</ng-container>@if (cutoff()) {&ngsp;<ng-container i18n="@@menus.introCutoff">Students can order until {{ cutoff() }} on the day.</ng-container>}</p>
 
       <ng-template #banner>
         @if (message()) { <p role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</p> }
@@ -40,8 +50,8 @@ import { PublishedMenusComponent } from './published-menus.component';
       <div class="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_420px]">
         <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="dishes-title">
           <div class="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="dishes-title" class="font-display text-2xl font-bold text-fg">Dishes <span class="font-normal text-fg-muted">({{ selected().size }} chosen)</span></h2>
-            <cc-field label="Search dishes" class="w-full sm:w-64"><input ccInput type="search" [(ngModel)]="search" placeholder="Name or category"></cc-field>
+            <h2 id="dishes-title" class="font-display text-2xl font-bold text-fg"><ng-container i18n="@@nav.dishes">Dishes</ng-container>&ngsp;<span class="font-normal text-fg-muted" i18n="@@menus.chosen">({{ selected().size }} chosen)</span></h2>
+            <cc-field label="Search dishes" i18n-label="@@dishes.search" class="w-full sm:w-64"><input ccInput type="search" [(ngModel)]="search" placeholder="Name or category" i18n-placeholder="@@dishes.searchPlaceholder"></cc-field>
           </div>
           @for (group of groups(); track group.category) {
             <h3 class="mt-6 text-sm font-semibold text-fg-muted">{{ group.category }}</h3>
@@ -58,56 +68,56 @@ import { PublishedMenusComponent } from './published-menus.component';
             </div>
           } @empty {
             @if (products().length) {
-              <p class="mt-5 text-sm text-fg-muted">No dish matches “{{ search() }}”.</p>
+              <p class="mt-5 text-sm text-fg-muted" i18n="@@dishes.noMatch">No dish matches “{{ search() }}”.</p>
             } @else if (!loading()) {
               <div class="mt-5 rounded border border-dashed border-rim-strong p-8 text-center">
-                <p class="font-display text-lg font-bold text-fg">No active dishes yet.</p>
-                <a ccButton variant="secondary" routerLink="/manage/dishes" class="mt-4 no-underline">Add dishes in Dishes</a>
+                <p class="font-display text-lg font-bold text-fg" i18n="@@menus.noActive">No active dishes yet.</p>
+                <a ccButton variant="secondary" routerLink="/manage/dishes" class="mt-4 no-underline" i18n="@@menus.addInDishes">Add dishes in Dishes</a>
               </div>
             }
           }
         </section>
 
         <section class="rounded-lg border border-rim bg-surface p-4 shadow-lift md:p-6 xl:sticky xl:top-8" aria-labelledby="publish-title">
-          <h2 id="publish-title" class="font-display text-2xl font-bold text-fg">Publish</h2>
-          <cc-field label="Menu date" class="mt-5 w-52" [hint]="menuDate() ? format(menuDate()) : ''"><input ccInput [(ngModel)]="menuDate" type="date" [min]="today()"></cc-field>
+          <h2 id="publish-title" class="font-display text-2xl font-bold text-fg" i18n="@@menus.publish">Publish</h2>
+          <cc-field label="Menu date" i18n-label="@@menus.menuDate" class="mt-5 w-52" [hint]="menuDate() ? format(menuDate()) : ''"><input ccInput [(ngModel)]="menuDate" type="date" [min]="today()"></cc-field>
 
           <div class="mt-5 grid grid-cols-2 gap-3">
-            <cc-field label="Portions per dish"><input ccInput class="font-display" [(ngModel)]="portions" type="number" min="1"></cc-field>
-            <cc-field label="Places per window"><input ccInput class="font-display" [(ngModel)]="capacity" type="number" min="1"></cc-field>
+            <cc-field label="Portions per dish" i18n-label="@@menus.portionsPerDish"><input ccInput class="font-display" [(ngModel)]="portions" type="number" min="1"></cc-field>
+            <cc-field label="Places per window" i18n-label="@@menus.placesPerWindow"><input ccInput class="font-display" [(ngModel)]="capacity" type="number" min="1"></cc-field>
           </div>
           <div class="mt-4 rounded border border-rim bg-canvas p-3 text-sm text-fg" data-forecast-hint>
             <p>
               @if (forecastHint(); as hint) {
-                Forecast: about <span class="font-display font-semibold">{{ hint.total }}</span> portions in total.
-                @if (hint.dishes.length === 0) { Choose dishes to see it per dish. } @else { By how each dish has sold: }
-              } @else { No forecast for this date. }
+                <ng-container i18n="@@menus.forecastTotal">Forecast: about <span class="font-display font-semibold">{{ hint.total }}</span> portions in total.</ng-container>&ngsp;
+                @if (hint.dishes.length === 0) { <ng-container i18n="@@menus.forecastChoose">Choose dishes to see it per dish.</ng-container> } @else { <ng-container i18n="@@menus.forecastByDish">By how each dish has sold:</ng-container> }
+              } @else { <ng-container i18n="@@menus.noForecast">No forecast for this date.</ng-container> }
             </p>
             @if (forecastHint()?.dishes; as dishes) {
               @if (dishes.length > 0) {
-                <ul class="mt-2 grid gap-1" aria-label="Forecast per chosen dish">
+                <ul class="mt-2 grid gap-1" aria-label="Forecast per chosen dish" i18n-aria-label="@@menus.forecastPerDish">
                   @for (dish of dishes; track dish.menuItemId) {
                     <li class="flex items-baseline justify-between gap-3">
-                      <span>{{ dish.name }}@if (dish.isNew) { <span class="text-fg-muted"> (new: an average share)</span> }</span>
-                      <span class="shrink-0 whitespace-nowrap font-display font-semibold">about {{ dish.portions }}</span>
+                      <span>{{ dish.name }}@if (dish.isNew) {&ngsp;<span class="text-fg-muted" i18n="@@menus.newDish">(new: an average share)</span> }</span>
+                      <span class="shrink-0 whitespace-nowrap font-display font-semibold" i18n="@@menus.about">about {{ dish.portions }}</span>
                     </li>
                   }
                 </ul>
               }
             }
-            <a routerLink="/manage/forecast" class="mt-2 inline-block font-semibold text-fg underline underline-offset-2">See the forecast</a>
+            <a routerLink="/manage/forecast" class="mt-2 inline-block font-semibold text-fg underline underline-offset-2" i18n="@@menus.seeForecast">See the forecast</a>
           </div>
-          <p class="mt-4 text-sm text-fg-muted">{{ pickupSummary() || 'The pickup windows load with the canteen settings.' }}</p>
-          <button ccButton size="lg" (click)="publish()" [disabled]="saving() || selected().size === 0 || windows().length === 0 || !menuDate()" class="mt-5 w-full">Publish daily menu</button>
+          <p class="mt-4 text-sm text-fg-muted">@if (pickupSummary()) { {{ pickupSummary() }} } @else { <ng-container i18n="@@menus.windowsLoading">The pickup windows load with the canteen settings.</ng-container> }</p>
+          <button ccButton size="lg" (click)="publish()" [disabled]="saving() || selected().size === 0 || windows().length === 0 || !menuDate()" class="mt-5 w-full" i18n="@@menus.publishMenu">Publish daily menu</button>
         </section>
       </div>
 
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="published-title">
-        <h2 id="published-title" class="font-display text-2xl font-bold text-fg">Published menus</h2>
-        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted">From today to 14 days ahead, as students see them. A menu can be changed until its day closes for orders, and deleted only while nobody has ordered from it. Any menu can be copied to a free day.</p>
+        <h2 id="published-title" class="font-display text-2xl font-bold text-fg" i18n="@@menus.published">Published menus</h2>
+        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@menus.publishedIntro">From today to 14 days ahead, as students see them. A menu can be changed until its day closes for orders, and deleted only while nobody has ordered from it. Any menu can be copied to a free day.</p>
         <form class="mt-4 flex flex-wrap items-end gap-2" (ngSubmit)="loadPast()">
-          <cc-field label="Copy from a past day" class="w-52"><input ccInput type="date" name="past-date" [max]="yesterday()" [(ngModel)]="pastDate"></cc-field>
-          <button ccButton variant="secondary" type="submit" [disabled]="!pastDate() || pastLoading()">Show menu</button>
+          <cc-field label="Copy from a past day" i18n-label="@@menus.copyFromPast" class="w-52"><input ccInput type="date" name="past-date" [max]="yesterday()" [(ngModel)]="pastDate"></cc-field>
+          <button ccButton variant="secondary" type="submit" [disabled]="!pastDate() || pastLoading()" i18n="@@menus.showMenu">Show menu</button>
         </form>
         <div aria-live="polite">@if (bannerAt() === 'menus') { <ng-container [ngTemplateOutlet]="banner" /> }</div>
         <cc-published-menus [menus]="menus()" [products]="products()" [day]="clock.day()" [loading]="menusLoading()" [busy]="deleting()" [defaultWindows]="windows()" [defaultPortions]="portions()" [defaultCapacity]="capacity()"
@@ -160,7 +170,14 @@ export class MenusPageComponent {
   readonly pickupSummary = computed(() => {
     const windows = this.windows();
     if (!windows.length) return '';
-    return `Students pick one of ${windows.length} pickup windows from ${windows[0].start.slice(0, 5)} to ${windows[windows.length - 1].end.slice(0, 5)}.`;
+    const count = windows.length;
+    const from = windows[0].start.slice(0, 5);
+    const to = windows[count - 1].end.slice(0, 5);
+    return plural(count, {
+      one: $localize`:@@menus.pickupSummary.one:Students pick the one pickup window from ${from}:from: to ${to}:to:.`,
+      few: $localize`:@@menus.pickupSummary.few:Students pick one of ${count}:count: pickup windows from ${from}:from: to ${to}:to:.`,
+      other: $localize`:@@menus.pickupSummary.other:Students pick one of ${count}:count: pickup windows from ${from}:from: to ${to}:to:.`
+    });
   });
   /** The forecast's total for the menu date, split over the chosen dishes by the API's dish weights (D45): a guide only, never applied (R10). */
   readonly forecastHint = computed(() => {
@@ -181,11 +198,11 @@ export class MenusPageComponent {
         this.windows.set(pickupWindows(settings));
         this.capacity.set(settings.maxOrdersPerWindow);
       },
-      error: (error: unknown) => { this.menusLoading.set(false); this.notify('', problemMessage(error, 'The canteen settings could not be loaded.')); }
+      error: (error: unknown) => { this.menusLoading.set(false); this.notify('', problemMessage(error, $localize`:@@menus.settingsFailed:The canteen settings could not be loaded.`)); }
     });
     inject(MenuItemsApiService).getProducts().subscribe({
       next: response => { this.products.set(response.items); this.loading.set(false); },
-      error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, 'The dishes could not be loaded.')); }
+      error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, $localize`:@@menus.dishesFailed:The dishes could not be loaded.`)); }
     });
     this.loadForecast();
   }
@@ -208,8 +225,8 @@ export class MenusPageComponent {
     const entries = this.products().filter(product => this.selected().has(product.id)).map(product => ({ menuItemId: product.id, portionsTotal: Number(this.portions()) }));
     const slots = this.windows().map(window => ({ ...window, capacity: Number(this.capacity()) }));
     this.menusApi.publish({ date, entries, slots }).subscribe({
-      next: () => { this.notify(`Daily menu for ${formatMenuDate(date)} published with ${entries.length} dish(es).`); this.saving.set(false); this.loadMenus(); },
-      error: (error: unknown) => { this.notify('', problemMessage(error, 'The menu could not be published.')); this.saving.set(false); }
+      next: () => { this.notify(publishedText(formatMenuDate(date), entries.length)); this.saving.set(false); this.loadMenus(); },
+      error: (error: unknown) => { this.notify('', problemMessage(error, $localize`:@@menus.publishFailed:The menu could not be published.`)); this.saving.set(false); }
     });
   }
 
@@ -220,13 +237,14 @@ export class MenusPageComponent {
     this.menusApi.delete(menu.id).subscribe({
       next: () => {
         this.deleting.set('');
-        this.notify(`The menu of ${formatMenuDate(menu.date)} is deleted.`, '', 'menus');
+        const date = formatMenuDate(menu.date);
+        this.notify($localize`:@@menus.deleted:The menu of ${date}:date: is deleted.`, '', 'menus');
         this.loadMenus();
         this.loadForecast();
       },
       error: (error: unknown) => {
         this.deleting.set('');
-        this.notify('', problemMessage(error, 'The menu could not be deleted. Try again.'), 'menus');
+        this.notify('', problemMessage(error, $localize`:@@menus.deleteFailed:The menu could not be deleted. Try again.`), 'menus');
         this.loadMenus();
       }
     });
@@ -234,14 +252,16 @@ export class MenusPageComponent {
 
   /** A menu the editor saved: the status says so above the list, and the list is read again. */
   saved(menu: DailyMenu): void {
-    this.notify(`The menu of ${formatMenuDate(menu.date)} is saved.`, '', 'menus');
+    const date = formatMenuDate(menu.date);
+    this.notify($localize`:@@menus.saved:The menu of ${date}:date: is saved.`, '', 'menus');
     this.menus.update(list => list.map(item => (item.id === menu.id ? menu : item)));
     this.loadMenus();
   }
 
   /** A copy the API published (CP1): the status says so above the list, and the list and the forecast hint are read again. */
   copied(menu: DailyMenu): void {
-    this.notify(`The menu is copied to ${formatMenuDate(menu.date)}.`, '', 'menus');
+    const date = formatMenuDate(menu.date);
+    this.notify($localize`:@@menus.copied:The menu is copied to ${date}:date:.`, '', 'menus');
     this.loadMenus();
     this.loadForecast();
   }
@@ -251,7 +271,7 @@ export class MenusPageComponent {
     const date = this.pastDate();
     if (!date) return;
     if (date >= this.today()) {
-      this.notify('', 'Menus from today on are in the list below: copy them from there.', 'menus');
+      this.notify('', $localize`:@@menus.pastNotPast:Menus from today on are in the list below: copy them from there.`, 'menus');
       return;
     }
     this.pastLoading.set(true);
@@ -261,7 +281,7 @@ export class MenusPageComponent {
       error: (error: unknown) => {
         this.pastLoading.set(false);
         this.pastMenu.set(null);
-        this.notify('', problemMessage(error, 'That day’s menu could not be loaded. Try again.'), 'menus');
+        this.notify('', problemMessage(error, $localize`:@@menus.pastFailed:That day’s menu could not be loaded. Try again.`), 'menus');
       }
     });
   }
@@ -270,7 +290,7 @@ export class MenusPageComponent {
     const today = this.today();
     this.menusApi.getRange(today, addDays(today, DAYS_AHEAD)).subscribe({
       next: response => { this.menus.set(response.items); this.menusLoading.set(false); },
-      error: (error: unknown) => { this.menusLoading.set(false); this.notify('', problemMessage(error, 'The published menus could not be loaded.')); }
+      error: (error: unknown) => { this.menusLoading.set(false); this.notify('', problemMessage(error, $localize`:@@menus.publishedFailed:The published menus could not be loaded.`)); }
     });
   }
 

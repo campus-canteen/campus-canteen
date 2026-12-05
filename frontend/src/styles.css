@@ -165,6 +165,14 @@ p { text-wrap: pretty; }
   .cc-expanded-body { @apply sticky left-3; width: calc(100cqw - 1.5rem); }
 }
 
+/* *Show as* (D54) by the width of its heading row, not the viewport's: below 30 rem only the chosen form keeps its name
+   in view, the others' stay for screen readers (`.cc-form-name`, Tailwind's `sr-only`). The row is a size container.
+   By the viewport (`sm:`) the French names ran out of the narrow pickup windows card at 1440 px (L4's shots). */
+:has(> cc-chart-choice) { container-type: inline-size; }
+@container (max-width: 30rem) {
+  .cc-form-name { @apply sr-only; }
+}
+
 /*
  * A pie's shares, their leader lines and its total arrive once its slices are in (D54, CH3): cc-chart marks that draw
  * with data-labels-in and they fade in rather than appear at once (ECharts does not fade a label added by a merged

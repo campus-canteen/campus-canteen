@@ -91,13 +91,13 @@ describe('ChartChoiceComponent', () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it('given a phone, when shown, then the unchecked forms keep their names for screen readers only and the checked one in view', () => {
+  it('given a narrow row, when shown, then the unchecked forms keep their names for screen readers only and the checked one in view', () => {
     fixture.detectChanges();
 
     const names = radios().map(radio => radio.querySelector('span')!.className);
 
     expect(names[0]).toBe('');
-    expect(names.slice(1).every(name => name.includes('sr-only'))).toBe(true);
+    expect(names.slice(1).every(name => name === 'cc-form-name')).toBe(true);
     expect(radios()[1].title).toBe('Side by side');
   });
 

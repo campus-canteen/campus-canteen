@@ -7,6 +7,11 @@ import { addDays, CanteenDay, formatMenuDate } from '../../core/time/canteen-tim
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 
+/** Accessible names that hold a dish, a day or a time, in the app's language (D57). */
+const LABELS = {
+  form: (day: string) => $localize`:@@copy.form:Copy the menu of ${day}:day:`
+};
+
 /**
  * Copies a menu to another day in its expanded row under Published menus (Sprint 6 item 2, CP1), through the existing
  * `POST /api/v1/daily-menus` (UC-6): the same dishes with their portions, the same windows with their places. Orders
@@ -19,23 +24,19 @@ import { FieldComponent, InputDirective } from '../../shared/ui/field.component'
   selector: 'cc-menu-copy',
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective],
   template: `
-    <form (ngSubmit)="publish()" [attr.aria-label]="'Copy the menu of ' + label()">
+    <form (ngSubmit)="publish()" [attr.aria-label]="labels.form(label())">
       <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
-        <cc-field label="Copy to" class="w-52" [hint]="date() ? format(date()) : ''" [error]="takenError()">
+        <cc-field label="Copy to" i18n-label="@@copy.date" class="w-52" [hint]="date() ? format(date()) : ''" [error]="takenError()">
           <input ccInput type="date" name="copy-date" [min]="day()?.today ?? ''" [(ngModel)]="date">
         </cc-field>
-        <p class="min-w-0 flex-1 basis-64 pb-2 text-sm text-fg" data-copy-summary>
-          <span class="font-display font-semibold">{{ request().entries.length }}</span> {{ request().entries.length === 1 ? 'dish' : 'dishes' }} with their portions
-          and <span class="font-display font-semibold">{{ request().slots.length }}</span> pickup {{ request().slots.length === 1 ? 'window' : 'windows' }} with their places.
-          Orders and bookings are not copied.
-        </p>
+        <p class="min-w-0 flex-1 basis-64 pb-2 text-sm text-fg" data-copy-summary i18n="@@copy.summary">Dishes with their portions: <span class="font-display font-semibold">{{ request().entries.length }}</span>. Pickup windows with their places: <span class="font-display font-semibold">{{ request().slots.length }}</span>. Orders and bookings are not copied.</p>
       </div>
       @if (leftOut()) {
         <p class="mt-3 text-sm text-fg-muted" data-copy-left-out>
           @if (request().entries.length) {
-            <span class="font-display font-semibold text-fg">{{ leftOut() }}</span> deactivated {{ leftOut() === 1 ? 'dish is' : 'dishes are' }} left out. Reactivate {{ leftOut() === 1 ? 'it' : 'them' }} in Dishes to copy {{ leftOut() === 1 ? 'it' : 'them' }} too.
+            <ng-container i18n="@@copy.leftOut">{leftOut(), plural, =1 {<span class="font-display font-semibold text-fg">1</span> deactivated dish is left out. Reactivate it in Dishes to copy it too.} other {<span class="font-display font-semibold text-fg">{{ leftOut() }}</span> deactivated dishes are left out. Reactivate them in Dishes to copy them too.}}</ng-container>
           } @else {
-            Every dish on this menu is deactivated, so there is nothing to copy. Reactivate them in Dishes first.
+            <ng-container i18n="@@copy.allDeactivated">Every dish on this menu is deactivated, so there is nothing to copy. Reactivate them in Dishes first.</ng-container>
           }
         </p>
       }
@@ -43,13 +44,14 @@ import { FieldComponent, InputDirective } from '../../shared/ui/field.component'
         @if (error()) { <p role="alert" class="mt-4 rounded border border-danger/40 bg-danger-soft p-3 text-sm font-semibold text-danger">{{ error() }}</p> }
       </div>
       <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
-        <button ccButton variant="quiet" type="button" (click)="cancelled.emit()">Cancel</button>
-        <button ccButton type="submit" [disabled]="!canPublish()">Publish copy</button>
+        <button ccButton variant="quiet" type="button" (click)="cancelled.emit()" i18n="@@action.cancel">Cancel</button>
+        <button ccButton type="submit" [disabled]="!canPublish()" i18n="@@copy.publish">Publish copy</button>
       </div>
     </form>
   `
 })
 export class MenuCopyComponent implements OnInit {
+  protected readonly labels = LABELS;
   private readonly api = inject(DailyMenusApiService);
   protected readonly format = formatMenuDate;
 
@@ -81,7 +83,7 @@ export class MenuCopyComponent implements OnInit {
     };
   });
   readonly leftOut = computed(() => this.menu().entries.length - this.request().entries.length);
-  readonly takenError = computed(() => (this.taken().includes(this.date()) ? 'This day already has a menu. Choose another.' : ''));
+  readonly takenError = computed(() => (this.taken().includes(this.date()) ? $localize`:@@copy.taken:This day already has a menu. Choose another.` : ''));
   readonly canPublish = computed(() => !this.saving() && !!this.date() && !this.takenError() && this.request().entries.length > 0 && this.request().slots.length > 0);
 
   ngOnInit(): void {
@@ -99,7 +101,7 @@ export class MenuCopyComponent implements OnInit {
     this.error.set('');
     this.api.publish(this.request()).subscribe({
       next: menu => { this.saving.set(false); this.copied.emit(menu); },
-      error: (error: unknown) => { this.saving.set(false); this.error.set(problemMessage(error, 'The menu could not be copied. Try again.')); }
+      error: (error: unknown) => { this.saving.set(false); this.error.set(problemMessage(error, $localize`:@@copy.failed:The menu could not be copied. Try again.`)); }
     });
   }
 }

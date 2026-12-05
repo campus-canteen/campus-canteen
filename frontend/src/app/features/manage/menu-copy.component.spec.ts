@@ -107,13 +107,13 @@ describe('MenuCopyComponent', () => {
   it('given a menu, when shown, then it says how many dishes and windows are copied and that orders are not', async () => {
     await show();
 
-    expect(words(element().querySelector('[data-copy-summary]')!)).toBe('2 dishes with their portions and 2 pickup windows with their places. Orders and bookings are not copied.');
+    expect(element().querySelector('[data-copy-summary]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Dishes with their portions: 2. Pickup windows with their places: 2. Orders and bookings are not copied.');
   });
 
-  it('given one dish and one window, when shown, then the summary says dish and window', async () => {
+  it('given one dish and one window, when shown, then the summary counts one of each', async () => {
     await show({ ...source, entries: [entry(SOUP)], slots: [slot('12:00')] });
 
-    expect(words(element().querySelector('[data-copy-summary]')!)).toBe('1 dish with their portions and 1 pickup window with their places. Orders and bookings are not copied.');
+    expect(element().querySelector('[data-copy-summary]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Dishes with their portions: 1. Pickup windows with their places: 1. Orders and bookings are not copied.');
     expect(element().querySelector('[data-copy-left-out]')).toBeNull();
   });
 

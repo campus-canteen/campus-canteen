@@ -60,9 +60,9 @@ describe('DishesPageComponent', () => {
     await load();
 
     expect(rows()).toEqual([
-      'Pasta Penne in tomato sauce (SYNTHETIC) Main Gluten, Milk 22.00 RON Active Edit Deactivate Delete',
-      'Tomato soup Soup No allergens listed 12.50 RON Active Edit Deactivate Delete',
-      'Apple cake Dessert No allergens listed 9.00 RON Deactivated Edit Reactivate Delete'
+      'Pasta Penne in tomato sauce (SYNTHETIC) Main Gluten, Milk 22.00\u00a0RON Active Edit Deactivate Delete',
+      'Tomato soup Soup No allergens listed 12.50\u00a0RON Active Edit Deactivate Delete',
+      'Apple cake Dessert No allergens listed 9.00\u00a0RON Deactivated Edit Reactivate Delete'
     ]);
     expect(text()).toContain('(2 active of 3)');
   });
@@ -246,7 +246,7 @@ describe('DishesPageComponent', () => {
       expect(request.request.method).toBe('PUT');
       expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 23.5, description: 'Penne in tomato sauce (SYNTHETIC)', allergens: ['Gluten', 'Milk'] });
       expect(status()).toContain('Pasta saved.');
-      expect(rows()[0]).toContain('23.50 RON');
+      expect(rows()[0]).toContain('23.50\u00a0RON');
       expect(editForm()).toBeNull();
     });
 
@@ -274,7 +274,7 @@ describe('DishesPageComponent', () => {
       await fixture.whenStable();
 
       expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 22, description: '', allergens: ['Milk'] });
-      expect(rows()[0]).toContain('Pasta Main Milk 22.00 RON');
+      expect(rows()[0]).toContain('Pasta Main Milk 22.00\u00a0RON');
     });
 
     it('given a description too long, when saved, then the API\'s message shows under Description', async () => {
@@ -297,7 +297,7 @@ describe('DishesPageComponent', () => {
       fixture.detectChanges();
 
       expect(editForm()).toBeNull();
-      expect(rows()[0]).toContain('22.00 RON');
+      expect(rows()[0]).toContain('22.00\u00a0RON');
     });
 
     it('given an invalid price, when saved, then the API\'s message shows under Price', async () => {
@@ -331,7 +331,7 @@ describe('DishesPageComponent', () => {
 
       expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 22, isActive: false });
       expect(status()).toContain('Pasta is deactivated');
-      expect(rows()[2]).toContain('Pasta Penne in tomato sauce (SYNTHETIC) Main Gluten, Milk 22.00 RON Deactivated');
+      expect(rows()[2]).toContain('Pasta Penne in tomato sauce (SYNTHETIC) Main Gluten, Milk 22.00\u00a0RON Deactivated');
     });
 
     it('given an inactive dish, when reactivated, then it sends isActive true', async () => {
