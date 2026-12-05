@@ -15,9 +15,18 @@
             "index": "src/index.html",
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
-            "assets": [],
+            "assets": [
+              {
+                "glob": "messages.*.json",
+                "input": "src/locale",
+                "output": "locale"
+              }
+            ],
             "styles": [
               "src/styles.css"
+            ],
+            "polyfills": [
+              "@angular/localize/init"
             ]
           },
           "configurations": {
@@ -47,7 +56,10 @@
               "text-summary"
             ],
             "buildTarget": ":build:testing",
-            "runner": "vitest"
+            "runner": "vitest",
+            "setupFiles": [
+              "src/testing/setup.ts"
+            ]
           }
         }
       }

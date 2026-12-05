@@ -156,6 +156,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Every text translated into Romanian and French (D57)
+        run: npm run i18n:check
+
       - name: Specs (Vitest on jsdom, with coverage)
         run: npm test
 

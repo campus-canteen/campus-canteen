@@ -54,6 +54,15 @@ describe('StaffShellComponent', () => {
     expect(rail().querySelector('cc-account-card button')!.textContent).toContain('Sign out');
   });
 
+  it('given the rail, when shown, then its foot offers the three languages under the theme (D57)', async () => {
+    await harness.navigateByUrl('/counter');
+    harness.detectChanges();
+
+    const foot = rail().querySelector('[data-rail-foot]')!;
+    expect(foot.querySelector('cc-language-switch')!.previousElementSibling!.textContent!.trim()).toBe('Language');
+    expect(Array.from(foot.querySelectorAll('cc-language-switch button')).map(b => b.textContent!.trim())).toEqual(['Română', 'English', 'Français']);
+  });
+
   it('given the counter area, when shown, then the rail has the counter only', async () => {
     await harness.navigateByUrl('/counter');
     harness.detectChanges();

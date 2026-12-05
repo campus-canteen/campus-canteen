@@ -5,7 +5,7 @@ import { ThemeChoice, ThemeStore } from '../../core/state/theme.store';
 @Component({
   selector: 'cc-theme-switch',
   template: `
-    <div class="grid grid-cols-3 gap-1" role="group" aria-label="Theme">
+    <div class="grid grid-cols-3 gap-1" role="group" aria-label="Theme" i18n-aria-label="@@shell.theme">
       @for (option of themes; track option.value) {
         <button (click)="theme.choice.set(option.value)" [attr.aria-pressed]="theme.choice() === option.value"
           class="min-h-tap rounded border px-2 text-sm font-semibold transition-colors duration-quick ease-out"
@@ -17,6 +17,8 @@ import { ThemeChoice, ThemeStore } from '../../core/state/theme.store';
 export class ThemeSwitchComponent {
   readonly theme = inject(ThemeStore);
   readonly themes: { value: ThemeChoice; label: string }[] = [
-    { value: 'system', label: 'Device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }
+    { value: 'system', label: $localize`:@@theme.device:Device` },
+    { value: 'light', label: $localize`:@@theme.light:Light` },
+    { value: 'dark', label: $localize`:@@theme.dark:Dark` }
   ];
 }

@@ -17,7 +17,7 @@ type Field = 'name' | 'email' | 'password' | 'confirm' | 'code';
 export type RegisterStep = 'details' | 'code';
 
 /** The form's own check (item 10): the API never sees the second field, so this is not a business rule. */
-export const PASSWORDS_DIFFER = 'The passwords do not match.';
+export const PASSWORDS_DIFFER = $localize`:@@register.passwordsDiffer:The passwords do not match.`;
 
 /** The fields each step shows: an error for a field the step does not show goes to the banner. */
 const FIELDS_OF: Record<RegisterStep, readonly Field[]> = { details: ['name', 'email', 'password', 'confirm'], code: ['code'] };
@@ -48,12 +48,12 @@ function fieldOf(code: string): Field | null {
   imports: [FormsModule, RouterLink, AuthFrameComponent, ButtonComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective],
   template: `
     <cc-auth-frame>
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">{{ step() === 'details' ? 'Create an account' : 'Check your email' }}</h1>
+      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">@if (step() === 'details') {<ng-container i18n="@@register.heading">Create an account</ng-container>} @else {<ng-container i18n="@@register.checkEmail">Check your email</ng-container>}</h1>
       @if (step() === 'details') {
-        <p class="mt-2 text-base text-fg-muted">For students, with a university email. Canteen staff get their account from the administrator.</p>
+        <p class="mt-2 text-base text-fg-muted" i18n="@@register.lede">For students, with a university email. Canteen staff get their account from the administrator.</p>
       } @else {
-        <p class="mt-2 text-base text-fg-muted" data-sent-to>We sent a 6-digit code to <strong class="block break-all font-semibold text-fg">{{ sentTo() }}</strong> Enter it to create your account.</p>
-        <p class="mt-1 text-sm text-fg-muted" data-spam-hint>Not there? Look in your spam or junk folder.</p>
+        <p class="mt-2 text-base text-fg-muted" data-sent-to i18n="@@register.sentTo">We sent a 6-digit code to <strong class="block break-all font-semibold text-fg">{{ sentTo() }}</strong> Enter it to create your account.</p>
+        <p class="mt-1 text-sm text-fg-muted" data-spam-hint i18n="@@register.spamHint">Not there? Look in your spam or junk folder.</p>
       }
 
       @if (step() === 'details') {
@@ -61,21 +61,21 @@ function fieldOf(code: string): Field | null {
           @if (error()) {
             <div role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger">{{ error() }}</div>
           }
-          <cc-field label="Name" [error]="fieldError().name ?? ''">
+          <cc-field label="Name" i18n-label="@@field.name" [error]="fieldError().name ?? ''">
             <input ccInput name="name" autocomplete="name" [(ngModel)]="name">
           </cc-field>
-          <cc-field label="Email" hint="Your university email. We send a code to it." [error]="fieldError().email ?? ''">
+          <cc-field label="Email" i18n-label="@@field.email" hint="Your university email. We send a code to it." i18n-hint="@@register.emailHint" [error]="fieldError().email ?? ''">
             <input ccInput type="email" name="email" autocomplete="email" spellcheck="false" [(ngModel)]="email">
           </cc-field>
-          <cc-field label="Password" hint="8 characters or more. A short phrase is easy to remember." [error]="fieldError().password ?? ''">
+          <cc-field label="Password" i18n-label="@@field.password" hint="8 characters or more. A short phrase is easy to remember." i18n-hint="@@register.passwordHint" [error]="fieldError().password ?? ''">
             <input ccInput ccSecret #secret="ccSecret" type="password" name="password" autocomplete="new-password" [ngModel]="password()" (ngModelChange)="password.set($event); clearMismatch()">
             <button ccReveal [secret]="secret"></button>
           </cc-field>
-          <cc-field label="Confirm password" [error]="fieldError().confirm ?? ''">
+          <cc-field label="Confirm password" i18n-label="@@field.confirmPassword" [error]="fieldError().confirm ?? ''">
             <input ccInput ccSecret #confirmSecret="ccSecret" type="password" name="confirm" autocomplete="new-password" [ngModel]="confirm()" (ngModelChange)="confirm.set($event); clearMismatch()">
             <button ccReveal [secret]="confirmSecret"></button>
           </cc-field>
-          <button ccButton size="lg" type="submit" [disabled]="busy() || !complete()">{{ busy() ? 'Sending the code' : 'Send code' }}</button>
+          <button ccButton size="lg" type="submit" [disabled]="busy() || !complete()">@if (busy()) {<ng-container i18n="@@register.sending">Sending the code</ng-container>} @else {<ng-container i18n="@@register.sendCode">Send code</ng-container>}</button>
         </form>
       } @else {
         <form (ngSubmit)="verify()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 md:p-6">
@@ -84,18 +84,18 @@ function fieldOf(code: string): Field | null {
           } @else if (notice()) {
             <div role="status" class="rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold leading-6 text-ok">{{ notice() }}</div>
           }
-          <cc-field label="Code" hint="6 digits, from the email. Look in spam if it is not there." [error]="fieldError().code ?? ''">
+          <cc-field label="Code" i18n-label="@@field.code" hint="6 digits, from the email. Look in spam if it is not there." i18n-hint="@@register.codeHint" [error]="fieldError().code ?? ''">
             <input ccInput name="code" class="font-display text-lg tracking-widest" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false" [ngModel]="code()" (ngModelChange)="code.set($event)">
           </cc-field>
-          <button ccButton size="lg" type="submit" [disabled]="busy() || code().trim() === ''">{{ busy() ? 'Creating your account' : 'Create account' }}</button>
+          <button ccButton size="lg" type="submit" [disabled]="busy() || code().trim() === ''">@if (busy()) {<ng-container i18n="@@register.creating">Creating your account</ng-container>} @else {<ng-container i18n="@@register.create">Create account</ng-container>}</button>
           <div class="flex flex-wrap gap-3">
-            <button ccButton variant="secondary" type="button" (click)="resend()" [disabled]="busy()">Send a new code</button>
-            <button ccButton variant="quiet" type="button" (click)="changeDetails()" [disabled]="busy()">Change details</button>
+            <button ccButton variant="secondary" type="button" (click)="resend()" [disabled]="busy()" i18n="@@register.resend">Send a new code</button>
+            <button ccButton variant="quiet" type="button" (click)="changeDetails()" [disabled]="busy()" i18n="@@register.changeDetails">Change details</button>
           </div>
         </form>
       }
 
-      <p class="mt-6 text-sm text-fg-muted">Already have an account? <a [routerLink]="signInPath" class="font-semibold text-fg underline underline-offset-2">Sign in</a></p>
+      <p class="mt-6 text-sm text-fg-muted" i18n="@@register.haveAccount">Already have an account? <a [routerLink]="signInPath" class="font-semibold text-fg underline underline-offset-2">Sign in</a></p>
     </cc-auth-frame>
   `
 })
@@ -134,7 +134,7 @@ export class RegisterPageComponent {
   /** Step 2: a new code to the same address, with the same details; the API says when one may be sent. */
   resend(): void {
     if (this.busy()) return;
-    this.send('A new code is on its way. Only the newest code works.');
+    this.send($localize`:@@register.resent:A new code is on its way. Only the newest code works.`);
   }
 
   /**
@@ -162,7 +162,7 @@ export class RegisterPageComponent {
         }
         // A sign-up the API no longer holds (verified elsewhere, or replaced) starts again from the details.
         if (problemCode(error) === 'Account.RegistrationNotFound') this.step.set('details');
-        this.fail(error, 'Your account could not be created. Try again.');
+        this.fail(error, $localize`:@@register.createFailed:Your account could not be created. Try again.`);
       }
     });
   }
@@ -191,7 +191,7 @@ export class RegisterPageComponent {
         this.notice.set(notice);
         this.step.set('code');
       },
-      error: (error: unknown) => this.fail(error, 'The code could not be sent. Try again.')
+      error: (error: unknown) => this.fail(error, $localize`:@@register.sendFailed:The code could not be sent. Try again.`)
     });
   }
 

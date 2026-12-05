@@ -66,6 +66,13 @@ describe('SignInPageComponent', () => {
     expect(Array.from(doc().querySelectorAll('nav a')).map(a => a.getAttribute('href'))).toEqual(links);
   });
 
+  it.each(['/sign-in', '/staff/sign-in', '/admin/sign-in'])('given %s, when shown, then it offers the three languages (D57)', async path => {
+    harness = await RouterTestingHarness.create(path);
+
+    const languages = doc().querySelector('[role="group"][aria-label="Language"]')!;
+    expect(Array.from(languages.querySelectorAll('button')).map(b => b.textContent!.trim())).toEqual(['Română', 'English', 'Français']);
+  });
+
   it('given an empty field, when shown, then Sign in is disabled', async () => {
     harness = await RouterTestingHarness.create('/sign-in');
 

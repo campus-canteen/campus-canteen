@@ -67,6 +67,11 @@ export class SecretInputDirective {
 export class RevealButtonComponent {
   readonly secret = input.required<SecretInputDirective>();
   /** What the field holds, in lower case: "password" or "code". */
-  readonly noun = input('password');
-  readonly label = computed(() => `${this.secret().shown() ? 'Hide' : 'Show'} ${this.noun()}`);
+  readonly noun = input<'password' | 'code'>('password');
+  /** Whole phrases, not "Show" + noun: each language orders and inflects them its own way (D57). */
+  readonly label = computed(() => {
+    const shown = this.secret().shown();
+    if (this.noun() === 'code') return shown ? $localize`:@@reveal.hideCode:Hide code` : $localize`:@@reveal.showCode:Show code`;
+    return shown ? $localize`:@@reveal.hidePassword:Hide password` : $localize`:@@reveal.showPassword:Show password`;
+  });
 }

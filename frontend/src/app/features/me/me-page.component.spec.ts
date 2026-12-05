@@ -50,4 +50,12 @@ describe('MePageComponent', () => {
     expect(doc().querySelector('cc-account-card')!.textContent).toContain('ana.pop@student.example');
     expect(button('Sign out')).toBeTruthy();
   });
+
+  it('given Me, when shown, then it offers the three languages with English pressed (D57)', () => {
+    harness.detectChanges();
+
+    const languages = doc().querySelector('[aria-labelledby="language-title"] [role="group"]')!;
+    expect(Array.from(languages.querySelectorAll('button')).map(b => [b.textContent!.trim(), b.getAttribute('aria-pressed')]))
+      .toEqual([['Română', 'false'], ['English', 'true'], ['Français', 'false']]);
+  });
 });

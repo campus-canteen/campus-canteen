@@ -12,45 +12,45 @@ const staffShell = () => import('./features/shell/staff-shell.component').then(m
 const title = (page: string) => `${page} | CampusCanteen`;
 
 export const routes: Routes = [
-  { path: 'sign-in', title: title('Sign in'), canActivate: [signedOutGuard], loadComponent: signIn, data: { page: 'student' } },
-  { path: 'staff/sign-in', title: title('Staff sign-in'), canActivate: [signedOutGuard], loadComponent: signIn, data: { page: 'staff' } },
+  { path: 'sign-in', title: title($localize`:@@route.signIn:Sign in`), canActivate: [signedOutGuard], loadComponent: signIn, data: { page: 'student' } },
+  { path: 'staff/sign-in', title: title($localize`:@@route.staffSignIn:Staff sign-in`), canActivate: [signedOutGuard], loadComponent: signIn, data: { page: 'staff' } },
   // Before `admin`, so the administrator's sign-in is not a page of the guarded area.
-  { path: 'admin/sign-in', title: title('Administrator sign-in'), canActivate: [signedOutGuard], loadComponent: signIn, data: { page: 'admin' } },
+  { path: 'admin/sign-in', title: title($localize`:@@route.adminSignIn:Administrator sign-in`), canActivate: [signedOutGuard], loadComponent: signIn, data: { page: 'admin' } },
   {
-    path: 'register', title: title('Create an account'), canActivate: [signedOutGuard],
+    path: 'register', title: title($localize`:@@route.register:Create an account`), canActivate: [signedOutGuard],
     loadComponent: () => import('./features/auth/register-page.component').then(m => m.RegisterPageComponent)
   },
   {
     path: 'manage', canActivate: [areaGuard('Manager')], loadComponent: staffShell, data: { area: 'manage' },
     children: [
-      { path: '', pathMatch: 'full', title: title('Today'), loadComponent: () => import('./features/manage/today-page.component').then(m => m.TodayPageComponent) },
-      { path: 'menus', title: title('Menus'), loadComponent: () => import('./features/manage/menus-page.component').then(m => m.MenusPageComponent) },
-      { path: 'dishes', title: title('Dishes'), loadComponent: () => import('./features/manage/dishes-page.component').then(m => m.DishesPageComponent) },
-      { path: 'forecast', title: title('Forecast'), loadComponent: () => import('./features/manage/forecast-page.component').then(m => m.ForecastPageComponent) },
-      { path: 'reports', title: title('Reports'), loadComponent: () => import('./features/manage/reports-page.component').then(m => m.ReportsPageComponent) }
+      { path: '', pathMatch: 'full', title: title($localize`:@@route.today:Today`), loadComponent: () => import('./features/manage/today-page.component').then(m => m.TodayPageComponent) },
+      { path: 'menus', title: title($localize`:@@route.menus:Menus`), loadComponent: () => import('./features/manage/menus-page.component').then(m => m.MenusPageComponent) },
+      { path: 'dishes', title: title($localize`:@@route.dishes:Dishes`), loadComponent: () => import('./features/manage/dishes-page.component').then(m => m.DishesPageComponent) },
+      { path: 'forecast', title: title($localize`:@@route.forecast:Forecast`), loadComponent: () => import('./features/manage/forecast-page.component').then(m => m.ForecastPageComponent) },
+      { path: 'reports', title: title($localize`:@@route.reports:Reports`), loadComponent: () => import('./features/manage/reports-page.component').then(m => m.ReportsPageComponent) }
     ]
   },
   {
     path: 'counter', canActivate: [areaGuard('CounterStaff')], loadComponent: staffShell, data: { area: 'counter' },
     children: [
-      { path: '', title: title('Counter'), loadComponent: () => import('./features/counter/counter-page.component').then(m => m.CounterPageComponent) }
+      { path: '', title: title($localize`:@@route.counter:Counter`), loadComponent: () => import('./features/counter/counter-page.component').then(m => m.CounterPageComponent) }
     ]
   },
   {
     path: 'admin', canActivate: [areaGuard('Administrator')], loadComponent: staffShell, data: { area: 'admin' },
     children: [
-      { path: '', title: title('Staff accounts'), loadComponent: () => import('./features/admin/staff-accounts-page.component').then(m => m.StaffAccountsPageComponent) }
+      { path: '', title: title($localize`:@@route.staffAccounts:Staff accounts`), loadComponent: () => import('./features/admin/staff-accounts-page.component').then(m => m.StaffAccountsPageComponent) }
     ]
   },
   {
     path: '', canActivate: [areaGuard('Student')], loadComponent: () => import('./features/shell/student-shell.component').then(m => m.StudentShellComponent),
     children: [
-      { path: '', pathMatch: 'full', title: title('Menu'), loadComponent: () => import('./features/menu/student-menu-page.component').then(m => m.StudentMenuPageComponent) },
-      { path: 'week', title: title('Week'), loadComponent: () => import('./features/week/week-page.component').then(m => m.WeekPageComponent) },
-      { path: 'ticket', title: title('Ticket'), loadComponent: () => import('./features/cart/ticket-page.component').then(m => m.TicketPageComponent) },
-      { path: 'orders', title: title('My orders'), loadComponent: () => import('./features/orders/my-orders-page.component').then(m => m.MyOrdersPageComponent) },
-      { path: 'orders/:id', title: title('Order'), loadComponent: () => import('./features/confirmation/order-page.component').then(m => m.OrderPageComponent) },
-      { path: 'me', title: title('Me'), loadComponent: () => import('./features/me/me-page.component').then(m => m.MePageComponent) }
+      { path: '', pathMatch: 'full', title: title($localize`:@@route.menu:Menu`), loadComponent: () => import('./features/menu/student-menu-page.component').then(m => m.StudentMenuPageComponent) },
+      { path: 'week', title: title($localize`:@@route.week:Week`), loadComponent: () => import('./features/week/week-page.component').then(m => m.WeekPageComponent) },
+      { path: 'ticket', title: title($localize`:@@route.ticket:Ticket`), loadComponent: () => import('./features/cart/ticket-page.component').then(m => m.TicketPageComponent) },
+      { path: 'orders', title: title($localize`:@@route.myOrders:My orders`), loadComponent: () => import('./features/orders/my-orders-page.component').then(m => m.MyOrdersPageComponent) },
+      { path: 'orders/:id', title: title($localize`:@@route.order:Order`), loadComponent: () => import('./features/confirmation/order-page.component').then(m => m.OrderPageComponent) },
+      { path: 'me', title: title($localize`:@@route.me:Me`), loadComponent: () => import('./features/me/me-page.component').then(m => m.MePageComponent) }
     ]
   },
   { path: '**', redirectTo: '' }

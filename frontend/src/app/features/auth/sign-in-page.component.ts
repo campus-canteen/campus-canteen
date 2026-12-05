@@ -12,10 +12,25 @@ import { RevealButtonComponent, SecretInputDirective } from '../../shared/ui/rev
 import { AuthFrameComponent } from './auth-frame.component';
 
 /** What each of the three sign-in pages says (ADR-042 *Sign-in pages*). */
-export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede: string; link: string; who: string }>> = {
-  student: { heading: 'Sign in', lede: 'Order lunch before the cutoff and pick it up in your window.', link: 'Student sign-in', who: 'students' },
-  staff: { heading: 'Staff sign-in', lede: 'For the canteen manager and counter staff.', link: 'Staff sign-in', who: 'the canteen manager and counter staff' },
-  admin: { heading: 'Administrator sign-in', lede: 'For managing the staff accounts.', link: 'Administrator sign-in', who: 'the administrator' }
+export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede: string; link: string; wrongPage: string }>> = {
+  student: {
+    heading: $localize`:@@signIn.student.heading:Sign in`,
+    lede: $localize`:@@signIn.student.lede:Order lunch before the cutoff and pick it up in your window.`,
+    link: $localize`:@@signIn.student.link:Student sign-in`,
+    wrongPage: $localize`:@@signIn.student.wrongPage:This page is for students. Your account signs in on its own page.`
+  },
+  staff: {
+    heading: $localize`:@@signIn.staff.heading:Staff sign-in`,
+    lede: $localize`:@@signIn.staff.lede:For the canteen manager and counter staff.`,
+    link: $localize`:@@signIn.staff.link:Staff sign-in`,
+    wrongPage: $localize`:@@signIn.staff.wrongPage:This page is for the canteen manager and counter staff. Your account signs in on its own page.`
+  },
+  admin: {
+    heading: $localize`:@@signIn.admin.heading:Administrator sign-in`,
+    lede: $localize`:@@signIn.admin.lede:For managing the staff accounts.`,
+    link: $localize`:@@signIn.admin.link:Administrator sign-in`,
+    wrongPage: $localize`:@@signIn.admin.wrongPage:This page is for the administrator. Your account signs in on its own page.`
+  }
 };
 
 /**
@@ -38,42 +53,42 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
           <div role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger">
             {{ error() }}
             @if (otherPage(); as other) {
-              <a [routerLink]="paths[other]" class="ml-1 text-danger underline underline-offset-2">Go to {{ pages[other].link }}</a>
+              <a [routerLink]="paths[other]" class="ml-1 text-danger underline underline-offset-2" i18n="@@signIn.goTo">Go to {{ pages[other].link }}</a>
             }
           </div>
         } @else if (reason() === 'ended') {
-          <p role="status" class="rounded border border-closed/40 bg-closed-soft p-4 text-sm font-semibold text-closed">Your sign-in has ended. Sign in again to continue.</p>
+          <p role="status" class="rounded border border-closed/40 bg-closed-soft p-4 text-sm font-semibold text-closed" i18n="@@signIn.ended">Your sign-in has ended. Sign in again to continue.</p>
         } @else if (reason() === 'created') {
-          <p role="status" class="rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">Your account was created. Sign in with your email and password.</p>
+          <p role="status" class="rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" i18n="@@signIn.created">Your account was created. Sign in with your email and password.</p>
         }
-        <cc-field label="Email">
+        <cc-field label="Email" i18n-label="@@field.email">
           <input ccInput type="email" name="email" autocomplete="username" spellcheck="false" [(ngModel)]="email">
         </cc-field>
-        <cc-field label="Password">
+        <cc-field label="Password" i18n-label="@@field.password">
           <input ccInput ccSecret #secret="ccSecret" type="password" name="password" autocomplete="current-password" [(ngModel)]="password">
           <button ccReveal [secret]="secret"></button>
         </cc-field>
         @if (page() === 'admin') {
-          <cc-field label="Authenticator code" hint="The 6 digits your authenticator app shows now.">
+          <cc-field label="Authenticator code" i18n-label="@@field.authenticatorCode" hint="The 6 digits your authenticator app shows now." i18n-hint="@@signIn.codeHint">
             <!-- A number, so the display face with tabular figures (rule 13), spaced for reading six digits off a phone;
                  hidden like the password until its button shows it. -->
             <input ccInput ccSecret #codeSecret="ccSecret" class="font-display text-lg tracking-[0.2em]" type="password" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false" [(ngModel)]="code">
             <button ccReveal [secret]="codeSecret" noun="code"></button>
           </cc-field>
         }
-        <button ccButton size="lg" type="submit" [disabled]="busy() || !complete()">{{ busy() ? 'Signing in' : 'Sign in' }}</button>
+        <button ccButton size="lg" type="submit" [disabled]="busy() || !complete()">@if (busy()) {<ng-container i18n="@@signIn.busy">Signing in</ng-container>} @else {<ng-container i18n="@@signIn.submit">Sign in</ng-container>}</button>
       </form>
 
-      <nav aria-label="Other sign-in pages" class="mt-6 grid gap-2 text-sm text-fg-muted">
+      <nav aria-label="Other sign-in pages" i18n-aria-label="@@signIn.otherPages" class="mt-6 grid gap-2 text-sm text-fg-muted">
         @if (page() === 'student') {
-          <p>New here? <a routerLink="/register" class="font-semibold text-fg underline underline-offset-2">Create an account</a></p>
-          <p>Canteen staff: <a [routerLink]="paths.staff" class="font-semibold text-fg underline underline-offset-2">{{ pages.staff.link }}</a></p>
+          <p i18n="@@signIn.newHere">New here? <a routerLink="/register" class="font-semibold text-fg underline underline-offset-2">Create an account</a></p>
+          <p i18n="@@signIn.canteenStaff">Canteen staff: <a [routerLink]="paths.staff" class="font-semibold text-fg underline underline-offset-2">{{ pages.staff.link }}</a></p>
         } @else {
-          <p>A student? <a [routerLink]="paths.student" class="font-semibold text-fg underline underline-offset-2">{{ pages.student.link }}</a></p>
+          <p i18n="@@signIn.aStudent">A student? <a [routerLink]="paths.student" class="font-semibold text-fg underline underline-offset-2">{{ pages.student.link }}</a></p>
           @if (page() === 'staff') {
-            <p>The administrator: <a [routerLink]="paths.admin" class="font-semibold text-fg underline underline-offset-2">{{ pages.admin.link }}</a></p>
+            <p i18n="@@signIn.theAdministrator">The administrator: <a [routerLink]="paths.admin" class="font-semibold text-fg underline underline-offset-2">{{ pages.admin.link }}</a></p>
           } @else {
-            <p>Canteen staff: <a [routerLink]="paths.staff" class="font-semibold text-fg underline underline-offset-2">{{ pages.staff.link }}</a></p>
+            <p i18n="@@signIn.canteenStaff">Canteen staff: <a [routerLink]="paths.staff" class="font-semibold text-fg underline underline-offset-2">{{ pages.staff.link }}</a></p>
           }
         }
       </nav>
@@ -122,7 +137,7 @@ export class SignInPageComponent {
         if (own !== this.page()) {
           this.busy.set(false);
           this.password.set('');
-          this.notify(`This page is for ${this.copy().who}. Your account signs in on its own page.`, own);
+          this.notify(this.copy().wrongPage, own);
           return;
         }
         this.session.signedIn(account);
@@ -134,10 +149,10 @@ export class SignInPageComponent {
         this.code.set('');
         // An administrator on another page: its password was right, but only its own page asks for the code.
         if (problemCode(error) === 'Account.CodeRequired' && this.page() !== 'admin') {
-          this.notify(`This page is for ${this.copy().who}. Your account signs in on its own page.`, 'admin');
+          this.notify(this.copy().wrongPage, 'admin');
           return;
         }
-        this.notify(problemMessage(error, 'Signing in did not work. Try again.'));
+        this.notify(problemMessage(error, $localize`:@@signIn.failed:Signing in did not work. Try again.`));
       }
     });
   }

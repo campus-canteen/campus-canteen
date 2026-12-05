@@ -14,7 +14,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
       <p class="font-semibold text-fg">{{ account.name }}</p>
       <p class="break-all text-sm text-fg-muted">{{ account.email }}</p>
       @if (error()) { <p role="alert" class="mt-2 text-sm font-semibold text-danger">{{ error() }}</p> }
-      <button ccButton variant="secondary" type="button" class="mt-3" (click)="signOut()" [disabled]="busy()">Sign out</button>
+      <button ccButton variant="secondary" type="button" class="mt-3" (click)="signOut()" [disabled]="busy()" i18n="@@account.signOut">Sign out</button>
     }
   `,
   host: { class: 'block' }
@@ -34,7 +34,7 @@ export class AccountCardComponent {
       next: () => void this.router.navigateByUrl(SIGN_IN_PATH[SIGN_IN_PAGE_OF[account.role]]),
       error: (error: unknown) => {
         this.busy.set(false);
-        this.error.set(problemMessage(error, 'Signing out did not work. Try again.'));
+        this.error.set(problemMessage(error, $localize`:@@account.signOutFailed:Signing out did not work. Try again.`));
       }
     });
   }

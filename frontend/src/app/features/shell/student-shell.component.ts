@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CartStore } from '../../core/state/cart.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { formatMenuDate } from '../../core/time/canteen-time';
+import { plural } from '../../core/state/plural';
 import { IconComponent } from '../../shared/icon.component';
 import { BrandComponent } from './brand.component';
 import { NavItem, STUDENT_NAV } from './areas';
@@ -16,11 +17,11 @@ import { NavItem, STUDENT_NAV } from './areas';
   selector: 'cc-student-shell',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, BrandComponent],
   template: `
-    <a href="#content" class="sr-only rounded bg-action px-4 py-3 text-on-action focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50">Skip to content</a>
+    <a href="#content" class="sr-only rounded bg-action px-4 py-3 text-on-action focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50" i18n="@@shell.skipToContent">Skip to content</a>
     <header class="sticky top-0 z-30 border-b border-rim bg-surface">
       <div class="mx-auto flex h-14 max-w-[1560px] items-center gap-4 px-4 md:h-16 md:px-8 xl:gap-6 xl:px-12">
         <cc-brand />
-        <nav aria-label="Student" class="hidden md:block">
+        <nav aria-label="Student" i18n-aria-label="@@shell.student.navLabel" class="hidden md:block">
           <ul class="flex items-center gap-1">
             @for (item of desktopNav; track item.path) {
               <li>
@@ -39,9 +40,9 @@ import { NavItem, STUDENT_NAV } from './areas';
           <p class="ml-auto flex items-center gap-2 text-sm text-fg-muted">
             <span class="hidden whitespace-nowrap font-display font-bold text-fg xl:inline">{{ todayLabel() }}</span>
             @if (canteen.todayClosed || !clock.countdown()) {
-              <span class="whitespace-nowrap rounded border border-closed/40 bg-closed-soft px-2 py-0.5 font-semibold text-closed">Today closed at {{ canteen.cutoff }}</span>
+              <span class="whitespace-nowrap rounded border border-closed/40 bg-closed-soft px-2 py-0.5 font-semibold text-closed" i18n="@@shell.student.todayClosed">Today closed at {{ canteen.cutoff }}</span>
             } @else {
-              <span role="timer" class="whitespace-nowrap rounded border border-ok/40 bg-ok-soft px-2 py-0.5 font-semibold text-ok">
+              <span role="timer" class="whitespace-nowrap rounded border border-ok/40 bg-ok-soft px-2 py-0.5 font-semibold text-ok" i18n="@@shell.student.countdown">
                 <span class="hidden xl:inline">Order today by {{ canteen.cutoff }}, </span><span class="font-display">{{ clock.countdown() }}</span> left
               </span>
             }
@@ -52,7 +53,7 @@ import { NavItem, STUDENT_NAV } from './areas';
 
     <div id="content" tabindex="-1" class="pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none md:pb-0"><router-outlet /></div>
 
-    <nav aria-label="Student" class="fixed inset-x-0 bottom-0 z-30 border-t border-rim bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav aria-label="Student" i18n-aria-label="@@shell.student.navLabel" class="fixed inset-x-0 bottom-0 z-30 border-t border-rim bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
       <ul class="grid h-16 grid-cols-4">
         @for (item of phoneNav; track item.path) {
           <li>
@@ -76,11 +77,18 @@ import { NavItem, STUDENT_NAV } from './areas';
 export class StudentShellComponent {
   readonly cart = inject(CartStore);
   readonly phoneNav = STUDENT_NAV;
-  readonly desktopNav: readonly NavItem[] = [...STUDENT_NAV.slice(0, 3), { path: '/orders', label: 'My orders', icon: 'list' }, STUDENT_NAV[3]];
+  readonly desktopNav: readonly NavItem[] = [...STUDENT_NAV.slice(0, 3), { path: '/orders', label: $localize`:@@nav.myOrders:My orders`, icon: 'list' }, STUDENT_NAV[3]];
   readonly clock = inject(CanteenClockStore);
   /** Read after "Ticket" by a screen reader; the badge itself is hidden from it. */
-  readonly ticketCount = computed(() => `, ${this.cart.count()} ${this.cart.count() === 1 ? 'dish' : 'dishes'}`);
-  readonly todayLabel = computed(() => this.clock.day() ? `Today, ${formatMenuDate(this.clock.day()!.today)}` : '');
+  readonly ticketCount = computed(() => {
+    const count = this.cart.count();
+    return plural(count, {
+      one: $localize`:@@shell.student.ticketCount.one:, ${count}:count: dish`,
+      few: $localize`:@@shell.student.ticketCount.few:, ${count}:count: dishes`,
+      other: $localize`:@@shell.student.ticketCount.other:, ${count}:count: dishes`
+    });
+  });
+  readonly todayLabel = computed(() => this.clock.day() ? $localize`:@@shell.student.todayLabel:Today, ${formatMenuDate(this.clock.day()!.today)}:date:` : '');
 
   constructor() {
     // Only for the bar: when the settings fail, the pages show the error and the bar shows no day.
