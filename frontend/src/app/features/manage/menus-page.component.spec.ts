@@ -162,7 +162,7 @@ describe('MenusPageComponent', () => {
     expect(request.request.body.entries).toEqual([{ menuItemId: PASTA, portionsTotal: 15 }]);
     expect(request.request.body.slots.length).toBe(12);
     expect(request.request.body.slots[0]).toEqual({ start: '12:00:00', end: '12:15:00', capacity: 8 });
-    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Daily menu for Mon 2 Nov published with 1 dish(es).');
+    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Daily menu for Mon 2 Nov published with 1 dish.');
     expect(fixture.nativeElement.querySelector('[data-menu-date="2026-11-02"]').textContent).toContain('Today, Mon 2 Nov');
   });
 

@@ -6,7 +6,7 @@ import { ReportsApiService } from '../../core/api/reports-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
 import { DailyReport, DailyReportSlot, MenuDish, Product } from '../../core/models/api.models';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
-import { formatMenuDate, secondsOfDay } from '../../core/time/canteen-time';
+import { formatMenuDate, secondsOfDay, windowText } from '../../core/time/canteen-time';
 import { servingLine } from '../menu/serving-line';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
@@ -17,12 +17,18 @@ import { ChartChoiceComponent } from '../../shared/ui/charts/chart-choice.compon
 import { KpiComponent } from '../../shared/ui/charts/kpi.component';
 import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
 import { WINDOW_FORMS, windowChart } from './window-chart';
+import { MANAGE_WORDS, soldOutName } from './manage-words';
 
 /** The forms of Today's split of the portions cooked (D54): one whole, so a donut or a pie too. */
 export const SPLIT_FORMS: readonly ChartForm[] = ['bar', 'donut', 'pie'];
 
 /** How often Today asks the API again while it is open (D51: a live page refreshes itself). */
 export const TODAY_REFRESH_MS = 60_000;
+
+/** The split chart's title, in every form. */
+const SPLIT_TITLE = $localize`:@@today.splitChart:Portions cooked today`;
+/** The category of a dish the list no longer holds. */
+const OTHER_CATEGORY = $localize`:@@today.otherCategory:Other`;
 
 /** A dish of today's line with what was ordered of it. */
 interface TodayDish extends MenuDish {
@@ -44,18 +50,17 @@ interface TodayDish extends MenuDish {
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Today</h1>
+          <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.today">Today</h1>
           @if (clock.day(); as day) {
             <p class="mt-2 text-base text-fg-muted">
-              <span class="font-display font-semibold text-fg">{{ format(day.today) }}</span>.
-              @if (clock.countdown()) { Students can order for another <span class="whitespace-nowrap font-display font-semibold text-fg">{{ clock.countdown() }}</span>, until {{ day.cutoff }}. }
-              @else { Ordering for today closed at {{ day.cutoff }}. }
+              @if (clock.countdown()) { <ng-container i18n="@@today.introOpen"><span class="font-display font-semibold text-fg">{{ format(day.today) }}</span>. Students can order for another <span class="whitespace-nowrap font-display font-semibold text-fg">{{ clock.countdown() }}</span>, until {{ day.cutoff }}.</ng-container> }
+              @else { <ng-container i18n="@@today.introClosed"><span class="font-display font-semibold text-fg">{{ format(day.today) }}</span>. Ordering for today closed at {{ day.cutoff }}.</ng-container> }
             </p>
           }
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          @if (updatedAt()) { <p class="text-sm text-fg-muted" data-updated>Updated <span class="font-display">{{ updatedAt() }}</span>, refreshes every minute</p> }
-          <button ccButton variant="secondary" type="button" (click)="load(true)" [disabled]="loading()">{{ loading() ? 'Refreshing' : 'Refresh' }}</button>
+          @if (updatedAt()) { <p class="text-sm text-fg-muted" data-updated i18n="@@today.updated">Updated <span class="font-display">{{ updatedAt() }}</span>, refreshes every minute</p> }
+          <button ccButton variant="secondary" type="button" (click)="load(true)" [disabled]="loading()">@if (loading()) { <ng-container i18n="@@counter.refreshing">Refreshing</ng-container> } @else { <ng-container i18n="@@counter.refresh">Refresh</ng-container> }</button>
         </div>
       </div>
 
@@ -63,47 +68,47 @@ interface TodayDish extends MenuDish {
 
       @if (noMenu()) {
         <div class="mt-8 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
-          <p class="font-display text-xl font-bold text-fg">No menu is published for today.</p>
-          <p class="mt-1 max-w-prose text-sm text-fg-muted">Students see nothing to order until there is one. Publish today’s menu, or a later day’s, in Menus.</p>
-          <a ccButton routerLink="/manage/menus" class="mt-5 no-underline">Go to Menus</a>
+          <p class="font-display text-xl font-bold text-fg" i18n="@@counter.noMenu">No menu is published for today.</p>
+          <p class="mt-1 max-w-prose text-sm text-fg-muted" i18n="@@today.noMenuHint">Students see nothing to order until there is one. Publish today’s menu, or a later day’s, in Menus.</p>
+          <a ccButton routerLink="/manage/menus" class="mt-5 no-underline" i18n="@@today.goToMenus">Go to Menus</a>
         </div>
       } @else if (report(); as today) {
-        <ul class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="Today in numbers">
-          <li class="col-span-2 sm:col-span-1"><cc-kpi label="Ordered" pulse [value]="today.portionsOrdered" [of]="today.portionsTotal" /></li>
-          <li><cc-kpi label="To collect" pulse [value]="today.toCollect" /></li>
-          <li><cc-kpi label="Picked up" pulse [value]="today.pickedUp" /></li>
-          <li><cc-kpi label="No-show" pulse [value]="today.noShow" /></li>
-          <li><cc-kpi label="Turned away" pulse [value]="today.turnedAway" /></li>
+        <ul class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="Today in numbers" i18n-aria-label="@@today.inNumbers">
+          <li class="col-span-2 sm:col-span-1"><cc-kpi label="Ordered" i18n-label="@@manage.ordered" pulse [value]="today.portionsOrdered" [of]="today.portionsTotal" /></li>
+          <li><cc-kpi label="To collect" i18n-label="@@manage.toCollect" pulse [value]="today.toCollect" /></li>
+          <li><cc-kpi label="Picked up" i18n-label="@@manage.pickedUp" pulse [value]="today.pickedUp" /></li>
+          <li><cc-kpi label="No-show" i18n-label="@@manage.noShow" pulse [value]="today.noShow" /></li>
+          <li><cc-kpi label="Turned away" i18n-label="@@manage.turnedAway" pulse [value]="today.turnedAway" /></li>
         </ul>
 
         <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="split-heading">
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <h2 id="split-heading" class="font-display text-xl font-bold text-fg">Portions cooked</h2>
+            <h2 id="split-heading" class="font-display text-xl font-bold text-fg" i18n="@@today.portionsCooked">Portions cooked</h2>
             <cc-chart-choice chartId="today-split" [forms]="splitForms" />
           </div>
-          <p class="mt-1 text-sm text-fg-muted">Each portion cooked today, by where it stands.</p>
+          <p class="mt-1 text-sm text-fg-muted" i18n="@@today.splitHint">Each portion cooked today, by where it stands.</p>
           <cc-chart class="mt-4" [spec]="splitSpec()" />
         </section>
 
         <div class="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="line-heading">
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 id="line-heading" class="font-display text-xl font-bold text-fg">Portions per dish</h2>
+              <h2 id="line-heading" class="font-display text-xl font-bold text-fg" i18n="@@manage.portionsPerDish">Portions per dish</h2>
               @if (line().length) { <cc-chart-choice chartId="today-dishes" [forms]="dishForms()" /> }
             </div>
             @if (soldOut().length) {
-              <p class="mt-1 text-sm text-fg"><span class="font-semibold text-soldout">Sold out:</span> {{ soldOut().join(', ') }}.</p>
+              <p class="mt-1 text-sm text-fg" i18n="@@today.soldOut"><span class="font-semibold text-soldout">Sold out:</span> {{ soldOut().join(', ') }}.</p>
             } @else {
-              <p class="mt-1 text-sm text-fg-muted">No dish has sold out.</p>
+              <p class="mt-1 text-sm text-fg-muted" i18n="@@today.noneSoldOut">No dish has sold out.</p>
             }
             @if (today.turnedAway > 0) {
-              <p class="mt-1 text-sm text-fg"><span class="font-semibold">Turned away:</span> {{ today.turnedAway }} {{ today.turnedAway === 1 ? 'portion' : 'portions' }} students asked for when too few were left. {{ turnedAway().join(', ') }}.</p>
+              <p class="mt-1 text-sm text-fg"><ng-container i18n="@@today.turnedAway">{today.turnedAway, plural, =1 {<span class="font-semibold">Turned away:</span> 1 portion students asked for when too few were left.} other {<span class="font-semibold">Turned away:</span> {{ today.turnedAway }} portions students asked for when too few were left.}}</ng-container>&ngsp;{{ turnedAway().join(', ') }}.</p>
             }
             @if (line().length) {
               <cc-chart class="mt-4" [spec]="dishSpec()" />
-              <cc-table-frame class="mt-4" label="Portions per dish">
+              <cc-table-frame class="mt-4" label="Portions per dish" i18n-label="@@manage.portionsPerDish">
                 <table ccTable [stickyFirst]="true" data-dishes>
-                  <thead><tr><th scope="col">Dish</th><th scope="col" class="text-right">Ordered</th><th scope="col" class="text-right">Left</th><th scope="col" class="text-right">Cooked</th></tr></thead>
+                  <thead><tr><th scope="col" i18n="@@dishes.dish">Dish</th><th scope="col" class="text-right" i18n="@@manage.ordered">Ordered</th><th scope="col" class="text-right" i18n="@@manage.left">Left</th><th scope="col" class="text-right" i18n="@@manage.cooked">Cooked</th></tr></thead>
                   <tbody>
                     @for (dish of line(); track dish.id) {
                       <tr>
@@ -111,7 +116,7 @@ interface TodayDish extends MenuDish {
                         <td class="min-w-[9rem]">
                           <span class="block">{{ dish.name }}</span>
                           <span class="text-fg-muted">{{ dish.category }}</span>
-                          @if (dish.portionsLeft <= 0) { <span class="ml-1 whitespace-nowrap rounded-sm bg-soldout-soft px-2 py-0.5 font-semibold text-soldout">Sold out</span> }
+                          @if (dish.portionsLeft <= 0) { <span class="ml-1 whitespace-nowrap rounded-sm bg-soldout-soft px-2 py-0.5 font-semibold text-soldout" i18n="@@dish.soldOut">Sold out</span> }
                         </td>
                         <td class="cc-num">{{ dish.portionsOrdered }}</td>
                         <td class="cc-num">{{ dish.portionsLeft }}</td>
@@ -126,24 +131,24 @@ interface TodayDish extends MenuDish {
 
           <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="windows-heading">
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 id="windows-heading" class="font-display text-xl font-bold text-fg">Pickup windows</h2>
+              <h2 id="windows-heading" class="font-display text-xl font-bold text-fg" i18n="@@manage.pickupWindows">Pickup windows</h2>
               @if (windows().length) { <cc-chart-choice chartId="today-windows" [forms]="windowForms" /> }
             </div>
-            <p class="mt-1 text-sm text-fg-muted">Orders booked in each window, of its places.</p>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@manage.windowsHint">Orders booked in each window, of its places.</p>
             @if (windows().length) {
               <cc-chart class="mt-4" [spec]="windowSpec()" />
               <!-- A day has up to 12 windows: the frame stops at about 7 rows and scrolls, its header in view. -->
-              <cc-table-frame class="mt-4" label="Pickup windows" maxHeight="20rem">
+              <cc-table-frame class="mt-4" label="Pickup windows" i18n-label="@@manage.pickupWindows" maxHeight="20rem">
                 <table ccTable data-windows>
-                  <thead><tr><th scope="col">Window</th><th scope="col" class="text-right">Booked</th><th scope="col" class="text-right">Places</th></tr></thead>
+                  <thead><tr><th scope="col" i18n="@@manage.window">Window</th><th scope="col" class="text-right" i18n="@@manage.booked">Booked</th><th scope="col" class="text-right" i18n="@@chart.places">Places</th></tr></thead>
                   <tbody>
                     @for (window of windows(); track window.start; let index = $index) {
                       <tr [attr.aria-current]="index === nowWindow() ? 'time' : null">
                         <td>
-                          <span class="whitespace-nowrap font-display">{{ window.start.slice(0, 5) }} to {{ window.end.slice(0, 5) }}</span>
-                          @if (index === nowWindow()) { <span class="ml-1 rounded-sm bg-sunken px-2 py-0.5 font-semibold text-fg">Now</span> }
+                          <span class="whitespace-nowrap font-display">{{ windowLabel(window.start, window.end) }}</span>
+                          @if (index === nowWindow()) { <span class="ml-1 rounded-sm bg-sunken px-2 py-0.5 font-semibold text-fg" i18n="@@counter.now">Now</span> }
                         </td>
-                        <td class="cc-num">{{ window.booked >= window.capacity ? 'Full, ' + window.booked : window.booked }}</td>
+                        <td class="cc-num">@if (window.booked >= window.capacity) { <ng-container i18n="@@manage.fullBooked">Full, {{ window.booked }}</ng-container> } @else { {{ window.booked }} }</td>
                         <td class="cc-num">{{ window.capacity }}</td>
                       </tr>
                     }
@@ -151,12 +156,12 @@ interface TodayDish extends MenuDish {
                 </table>
               </cc-table-frame>
             } @else {
-              <p class="mt-4 text-sm text-fg-muted">Today’s menu has no pickup windows.</p>
+              <p class="mt-4 text-sm text-fg-muted" i18n="@@today.noWindows">Today’s menu has no pickup windows.</p>
             }
           </section>
         </div>
       } @else if (loading()) {
-        <p class="mt-8 text-sm text-fg-muted">Loading today’s orders.</p>
+        <p class="mt-8 text-sm text-fg-muted" i18n="@@counter.loading">Loading today’s orders.</p>
       }
     </main>
   `
@@ -170,6 +175,7 @@ export class TodayPageComponent {
   protected readonly splitForms = SPLIT_FORMS;
   protected readonly windowForms = WINDOW_FORMS;
   protected readonly format = formatMenuDate;
+  protected readonly windowLabel = windowText;
 
   readonly report = signal<DailyReport | null>(null);
   readonly products = signal<Product[]>([]);
@@ -187,7 +193,7 @@ export class TodayPageComponent {
     return (this.report()?.dishes ?? []).map(dish => {
       const product = byId.get(dish.menuItemId);
       return {
-        id: dish.menuItemId, name: dish.name ?? product?.name ?? 'Unnamed dish', category: product?.category ?? 'Other',
+        id: dish.menuItemId, name: dish.name ?? product?.name ?? MANAGE_WORDS.unnamedDish, category: product?.category ?? OTHER_CATEGORY,
         price: product?.price ?? 0, isActive: product?.isActive ?? true, description: product?.description ?? '',
         allergens: product?.allergens ?? [], portionsLeft: dish.portionsLeft, portionsTotal: dish.portionsTotal,
         portionsOrdered: dish.portionsOrdered
@@ -200,7 +206,7 @@ export class TodayPageComponent {
   /** Each dish that turned portions away (R19, D47), by name, with how many: "Tomato soup: 11". */
   readonly turnedAway = computed(() => (this.report()?.dishes ?? [])
     .filter(dish => dish.turnedAway > 0)
-    .map(dish => `${dish.name ?? 'Unnamed dish'}: ${dish.turnedAway}`)
+    .map(dish => `${dish.name ?? MANAGE_WORDS.unnamedDish}: ${dish.turnedAway}`)
     .sort((a, b) => a.localeCompare(b)));
   /** The windows by start time (the API returns them so; sorted again, rule 6). */
   readonly windows = computed<DailyReportSlot[]>(() => [...(this.report()?.slots ?? [])].sort((a, b) => a.start.localeCompare(b.start)));
@@ -225,22 +231,22 @@ export class TodayPageComponent {
   readonly splitSpec = computed<ChartSpec>(() => {
     const today = this.report()!;
     const parts = [
-      { name: 'Picked up', value: today.pickedUp, tone: 'ok' as const },
-      { name: 'To collect', value: today.toCollect, tone: 'series-1' as const },
-      { name: 'No-show', value: today.noShow, tone: 'danger' as const },
-      { name: 'Left', value: Math.max(0, today.portionsTotal - today.portionsOrdered), tone: 'series-2' as const }
+      { name: MANAGE_WORDS.pickedUp, value: today.pickedUp, tone: 'ok' as const },
+      { name: MANAGE_WORDS.toCollect, value: today.toCollect, tone: 'series-1' as const },
+      { name: MANAGE_WORDS.noShow, value: today.noShow, tone: 'danger' as const },
+      { name: MANAGE_WORDS.left, value: Math.max(0, today.portionsTotal - today.portionsOrdered), tone: 'series-2' as const }
     ];
     const theme = this.themes.theme();
     const form = this.splitForm();
     if (form !== 'bar') {
       return pieChart({
-        title: 'Portions cooked today', theme, donut: form === 'donut', totalLabel: 'cooked',
+        title: SPLIT_TITLE, theme, donut: form === 'donut', totalLabel: MANAGE_WORDS.cookedLower,
         parts: parts.map(part => ({ label: part.name, value: part.value, tone: part.tone }))
       });
     }
     const spec = stackedBar({
-      title: 'Portions cooked today',
-      categories: ['Cooked'],
+      title: SPLIT_TITLE,
+      categories: [MANAGE_WORDS.cooked],
       series: parts.map(part => ({ name: part.name, values: [part.value], tone: part.tone })),
       theme
     });
@@ -253,20 +259,20 @@ export class TodayPageComponent {
   readonly dishSpec = computed<ChartSpec>(() => {
     const line = this.line();
     const theme = this.themes.theme();
-    const named = (dish: TodayDish) => (dish.portionsLeft <= 0 ? `${dish.name} (sold out)` : dish.name);
+    const named = (dish: TodayDish) => (dish.portionsLeft <= 0 ? soldOutName(dish.name) : dish.name);
     const form = this.dishForm();
     if (form === 'share') {
       return pieChart({
-        title: 'Share of the portions ordered', theme, donut: true, totalLabel: 'ordered',
-        parts: line.map(dish => ({ label: dish.name, value: dish.portionsOrdered, ...(dish.portionsLeft <= 0 ? { note: 'sold out' } : {}) }))
+        title: $localize`:@@today.shareOrdered:Share of the portions ordered`, theme, donut: true, totalLabel: MANAGE_WORDS.orderedLower,
+        parts: line.map(dish => ({ label: dish.name, value: dish.portionsOrdered, ...(dish.portionsLeft <= 0 ? { note: MANAGE_WORDS.soldOutLower } : {}) }))
       });
     }
     const config = {
-      title: 'Portions per dish',
+      title: MANAGE_WORDS.portionsPerDish,
       categories: line.map(named),
       series: [
-        { name: 'Ordered', values: line.map(dish => dish.portionsOrdered), tone: 'series-1' as const },
-        { name: 'Left', values: line.map(dish => Math.max(0, dish.portionsLeft)), tone: 'series-2' as const }
+        { name: MANAGE_WORDS.ordered, values: line.map(dish => dish.portionsOrdered), tone: 'series-1' as const },
+        { name: MANAGE_WORDS.left, values: line.map(dish => Math.max(0, dish.portionsLeft)), tone: 'series-2' as const }
       ],
       theme
     };
@@ -310,10 +316,10 @@ export class TodayPageComponent {
             this.updatedAt.set(settings.nowLocal.slice(0, 5));
             return;
           }
-          this.error.set(problemMessage(error, 'Today’s orders could not be loaded. Try Refresh.'));
+          this.error.set(problemMessage(error, $localize`:@@counter.loadFailed:Today’s orders could not be loaded. Try Refresh.`));
         }
       }),
-      error: (error: unknown) => { done(); this.error.set(problemMessage(error, 'The canteen settings could not be loaded. Try Refresh.')); }
+      error: (error: unknown) => { done(); this.error.set(problemMessage(error, $localize`:@@counter.settingsFailed:The canteen settings could not be loaded. Try Refresh.`)); }
     });
   }
 }

@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { DailyReport, DailyReportDish, DailyReportSlot } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
-import { formatMenuDate } from '../../core/time/canteen-time';
+import { formatMenuDate, windowText } from '../../core/time/canteen-time';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { SortHeaderComponent, SortState, TableComponent, TableFrameComponent, ariaSort, nextSort, sortRows } from '../../shared/ui/table.component';
 import { ChartComponent } from '../../shared/ui/charts/chart.component';
@@ -11,35 +11,34 @@ import { ChartChoiceComponent } from '../../shared/ui/charts/chart-choice.compon
 import { KpiComponent } from '../../shared/ui/charts/kpi.component';
 import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
 import { WINDOW_FORMS, windowChart } from './window-chart';
-
-const UNNAMED = 'Unnamed dish';
+import { MANAGE_WORDS } from './manage-words';
 
 /** The dish table's number columns, in the order they show and export. */
 const DISH_COLUMNS = [
-  { key: 'portionsTotal', label: 'Cooked' },
-  { key: 'portionsLeft', label: 'Left' },
-  { key: 'portionsOrdered', label: 'Ordered' },
-  { key: 'toCollect', label: 'To collect' },
-  { key: 'pickedUp', label: 'Picked up' },
-  { key: 'noShow', label: 'No-show' },
-  { key: 'turnedAway', label: 'Turned away' }
+  { key: 'portionsTotal', label: MANAGE_WORDS.cooked },
+  { key: 'portionsLeft', label: MANAGE_WORDS.left },
+  { key: 'portionsOrdered', label: MANAGE_WORDS.ordered },
+  { key: 'toCollect', label: MANAGE_WORDS.toCollect },
+  { key: 'pickedUp', label: MANAGE_WORDS.pickedUp },
+  { key: 'noShow', label: MANAGE_WORDS.noShow },
+  { key: 'turnedAway', label: MANAGE_WORDS.turnedAway }
 ] as const;
 
 type DishNumber = (typeof DISH_COLUMNS)[number]['key'];
 export type DishSortKey = 'name' | DishNumber;
 
-const nameOf = (dish: DailyReportDish) => dish.name || UNNAMED;
-const windowOf = (slot: DailyReportSlot) => `${slot.start.slice(0, 5)} to ${slot.end.slice(0, 5)}`;
+const nameOf = (dish: DailyReportDish) => dish.name || MANAGE_WORDS.unnamedDish;
+const windowOf = (slot: DailyReportSlot) => windowText(slot.start, slot.end);
 
 const DISH_CSV: readonly CsvColumn<DailyReportDish>[] = [
-  { header: 'Dish', value: nameOf },
+  { header: MANAGE_WORDS.dish, value: nameOf },
   ...DISH_COLUMNS.map(column => ({ header: column.label, value: (dish: DailyReportDish) => dish[column.key] }))
 ];
 
 const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
-  { header: 'Window', value: windowOf },
-  { header: 'Booked', value: slot => slot.booked },
-  { header: 'Places', value: slot => slot.capacity }
+  { header: MANAGE_WORDS.window, value: windowOf },
+  { header: MANAGE_WORDS.booked, value: slot => slot.booked },
+  { header: MANAGE_WORDS.places, value: slot => slot.capacity }
 ];
 
 /**
@@ -55,28 +54,28 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
   imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, SortHeaderComponent, ExportCsvComponent],
   template: `
     <h2 class="font-display text-2xl font-bold text-fg">{{ format(report().date) }}</h2>
-    <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="The day in numbers">
-      <li class="col-span-2 sm:col-span-1"><cc-kpi label="Ordered" [value]="report().portionsOrdered" [of]="report().portionsTotal" /></li>
-      <li><cc-kpi label="To collect" [value]="report().toCollect" /></li>
-      <li><cc-kpi label="Picked up" [value]="report().pickedUp" /></li>
-      <li><cc-kpi label="No-show" [value]="report().noShow" /></li>
-      <li><cc-kpi label="Turned away" [value]="report().turnedAway" /></li>
+    <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="The day in numbers" i18n-aria-label="@@report.inNumbers">
+      <li class="col-span-2 sm:col-span-1"><cc-kpi label="Ordered" i18n-label="@@manage.ordered" [value]="report().portionsOrdered" [of]="report().portionsTotal" /></li>
+      <li><cc-kpi label="To collect" i18n-label="@@manage.toCollect" [value]="report().toCollect" /></li>
+      <li><cc-kpi label="Picked up" i18n-label="@@manage.pickedUp" [value]="report().pickedUp" /></li>
+      <li><cc-kpi label="No-show" i18n-label="@@manage.noShow" [value]="report().noShow" /></li>
+      <li><cc-kpi label="Turned away" i18n-label="@@manage.turnedAway" [value]="report().turnedAway" /></li>
     </ul>
 
     <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-dishes-heading">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h3 id="report-dishes-heading" class="font-display text-xl font-bold text-fg">Dishes</h3>
+        <h3 id="report-dishes-heading" class="font-display text-xl font-bold text-fg" i18n="@@nav.dishes">Dishes</h3>
         @if (dishes().length) { <cc-chart-choice chartId="report-dishes" [forms]="dishForms()" /> }
       </div>
       @if (dishes().length) {
-        <p class="mt-1 text-sm text-fg-muted">Each dish’s portions cooked, by where they stand.</p>
+        <p class="mt-1 text-sm text-fg-muted" i18n="@@report.dishesHint">Each dish’s portions cooked, by where they stand.</p>
         <cc-chart class="mt-4" [spec]="dishSpec()" />
-        <cc-table-frame class="mt-4" label="Portions per dish">
+        <cc-table-frame class="mt-4" label="Portions per dish" i18n-label="@@manage.portionsPerDish">
           <cc-export-csv ccTableToolbar class="ml-auto" [table]="dishCsv()" />
           <table ccTable [stickyFirst]="true" data-dishes>
             <thead>
               <tr>
-                <th scope="col" [attr.aria-sort]="sortOf('name')"><button ccSortHeader [direction]="sortOf('name')" (sort)="sortBy('name')">Dish</button></th>
+                <th scope="col" [attr.aria-sort]="sortOf('name')"><button ccSortHeader [direction]="sortOf('name')" (sort)="sortBy('name')" i18n="@@dishes.dish">Dish</button></th>
                 @for (column of columns; track column.key) {
                   <th scope="col" class="whitespace-nowrap text-right" [attr.aria-sort]="sortOf(column.key)">
                     <button ccSortHeader [direction]="sortOf(column.key)" (sort)="sortBy(column.key)">{{ column.label }}</button>
@@ -95,29 +94,29 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
           </table>
         </cc-table-frame>
       } @else {
-        <p class="mt-2 text-sm text-fg-muted">This menu has no dishes.</p>
+        <p class="mt-2 text-sm text-fg-muted" i18n="@@report.noDishes">This menu has no dishes.</p>
       }
     </section>
 
     <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-windows-heading">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h3 id="report-windows-heading" class="font-display text-xl font-bold text-fg">Pickup windows</h3>
+        <h3 id="report-windows-heading" class="font-display text-xl font-bold text-fg" i18n="@@manage.pickupWindows">Pickup windows</h3>
         @if (windows().length) { <cc-chart-choice chartId="report-windows" [forms]="windowForms" /> }
       </div>
       @if (windows().length) {
-        <p class="mt-1 text-sm text-fg-muted">Orders booked in each window, of its places.</p>
+        <p class="mt-1 text-sm text-fg-muted" i18n="@@manage.windowsHint">Orders booked in each window, of its places.</p>
         <div class="mt-4 grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <cc-chart [spec]="windowSpec()" />
           <!-- A day has up to 12 windows: the frame stops at about 7 rows and scrolls, its header in view. -->
-          <cc-table-frame label="Pickup windows" maxHeight="20rem">
+          <cc-table-frame label="Pickup windows" i18n-label="@@manage.pickupWindows" maxHeight="20rem">
             <cc-export-csv ccTableToolbar class="ml-auto" [table]="windowCsv()" />
             <table ccTable data-windows>
-              <thead><tr><th scope="col">Window</th><th scope="col" class="text-right">Booked</th><th scope="col" class="text-right">Places</th></tr></thead>
+              <thead><tr><th scope="col" i18n="@@manage.window">Window</th><th scope="col" class="text-right" i18n="@@manage.booked">Booked</th><th scope="col" class="text-right" i18n="@@chart.places">Places</th></tr></thead>
               <tbody>
                 @for (window of windows(); track window.start) {
                   <tr>
                     <td class="whitespace-nowrap font-display">{{ windowLabel(window) }}</td>
-                    <td class="cc-num">{{ window.booked >= window.capacity ? 'Full, ' + window.booked : window.booked }}</td>
+                    <td class="cc-num">@if (window.booked >= window.capacity) { <ng-container i18n="@@manage.fullBooked">Full, {{ window.booked }}</ng-container> } @else { {{ window.booked }} }</td>
                     <td class="cc-num">{{ window.capacity }}</td>
                   </tr>
                 }
@@ -126,7 +125,7 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
           </cc-table-frame>
         </div>
       } @else {
-        <p class="mt-2 text-sm text-fg-muted">This menu has no pickup windows.</p>
+        <p class="mt-2 text-sm text-fg-muted" i18n="@@report.noWindows">This menu has no pickup windows.</p>
       }
     </section>
   `,
@@ -171,17 +170,17 @@ export class DayReportComponent {
     const form = this.dishForm();
     if (form === 'share') {
       return pieChart({
-        title: 'Share of the portions cooked', theme, donut: true, totalLabel: 'cooked',
+        title: $localize`:@@report.shareCooked:Share of the portions cooked`, theme, donut: true, totalLabel: MANAGE_WORDS.cookedLower,
         parts: dishes.map(dish => ({ label: nameOf(dish), value: dish.portionsTotal }))
       });
     }
     const series: SeriesData[] = [
-      { name: 'Picked up', values: dishes.map(dish => dish.pickedUp), tone: 'ok' },
-      { name: 'To collect', values: dishes.map(dish => dish.toCollect), tone: 'series-1' },
-      { name: 'No-show', values: dishes.map(dish => dish.noShow), tone: 'danger' },
-      { name: 'Left', values: dishes.map(dish => Math.max(0, dish.portionsLeft)), tone: 'series-2' }
+      { name: MANAGE_WORDS.pickedUp, values: dishes.map(dish => dish.pickedUp), tone: 'ok' },
+      { name: MANAGE_WORDS.toCollect, values: dishes.map(dish => dish.toCollect), tone: 'series-1' },
+      { name: MANAGE_WORDS.noShow, values: dishes.map(dish => dish.noShow), tone: 'danger' },
+      { name: MANAGE_WORDS.left, values: dishes.map(dish => Math.max(0, dish.portionsLeft)), tone: 'series-2' }
     ];
-    const config = { title: 'Portions per dish', categories: dishes.map(nameOf), series, theme };
+    const config = { title: MANAGE_WORDS.portionsPerDish, categories: dishes.map(nameOf), series, theme };
     if (form === 'side-by-side') return groupedBars({ ...config, horizontal: true });
     return form === 'percent' ? percentBars(config) : stackedBar(config);
   });

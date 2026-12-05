@@ -1,7 +1,7 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { DailyMenu, Product } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
-import { CanteenDay, formatMenuDate, isClosed, PickupWindow } from '../../core/time/canteen-time';
+import { CanteenDay, dayLabel, isClosed, PickupWindow } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
@@ -9,7 +9,7 @@ import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { servingLine } from '../menu/serving-line';
 import { MenuCopyComponent } from './menu-copy.component';
-import { MenuEditorComponent } from './menu-editor.component';
+import { DEACTIVATED_DISH, MenuEditorComponent } from './menu-editor.component';
 
 /** A dish on a published menu: its name (joined from the dishes), portions ordered of those cooked. */
 export interface PublishedDish { menuItemId: string; name: string; category: string; ordered: number; total: number }
@@ -30,15 +30,23 @@ export interface PublishedMenuRow {
 interface MenuDishRow { date: string; dish: PublishedDish }
 
 const MENU_CSV: readonly CsvColumn<MenuDishRow>[] = [
-  { header: 'Date', value: row => row.date },
-  { header: 'Dish', value: row => row.dish.name },
-  { header: 'Category', value: row => row.dish.category },
-  { header: 'Ordered', value: row => row.dish.ordered },
-  { header: 'Cooked', value: row => row.dish.total }
+  { header: $localize`:@@menus.csv.date:Date`, value: row => row.date },
+  { header: $localize`:@@dishes.dish:Dish`, value: row => row.dish.name },
+  { header: $localize`:@@dishes.category:Category`, value: row => row.dish.category },
+  { header: $localize`:@@manage.ordered:Ordered`, value: row => row.dish.ordered },
+  { header: $localize`:@@manage.cooked:Cooked`, value: row => row.dish.total }
 ];
 
-/** An entry whose dish is not among the active dishes: a deactivated dish, which stays on its menus. */
-const DEACTIVATED = 'A deactivated dish';
+/** Accessible names that hold a dish, a day or a time, in the app's language (D57). */
+const LABELS = {
+  dishesOf: (day: string) => $localize`:@@menus.dishesOf:Dishes of ${day}:day:`,
+  windowsOf: (day: string) => $localize`:@@menus.windowsOf:Pickup windows of ${day}:day:`,
+  confirmDeleteOf: (day: string) => $localize`:@@menus.confirmDeleteOf:Confirm delete of the menu of ${day}:day:`,
+  copyOf: (day: string) => $localize`:@@menus.copyOf:Copy the menu of ${day}:day: to another day`,
+  editOf: (day: string) => $localize`:@@menus.editOf:Edit the menu of ${day}:day:`,
+  deleteOf: (day: string) => $localize`:@@menus.deleteOf:Delete the menu of ${day}:day:`,
+  closeOf: (day: string) => $localize`:@@menus.closeOf:Close the menu of ${day}:day:`
+};
 
 /**
  * The published menus from the canteen's today on (D11), as a table (D51, UI4), one row group (`tbody`) per menu: the
@@ -54,16 +62,16 @@ const DEACTIVATED = 'A deactivated dish';
   imports: [ButtonComponent, IconComponent, MenuEditorComponent, MenuCopyComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
     @if (rows().length) {
-      <cc-table-frame class="mt-5" label="Published menus">
+      <cc-table-frame class="mt-5" label="Published menus" i18n-label="@@menus.published">
         <cc-export-csv ccTableToolbar class="ml-auto" [table]="csv()" />
         <table ccTable [stickyFirst]="true" data-menus>
           <thead>
             <tr>
-              <th scope="col">Day</th>
-              <th scope="col">Dishes, ordered of cooked</th>
-              <th scope="col">Pickup windows</th>
-              <th scope="col">State</th>
-              <th scope="col"><span class="sr-only">Actions</span></th>
+              <th scope="col" i18n="@@orders.day">Day</th>
+              <th scope="col" i18n="@@menus.dishesOrderedOfCooked">Dishes, ordered of cooked</th>
+              <th scope="col" i18n="@@manage.pickupWindows">Pickup windows</th>
+              <th scope="col" i18n="@@menus.state">State</th>
+              <th scope="col"><span class="sr-only" i18n="@@orders.actions">Actions</span></th>
             </tr>
           </thead>
           @for (row of rows(); track row.menu.id) {
@@ -71,7 +79,7 @@ const DEACTIVATED = 'A deactivated dish';
               <tr>
                 <td class="min-w-[8rem]"><span class="font-display text-base font-bold text-fg">{{ row.label }}</span></td>
                 <td class="min-w-[14rem]">
-                  <ul class="grid gap-1.5" [attr.aria-label]="'Dishes of ' + row.label">
+                  <ul class="grid gap-1.5" [attr.aria-label]="labels.dishesOf(row.label)">
                     @for (dish of row.dishes; track dish.menuItemId) {
                       <li>
                         <span class="flex items-baseline justify-between gap-3">
@@ -79,7 +87,7 @@ const DEACTIVATED = 'A deactivated dish';
                             <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(dish.category)" aria-hidden="true"></span>
                             <span class="min-w-0 break-words">{{ dish.name }}</span>
                           </span>
-                          <span class="shrink-0 whitespace-nowrap"><span class="font-display font-semibold">{{ dish.ordered }}</span> of <span class="font-display">{{ dish.total }}</span></span>
+                          <span class="shrink-0 whitespace-nowrap" i18n="@@menus.orderedOfCooked"><span class="font-display font-semibold">{{ dish.ordered }}</span> of <span class="font-display">{{ dish.total }}</span></span>
                         </span>
                         <!-- The share ordered, under the numbers it repeats: square at its base, 2 px at its free end. -->
                         <span class="mt-0.5 block h-1 bg-sunken" aria-hidden="true">
@@ -90,18 +98,18 @@ const DEACTIVATED = 'A deactivated dish';
                   </ul>
                 </td>
                 <td class="min-w-[10rem]">
-                  <p class="whitespace-nowrap"><span class="font-display font-semibold">{{ row.menu.slots.length }}</span> {{ row.menu.slots.length === 1 ? 'window' : 'windows' }}</p>
-                  <p class="whitespace-nowrap text-fg-muted"><span class="font-display font-semibold text-fg">{{ row.booked }}</span> of <span class="font-display">{{ row.places }}</span> places booked</p>
+                  <p class="whitespace-nowrap" i18n="@@menus.windowCount">{row.menu.slots.length, plural, =1 {<span class="font-display font-semibold">1</span> window} other {<span class="font-display font-semibold">{{ row.menu.slots.length }}</span> windows}}</p>
+                  <p class="whitespace-nowrap text-fg-muted" i18n="@@menus.placesBooked"><span class="font-display font-semibold text-fg">{{ row.booked }}</span> of <span class="font-display">{{ row.places }}</span> places booked</p>
                   @if (row.menu.slots.length) {
                     <details class="group">
-                      <summary class="inline-flex min-h-tap cursor-pointer items-center gap-1 font-semibold text-fg">Each window
+                      <summary class="inline-flex min-h-tap cursor-pointer items-center gap-1 font-semibold text-fg"><ng-container i18n="@@menus.eachWindow">Each window</ng-container>
                         <cc-icon name="chevron" class="transition-transform duration-quick ease-out group-open:rotate-180" />
                       </summary>
-                      <ul class="grid gap-0.5 pb-1" [attr.aria-label]="'Pickup windows of ' + row.label">
+                      <ul class="grid gap-0.5 pb-1" [attr.aria-label]="labels.windowsOf(row.label)">
                         @for (slot of row.menu.slots; track slot.id) {
                           <li class="flex items-baseline justify-between gap-4">
                             <span class="font-display">{{ slot.start.slice(0, 5) }}</span>
-                            <span class="whitespace-nowrap"><span class="font-display font-semibold">{{ slot.booked }}</span> of <span class="font-display">{{ slot.capacity }}</span></span>
+                            <span class="whitespace-nowrap" i18n="@@menus.bookedOfPlaces"><span class="font-display font-semibold">{{ slot.booked }}</span> of <span class="font-display">{{ slot.capacity }}</span></span>
                           </li>
                         }
                       </ul>
@@ -110,31 +118,31 @@ const DEACTIVATED = 'A deactivated dish';
                 </td>
                 <td class="whitespace-nowrap">
                   @if (row.past) {
-                    <span class="rounded bg-closed-soft px-2 py-0.5 font-semibold text-closed">Past</span>
+                    <span class="rounded bg-closed-soft px-2 py-0.5 font-semibold text-closed" i18n="@@menus.past">Past</span>
                   } @else if (row.locked) {
-                    <span class="rounded bg-closed-soft px-2 py-0.5 font-semibold text-closed">Locked</span>
+                    <span class="rounded bg-closed-soft px-2 py-0.5 font-semibold text-closed" i18n="@@menus.locked">Locked</span>
                   } @else {
-                    <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg">Open</span>
+                    <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg" i18n="@@menus.open">Open</span>
                   }
                 </td>
                 <td class="w-px">
                   <div class="flex flex-nowrap items-center justify-end gap-2">
                     @if (confirming() === row.menu.id) {
-                      <span class="whitespace-nowrap font-semibold text-fg">Delete for good?</span>
-                      <button ccButton variant="danger" type="button" [disabled]="busy() === row.menu.id" (click)="confirm(row.menu)" [attr.aria-label]="'Confirm delete of the menu of ' + row.label">Confirm delete</button>
-                      <button ccButton variant="quiet" type="button" (click)="confirming.set('')">Keep</button>
+                      <span class="whitespace-nowrap font-semibold text-fg" i18n="@@action.deleteForGood">Delete for good?</span>
+                      <button ccButton variant="danger" type="button" [disabled]="busy() === row.menu.id" (click)="confirm(row.menu)" [attr.aria-label]="labels.confirmDeleteOf(row.label)" i18n="@@menus.confirmDelete">Confirm delete</button>
+                      <button ccButton variant="quiet" type="button" (click)="confirming.set('')" i18n="@@action.keep">Keep</button>
                     } @else {
                       <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === row.menu.id" (click)="toggleCopy(row.menu.id)"
-                        [attr.aria-expanded]="copying() === row.menu.id" [attr.aria-label]="'Copy the menu of ' + row.label + ' to another day'">Copy to…</button>
+                        [attr.aria-expanded]="copying() === row.menu.id" [attr.aria-label]="labels.copyOf(row.label)" i18n="@@menus.copyTo">Copy to…</button>
                       @if (!row.locked) {
                         <button ccButton variant="secondary" type="button" [disabled]="busy() === row.menu.id" (click)="toggleEdit(row.menu.id)"
-                          [attr.aria-expanded]="editing() === row.menu.id" [attr.aria-label]="'Edit the menu of ' + row.label">Edit</button>
+                          [attr.aria-expanded]="editing() === row.menu.id" [attr.aria-label]="labels.editOf(row.label)" i18n="@@action.edit">Edit</button>
                         @if (editing() !== row.menu.id && copying() !== row.menu.id) {
-                          <button ccButton variant="quiet" type="button" [disabled]="busy() === row.menu.id" (click)="confirming.set(row.menu.id)" [attr.aria-label]="'Delete the menu of ' + row.label">Delete</button>
+                          <button ccButton variant="quiet" type="button" [disabled]="busy() === row.menu.id" (click)="confirming.set(row.menu.id)" [attr.aria-label]="labels.deleteOf(row.label)" i18n="@@action.delete">Delete</button>
                         }
                       }
                       @if (row.past) {
-                        <button ccButton variant="quiet" type="button" (click)="closeSource()" [attr.aria-label]="'Close the menu of ' + row.label">Close</button>
+                        <button ccButton variant="quiet" type="button" (click)="closeSource()" [attr.aria-label]="labels.closeOf(row.label)" i18n="@@action.close">Close</button>
                       }
                     }
                   </div>
@@ -165,11 +173,12 @@ const DEACTIVATED = 'A deactivated dish';
         </table>
       </cc-table-frame>
     } @else if (!loading()) {
-      <p class="mt-5 rounded border border-dashed border-rim-strong p-6 text-center text-sm text-fg-muted">No menu is published from today on. Publish one above.</p>
+      <p class="mt-5 rounded border border-dashed border-rim-strong p-6 text-center text-sm text-fg-muted" i18n="@@menus.noneFromToday">No menu is published from today on. Publish one above.</p>
     }
   `
 })
 export class PublishedMenusComponent {
+  protected readonly labels = LABELS;
   readonly menus = input.required<DailyMenu[]>();
   /** The active dishes, for names and categories. */
   readonly products = input.required<Product[]>();
@@ -262,17 +271,13 @@ export class PublishedMenusComponent {
   private row(menu: DailyMenu, day: CanteenDay | null, past: boolean): PublishedMenuRow {
     return {
       menu,
-      label: this.label(menu.date, day),
+      label: dayLabel(menu.date, day?.today),
       locked: past || (!!day && isClosed(menu.date, day)),
       past,
       dishes: this.dishesOf(menu),
       booked: menu.slots.reduce((sum, slot) => sum + slot.booked, 0),
       places: menu.slots.reduce((sum, slot) => sum + slot.capacity, 0)
     };
-  }
-
-  private label(date: string, day: CanteenDay | null): string {
-    return day?.today === date ? `Today, ${formatMenuDate(date)}` : formatMenuDate(date);
   }
 
   /** The menu's dishes in serving-line order; a deactivated dish has no name here, so it comes last under a plain label. */
@@ -285,7 +290,7 @@ export class PublishedMenusComponent {
     const named = servingLine(known).flatMap(group => group.dishes)
       .map(dish => ({ menuItemId: dish.id, name: dish.name, category: dish.category, ordered: dish.portionsTotal - dish.portionsLeft, total: dish.portionsTotal }));
     const unnamed = menu.entries.filter(entry => !byId.has(entry.menuItemId))
-      .map(entry => ({ menuItemId: entry.menuItemId, name: DEACTIVATED, category: '', ordered: entry.portionsTotal - entry.portionsLeft, total: entry.portionsTotal }));
+      .map(entry => ({ menuItemId: entry.menuItemId, name: DEACTIVATED_DISH, category: '', ordered: entry.portionsTotal - entry.portionsLeft, total: entry.portionsTotal }));
     return [...named, ...unnamed];
   }
 }

@@ -959,6 +959,13 @@ Template for the next entries:
 - **Result:** frontend only. Marked and translated (111 texts): the counter (statuses, counts, windows, actions, messages; an order with no student name gets its own sentence instead of *The order: picked up.*), its export's headers and values (with the page, not left for L5), the administrator's page (every sentence that names a role written once per role, `ROLE_TEXTS`, since *Make* + a lower-cased label could not be translated), the staff export, `cc-forecast-log`, *Export CSV*, the chart-choice control's forms and *Show as*, `cc-kpi`'s *of* and trend, and the chart builders' own words and summary joints (`WORDS`, `outOf`, `likelyText`). The language and theme switches became wrapping rows. `npm run build` clean · `npm run i18n:check` 422 of 422 in both · 1100/1100 specs (3 new: the counter's unnamed pick-up and no-show, a switch to manager) · end to end 36 runs passed, 1 skipped (Edge) · shots of the counter (SYNTHETIC orders for today, a window now, one to come, two ended) and the administrator's page in Romanian and French at 360 and 1440 px.
 - **Skill change:** `angular-frontend`: *Context* (what L3 translated, the shared ids, the switches' layout) and rule 17 (no full stop after a formatted date in a translation; named button groups wrap). `frontend-testing`: *Context* (the count). No wrong output from a skill; the shots found three things: the staff rail's language switch (L2's flags) overlapped *Română* and cut *Français*, since a third of the rail is narrower than a flag and the name; the theme switch cut the Romanian *Dispozitiv* and *Întunecat* the same way (L1); and the counter's intro read *sam. 5 déc.. Remettez*, because the French and Romanian short dates end with a full stop.
 
+### 91 · 2026-12-05 · The UI in three languages: the manager's dishes and menus (Sprint 7 item 1, step L4, D57)
+
+- **Asked:** "start L4".
+- **Skills:** `angular-frontend`, then `frontend-testing`.
+- **Result:** frontend only. Marked and translated (174 texts): Today, Dishes and the allergen picker (its chips now by `ALLERGEN_NAMES`), Menus, Published menus, the menu editor, the copy form, the day report and the pickup windows' chart, with the exports of those pages (headers and values, like L3's counter, rather than in L5); the words they share in `MANAGE_WORDS`; `windowText` moved from the counter to `canteen-time.ts` (`@@window.range`); the dishes' prices through the `ron` pipe; Published menus' row label through `dayLabel`. Plurals: two whole-message ICUs (a menu's window count, Today's portions turned away) and `plural()` for the publish message and the pickup summary; the copy form's summary was reworded (*Dishes with their portions: 5. Pickup windows with their places: 12.*), since two plurals in one sentence cannot keep one id. `npm run build` clean · `npm run i18n:check` 596 of 596 in both · 1101/1101 specs (1 new: `windowText`) · end to end 36 runs passed, 1 skipped (Edge) · shots of Today, Menus (editor and copy form open), Dishes (editor open) and the day report in Romanian and French at 360 and 1440 px, on a scratch database with SYNTHETIC menus and orders for today.
+- **Skill change:** `angular-frontend`: rule 17 (an attribute with an interpolation is never marked; a plural is a whole message) and *Context* (what L4 translated, `MANAGE_WORDS`, `LABELS`, `windowText`, the shared ids, *Show as* by its row's width). `frontend-testing`: *Context* (the count; `words()` and a styled number before a full stop). Wrong output: the skill's rule 17 named `i18n-aria-label` for attributes without saying that one holding `{{ }}` becomes a property binding, so 18 accessible names built that way built cleanly and threw NG0303 on a `ul` in 115 specs (improvement 16). The shots found *Show as* running out of Today's narrow pickup windows card in French at 1440 px (its names hid by the viewport's width, not the card's: now a container query on its heading row) and, in Romanian at 360 px, the report's four forms past the card's edge (*Show as* now wraps above the buttons). Not translated, as settled: a dish's category; the category hint keeps *Soup, Main, Side, Dessert* in English, since those names choose the food colour.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1329,3 +1336,17 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "… When two requests are chained (`switchMap`) and the first one changes state, a failure of the second never says the first failed: the page knows the first succeeded (a flag set in `tap`) and says what is now true (…)."
 
 **Re-run:** `register-page.component.spec.ts` *given the code verified, when the sign-in after it fails, then the sign-in page opens saying the account was created* passes; 1035/1035 specs.
+
+### 16 · `angular-frontend`: an attribute with an interpolation is not marked
+
+**Before** (rule 17):
+
+> "In a template: `i18n="@@<area>.<page>.<what>"` on the element, `i18n-<attr>="@@…"` for an attribute (`aria-label`, `title`, `placeholder`) or a component's static text input (…)."
+
+**Bad output it produced.** L4 turned every `[attr.aria-label]="'Edit ' + dish.name"` into `aria-label="Edit {{ dish.name }}" i18n-aria-label="@@dishes.editNamed"`. `npm run build` and `npm run i18n:check` passed; 115 specs failed with `NG0303: Can't bind to 'aria-label' since it isn't a known property of 'ul'`, because Angular binds a translated attribute that holds an interpolation as a property.
+
+**After:**
+
+> "**An attribute with an interpolation is never marked** (…): write a function of the value with `$localize` and bind `[attr.aria-label]` (`LABELS` in the manager's components, `deactivateNamed` on the staff page). **A plural is a whole message:** (…)."
+
+**Re-run:** the 18 names became `LABELS` functions with named placeholders (`{$name}`, `{$day}`, `{$time}`); 1101/1101 specs.

@@ -250,7 +250,7 @@ test.describe('publisher', () => {
     const from = page.locator(`tbody[data-menu-date="${source}"]`);
     await from.getByRole('button', { name: `Copy the menu of ${formatMenuDate(source)} to another day` }).click();
     await expect(from.locator('[data-copy-left-out]')).toHaveText(/1 deactivated dish is left out/);
-    await expect(from.locator('[data-copy-summary]')).toContainText('1 dish with their portions and 3 pickup windows');
+    await expect(from.locator('[data-copy-summary]')).toContainText('Dishes with their portions: 1. Pickup windows with their places: 3.');
     await from.getByLabel('Copy to', { exact: true }).fill(target);
     await from.getByRole('button', { name: 'Publish copy' }).click();
     await expect(page.getByText(`The menu is copied to ${formatMenuDate(target)}.`)).toBeVisible();

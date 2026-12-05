@@ -7,7 +7,7 @@ import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
 import { DailyMenu, DayOrder } from '../../core/models/api.models';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
-import { formatMenuDate } from '../../core/time/canteen-time';
+import { formatMenuDate, windowText } from '../../core/time/canteen-time';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
@@ -26,13 +26,6 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
   { header: $localize`:@@order.dishes:Dishes`, value: order => order.lines.map(line => `${line.quantity} × ${line.name ?? UNKNOWN_DISH}`).join('; ') },
   { header: $localize`:@@orders.status:Status`, value: order => STATUS_LABEL[order.status] }
 ];
-
-/** A pickup window in words ("12:00 to 12:15"). */
-function windowText(start: string, end: string): string {
-  const from = start.slice(0, 5);
-  const to = end.slice(0, 5);
-  return $localize`:@@counter.window:${from}:start: to ${to}:end:`;
-}
 
 /**
  * The counter (README §8.5, UC-06, UC-07, UC-19): today's orders by pickup window, the window being served first, to

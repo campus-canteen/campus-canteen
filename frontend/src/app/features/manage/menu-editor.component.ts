@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { DailyMenu, Product, UpdateDailyMenuRequest } from '../../core/models/api.models';
-import { PickupWindow } from '../../core/time/canteen-time';
+import { PickupWindow, windowText } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { servingLine } from '../menu/serving-line';
@@ -13,8 +13,17 @@ interface DishRow { menuItemId: string; name: string; portions: number; ordered:
 /** A pickup window in the editor: places as typed, and what is booked. */
 interface WindowRow { start: string; end: string; capacity: number; booked: number }
 
-/** An entry whose dish is not among the active dishes: a deactivated dish, which stays on its menus. */
-const DEACTIVATED = 'A deactivated dish';
+/** An entry whose dish is not among the active dishes: a deactivated dish, which stays on its menus (also Published menus' name for it). */
+export const DEACTIVATED_DISH = $localize`:@@menus.deactivatedDish:A deactivated dish`;
+
+/** Accessible names that hold a dish, a day or a time, in the app's language (D57). */
+const LABELS = {
+  editOf: (day: string) => $localize`:@@menus.editOf:Edit the menu of ${day}:day:`,
+  portionsOf: (name: string) => $localize`:@@editor.portionsOf:Portions of ${name}:name:`,
+  removeNamed: (name: string) => $localize`:@@editor.removeNamed:Remove ${name}:name:`,
+  placesAt: (time: string) => $localize`:@@editor.placesAt:Places at ${time}:time:`,
+  removeWindowAt: (time: string) => $localize`:@@editor.removeWindowAt:Remove the window at ${time}:time:`
+};
 
 /**
  * Edits a published menu in its expanded row under Published menus (UC-15, `PUT /api/v1/daily-menus/{id}`): each dish's portions and each window's
@@ -26,56 +35,56 @@ const DEACTIVATED = 'A deactivated dish';
   selector: 'cc-menu-editor',
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective],
   template: `
-    <form (ngSubmit)="save()" [attr.aria-label]="'Edit the menu of ' + label()">
-      <h4 class="text-sm font-semibold text-fg-muted">Dishes, portions cooked</h4>
-      <ul class="mt-2 grid gap-x-8 gap-y-2 xl:grid-cols-2" aria-label="Dishes on the menu">
+    <form (ngSubmit)="save()" [attr.aria-label]="labels.editOf(label())">
+      <h4 class="text-sm font-semibold text-fg-muted" i18n="@@editor.dishes">Dishes, portions cooked</h4>
+      <ul class="mt-2 grid gap-x-8 gap-y-2 xl:grid-cols-2" aria-label="Dishes on the menu" i18n-aria-label="@@editor.dishesOnMenu">
         @for (dish of dishes(); track dish.menuItemId) {
           <li class="flex flex-wrap items-center gap-x-3 gap-y-1" data-dish-row>
             <span class="min-w-0 flex-1 basis-full break-words text-sm text-fg sm:basis-40">{{ dish.name }}
-              @if (dish.ordered > 0) { <span class="block text-fg-muted"><span class="font-display">{{ dish.ordered }}</span> ordered</span> }
+              @if (dish.ordered > 0) { <span class="block text-fg-muted" i18n="@@editor.ordered"><span class="font-display">{{ dish.ordered }}</span> ordered</span> }
             </span>
             <input ccInput class="!w-24 font-display" type="number" [min]="minimum(dish.ordered)" [name]="'portions-' + dish.menuItemId"
-              [ngModel]="dish.portions" (ngModelChange)="setPortions(dish.menuItemId, $event)" [attr.aria-label]="'Portions of ' + dish.name">
+              [ngModel]="dish.portions" (ngModelChange)="setPortions(dish.menuItemId, $event)" [attr.aria-label]="labels.portionsOf(dish.name)">
             <button ccButton variant="quiet" type="button" [disabled]="dish.ordered > 0" (click)="removeDish(dish.menuItemId)"
-              [attr.aria-label]="'Remove ' + dish.name">Remove</button>
+              [attr.aria-label]="labels.removeNamed(dish.name)" i18n="@@action.remove">Remove</button>
           </li>
         }
       </ul>
       @if (addableDishes().length) {
         <div class="mt-3 flex flex-wrap items-end gap-2">
-          <cc-field label="Add a dish" class="min-w-0 flex-1 basis-48">
+          <cc-field label="Add a dish" i18n-label="@@dishes.add" class="min-w-0 flex-1 basis-48">
             <select ccInput name="new-dish" [(ngModel)]="newDish">
-              <option value="">Choose a dish</option>
+              <option value="" i18n="@@editor.chooseDish">Choose a dish</option>
               @for (product of addableDishes(); track product.id) { <option [value]="product.id">{{ product.name }}</option> }
             </select>
           </cc-field>
-          <button ccButton variant="secondary" type="button" [disabled]="!newDish()" (click)="addDish()">Add dish</button>
+          <button ccButton variant="secondary" type="button" [disabled]="!newDish()" (click)="addDish()" i18n="@@dishes.addDish">Add dish</button>
         </div>
       }
 
-      <h4 class="mt-5 text-sm font-semibold text-fg-muted">Pickup windows, places</h4>
-      <ul class="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Pickup windows on the menu">
+      <h4 class="mt-5 text-sm font-semibold text-fg-muted" i18n="@@editor.windows">Pickup windows, places</h4>
+      <ul class="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Pickup windows on the menu" i18n-aria-label="@@editor.windowsOnMenu">
         @for (window of windows(); track window.start) {
           <li class="flex flex-wrap items-center gap-x-3 gap-y-1" data-window-row>
             <span class="min-w-0 flex-1 basis-16 text-sm text-fg"><span class="font-display">{{ window.start.slice(0, 5) }}</span>
-              @if (window.booked > 0) { <span class="block text-fg-muted"><span class="font-display">{{ window.booked }}</span> booked</span> }
+              @if (window.booked > 0) { <span class="block text-fg-muted" i18n="@@editor.booked"><span class="font-display">{{ window.booked }}</span> booked</span> }
             </span>
             <input ccInput class="!w-20 font-display" type="number" [min]="minimum(window.booked)" [name]="'capacity-' + window.start"
-              [ngModel]="window.capacity" (ngModelChange)="setCapacity(window.start, $event)" [attr.aria-label]="'Places at ' + window.start.slice(0, 5)">
+              [ngModel]="window.capacity" (ngModelChange)="setCapacity(window.start, $event)" [attr.aria-label]="labels.placesAt(window.start.slice(0, 5))">
             <button ccButton variant="quiet" type="button" [disabled]="window.booked > 0" (click)="removeWindow(window.start)"
-              [attr.aria-label]="'Remove the window at ' + window.start.slice(0, 5)">Remove</button>
+              [attr.aria-label]="labels.removeWindowAt(window.start.slice(0, 5))" i18n="@@action.remove">Remove</button>
           </li>
         }
       </ul>
       @if (addableWindows().length) {
         <div class="mt-3 flex flex-wrap items-end gap-2">
-          <cc-field label="Add a pickup window" class="min-w-0 flex-1 basis-48">
+          <cc-field label="Add a pickup window" i18n-label="@@editor.addWindow" class="min-w-0 flex-1 basis-48">
             <select ccInput class="font-display" name="new-window" [(ngModel)]="newWindow">
-              <option value="">Choose a window</option>
-              @for (window of addableWindows(); track window.start) { <option [value]="window.start">{{ window.start.slice(0, 5) }} to {{ window.end.slice(0, 5) }}</option> }
+              <option value="" i18n="@@editor.chooseWindow">Choose a window</option>
+              @for (window of addableWindows(); track window.start) { <option [value]="window.start">{{ windowText(window.start, window.end) }}</option> }
             </select>
           </cc-field>
-          <button ccButton variant="secondary" type="button" [disabled]="!newWindow()" (click)="addWindow()">Add window</button>
+          <button ccButton variant="secondary" type="button" [disabled]="!newWindow()" (click)="addWindow()" i18n="@@editor.addWindowButton">Add window</button>
         </div>
       }
 
@@ -83,14 +92,16 @@ const DEACTIVATED = 'A deactivated dish';
         @if (error()) { <p role="alert" class="mt-4 rounded border border-danger/40 bg-danger-soft p-3 text-sm font-semibold text-danger">{{ error() }}</p> }
       </div>
       <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
-        <button ccButton variant="quiet" type="button" (click)="cancelled.emit()">Cancel</button>
-        <button ccButton type="submit" [disabled]="!canSave()">Save changes</button>
+        <button ccButton variant="quiet" type="button" (click)="cancelled.emit()" i18n="@@action.cancel">Cancel</button>
+        <button ccButton type="submit" [disabled]="!canSave()" i18n="@@ticket.save">Save changes</button>
       </div>
     </form>
   `
 })
 export class MenuEditorComponent implements OnInit {
+  protected readonly labels = LABELS;
   private readonly api = inject(DailyMenusApiService);
+  protected readonly windowText = windowText;
 
   readonly menu = input.required<DailyMenu>();
   /** The menu's day as its row says it ("Thu 26 Nov"), for the form's name. */
@@ -139,7 +150,7 @@ export class MenuEditorComponent implements OnInit {
       return product ? [{ ...product, portionsLeft: entry.portionsLeft, portionsTotal: entry.portionsTotal }] : [];
     })).flatMap(group => group.dishes).map(dish => ({ menuItemId: dish.id, name: dish.name, portions: dish.portionsTotal, ordered: dish.portionsTotal - dish.portionsLeft }));
     const unknown = menu.entries.filter(entry => !byId.has(entry.menuItemId))
-      .map(entry => ({ menuItemId: entry.menuItemId, name: DEACTIVATED, portions: entry.portionsTotal, ordered: entry.portionsTotal - entry.portionsLeft }));
+      .map(entry => ({ menuItemId: entry.menuItemId, name: DEACTIVATED_DISH, portions: entry.portionsTotal, ordered: entry.portionsTotal - entry.portionsLeft }));
     this.dishes.set([...known, ...unknown]);
     this.windows.set(menu.slots.map(slot => ({ start: slot.start, end: slot.end, capacity: slot.capacity, booked: slot.booked })));
     this.original = JSON.stringify(this.request());
@@ -186,7 +197,7 @@ export class MenuEditorComponent implements OnInit {
     this.error.set('');
     this.api.update(this.menu().id, this.request()).subscribe({
       next: menu => { this.saving.set(false); this.saved.emit(menu); },
-      error: (error: unknown) => { this.saving.set(false); this.error.set(problemMessage(error, 'The menu could not be saved. Try again.')); }
+      error: (error: unknown) => { this.saving.set(false); this.error.set(problemMessage(error, $localize`:@@editor.saveFailed:The menu could not be saved. Try again.`)); }
     });
   }
 }

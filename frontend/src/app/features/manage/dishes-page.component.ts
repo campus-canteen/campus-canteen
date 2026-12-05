@@ -1,5 +1,4 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
@@ -10,7 +9,8 @@ import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
-import { NO_ALLERGENS, allergenWords } from '../../shared/ui/allergens';
+import { ALLERGEN_NAMES, NO_ALLERGENS, allergenWords } from '../../shared/ui/allergens';
+import { RonPipe } from '../../shared/ui/ron.pipe';
 import { AllergenPickerComponent } from './allergen-picker.component';
 
 type Field = 'name' | 'category' | 'price' | 'description';
@@ -23,17 +23,30 @@ export function dishFieldOf(code: string): Field | null {
   return null;
 }
 
+const ACTIVE = $localize`:@@dishes.active:Active`;
+const DEACTIVATED = $localize`:@@dishes.deactivated:Deactivated`;
+
+/** The export's headers and values in the app's language; an allergen by its translated name, `;`-joined. */
 const DISH_CSV: readonly CsvColumn<Product>[] = [
-  { header: 'Dish', value: dish => dish.name },
-  { header: 'Category', value: dish => dish.category },
-  { header: 'Price (RON)', value: dish => dish.price },
-  { header: 'Description', value: dish => dish.description },
-  { header: 'Allergens', value: dish => (dish.allergens.length ? dish.allergens.join('; ') : NO_ALLERGENS) },
-  { header: 'Status', value: dish => (dish.isActive ? 'Active' : 'Deactivated') }
+  { header: $localize`:@@dishes.dish:Dish`, value: dish => dish.name },
+  { header: $localize`:@@dishes.category:Category`, value: dish => dish.category },
+  { header: $localize`:@@dishes.priceRon:Price (RON)`, value: dish => dish.price },
+  { header: $localize`:@@dishes.description:Description`, value: dish => dish.description },
+  { header: $localize`:@@dishes.allergens:Allergens`, value: dish => (dish.allergens.length ? dish.allergens.map(allergen => ALLERGEN_NAMES[allergen]).join('; ') : NO_ALLERGENS) },
+  { header: $localize`:@@orders.status:Status`, value: dish => (dish.isActive ? ACTIVE : DEACTIVATED) }
 ];
 
 /** A dish form's values as typed. */
 interface DishDraft { name: string; category: string; price: number | null }
+
+/** Accessible names that hold a dish, a day or a time, in the app's language (D57). */
+const LABELS = {
+  editNamed: (name: string) => $localize`:@@dishes.editNamed:Edit ${name}:name:`,
+  deleteForGoodNamed: (name: string) => $localize`:@@dishes.deleteForGoodNamed:Delete ${name}:name: for good`,
+  deactivateNamed: (name: string) => $localize`:@@dishes.deactivateNamed:Deactivate ${name}:name:`,
+  reactivateNamed: (name: string) => $localize`:@@dishes.reactivateNamed:Reactivate ${name}:name:`,
+  deleteNamed: (name: string) => $localize`:@@dishes.deleteNamed:Delete ${name}:name:`
+};
 
 /**
  * The manager's dish list (UC-1 to UC-5): every dish, active or not, with a form to add one, and per dish edit,
@@ -47,12 +60,12 @@ interface DishDraft { name: string; category: string; price: number | null }
  */
 @Component({
   selector: 'cc-dishes-page',
-  imports: [FormsModule, DecimalPipe, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent,
+  imports: [FormsModule, RonPipe, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent,
     AllergenPickerComponent],
   template: `
     <main class="mx-auto max-w-[1200px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">Dishes</h1>
-      <p class="mt-3 max-w-[65ch] text-base text-fg-muted">The dishes you can put on a menu. A deactivated dish stays on the menus it is already on but cannot be added to a new one.</p>
+      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.dishes">Dishes</h1>
+      <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@dishes.intro">The dishes you can put on a menu. A deactivated dish stays on the menus it is already on but cannot be added to a new one.</p>
 
       <div aria-live="polite">
         @if (message()) { <p role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</p> }
@@ -60,20 +73,20 @@ interface DishDraft { name: string; category: string; price: number | null }
       </div>
 
       <section aria-labelledby="add-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6">
-        <h2 id="add-heading" class="font-display text-2xl font-bold text-fg">Add a dish</h2>
+        <h2 id="add-heading" class="font-display text-2xl font-bold text-fg" i18n="@@dishes.add">Add a dish</h2>
         <form (ngSubmit)="create()" novalidate class="mt-5 grid grid-cols-1 gap-5">
           <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem]">
-            <cc-field label="Name" [error]="createError().name ?? ''"><input ccInput name="name" autocomplete="off" [(ngModel)]="newName"></cc-field>
-            <cc-field label="Category" hint="Soup, Main, Side or Dessert, or your own." [error]="createError().category ?? ''">
+            <cc-field label="Name" i18n-label="@@field.name" [error]="createError().name ?? ''"><input ccInput name="name" autocomplete="off" [(ngModel)]="newName"></cc-field>
+            <cc-field label="Category" i18n-label="@@dishes.category" hint="Soup, Main, Side or Dessert, or your own." i18n-hint="@@dishes.categoryHint" [error]="createError().category ?? ''">
               <input ccInput name="category" autocomplete="off" list="dish-categories" [(ngModel)]="newCategory">
             </cc-field>
-            <cc-field label="Price (RON)" [error]="createError().price ?? ''"><input ccInput name="price" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="newPrice"></cc-field>
+            <cc-field label="Price (RON)" i18n-label="@@dishes.priceRon" [error]="createError().price ?? ''"><input ccInput name="price" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="newPrice"></cc-field>
           </div>
-          <cc-field label="Description" hint="Optional: what the dish is and its main ingredients, in a sentence." [error]="createError().description ?? ''">
+          <cc-field label="Description" i18n-label="@@dishes.description" hint="Optional: what the dish is and its main ingredients, in a sentence." i18n-hint="@@dishes.descriptionHint" [error]="createError().description ?? ''">
             <input ccInput name="description" autocomplete="off" [(ngModel)]="newDescription">
           </cc-field>
           <cc-allergen-picker [(allergens)]="newAllergens" data-new-allergens />
-          <div><button ccButton type="submit" [disabled]="creating() || !newComplete()">{{ creating() ? 'Adding' : 'Add dish' }}</button></div>
+          <div><button ccButton type="submit" [disabled]="creating() || !newComplete()">@if (creating()) { <ng-container i18n="@@dishes.adding">Adding</ng-container> } @else { <ng-container i18n="@@dishes.addDish">Add dish</ng-container> }</button></div>
         </form>
         <datalist id="dish-categories">@for (category of categories(); track category) { <option [value]="category"></option> }</datalist>
       </section>
@@ -81,32 +94,32 @@ interface DishDraft { name: string; category: string; price: number | null }
       <section aria-labelledby="list-heading" class="mt-10">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <h2 id="list-heading" class="font-display text-2xl font-bold text-fg">
-            All dishes @if (dishes().length) { <span class="font-normal text-fg-muted">({{ activeCount() }} active of {{ dishes().length }})</span> }
+            <ng-container i18n="@@dishes.all">All dishes</ng-container>@if (dishes().length) {&ngsp;<span class="font-normal text-fg-muted" i18n="@@dishes.activeOf">({{ activeCount() }} active of {{ dishes().length }})</span> }
           </h2>
-          <cc-field label="Search dishes" class="w-full sm:w-64"><input ccInput type="search" [(ngModel)]="search" placeholder="Name or category"></cc-field>
+          <cc-field label="Search dishes" i18n-label="@@dishes.search" class="w-full sm:w-64"><input ccInput type="search" [(ngModel)]="search" placeholder="Name or category" i18n-placeholder="@@dishes.searchPlaceholder"></cc-field>
         </div>
 
         @if (loading() && !dishes().length) {
-          <p class="mt-4 text-sm text-fg-muted">Loading the dishes.</p>
+          <p class="mt-4 text-sm text-fg-muted" i18n="@@dishes.loading">Loading the dishes.</p>
         } @else if (!dishes().length && !error()) {
           <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center">
-            <p class="font-display text-xl font-bold text-fg">No dishes yet.</p>
-            <p class="mt-1 text-sm text-fg-muted">Add the first one above; then put it on a menu in Menus.</p>
+            <p class="font-display text-xl font-bold text-fg" i18n="@@dishes.none">No dishes yet.</p>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@dishes.noneHint">Add the first one above; then put it on a menu in Menus.</p>
           </div>
         } @else if (!shown().length) {
-          <p class="mt-4 text-sm text-fg-muted">No dish matches “{{ search() }}”.</p>
+          <p class="mt-4 text-sm text-fg-muted" i18n="@@dishes.noMatch">No dish matches “{{ search() }}”.</p>
         } @else {
-          <cc-table-frame class="mt-4" label="All dishes">
+          <cc-table-frame class="mt-4" label="All dishes" i18n-label="@@dishes.all">
             <cc-export-csv ccTableToolbar class="ml-auto" [table]="csv()" />
             <table ccTable [stickyFirst]="true" data-dishes>
               <thead>
                 <tr>
-                  <th scope="col">Dish</th>
-                  <th scope="col">Category</th>
-                  <th scope="col">Allergens</th>
-                  <th scope="col" class="text-right">Price</th>
-                  <th scope="col">Status</th>
-                  <th scope="col"><span class="sr-only">Actions</span></th>
+                  <th scope="col" i18n="@@dishes.dish">Dish</th>
+                  <th scope="col" i18n="@@dishes.category">Category</th>
+                  <th scope="col" i18n="@@dishes.allergens">Allergens</th>
+                  <th scope="col" class="text-right" i18n="@@dishes.price">Price</th>
+                  <th scope="col" i18n="@@orders.status">Status</th>
+                  <th scope="col"><span class="sr-only" i18n="@@orders.actions">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -114,19 +127,19 @@ interface DishDraft { name: string; category: string; price: number | null }
                   @if (editing() === dish.id) {
                     <tr data-dish-editor>
                       <td colspan="6" class="cc-expanded">
-                        <form (ngSubmit)="save(dish)" novalidate [attr.aria-label]="'Edit ' + dish.name" class="cc-expanded-body grid grid-cols-1 gap-4">
+                        <form (ngSubmit)="save(dish)" novalidate [attr.aria-label]="labels.editNamed(dish.name)" class="cc-expanded-body grid grid-cols-1 gap-4">
                           <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem]">
-                            <cc-field label="Name" [error]="editError().name ?? ''"><input ccInput name="editName" autocomplete="off" [(ngModel)]="editName"></cc-field>
-                            <cc-field label="Category"><input ccInput name="editCategory" autocomplete="off" list="dish-categories" [(ngModel)]="editCategory"></cc-field>
-                            <cc-field label="Price (RON)" [error]="editError().price ?? ''"><input ccInput name="editPrice" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="editPrice"></cc-field>
+                            <cc-field label="Name" i18n-label="@@field.name" [error]="editError().name ?? ''"><input ccInput name="editName" autocomplete="off" [(ngModel)]="editName"></cc-field>
+                            <cc-field label="Category" i18n-label="@@dishes.category"><input ccInput name="editCategory" autocomplete="off" list="dish-categories" [(ngModel)]="editCategory"></cc-field>
+                            <cc-field label="Price (RON)" i18n-label="@@dishes.priceRon" [error]="editError().price ?? ''"><input ccInput name="editPrice" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="editPrice"></cc-field>
                           </div>
-                          <cc-field label="Description" hint="Optional: what the dish is and its main ingredients, in a sentence." [error]="editError().description ?? ''">
+                          <cc-field label="Description" i18n-label="@@dishes.description" hint="Optional: what the dish is and its main ingredients, in a sentence." i18n-hint="@@dishes.descriptionHint" [error]="editError().description ?? ''">
                             <input ccInput name="editDescription" autocomplete="off" [(ngModel)]="editDescription">
                           </cc-field>
                           <cc-allergen-picker [(allergens)]="editAllergens" data-edit-allergens />
                           <div class="flex gap-2">
-                            <button ccButton type="submit" [disabled]="busy() === dish.id || !editComplete()">{{ busy() === dish.id ? 'Saving' : 'Save' }}</button>
-                            <button ccButton variant="quiet" type="button" (click)="editing.set('')">Cancel</button>
+                            <button ccButton type="submit" [disabled]="busy() === dish.id || !editComplete()">@if (busy() === dish.id) { <ng-container i18n="@@action.saving">Saving</ng-container> } @else { <ng-container i18n="@@action.save">Save</ng-container> }</button>
+                            <button ccButton variant="quiet" type="button" (click)="editing.set('')" i18n="@@action.cancel">Cancel</button>
                           </div>
                         </form>
                       </td>
@@ -141,27 +154,27 @@ interface DishDraft { name: string; category: string; price: number | null }
                         <span class="mr-2 inline-block h-2.5 w-2.5 rounded-sm" [class]="fill(dish.category)" aria-hidden="true"></span>{{ dish.category }}
                       </td>
                       <td class="min-w-[10rem]" [class.text-fg-muted]="!dish.allergens.length" data-dish-allergens>{{ words(dish.allergens) }}</td>
-                      <td class="cc-num">{{ dish.price | number:'1.2-2' }} RON</td>
+                      <td class="cc-num">{{ dish.price | ron }}</td>
                       <td class="whitespace-nowrap">
-                        @if (dish.isActive) { <span class="rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok">Active</span> }
-                        @else { <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg-muted">Deactivated</span> }
+                        @if (dish.isActive) { <span class="rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok" i18n="@@dishes.active">Active</span> }
+                        @else { <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg-muted" i18n="@@dishes.deactivated">Deactivated</span> }
                       </td>
                       <td class="w-px">
                         @if (confirming() === dish.id) {
                           <div class="flex flex-nowrap items-center justify-end gap-2">
-                            <span class="whitespace-nowrap font-semibold text-fg">Delete for good?</span>
-                            <button ccButton variant="danger" type="button" [disabled]="busy() === dish.id" (click)="remove(dish)" [attr.aria-label]="'Delete ' + dish.name + ' for good'">Delete</button>
-                            <button ccButton variant="quiet" type="button" (click)="confirming.set('')">Keep</button>
+                            <span class="whitespace-nowrap font-semibold text-fg" i18n="@@action.deleteForGood">Delete for good?</span>
+                            <button ccButton variant="danger" type="button" [disabled]="busy() === dish.id" (click)="remove(dish)" [attr.aria-label]="labels.deleteForGoodNamed(dish.name)" i18n="@@action.delete">Delete</button>
+                            <button ccButton variant="quiet" type="button" (click)="confirming.set('')" i18n="@@action.keep">Keep</button>
                           </div>
                         } @else {
                           <div class="flex flex-nowrap justify-end gap-2">
-                            <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="edit(dish)" [attr.aria-label]="'Edit ' + dish.name">Edit</button>
+                            <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="edit(dish)" [attr.aria-label]="labels.editNamed(dish.name)" i18n="@@action.edit">Edit</button>
                             @if (dish.isActive) {
-                              <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, false)" [attr.aria-label]="'Deactivate ' + dish.name">Deactivate</button>
+                              <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, false)" [attr.aria-label]="labels.deactivateNamed(dish.name)" i18n="@@dishes.deactivate">Deactivate</button>
                             } @else {
-                              <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, true)" [attr.aria-label]="'Reactivate ' + dish.name">Reactivate</button>
+                              <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, true)" [attr.aria-label]="labels.reactivateNamed(dish.name)" i18n="@@dishes.reactivate">Reactivate</button>
                             }
-                            <button ccButton variant="quiet" type="button" [disabled]="busy() === dish.id" (click)="confirming.set(dish.id)" [attr.aria-label]="'Delete ' + dish.name">Delete</button>
+                            <button ccButton variant="quiet" type="button" [disabled]="busy() === dish.id" (click)="confirming.set(dish.id)" [attr.aria-label]="labels.deleteNamed(dish.name)" i18n="@@action.delete">Delete</button>
                           </div>
                         }
                       </td>
@@ -177,6 +190,7 @@ interface DishDraft { name: string; category: string; price: number | null }
   `
 })
 export class DishesPageComponent {
+  protected readonly labels = LABELS;
   private readonly api = inject(MenuItemsApiService);
 
   readonly dishes = signal<Product[]>([]);
@@ -233,7 +247,7 @@ export class DishesPageComponent {
     this.loading.set(true);
     this.api.getAll().subscribe({
       next: response => { this.dishes.set(response.items); this.loading.set(false); },
-      error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, 'The dishes could not be loaded. Try again.')); }
+      error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, $localize`:@@dishes.loadFailed:The dishes could not be loaded. Try again.`)); }
     });
   }
 
@@ -254,11 +268,12 @@ export class DishesPageComponent {
         this.newPrice.set(null);
         this.newDescription.set('');
         this.newAllergens.set([]);
-        this.notify(`${dish.name} added. Put it on a menu in Menus.`);
+        const name = dish.name;
+        this.notify($localize`:@@dishes.added:${name}:name: added. Put it on a menu in Menus.`);
       },
       error: (error: unknown) => {
         this.creating.set(false);
-        this.fieldOrBanner(error, 'The dish could not be added. Try again.', errors => this.createError.set(errors));
+        this.fieldOrBanner(error, $localize`:@@dishes.addFailed:The dish could not be added. Try again.`, errors => this.createError.set(errors));
       }
     });
   }
@@ -281,13 +296,13 @@ export class DishesPageComponent {
       name: this.editName().trim(), category: this.editCategory().trim(), price: Number(this.editPrice()),
       description: this.editDescription().trim(), allergens: this.editAllergens()
     };
-    this.change(dish, request, updated => `${updated.name} saved.`, errors => this.editError.set(errors));
+    this.change(dish, request, ({ name }) => $localize`:@@dishes.saved:${name}:name: saved.`, errors => this.editError.set(errors));
   }
 
   setActive(dish: Product, isActive: boolean): void {
-    this.change(dish, { name: dish.name, category: dish.category, price: dish.price, isActive }, updated => isActive
-      ? `${updated.name} is active again and can go on a new menu.`
-      : `${updated.name} is deactivated: it stays on its menus but cannot go on a new one.`);
+    this.change(dish, { name: dish.name, category: dish.category, price: dish.price, isActive }, ({ name }) => isActive
+      ? $localize`:@@dishes.reactivated:${name}:name: is active again and can go on a new menu.`
+      : $localize`:@@dishes.deactivatedDone:${name}:name: is deactivated: it stays on its menus but cannot go on a new one.`);
   }
 
   remove(dish: Product): void {
@@ -298,12 +313,13 @@ export class DishesPageComponent {
         this.busy.set('');
         this.confirming.set('');
         this.dishes.update(list => list.filter(item => item.id !== dish.id));
-        this.notify(`${dish.name} deleted.`);
+        const name = dish.name;
+        this.notify($localize`:@@dishes.deleted:${name}:name: deleted.`);
       },
       error: (error: unknown) => {
         this.busy.set('');
         this.confirming.set('');
-        this.notify('', problemMessage(error, 'The dish could not be deleted. Try again.'));
+        this.notify('', problemMessage(error, $localize`:@@dishes.deleteFailed:The dish could not be deleted. Try again.`));
         if (problemCode(error) === 'MenuItem.NotFound') this.load();
       }
     });
@@ -322,8 +338,8 @@ export class DishesPageComponent {
       },
       error: (error: unknown) => {
         this.busy.set('');
-        if (fieldErrors) this.fieldOrBanner(error, 'The dish could not be saved. Try again.', fieldErrors);
-        else this.notify('', problemMessage(error, 'The dish could not be changed. Try again.'));
+        if (fieldErrors) this.fieldOrBanner(error, $localize`:@@dishes.saveFailed:The dish could not be saved. Try again.`, fieldErrors);
+        else this.notify('', problemMessage(error, $localize`:@@dishes.changeFailed:The dish could not be changed. Try again.`));
         if (problemCode(error) === 'MenuItem.NotFound') { this.editing.set(''); this.load(); }
       }
     });
