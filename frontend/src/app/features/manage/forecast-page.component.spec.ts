@@ -149,12 +149,13 @@ describe('ForecastPageComponent', () => {
     ]);
   });
 
-  it('given too little history, when loaded, then the API\'s refusal is explained', async () => {
-    const refused = problem('Forecast.NotEnoughHistory', 422);
+  it('given too little history, when loaded, then the API\'s refusal is explained with its numbers', async () => {
+    const refused = problem('Forecast.NotEnoughHistory', 422, 'The forecast needs at least 5 working days of orders; there are 2.');
     http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(refused.body, refused.init);
     await answerAccuracy(problem('Forecast.NotEnoughHistory', 422, 'The forecast needs at least 10 working days of orders; there are 3.'));
 
-    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Not enough order history for a forecast yet');
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent.trim())
+      .toBe('Not enough order history for a forecast yet. It needs at least 5 working days with orders; so far: 2.');
     expect(fixture.nativeElement.querySelector('cc-chart')).toBeNull();
   });
 
@@ -169,7 +170,7 @@ describe('ForecastPageComponent', () => {
     http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
     await answerAccuracy(problem('Forecast.NotEnoughHistory', 422, 'The forecast needs at least 10 working days of orders; there are 3.'));
 
-    expect(words(accuracySection().querySelector('[data-accuracy-short]')!)).toBe('Not enough days with orders to check it yet. The forecast needs at least 10 working days of orders; there are 3.');
+    expect(words(accuracySection().querySelector('[data-accuracy-short]')!)).toBe('Not enough days with orders to check it yet. It needs at least 10 working days with orders; so far: 3.');
     expect(accuracySection().querySelector('[role="alert"]')).toBeNull();
     expect(accuracySection().querySelector('cc-forecast-accuracy')).toBeNull();
     expect(text()).toContain('History read');

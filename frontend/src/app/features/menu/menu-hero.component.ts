@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { FOOD_FILL, foodTone } from '../../shared/ui/food';
+import { FOOD_FILL, categoryLabel, foodTone } from '../../shared/ui/food';
 import { arrived, counted } from '../../shared/ui/motion';
 import { cutoffShare } from '../../core/time/canteen-time';
 import { plural } from '../../core/state/plural';
@@ -64,7 +64,7 @@ const RING = 100;
               <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg" aria-label="Portions left by category" i18n-aria-label="@@hero.byCategory">
                 @for (part of portions(); track part.category) {
                   <li class="flex items-center gap-1.5">
-                    <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(part.category)" aria-hidden="true"></span>{{ part.category }}
+                    <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(part.category)" aria-hidden="true"></span>{{ categoryLabel(part.category) }}
                     <span class="font-display font-bold">{{ part.left }}</span>
                   </li>
                 }
@@ -151,6 +151,8 @@ export class MenuHeroComponent {
     if (this.today()) return this.countdown() ? $localize`:@@hero.tail.atToday:at ${cutoff}:cutoff: today` : $localize`:@@hero.tail.today:today`;
     return $localize`:@@hero.tail.on:on ${day}:date:`;
   });
+
+  protected readonly categoryLabel = categoryLabel;
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];

@@ -2,7 +2,7 @@ import { Component, computed, input, signal } from '@angular/core';
 import { Allergen } from '../../core/models/api.models';
 import { plural } from '../../core/state/plural';
 import { allergenWords } from './allergens';
-import { FOOD_FILL, foodTone } from './food';
+import { FOOD_FILL, categoryLabel, foodTone } from './food';
 import { arrived } from './motion';
 import { RonPipe } from './ron.pipe';
 
@@ -38,7 +38,7 @@ export function panState(left: number, total: number): PanState {
     <article class="flex h-full flex-col rounded border border-rim bg-surface" [attr.data-state]="state()">
       <div class="flex items-center gap-2 border-b border-rim px-4 py-2">
         <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill()" aria-hidden="true"></span>
-        <p class="text-sm text-fg-muted">{{ category() }}</p>
+        <p class="text-sm text-fg-muted">{{ categoryText() }}</p>
       </div>
       <div class="flex flex-1 flex-col gap-4 p-4">
         <div>
@@ -96,6 +96,7 @@ export class PanComponent {
   readonly shownLeft = computed(() => Math.max(0, this.left()));
   readonly state = computed(() => panState(this.left(), this.total()));
   readonly fill = computed(() => FOOD_FILL[foodTone(this.category())]);
+  readonly categoryText = computed(() => categoryLabel(this.category()));
   readonly percent = computed(() => (this.total() > 0 ? Math.min(100, (this.shownLeft() / this.total()) * 100) : 0));
   private readonly arrived = arrived();
   /** The fill drawn: empty until the pan has arrived, then the portions left. */

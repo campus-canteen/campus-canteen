@@ -1,4 +1,5 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { formatNumber } from '@angular/common';
+import { Component, LOCALE_ID, computed, inject, input } from '@angular/core';
 import { PeriodReport, PeriodReportDay, PeriodReportDish } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { formatMenuDate } from '../../core/time/canteen-time';
@@ -10,32 +11,35 @@ import { ChartSpec, SeriesData, groupedBars, lineChart } from '../../shared/ui/c
 import { ChartChoiceComponent } from '../../shared/ui/charts/chart-choice.component';
 import { KpiComponent } from '../../shared/ui/charts/kpi.component';
 import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
+import { categoryLabel } from '../../shared/ui/food';
+import { MANAGE_WORDS, dateSpan } from './manage-words';
 
 /** The most days a period's chart draws as columns (D54): past it, three columns a day are too thin to read. */
 export const PERIOD_COLUMNS_MAX_DAYS = 14;
 
-const UNNAMED = 'Unnamed dish';
-
 /** The number columns both tables share, in the order they show and export. */
 const NUMBER_COLUMNS = [
-  { key: 'cooked', label: 'Cooked' },
-  { key: 'ordered', label: 'Ordered' },
-  { key: 'pickedUp', label: 'Picked up' },
-  { key: 'noShow', label: 'No-show' },
-  { key: 'turnedAway', label: 'Turned away' }
+  { key: 'cooked', label: MANAGE_WORDS.cooked },
+  { key: 'ordered', label: MANAGE_WORDS.ordered },
+  { key: 'pickedUp', label: MANAGE_WORDS.pickedUp },
+  { key: 'noShow', label: MANAGE_WORDS.noShow },
+  { key: 'turnedAway', label: MANAGE_WORDS.turnedAway }
 ] as const;
 
-const nameOf = (dish: PeriodReportDish) => dish.name || UNNAMED;
+const nameOf = (dish: PeriodReportDish) => dish.name || MANAGE_WORDS.unnamedDish;
+
+const DAYS_ON_MENU = $localize`:@@period.daysOnMenu:Days on menu`;
+const PORTIONS_PER_DAY = $localize`:@@period.portionsPerDay:Portions per day`;
 
 const DAY_CSV: readonly CsvColumn<PeriodReportDay>[] = [
-  { header: 'Date', value: day => day.date },
+  { header: MANAGE_WORDS.date, value: day => day.date },
   ...NUMBER_COLUMNS.map(column => ({ header: column.label, value: (day: PeriodReportDay) => day[column.key] }))
 ];
 
 const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
-  { header: 'Dish', value: nameOf },
-  { header: 'Category', value: dish => dish.category ?? '' },
-  { header: 'Days on menu', value: dish => dish.daysOnMenu },
+  { header: MANAGE_WORDS.dish, value: nameOf },
+  { header: $localize`:@@dishes.category:Category`, value: dish => dish.category ?? '' },
+  { header: DAYS_ON_MENU, value: dish => dish.daysOnMenu },
   ...NUMBER_COLUMNS.map(column => ({ header: column.label, value: (dish: PeriodReportDish) => dish[column.key] }))
 ];
 
@@ -50,31 +54,31 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
   selector: 'cc-period-report',
   imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
-    <h2 class="font-display text-2xl font-bold text-fg">{{ format(report().from) }} to {{ format(report().to) }}</h2>
+    <h2 class="font-display text-2xl font-bold text-fg">{{ span() }}</h2>
     @if (days().length) {
-      <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="The period in numbers">
-        <li><cc-kpi label="Days with a menu" [value]="totals().daysWithMenu" /></li>
-        <li><cc-kpi label="Cooked" [value]="totals().cooked" /></li>
-        <li><cc-kpi label="Ordered" [value]="totals().ordered" [of]="totals().cooked" [trend]="orderedTrend()" /></li>
-        <li><cc-kpi label="Picked up" [value]="totals().pickedUp" /></li>
-        <li><cc-kpi label="No-show" [value]="totals().noShow" /></li>
-        <li><cc-kpi label="Turned away" [value]="totals().turnedAway" /></li>
+      <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="The period in numbers" i18n-aria-label="@@period.inNumbers">
+        <li><cc-kpi label="Days with a menu" i18n-label="@@period.daysWithMenu" [value]="totals().daysWithMenu" /></li>
+        <li><cc-kpi label="Cooked" i18n-label="@@manage.cooked" [value]="totals().cooked" /></li>
+        <li><cc-kpi label="Ordered" i18n-label="@@manage.ordered" [value]="totals().ordered" [of]="totals().cooked" [trend]="orderedTrend()" /></li>
+        <li><cc-kpi label="Picked up" i18n-label="@@manage.pickedUp" [value]="totals().pickedUp" /></li>
+        <li><cc-kpi label="No-show" i18n-label="@@manage.noShow" [value]="totals().noShow" /></li>
+        <li><cc-kpi label="Turned away" i18n-label="@@manage.turnedAway" [value]="totals().turnedAway" /></li>
       </ul>
       <p class="mt-3 text-sm text-fg-muted" data-no-show-rate>{{ noShowSentence() }}</p>
 
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="period-days-heading">
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h3 id="period-days-heading" class="font-display text-xl font-bold text-fg">Days</h3>
+          <h3 id="period-days-heading" class="font-display text-xl font-bold text-fg" i18n="@@period.days">Days</h3>
           <cc-chart-choice chartId="period-days" [forms]="dayForms()" />
         </div>
-        <p class="mt-1 text-sm text-fg-muted">Portions cooked, ordered and picked up on each day with a menu.</p>
+        <p class="mt-1 text-sm text-fg-muted" i18n="@@period.daysHint">Portions cooked, ordered and picked up on each day with a menu.</p>
         <cc-chart class="mt-4" [spec]="daySpec()" />
-        <cc-table-frame class="mt-4" label="Portions per day" maxHeight="24rem">
+        <cc-table-frame class="mt-4" label="Portions per day" i18n-label="@@period.portionsPerDay" maxHeight="24rem">
           <cc-export-csv ccTableToolbar class="ml-auto" [table]="dayCsv()" />
           <table ccTable [stickyFirst]="true" data-days>
             <thead>
               <tr>
-                <th scope="col">Date</th>
+                <th scope="col" i18n="@@menus.csv.date">Date</th>
                 @for (column of columns; track column.key) { <th scope="col" class="whitespace-nowrap text-right">{{ column.label }}</th> }
               </tr>
             </thead>
@@ -91,16 +95,16 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
       </section>
 
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="period-dishes-heading">
-        <h3 id="period-dishes-heading" class="font-display text-xl font-bold text-fg">Dishes</h3>
-        <p class="mt-1 text-sm text-fg-muted">Each dish’s portions over the period, on the days it was on the menu.</p>
-        <cc-table-frame class="mt-4" label="Portions per dish over the period">
+        <h3 id="period-dishes-heading" class="font-display text-xl font-bold text-fg" i18n="@@nav.dishes">Dishes</h3>
+        <p class="mt-1 text-sm text-fg-muted" i18n="@@period.dishesHint">Each dish’s portions over the period, on the days it was on the menu.</p>
+        <cc-table-frame class="mt-4" label="Portions per dish over the period" i18n-label="@@period.dishTable">
           <cc-export-csv ccTableToolbar class="ml-auto" [table]="dishCsv()" />
           <table ccTable [stickyFirst]="true" data-period-dishes>
             <thead>
               <tr>
-                <th scope="col">Dish</th>
-                <th scope="col">Category</th>
-                <th scope="col" class="whitespace-nowrap text-right">Days on menu</th>
+                <th scope="col" i18n="@@dishes.dish">Dish</th>
+                <th scope="col" i18n="@@dishes.category">Category</th>
+                <th scope="col" class="whitespace-nowrap text-right" i18n="@@period.daysOnMenu">Days on menu</th>
                 @for (column of columns; track column.key) { <th scope="col" class="whitespace-nowrap text-right">{{ column.label }}</th> }
               </tr>
             </thead>
@@ -108,7 +112,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
               @for (dish of dishes(); track dish.menuItemId) {
                 <tr>
                   <td class="min-w-[9rem]">{{ name(dish) }}</td>
-                  <td class="whitespace-nowrap">{{ dish.category ?? '' }}</td>
+                  <td class="whitespace-nowrap">{{ categoryLabel(dish.category ?? '') }}</td>
                   <td class="cc-num">{{ dish.daysOnMenu }}</td>
                   @for (column of columns; track column.key) { <td class="cc-num">{{ dish[column.key] }}</td> }
                 </tr>
@@ -119,8 +123,8 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
       </section>
     } @else {
       <div class="mt-4 rounded-lg border border-dashed border-rim-strong bg-surface p-8" data-empty-period>
-        <p class="font-display text-xl font-bold text-fg">No menu was published in this period.</p>
-        <p class="mt-1 text-sm text-fg-muted">A period report adds up the days with a menu. Pick other dates.</p>
+        <p class="font-display text-xl font-bold text-fg" i18n="@@period.empty">No menu was published in this period.</p>
+        <p class="mt-1 text-sm text-fg-muted" i18n="@@period.emptyHint">A period report adds up the days with a menu. Pick other dates.</p>
       </div>
     }
   `,
@@ -133,6 +137,10 @@ export class PeriodReportComponent {
   protected readonly format = formatMenuDate;
   protected readonly columns = NUMBER_COLUMNS;
   protected readonly name = nameOf;
+  protected readonly categoryLabel = categoryLabel;
+  private readonly locale = inject(LOCALE_ID);
+
+  readonly span = computed(() => dateSpan(formatMenuDate(this.report().from), formatMenuDate(this.report().to)));
 
   readonly totals = computed(() => this.report().totals);
   readonly days = computed(() => [...this.report().days].sort((a, b) => a.date.localeCompare(b.date)));
@@ -142,9 +150,9 @@ export class PeriodReportComponent {
   /** The no-show rate the API computed, in words (a share of the orders picked up or missed). */
   readonly noShowSentence = computed(() => {
     const { pickedUp, noShow, noShowRate } = this.totals();
-    if (pickedUp + noShow === 0) return 'No order was picked up or missed in this period yet.';
-    const percent = Math.round(noShowRate * 1000) / 10;
-    return `${percent} % of the portions picked up or missed were no-shows.`;
+    if (pickedUp + noShow === 0) return $localize`:@@period.noShowNone:No order was picked up or missed in this period yet.`;
+    const percent = formatNumber(Math.round(noShowRate * 1000) / 10, this.locale, '1.0-1');
+    return $localize`:@@period.noShowRate:${percent}:percent:\u00a0% of the portions picked up or missed were no-shows.`;
   });
 
   /** *Columns* only up to PERIOD_COLUMNS_MAX_DAYS days with a menu; the form shown is the viewer's when offered. */
@@ -157,13 +165,13 @@ export class PeriodReportComponent {
     const categories = days.map(day => formatMenuDate(day.date));
     const theme = this.themes.theme();
     const series: (SeriesData & { dashed?: boolean })[] = [
-      { name: 'Cooked', values: days.map(day => day.cooked), tone: 'reference', dashed: true },
-      { name: 'Ordered', values: days.map(day => day.ordered), tone: 'series-1' },
-      { name: 'Picked up', values: days.map(day => day.pickedUp), tone: 'ok' }
+      { name: MANAGE_WORDS.cooked, values: days.map(day => day.cooked), tone: 'reference', dashed: true },
+      { name: MANAGE_WORDS.ordered, values: days.map(day => day.ordered), tone: 'series-1' },
+      { name: MANAGE_WORDS.pickedUp, values: days.map(day => day.pickedUp), tone: 'ok' }
     ];
     return this.dayForm() === 'columns'
-      ? groupedBars({ title: 'Portions per day', categories, series, theme })
-      : lineChart({ title: 'Portions per day', categories, series, theme });
+      ? groupedBars({ title: PORTIONS_PER_DAY, categories, series, theme })
+      : lineChart({ title: PORTIONS_PER_DAY, categories, series, theme });
   });
 
   readonly dayCsv = computed(() => csvTable(csvFileName('period-days', this.report().from, this.report().to), DAY_CSV, this.days()));

@@ -1,4 +1,5 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { formatNumber } from '@angular/common';
+import { Component, LOCALE_ID, computed, inject, input } from '@angular/core';
 import { ForecastAccuracy, ForecastAccuracyDay } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { formatMenuDate } from '../../core/time/canteen-time';
@@ -10,6 +11,7 @@ import { ChartSpec, SeriesData, divergingColumns, groupedBars, lineChart } from 
 import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
 import { KpiComponent } from '../../shared/ui/charts/kpi.component';
 import { BASELINE_MODEL, forecasterLabel } from './forecast-labels';
+import { MANAGE_WORDS, dateSpan } from './manage-words';
 
 /** The forms of the accuracy chart (D54): lines first, the default; *Show as* sits in the page's section heading. */
 export const ACCURACY_FORMS: readonly ChartForm[] = ['lines', 'columns', 'difference'];
@@ -24,11 +26,18 @@ export function difference(forecast: number, ordered: number): string {
 }
 
 const DAY_CSV: readonly CsvColumn<ForecastAccuracyDay>[] = [
-  { header: 'Date', value: day => day.date },
-  { header: 'Ordered', value: day => day.ordered },
-  { header: 'Forecast', value: day => day.forecast },
-  { header: 'Baseline', value: day => day.baseline }
+  { header: MANAGE_WORDS.date, value: day => day.date },
+  { header: MANAGE_WORDS.ordered, value: day => day.ordered },
+  { header: MANAGE_WORDS.forecast, value: day => day.forecast },
+  { header: MANAGE_WORDS.baseline, value: day => day.baseline }
 ];
+
+/** The verdict after both errors, by which forecaster missed by less. */
+const VERDICT = {
+  forecast: $localize`:@@accuracy.forecastBetter:The forecast did better than the baseline.`,
+  baseline: $localize`:@@accuracy.baselineBetter:The baseline did better than the forecast.`,
+  same: $localize`:@@accuracy.bothSame:Both did as well.`
+};
 
 /**
  * How accurate the forecast has been (route 31, D52, Sprint 6 item 3, step FA2) as the Forecast page shows it: which
@@ -41,33 +50,33 @@ const DAY_CSV: readonly CsvColumn<ForecastAccuracyDay>[] = [
   selector: 'cc-forecast-accuracy',
   imports: [KpiComponent, ChartComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
-    <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" [class]="kpiColumns()" aria-label="The forecast's accuracy in numbers">
-      <li><cc-kpi label="Days checked" [value]="days().length" /></li>
-      <li><cc-kpi label="Off by, portions a day" [value]="forecastMae()" /></li>
-      <li><cc-kpi label="Off by, % of ordered" [value]="forecastMape()" /></li>
+    <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" [class]="kpiColumns()" aria-label="The forecast's accuracy in numbers" i18n-aria-label="@@accuracy.inNumbers">
+      <li><cc-kpi label="Days checked" i18n-label="@@accuracy.daysChecked" [value]="days().length" /></li>
+      <li><cc-kpi label="Off by, portions a day" i18n-label="@@accuracy.offBy" [value]="forecastMae()" /></li>
+      <li><cc-kpi label="Off by, % of ordered" i18n-label="@@accuracy.offByPercent" [value]="forecastMape()" /></li>
       @if (!sameAsBaseline()) {
-        <li><cc-kpi label="Baseline off by, portions" [value]="baselineMae()" /></li>
-        <li><cc-kpi label="Baseline off by, %" [value]="baselineMape()" /></li>
+        <li><cc-kpi label="Baseline off by, portions" i18n-label="@@accuracy.baselineOffBy" [value]="baselineMae()" /></li>
+        <li><cc-kpi label="Baseline off by, %" i18n-label="@@accuracy.baselineOffByPercent" [value]="baselineMape()" /></li>
       }
     </ul>
     <p class="mt-4 max-w-[65ch] text-sm text-fg" data-accuracy-summary>{{ sentence() }}</p>
     <dl class="mt-4 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-      <div><dt class="text-fg-muted">Forecaster</dt><dd class="mt-0.5 font-semibold text-fg" data-accuracy-forecaster>{{ forecaster() }}</dd></div>
-      <div><dt class="text-fg-muted">Days checked</dt><dd class="mt-0.5 text-fg">{{ format(days()[0].date) }} to {{ format(days().at(-1)!.date) }}</dd></div>
+      <div><dt class="text-fg-muted" i18n="@@forecast.forecaster">Forecaster</dt><dd class="mt-0.5 font-semibold text-fg" data-accuracy-forecaster>{{ forecaster() }}</dd></div>
+      <div><dt class="text-fg-muted" i18n="@@accuracy.daysChecked">Days checked</dt><dd class="mt-0.5 text-fg">{{ span() }}</dd></div>
     </dl>
     <cc-chart class="mt-6" [spec]="chartSpec()" />
-    <cc-table-frame class="mt-6" label="Portions ordered and forecast per day">
+    <cc-table-frame class="mt-6" label="Portions ordered and forecast per day" i18n-label="@@accuracy.table">
       <cc-export-csv ccTableToolbar class="ml-auto" [table]="dayCsv()" />
       <table ccTable [stickyFirst]="true" data-accuracy-days>
         <thead>
           <tr>
-            <th scope="col">Day</th>
-            <th scope="col" class="text-right">Ordered</th>
-            <th scope="col" class="text-right">Forecast</th>
-            <th scope="col" class="text-right">Difference</th>
+            <th scope="col" i18n="@@orders.day">Day</th>
+            <th scope="col" class="text-right" i18n="@@manage.ordered">Ordered</th>
+            <th scope="col" class="text-right" i18n="@@manage.forecast">Forecast</th>
+            <th scope="col" class="text-right" i18n="@@accuracy.difference">Difference</th>
             @if (!sameAsBaseline()) {
-              <th scope="col" class="text-right">Baseline</th>
-              <th scope="col" class="whitespace-nowrap text-right">Baseline difference</th>
+              <th scope="col" class="text-right" i18n="@@manage.baseline">Baseline</th>
+              <th scope="col" class="whitespace-nowrap text-right" i18n="@@accuracy.baselineDifference">Baseline difference</th>
             }
           </tr>
         </thead>
@@ -87,7 +96,7 @@ const DAY_CSV: readonly CsvColumn<ForecastAccuracyDay>[] = [
         </tbody>
       </table>
     </cc-table-frame>
-    <p class="mt-2 text-sm text-fg-muted">The difference is the forecast less the portions ordered: above zero, it said more than was ordered.</p>
+    <p class="mt-2 text-sm text-fg-muted" i18n="@@accuracy.differenceHint">The difference is the forecast less the portions ordered: above zero, it said more than was ordered.</p>
   `,
   host: { class: 'block' }
 })
@@ -96,6 +105,7 @@ export class ForecastAccuracyComponent {
   readonly accuracy = input.required<ForecastAccuracy>();
   private readonly themes = inject(ChartThemeStore);
   private readonly choices = inject(ChartChoiceStore);
+  private readonly locale = inject(LOCALE_ID);
   protected readonly format = formatMenuDate;
   protected readonly difference = difference;
 
@@ -106,19 +116,26 @@ export class ForecastAccuracyComponent {
   /** Five tiles from lg when the baseline's own errors show too. */
   readonly kpiColumns = computed(() => (this.sameAsBaseline() ? '' : 'lg:grid-cols-5'));
   readonly forecaster = computed(() => forecasterLabel(this.accuracy().model));
+  /** The days checked, from the first to the last. */
+  readonly span = computed(() => dateSpan(formatMenuDate(this.days()[0].date), formatMenuDate(this.days().at(-1)!.date)));
   readonly forecastMae = computed(() => oneDecimal(this.accuracy().forecastMae));
   readonly forecastMape = computed(() => oneDecimal(this.accuracy().forecastMape));
   readonly baselineMae = computed(() => oneDecimal(this.accuracy().baselineMae));
   readonly baselineMape = computed(() => oneDecimal(this.accuracy().baselineMape));
 
-  /** Both errors in words, and which did better when the forecaster is not the baseline (a no-break space keeps "6.3 %" whole). */
+  /**
+   * Both errors in words in the app's locale ("6,3" in Romanian and French), and which did better when the forecaster
+   * is not the baseline; each a whole sentence (a no-break space keeps "6.3 %" whole).
+   */
   readonly sentence = computed(() => {
-    const said = `One working day ahead, the forecast was off by ${this.forecastMae()} portions a day on average, ${this.forecastMape()}\u00a0% of the portions ordered`;
-    if (this.sameAsBaseline()) return `${said}. The baseline answered, so the forecast and the baseline are the same here.`;
+    const [mae, mape] = [this.decimal(this.forecastMae()), this.decimal(this.forecastMape())];
+    if (this.sameAsBaseline()) {
+      return $localize`:@@accuracy.sentenceSame:One working day ahead, the forecast was off by ${mae}:mae: portions a day on average, ${mape}:mape:\u00a0% of the portions ordered. The baseline answered, so the forecast and the baseline are the same here.`;
+    }
     const [forecast, baseline] = [this.forecastMae(), this.baselineMae()];
-    const verdict = forecast < baseline ? 'The forecast did better than the baseline.'
-      : forecast > baseline ? 'The baseline did better than the forecast.' : 'Both did as well.';
-    return `${said}; the baseline by ${baseline}, ${this.baselineMape()}\u00a0%. ${verdict}`;
+    const verdict = forecast < baseline ? VERDICT.forecast : forecast > baseline ? VERDICT.baseline : VERDICT.same;
+    const [baselineMae, baselineMape] = [this.decimal(baseline), this.decimal(this.baselineMape())];
+    return `${$localize`:@@accuracy.sentenceBoth:One working day ahead, the forecast was off by ${mae}:mae: portions a day on average, ${mape}:mape:\u00a0% of the portions ordered; the baseline by ${baselineMae}:baselineMae:, ${baselineMape}:baselineMape:\u00a0%.`} ${verdict}`;
   });
 
   readonly chartForm = computed(() => this.choices.form('forecast-accuracy', ACCURACY_FORMS));
@@ -135,18 +152,24 @@ export class ForecastAccuracyComponent {
     const form = this.chartForm();
     if (form === 'difference') {
       return divergingColumns({
-        title: 'Forecast less the portions ordered, one working day ahead', categories, theme, overName: 'Forecast more', underName: 'Forecast fewer',
+        title: $localize`:@@accuracy.differenceChart:Forecast less the portions ordered, one working day ahead`, categories, theme,
+        overName: $localize`:@@accuracy.forecastMore:Forecast more`, underName: $localize`:@@accuracy.forecastFewer:Forecast fewer`,
         values: days.map(day => day.forecast - day.ordered)
       });
     }
     const series: (SeriesData & { dashed?: boolean })[] = [
-      { name: 'Ordered', values: days.map(day => day.ordered), tone: 'series-1' },
-      { name: 'Forecast', values: days.map(day => day.forecast), tone: 'series-2', dashed: true },
-      ...(this.sameAsBaseline() ? [] : [{ name: 'Baseline', values: days.map(day => day.baseline), tone: 'reference' as const, dashed: true }])
+      { name: MANAGE_WORDS.ordered, values: days.map(day => day.ordered), tone: 'series-1' },
+      { name: MANAGE_WORDS.forecast, values: days.map(day => day.forecast), tone: 'series-2', dashed: true },
+      ...(this.sameAsBaseline() ? [] : [{ name: MANAGE_WORDS.baseline, values: days.map(day => day.baseline), tone: 'reference' as const, dashed: true }])
     ];
-    const config = { title: 'Portions ordered and forecast one working day ahead', categories, series, theme };
+    const config = { title: $localize`:@@accuracy.chart:Portions ordered and forecast one working day ahead`, categories, series, theme };
     return form === 'columns' ? groupedBars(config) : lineChart(config);
   });
+
+  /** An error to one decimal in the app's locale. */
+  private decimal(value: number): string {
+    return formatNumber(value, this.locale, '1.0-1');
+  }
 
   readonly dayCsv = computed(() => {
     const days = this.days();

@@ -1,5 +1,7 @@
+import { registerLocaleData } from '@angular/common';
+import localeRo from '@angular/common/locales/ro';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { REDUCED_MOTION } from '../motion';
 import { CHART_FACTORY } from './echarts';
 import { KpiComponent } from './kpi.component';
@@ -172,5 +174,27 @@ describe('KpiComponent', () => {
 
       expect(tile().hasAttribute('data-pulse')).toBe(false);
     });
+  });
+});
+
+describe('KpiComponent in Romanian', () => {
+  it('given a value with a decimal, when shown, then it is written in the locale, to one decimal', () => {
+    registerLocaleData(localeRo);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: LOCALE_ID, useValue: 'ro' },
+        { provide: REDUCED_MOTION, useValue: signal(true) },
+        { provide: CHART_FACTORY, useValue: () => ({ setOption: () => {}, resize: () => {}, dispose: () => {} }) }
+      ]
+    });
+    const fixture = TestBed.createComponent(KpiComponent);
+    fixture.componentRef.setInput('label', 'Abatere, porții pe zi');
+    fixture.componentRef.setInput('value', 6.34);
+
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[data-kpi-value]')!.textContent!.trim()).toBe('6,3');
+    expect(element.querySelector('.sr-only')!.textContent).toBe('6,3');
   });
 });

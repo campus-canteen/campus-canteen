@@ -18,6 +18,7 @@ import { KpiComponent } from '../../shared/ui/charts/kpi.component';
 import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
 import { WINDOW_FORMS, windowChart } from './window-chart';
 import { MANAGE_WORDS, soldOutName } from './manage-words';
+import { categoryLabel } from '../../shared/ui/food';
 
 /** The forms of Today's split of the portions cooked (D54): one whole, so a donut or a pie too. */
 export const SPLIT_FORMS: readonly ChartForm[] = ['bar', 'donut', 'pie'];
@@ -115,7 +116,7 @@ interface TodayDish extends MenuDish {
                         <!-- The name wraps, the category and the sold-out label below it, so on a phone the numbers stay in view. -->
                         <td class="min-w-[9rem]">
                           <span class="block">{{ dish.name }}</span>
-                          <span class="text-fg-muted">{{ dish.category }}</span>
+                          <span class="text-fg-muted">{{ categoryLabel(dish.category) }}</span>
                           @if (dish.portionsLeft <= 0) { <span class="ml-1 whitespace-nowrap rounded-sm bg-soldout-soft px-2 py-0.5 font-semibold text-soldout" i18n="@@dish.soldOut">Sold out</span> }
                         </td>
                         <td class="cc-num">{{ dish.portionsOrdered }}</td>
@@ -176,6 +177,7 @@ export class TodayPageComponent {
   protected readonly windowForms = WINDOW_FORMS;
   protected readonly format = formatMenuDate;
   protected readonly windowLabel = windowText;
+  protected readonly categoryLabel = categoryLabel;
 
   readonly report = signal<DailyReport | null>(null);
   readonly products = signal<Product[]>([]);

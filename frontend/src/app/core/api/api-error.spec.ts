@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { problemCode, problemDetail, problemMessage, withProblemFromBlob } from './api-error';
+import { historyShortfall, problemCode, problemDetail, problemMessage, withProblemFromBlob } from './api-error';
 
 describe('problemMessage', () => {
   const httpError = (status: number, error: unknown) => new HttpErrorResponse({ status, error });
@@ -32,6 +32,39 @@ describe('problemMessage', () => {
     const message = problemMessage(httpError(500, null), 'fallback');
 
     expect(message).toBe('fallback');
+  });
+
+  it('given too little history, when making the message, then it is the UI\'s with the API\'s numbers', () => {
+    const message = problemMessage(httpError(422, { code: 'Forecast.NotEnoughHistory', detail: 'The forecast needs at least 5 working days of orders; there are 0.' }), 'fallback');
+
+    expect(message).toBe('Not enough order history for a forecast yet. It needs at least 5 working days with orders; so far: 0.');
+  });
+
+  it('given a period too long, when making the message, then it is the UI\'s with the API\'s limit', () => {
+    const message = problemMessage(httpError(400, { code: 'Report.PeriodTooLong', detail: 'The period cannot exceed 92 days.' }), 'fallback');
+
+    expect(message).toBe('A report period covers at most 92 days. Pick a shorter one.');
+  });
+
+  it('given a numbered code whose detail has no numbers, when making the message, then it is the API\'s detail', () => {
+    expect(problemMessage(httpError(400, { code: 'Report.PeriodTooLong', detail: 'Too long.' }), 'fallback')).toBe('Too long.');
+    expect(problemMessage(httpError(422, { code: 'Forecast.NotEnoughHistory', detail: 'Needs 5.' }), 'fallback')).toBe('Needs 5.');
+  });
+});
+
+describe('historyShortfall', () => {
+  const refusal = (detail: string) => new HttpErrorResponse({ status: 422, error: { code: 'Forecast.NotEnoughHistory', detail } });
+
+  it('given the API\'s numbers, when wording the shortfall, then it says what is needed and what there is', () => {
+    expect(historyShortfall(refusal('The forecast needs at least 10 working days of orders; there are 3.'))).toBe('It needs at least 10 working days with orders; so far: 3.');
+  });
+
+  it('given a need of one day, when wording the shortfall, then the day is singular', () => {
+    expect(historyShortfall(refusal('The forecast needs at least 1 working days of orders; there are 0.'))).toBe('It needs at least 1 working day with orders; so far: 0.');
+  });
+
+  it('given a detail without both numbers, when wording the shortfall, then it is the API\'s detail', () => {
+    expect(historyShortfall(refusal('Not enough.'))).toBe('Not enough.');
   });
 });
 

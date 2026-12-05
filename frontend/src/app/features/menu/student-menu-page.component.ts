@@ -6,7 +6,7 @@ import { ProductCardComponent } from './product-card.component';
 import { CartPanelComponent } from '../cart/cart-panel.component';
 import { ChipComponent } from '../../shared/ui/chip.component';
 import { IconComponent } from '../../shared/icon.component';
-import { FOOD_FILL, foodTone } from '../../shared/ui/food';
+import { FOOD_FILL, categoryLabel, foodTone } from '../../shared/ui/food';
 import { RonPipe } from '../../shared/ui/ron.pipe';
 import { plural } from '../../core/state/plural';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
@@ -77,9 +77,9 @@ export const ALLERGEN_NOTE = $localize`:@@menu.allergenNote:Allergens are entere
           <p class="mt-5 max-w-prose rounded border border-rim bg-sunken px-4 py-3 text-sm text-fg" data-allergen-note>{{ allergenNote }}</p>
 
           @for (group of line(); track group.category) {
-            <section class="mt-8" [attr.aria-label]="group.category">
+            <section class="mt-8" [attr.aria-label]="categoryLabel(group.category)">
               <h2 class="flex items-center gap-2 font-display text-xl font-bold text-fg">
-                <span class="h-3 w-3 shrink-0 rounded-sm" [class]="fill(group.category)" aria-hidden="true"></span>{{ group.category }}
+                <span class="h-3 w-3 shrink-0 rounded-sm" [class]="fill(group.category)" aria-hidden="true"></span>{{ categoryLabel(group.category) }}
                 <span class="font-normal text-fg-muted">{{ group.dishes.length }}</span>
               </h2>
               <div class="mt-3 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
@@ -190,6 +190,8 @@ export class StudentMenuPageComponent {
     const day = this.clock.day();
     return !!date && !!day && isClosed(date, day);
   }
+
+  protected readonly categoryLabel = categoryLabel;
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];
