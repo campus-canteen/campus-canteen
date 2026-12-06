@@ -20,6 +20,7 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("POST", "/api/v1/auth/sign-out", Open),
         ("GET", "/api/v1/canteen/settings", Open),
         ("GET", "/api/v1/auth/me", AnyRole),
+        ("PUT", "/api/v1/me/password", AnyRole),
         ("GET", "/api/v1/menu-items", AnyRole),
         ("GET", $"/api/v1/menu-items/{Id}", AnyRole),
         ("GET", "/api/v1/daily-menus", AnyRole),
@@ -49,6 +50,7 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("GET", "/api/v1/accounts/staff", nameof(AccountRole.Administrator)),
         ("POST", "/api/v1/accounts/staff", nameof(AccountRole.Administrator)),
         ("PUT", $"/api/v1/accounts/staff/{Id}", nameof(AccountRole.Administrator)),
+        ("PUT", $"/api/v1/accounts/staff/{Id}/password", nameof(AccountRole.Administrator)),
     ];
 
     private readonly CanteenApiFactory _factory = new();
@@ -160,9 +162,9 @@ public sealed class RouteAuthorizationTests : IDisposable
     };
 
     /// <summary>
-    /// Dishes, menus, orders, sign-ups and carts: the rows a refused or empty request must not create (accounts are the test's own).
+    /// Dishes, menus, orders, sign-ups, carts and password resets: the rows a refused or empty request must not create (accounts are the test's own).
     /// </summary>
     private Task<int> StoredRowsAsync() => _factory.InDatabaseAsync(async db =>
         await db.MenuItems.CountAsync() + await db.DailyMenus.CountAsync() + await db.Orders.CountAsync()
-        + await db.PendingRegistrations.CountAsync() + await db.Carts.CountAsync());
+        + await db.PendingRegistrations.CountAsync() + await db.Carts.CountAsync() + await db.PendingPasswordResets.CountAsync());
 }

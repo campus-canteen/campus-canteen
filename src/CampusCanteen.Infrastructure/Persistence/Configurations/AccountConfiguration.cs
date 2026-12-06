@@ -30,6 +30,11 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         // locked" (the load test's arrangement), and an inserted false would have been dropped for the default.
         builder.Property(a => a.IsActive).IsRequired().HasDefaultValue(true).ValueGeneratedNever();
 
+        // R26 (D58): a new random value at every password change; the session check compares the cookie's. The default
+        // only lets the migration add the column (which then gives every existing row a random value of its own); the
+        // domain always sets it (ValueGeneratedNever, as IsActive).
+        builder.Property(a => a.SecurityStamp).IsRequired().HasMaxLength(64).HasDefaultValue(string.Empty).ValueGeneratedNever();
+
         // R17: only administrators have one (base32, upper case).
         builder.Property(a => a.TotpSecret);
     }

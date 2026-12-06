@@ -51,7 +51,7 @@ public sealed class PendingRegistration
         ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
         ArgumentException.ThrowIfNullOrWhiteSpace(codeHash);
         ArgumentNullException.ThrowIfNull(policy);
-        EnsureUtc(nowUtc);
+        EmailedCode.EnsureUtc(nowUtc);
 
         return new PendingRegistration(
             Guid.CreateVersion7(), Account.NormalizeEmail(email), name.Trim(), passwordHash, codeHash, nowUtc, nowUtc + policy.CodeLifetime);
@@ -65,12 +65,7 @@ public sealed class PendingRegistration
     }
 
     /// <summary>R24: a new code only after the wait since the last one (<c>Account.CodeResendTooSoon</c>, 429).</summary>
-    public Result CanRenew(DateTime nowUtc, VerificationPolicy policy)
-    {
-        EnsureUtc(nowUtc);
-        var resendAt = ResendAtUtc(policy);
-        return nowUtc < resendAt ? AccountErrors.CodeResendTooSoon(resendAt - nowUtc) : Result.Success();
-    }
+    public Result CanRenew(DateTime nowUtc, VerificationPolicy policy) => EmailedCode.CanRenew(SentAtUtc, nowUtc, policy);
 
     /// <summary>
     /// A new code for the same email: the name and password asked with it replace the old ones, the old code is void and
@@ -106,37 +101,12 @@ public sealed class PendingRegistration
     /// </summary>
     public Result Verify(bool codeMatches, DateTime nowUtc, VerificationPolicy policy)
     {
-        ArgumentNullException.ThrowIfNull(policy);
-        EnsureUtc(nowUtc);
-
-        if (FailedAttempts >= policy.MaxAttempts)
-        {
-            return AccountErrors.CodeAttemptsExceeded;
-        }
-
-        if (nowUtc >= ExpiresAtUtc)
-        {
-            return AccountErrors.CodeExpired;
-        }
-
-        if (codeMatches)
-        {
-            return Result.Success();
-        }
-
-        FailedAttempts++;
-        return FailedAttempts >= policy.MaxAttempts ? AccountErrors.CodeAttemptsExceeded : AccountErrors.CodeWrong;
+        var attempts = FailedAttempts;
+        var verified = EmailedCode.Verify(ref attempts, ExpiresAtUtc, codeMatches, nowUtc, policy);
+        FailedAttempts = attempts;
+        return verified;
     }
 
     /// <summary>The student account this sign-up becomes (D42: a student, no TOTP secret).</summary>
     public Result<Account> ToAccount() => Account.Create(Email, Name, PasswordHash, AccountRole.Student);
-
-    /// <summary>A local instant compared with UTC ticks is a bug in the caller, not an expected failure (as <c>Order</c>).</summary>
-    private static void EnsureUtc(DateTime value)
-    {
-        if (value.Kind != DateTimeKind.Utc)
-        {
-            throw new ArgumentException($"Must be a UTC instant (Kind is {value.Kind}).", nameof(value));
-        }
-    }
 }

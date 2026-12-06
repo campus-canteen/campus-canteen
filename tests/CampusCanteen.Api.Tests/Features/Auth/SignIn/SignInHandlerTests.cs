@@ -32,7 +32,7 @@ public class SignInHandlerTests
     {
         var result = await Handler.HandleAsync(new SignInCommand("admin@canteen.example", AccountBuilder.Password, AdminCode), CancellationToken.None);
 
-        result.Value.Role.Should().Be("Administrator");
+        result.Value.Account.Role.Should().Be("Administrator");
     }
 
     [Theory]
@@ -61,7 +61,7 @@ public class SignInHandlerTests
     {
         var result = await Handler.HandleAsync(new SignInCommand("manager@canteen.example", AccountBuilder.Password, "not-a-code"), CancellationToken.None);
 
-        result.Value.Role.Should().Be("Manager");
+        result.Value.Account.Role.Should().Be("Manager");
     }
 
     [Fact]
@@ -69,9 +69,9 @@ public class SignInHandlerTests
     {
         var result = await Handler.HandleAsync(new SignInCommand(" MANAGER@canteen.example ", AccountBuilder.Password), CancellationToken.None);
 
-        result.Value.Id.Should().Be(_accounts.Accounts[0].Id);
-        result.Value.Email.Should().Be("manager@canteen.example");
-        result.Value.Role.Should().Be("Manager");
+        result.Value.Account.Id.Should().Be(_accounts.Accounts[0].Id);
+        result.Value.Account.Email.Should().Be("manager@canteen.example");
+        result.Value.Account.Role.Should().Be("Manager");
     }
 
     [Fact]
@@ -100,5 +100,14 @@ public class SignInHandlerTests
         var result = await Handler.HandleAsync(new SignInCommand(email, password), CancellationToken.None);
 
         result.Error.Code.Should().Be("Account.InvalidCredentials");
+    }
+
+    [Fact]
+    [Trait("Rule", "R26")]
+    public async Task Given_TheRightPassword_When_SigningIn_Then_ReturnsTheAccountsStampForTheCookie()
+    {
+        var result = await Handler.HandleAsync(new SignInCommand("manager@canteen.example", AccountBuilder.Password), CancellationToken.None);
+
+        result.Value.SecurityStamp.Should().Be(_accounts.Accounts[0].SecurityStamp);
     }
 }

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 namespace CampusCanteen.Domain.Accounts;
 
 /// <summary>
@@ -29,6 +31,7 @@ public sealed class Account
         PasswordHash = passwordHash;
         Role = role;
         TotpSecret = totpSecret;
+        SecurityStamp = NewSecurityStamp();
     }
 
     public Guid Id { get; }
@@ -38,7 +41,13 @@ public sealed class Account
 
     public string Name { get; }
 
-    public string PasswordHash { get; }
+    public string PasswordHash { get; private set; }
+
+    /// <summary>
+    /// A random value that changes whenever the password does (R26, D58). The sign-in cookie carries the one it was issued
+    /// with, so a session whose stamp no longer matches ends at its next request.
+    /// </summary>
+    public string SecurityStamp { get; private set; }
 
     public AccountRole Role { get; private set; }
 
@@ -77,11 +86,12 @@ public sealed class Account
     public static Result CanCreate(string? email, string? name, string? password)
     {
         var details = CheckDetails(email, name);
-        if (details.IsFailure)
-        {
-            return details;
-        }
+        return details.IsFailure ? details : CheckPassword(password);
+    }
 
+    /// <summary>R15: a password has 8 to 128 characters. Checked before it is hashed, so a bad one is a 400 whatever is stored.</summary>
+    public static Result CheckPassword(string? password)
+    {
         var length = password?.Length ?? 0;
         if (length < MinPasswordLength)
         {
@@ -89,6 +99,32 @@ public sealed class Account
         }
 
         return length > MaxPasswordLength ? AccountErrors.PasswordTooLong : Result.Success();
+    }
+
+    /// <summary>
+    /// A new password (R25, R26, D58), already checked by <see cref="CheckPassword"/> and hashed outside the domain. The
+    /// account gets a new <see cref="SecurityStamp"/>, so every session issued before ends at its next request.
+    /// </summary>
+    public void SetPassword(string passwordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        PasswordHash = passwordHash;
+        SecurityStamp = NewSecurityStamp();
+    }
+
+    /// <summary>
+    /// The administrator gives a staff account a new password (D58), within R18's reach: any other account is refused as
+    /// <c>Account.NotFound</c>, as <see cref="ChangeStaff"/> does.
+    /// </summary>
+    public Result ResetStaffPassword(string passwordHash)
+    {
+        if (!IsStaffRole(Role))
+        {
+            return AccountErrors.NotFound(Id);
+        }
+
+        SetPassword(passwordHash);
+        return Result.Success();
     }
 
     /// <summary>
@@ -161,6 +197,9 @@ public sealed class Account
         ArgumentNullException.ThrowIfNull(email);
         return email.Trim().ToLowerInvariant();
     }
+
+    /// <summary>128 random bits as 32 lower-case hex characters; not an id, so not a <c>Guid.CreateVersion7()</c>.</summary>
+    private static string NewSecurityStamp() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
 
     /// <summary>R17: an administrator has a base32 secret of at least 160 bits; no other role has one.</summary>
     private static Result CheckTotpSecret(AccountRole role, string? secret)

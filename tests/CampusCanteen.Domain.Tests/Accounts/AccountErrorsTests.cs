@@ -114,4 +114,14 @@ public class AccountErrorsTests
         error.Code.Should().Be("Email.SendFailed");
         error.Type.Should().Be(ErrorType.Unavailable);
     }
+
+    [Fact]
+    [Trait("Rule", "R26")]
+    public void Given_AWrongCurrentPassword_When_CreatingCurrentPasswordWrong_Then_IsABusinessRule()
+    {
+        var error = AccountErrors.CurrentPasswordWrong;
+
+        error.Code.Should().Be("Account.CurrentPasswordWrong");
+        error.Type.Should().Be(ErrorType.BusinessRule);
+    }
 }
