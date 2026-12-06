@@ -118,7 +118,7 @@ public class PublishDailyMenuHandlerTests
     }
 
     private static PublishDailyMenuHandler Handler(FakeDailyMenuRepository dailyMenus, FakeMenuItemRepository menuItems, FakeUnitOfWork unitOfWork) =>
-        new(dailyMenus, menuItems, unitOfWork, TestClock.MondayMorning().ToCanteenClock());
+        new(dailyMenus, menuItems, unitOfWork, TestClock.MondayMorning().ToCanteenClock(), TestCanteenOptions.Default);
 
     private static PublishDailyMenuCommand Command(DateOnly date, params Guid[] dishIds) =>
         new(date, [.. dishIds.Select(id => new NewMenuEntry(id, 10))], [DailyMenuBuilder.Slot()]);

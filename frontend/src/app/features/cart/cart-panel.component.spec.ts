@@ -123,6 +123,25 @@ describe('CartPanelComponent', () => {
     expect(cart.count()).toBe(1);
   });
 
+  it('given the share of one order in the cart, when shown, then one more is disabled and a line says why (R29)', () => {
+    const soup = dish({ name: 'Tomato soup', portionsLeft: 10, maxPerOrder: 2 });
+    cart.add(soup);
+    cart.add(soup);
+
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement.querySelector('[aria-label="One more Tomato soup"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-share-limit]').textContent).toContain('One order takes at most 2 of this dish.');
+  });
+
+  it('given a dish below its share, when shown, then no share line shows', () => {
+    cart.add(dish({ name: 'Tomato soup', portionsLeft: 10, maxPerOrder: 2 }));
+
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-share-limit]')).toBeNull();
+  });
+
   it('given no window picked, when shown, then Place pre-order is disabled', () => {
     cart.add(dish());
 

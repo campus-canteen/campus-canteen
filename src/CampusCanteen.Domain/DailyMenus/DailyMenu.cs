@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 
+using CampusCanteen.Domain.Orders;
+
 namespace CampusCanteen.Domain.DailyMenus;
 
 /// <summary>
@@ -121,6 +123,26 @@ public sealed class DailyMenu
     {
         var entry = _entries.Find(e => e.MenuItemId == menuItemId);
         return entry is null ? DailyMenuErrors.ItemNotOnMenu(menuItemId) : entry.Release(quantity);
+    }
+
+    /// <summary>
+    /// R29 (D61): every line holds at most its dish's <see cref="DailyMenuEntry.MaxPerOrder"/>. A dish that is not on the
+    /// menu is left to the menu's own check (<c>DailyMenu.ItemNotOnMenu</c>). Changes nothing.
+    /// </summary>
+    public Result CheckShare(IEnumerable<(Guid MenuItemId, int Quantity)> lines, int sharePercent)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+
+        foreach (var (menuItemId, quantity) in lines)
+        {
+            var entry = _entries.Find(e => e.MenuItemId == menuItemId);
+            if (entry is not null && quantity > entry.MaxPerOrder(sharePercent))
+            {
+                return OrderErrors.TooManyPortions(menuItemId, entry.MaxPerOrder(sharePercent));
+            }
+        }
+
+        return Result.Success();
     }
 
     public Result BookSlot(TimeOnly start)

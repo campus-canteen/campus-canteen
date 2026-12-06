@@ -11,6 +11,8 @@ describe('ProductCardComponent', () => {
     fixture.componentRef.setInput('product', product({ name: 'Tomato soup', price: 12.5 }));
     fixture.componentRef.setInput('portionsLeft', 3);
     fixture.componentRef.setInput('portionsTotal', 10);
+    // A share that never binds here, so the tests of the portions left (R4) see only the stock; the share's own are last.
+    fixture.componentRef.setInput('maxPerOrder', 10);
   });
 
   it('given portions left, when shown, then it shows the dish, its price, the portions left and an enabled Add to cart', () => {
@@ -90,5 +92,34 @@ describe('ProductCardComponent', () => {
 
     expect(button().textContent).toContain('All portions in your cart');
     expect(button().disabled).toBe(true);
+  });
+
+  it('given the share of one order in the cart and portions left over, when shown, then the button names the share and is disabled (R29)', () => {
+    fixture.componentRef.setInput('maxPerOrder', 2);
+    fixture.componentRef.setInput('inCart', 2);
+
+    fixture.detectChanges();
+
+    expect(button().textContent).toContain('At most 2 per order');
+    expect(button().disabled).toBe(true);
+  });
+
+  it('given one portion below the share, when shown, then Add to cart stays enabled (R29)', () => {
+    fixture.componentRef.setInput('maxPerOrder', 2);
+    fixture.componentRef.setInput('inCart', 1);
+
+    fixture.detectChanges();
+
+    expect(button().textContent).toContain('Add to cart');
+    expect(button().disabled).toBe(false);
+  });
+
+  it('given a share as large as the portions left, when they are all in the cart, then it says so rather than naming the share', () => {
+    fixture.componentRef.setInput('maxPerOrder', 3);
+    fixture.componentRef.setInput('inCart', 3);
+
+    fixture.detectChanges();
+
+    expect(button().textContent).toContain('All portions in your cart');
   });
 });

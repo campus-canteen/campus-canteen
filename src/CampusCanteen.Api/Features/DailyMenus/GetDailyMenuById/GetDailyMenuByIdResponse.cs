@@ -9,13 +9,13 @@ public sealed record GetDailyMenuByIdResponse(
     IReadOnlyList<MenuEntryResponse> Entries,
     IReadOnlyList<PickupSlotResponse> Slots)
 {
-    public static GetDailyMenuByIdResponse From(DailyMenu menu)
+    public static GetDailyMenuByIdResponse From(DailyMenu menu, int sharePercent)
     {
         ArgumentNullException.ThrowIfNull(menu);
         return new(
             menu.Id,
             menu.Date,
-            menu.Entries.Select(MenuEntryResponse.From).ToArray(),
+            menu.Entries.Select(entry => MenuEntryResponse.From(entry, sharePercent)).ToArray(),
             PickupSlotResponse.ListFrom(menu.Slots));
     }
 }

@@ -5,11 +5,14 @@ using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.Orders;
 
+using Microsoft.Extensions.Options;
+
 namespace CampusCanteen.Api.Features.Carts.SaveCart;
 
 /// <summary>
 /// UC-26: the signed-in student saves a day's whole cart (D60). The request's shape first (400), then R28 against the
-/// day's menu and the clock: orders still open (R1), the menu published, each dish on it, the window one of its slots.
+/// day's menu and the clock: orders still open (R1), the menu published, each dish on it and within its share (R29), the
+/// window one of its slots.
 /// Nothing is reserved or booked (R3, R4 are the order's). An empty cart (no lines, no window) deletes the day's cart
 /// and needs no menu. Every save also removes the student's carts for days before today. Two first saves at once clash
 /// on the (student, date) index; the loser runs once more and replaces the winner's cart, so the last save wins.
@@ -18,7 +21,8 @@ public sealed class SaveCartHandler(
     ICartRepository carts,
     IDailyMenuRepository dailyMenus,
     IUnitOfWork unitOfWork,
-    CanteenClock clock) : ICommandHandler<SaveCartCommand>
+    CanteenClock clock,
+    IOptions<CanteenOptions> options) : ICommandHandler<SaveCartCommand>
 {
     public async Task<Result> HandleAsync(SaveCartCommand command, CancellationToken cancellationToken)
     {
@@ -58,7 +62,10 @@ public sealed class SaveCartHandler(
         return stored.IsFailure ? stored.Error : await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>R28: the day's orders are open (R1), its menu is published and has each dish and the chosen window.</summary>
+    /// <summary>
+    /// R28: the day's orders are open (R1), its menu is published and has each dish, within its share (R29), and the
+    /// chosen window.
+    /// </summary>
     private async Task<Result> CheckMenuAsync(SaveCartCommand command, CancellationToken cancellationToken)
     {
         if (clock.IsPastCutoff(command.MenuDate))
@@ -76,6 +83,12 @@ public sealed class SaveCartHandler(
         if (missing is not null)
         {
             return DailyMenuErrors.ItemNotOnMenu(missing.MenuItemId);
+        }
+
+        var share = menu.Value.CheckShare(command.Lines.Select(line => (line.MenuItemId, line.Quantity)), options.Value.MaxShareOfDishPercent);
+        if (share.IsFailure)
+        {
+            return share;
         }
 
         return command.PickupStart is { } start && !menu.Value.Slots.Any(slot => slot.Window.Start == start)

@@ -24,11 +24,11 @@ public sealed class UpdateOrderHandlerTests
         var order = OrderBuilder.Placed(menu, _soup.Id, _clock);
         var handler = CreateHandler(order, menu);
 
-        var result = await handler.HandleAsync(Command(order, (_soup.Id, 3)), CancellationToken.None);
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 2)), CancellationToken.None);
 
-        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 3));
+        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 2));
         result.Value.Id.Should().Be(order.Id);
-        menu.Entries.Single().PortionsLeft.Should().Be(7);
+        menu.Entries.Single().PortionsLeft.Should().Be(8);
         menu.Slots.Single().Booked.Should().Be(1);
         _unitOfWork.SaveCount.Should().Be(1);
     }
@@ -58,7 +58,7 @@ public sealed class UpdateOrderHandlerTests
         var order = OrderBuilder.Placed(menu, _clock, new NewOrderLine(_soup.Id, 3));
         var dishes = new FakeMenuItemRepository(_soup, _pasta) { WhileReadingByIds = () => _clock.Advance(TimeSpan.FromMinutes(31)) };
         var handler = new UpdateOrderHandler(
-            new FakeOrderRepository(order), new FakeDailyMenuRepository(menu), dishes, _unitOfWork, _soldOutLog, _clock.ToCanteenClock());
+            new FakeOrderRepository(order), new FakeDailyMenuRepository(menu), dishes, _unitOfWork, _soldOutLog, _clock.ToCanteenClock(), TestCanteenOptions.Default);
 
         var result = await handler.HandleAsync(Command(order, (_soup.Id, 1)), CancellationToken.None);
 
@@ -267,12 +267,13 @@ public sealed class UpdateOrderHandlerTests
     {
         var menu = DailyMenuBuilder.On(Monday, _soup.Id);
         var order = OrderBuilder.Placed(menu, _soup.Id, _clock);
+        menu.ReservePortions(_soup.Id, 9);
         var handler = CreateHandler(order, menu);
 
-        var result = await handler.HandleAsync(Command(order, (_soup.Id, 11)), CancellationToken.None);
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 2)), CancellationToken.None);
 
         result.Error.Code.Should().Be("DailyMenu.SoldOut");
-        _soldOutLog.Refusals.Should().Equal(new SoldOutRefusal(Monday, _soup.Id, order.StudentId, 10, _clock.GetUtcNow().UtcDateTime));
+        _soldOutLog.Refusals.Should().Equal(new SoldOutRefusal(Monday, _soup.Id, order.StudentId, 1, _clock.GetUtcNow().UtcDateTime));
         order.Lines.Single().Quantity.Should().Be(1);
         _unitOfWork.SaveCount.Should().Be(0);
     }
@@ -369,12 +370,12 @@ public sealed class UpdateOrderHandlerTests
         _unitOfWork.NextSaveError = ConcurrencyErrors.Conflict;
         _unitOfWork.OnReset = () => UndoTheFirstAttempt(order, menu);
 
-        var result = await handler.HandleAsync(Command(order, (_soup.Id, 3)), CancellationToken.None);
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 2)), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _unitOfWork.ResetCount.Should().Be(1);
         _unitOfWork.SaveCount.Should().Be(1);
-        menu.Entries.Single().PortionsLeft.Should().Be(7);
+        menu.Entries.Single().PortionsLeft.Should().Be(8);
     }
 
     [Fact]
@@ -387,7 +388,7 @@ public sealed class UpdateOrderHandlerTests
         _unitOfWork.FailNextSaves(ConcurrencyErrors.Conflict, times: 2);
         _unitOfWork.OnReset = () => UndoTheFirstAttempt(order, menu);
 
-        var result = await handler.HandleAsync(Command(order, (_soup.Id, 3)), CancellationToken.None);
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 2)), CancellationToken.None);
 
         result.Error.Code.Should().Be("Concurrency.Conflict");
         _unitOfWork.ResetCount.Should().Be(1);
@@ -401,7 +402,7 @@ public sealed class UpdateOrderHandlerTests
     private void UndoTheFirstAttempt(Order order, DailyMenu menu)
     {
         order.Change([new(_soup.Id, 1)], order.Pickup, _clock.GetUtcNow().UtcDateTime, _clock.ToCanteenClock().CutoffUtc(Monday));
-        menu.ReleasePortions(_soup.Id, 2);
+        menu.ReleasePortions(_soup.Id, 1);
     }
 
     private DailyMenu MenuWithTwoWindows(int laterCapacity) =>
@@ -410,6 +411,80 @@ public sealed class UpdateOrderHandlerTests
             [new NewMenuEntry(_soup.Id, 10)],
             [DailyMenuBuilder.Slot(), new NewPickupSlot(Quarter, Quarter.AddMinutes(15), laterCapacity)],
             Monday).Value;
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_MoreThanTheShareOfADish_When_UpdatingOrder_Then_ReturnsTooManyPortionsAndChangesNothing()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        var order = OrderBuilder.Placed(menu, _soup.Id, _clock);
+        var handler = CreateHandler(order, menu);
+
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 3)), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Order.TooManyPortions");
+        order.Lines.Single().Quantity.Should().Be(1);
+        menu.Entries.Single().PortionsLeft.Should().Be(9);
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_AnOrderAboveTheShareFromBeforeTheRule_When_SentUnchanged_Then_ReturnsItAsItIs()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        var order = OrderBuilder.Placed(menu, _clock, new NewOrderLine(_soup.Id, 5));
+        var handler = CreateHandler(order, menu);
+
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 5)), CancellationToken.None);
+
+        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 5));
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_AnOrderAboveTheShareFromBeforeTheRule_When_AnotherDishChanges_Then_ReturnsTooManyPortions()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id, _pasta.Id);
+        var order = OrderBuilder.Placed(menu, _clock, new NewOrderLine(_soup.Id, 5));
+        var handler = CreateHandler(order, menu);
+
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 5), (_pasta.Id, 1)), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Order.TooManyPortions");
+        order.Lines.Should().ContainSingle();
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_AnOrderAboveTheShareFromBeforeTheRule_When_BroughtWithinIt_Then_ReleasesTheRestAndSaves()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        var order = OrderBuilder.Placed(menu, _clock, new NewOrderLine(_soup.Id, 5));
+        var handler = CreateHandler(order, menu);
+
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 2)), CancellationToken.None);
+
+        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 2));
+        menu.Entries.Single().PortionsLeft.Should().Be(8);
+        _unitOfWork.SaveCount.Should().Be(1);
+    }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_TheManagerRaisedTheDishsPortions_When_UpdatingOrder_Then_TheLargerShareApplies()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        var order = OrderBuilder.Placed(menu, _soup.Id, _clock);
+        menu.Update([new NewMenuEntry(_soup.Id, 40)], [DailyMenuBuilder.Slot()]);
+        var handler = CreateHandler(order, menu);
+
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 8)), CancellationToken.None);
+
+        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 8));
+    }
 
     private UpdateOrderHandler CreateHandler(Order order, DailyMenu menu) =>
         CreateHandler(new FakeOrderRepository(order), menu);
@@ -421,7 +496,7 @@ public sealed class UpdateOrderHandlerTests
             new FakeMenuItemRepository(dishes),
             _unitOfWork,
             _soldOutLog,
-            _clock.ToCanteenClock());
+            _clock.ToCanteenClock(), TestCanteenOptions.Default);
 
     private UpdateOrderHandler CreateHandler(FakeOrderRepository orders, params DailyMenu[] menus) =>
         new(
@@ -430,7 +505,7 @@ public sealed class UpdateOrderHandlerTests
             new FakeMenuItemRepository(_soup, _pasta),
             _unitOfWork,
             _soldOutLog,
-            _clock.ToCanteenClock());
+            _clock.ToCanteenClock(), TestCanteenOptions.Default);
 
     private static UpdateOrderCommand Command(Order order, params (Guid Dish, int Quantity)[] lines) =>
         MoveCommand(order, order.Pickup.Start, [.. lines.Select(line => new NewOrderLine(line.Dish, line.Quantity))]);

@@ -15,6 +15,12 @@ public sealed class CanteenApiFactory : CanteenApiFactoryBase
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
     private readonly (string Key, string Value)[] _settings;
 
+    /// <summary>
+    /// The setting that lets one order take a whole dish (R29 at 100 %, D61), for a test about stock (R4) or the demand
+    /// turned away (R19) that orders more than the default 20 %.
+    /// </summary>
+    public static readonly (string Key, string Value) WholeDishShare = ("Canteen:MaxShareOfDishPercent", "100");
+
     /// <param name="settings">App settings that replace <c>appsettings.json</c> values, e.g. <c>("Canteen:OrdersPageSize", "2")</c>.</param>
     public CanteenApiFactory(params (string Key, string Value)[] settings)
     {

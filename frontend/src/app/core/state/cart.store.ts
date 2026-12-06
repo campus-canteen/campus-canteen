@@ -99,8 +99,21 @@ export class CartStore {
     return this.changeState()?.lines.find(line => line.menuItemId === dishId)?.quantity ?? 0;
   }
 
+  /**
+   * The most of `dish` this cart may hold: the portions left (with those the order being changed holds) and never more
+   * than one order's share (R29, the API's `maxPerOrder`).
+   */
+  limitOf(dish: MenuDish): number {
+    return Math.min(dish.maxPerOrder, dish.portionsLeft + this.ownPortions(dish.id));
+  }
+
   canAdd(dish: MenuDish): boolean {
-    return this.quantityOf(dish.id) < dish.portionsLeft + this.ownPortions(dish.id);
+    return this.quantityOf(dish.id) < this.limitOf(dish);
+  }
+
+  /** True when the share of one order (R29), not the portions left, is what stops another portion of `dish`. */
+  atShare(dish: MenuDish): boolean {
+    return this.quantityOf(dish.id) >= dish.maxPerOrder && dish.maxPerOrder < dish.portionsLeft + this.ownPortions(dish.id);
   }
 
   add(dish: MenuDish): void {

@@ -171,34 +171,43 @@ public sealed class PlaceOrderEndpointTests : IAsyncLifetime, IDisposable
     [Trait("Rule", "R4")]
     public async Task Given_InsufficientStock_When_PlacingOrder_Then_Returns409AndKeepsStock()
     {
-        var dish = await _manager.CreateMenuItemAsync("Soup");
-        await _manager.PublishMenuAsync(Today, dish.Id);
-        var request = new PlaceOrderRequest(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 11)]);
+        // R29 set aside (D61): this test is about stock, so one order may take the whole dish.
+        using var factory = new CanteenApiFactory(CanteenApiFactory.WholeDishShare);
+        var manager = await factory.CreateClientAsAsync(AccountRole.Manager);
+        var student = await factory.CreateClientAsAsync(AccountRole.Student);
+        var dish = await manager.CreateMenuItemAsync("Soup");
+        await manager.PublishMenuAsync(Today, dish.Id);
+        (await (await factory.CreateStudentAsync()).PostAsJsonAsync(ApiClientExtensions.Orders, Portions(dish.Id, 9))).EnsureSuccessStatusCode();
 
-        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, request);
+        var response = await student.PostAsJsonAsync(ApiClientExtensions.Orders, Portions(dish.Id, 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.SoldOut");
-        (await _factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(0);
-        (await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().Select(entry => entry.PortionsLeft).SingleAsync())).Should().Be(10);
+        (await factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(1);
+        (await factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().Select(entry => entry.PortionsLeft).SingleAsync())).Should().Be(1);
     }
 
     [Fact]
     [Trait("Rule", "R19")]
     public async Task Given_SoldOutDishAskedForTwice_When_PlacingOrder_Then_RecordsOneRefusalWithThePortionsFirstAskedFor()
     {
-        var dish = await _manager.CreateMenuItemAsync("Soup");
-        await _manager.PublishMenuAsync(Today, dish.Id);
-        var studentId = await _student.AccountIdAsync();
+        // R29 set aside (D61): this test is about stock, so one order may take the whole dish.
+        using var factory = new CanteenApiFactory(CanteenApiFactory.WholeDishShare);
+        var manager = await factory.CreateClientAsAsync(AccountRole.Manager);
+        var student = await factory.CreateClientAsAsync(AccountRole.Student);
+        var dish = await manager.CreateMenuItemAsync("Soup");
+        await manager.PublishMenuAsync(Today, dish.Id);
+        var studentId = await student.AccountIdAsync();
+        (await (await factory.CreateStudentAsync()).PostAsJsonAsync(ApiClientExtensions.Orders, Portions(dish.Id, 9))).EnsureSuccessStatusCode();
 
-        var first = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, new PlaceOrderRequest(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 11)]));
-        var retry = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, new PlaceOrderRequest(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 12)]));
+        var first = await student.PostAsJsonAsync(ApiClientExtensions.Orders, Portions(dish.Id, 2));
+        var retry = await student.PostAsJsonAsync(ApiClientExtensions.Orders, Portions(dish.Id, 3));
 
         (first.StatusCode, retry.StatusCode).Should().Be((HttpStatusCode.Conflict, HttpStatusCode.Conflict));
-        var refusals = await _factory.InDatabaseAsync(db => db.SoldOutRefusals.AsNoTracking().ToListAsync());
-        refusals.Should().ContainSingle().Which.Should().BeEquivalentTo(new { MenuDate = Today, MenuItemId = dish.Id, StudentId = studentId, Portions = 11 });
+        var refusals = await factory.InDatabaseAsync(db => db.SoldOutRefusals.AsNoTracking().ToListAsync());
+        refusals.Should().ContainSingle().Which.Should().BeEquivalentTo(new { MenuDate = Today, MenuItemId = dish.Id, StudentId = studentId, Portions = 2 });
         refusals[0].AtUtc.Kind.Should().Be(DateTimeKind.Utc);
-        (await _factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(0);
+        (await factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(1);
     }
 
     [Fact]
@@ -275,16 +284,60 @@ public sealed class PlaceOrderEndpointTests : IAsyncLifetime, IDisposable
     {
         var dish = await _manager.CreateMenuItemAsync("Soup");
         await _manager.PublishMenuAsync(Today, dish.Id);
-        (await _student.SaveCartAsync(Today, new TimeOnly(12, 0), (dish.Id, 11))).EnsureSuccessStatusCode();
-        var request = new PlaceOrderRequest(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 11)]);
+        (await _student.SaveCartAsync(Today, new TimeOnly(12, 0), (dish.Id, 2))).EnsureSuccessStatusCode();
 
-        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, request);
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, Portions(dish.Id, 3));
 
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.SoldOut");
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.ReadProblemCodeAsync()).Should().Be("Order.TooManyPortions");
         (await _factory.InDatabaseAsync(db => db.Carts.CountAsync())).Should().Be(1);
         (await _factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(0);
     }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_TheShareOfADish_When_PlacingOrder_Then_Returns201()
+    {
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        var request = new PlaceOrderRequest(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 2)]);
+
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().Select(entry => entry.PortionsLeft).SingleAsync())).Should().Be(8);
+    }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_MoreThanTheShareOfADish_When_PlacingOrder_Then_Returns422TooManyPortionsAndKeepsStock()
+    {
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        var request = new PlaceOrderRequest(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dish.Id, 3)]);
+
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.ReadProblemCodeAsync()).Should().Be("Order.TooManyPortions");
+        (await _factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(0);
+        (await _factory.InDatabaseAsync(db => db.SoldOutRefusals.CountAsync())).Should().Be(0);
+        (await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().Select(entry => entry.PortionsLeft).SingleAsync())).Should().Be(10);
+    }
+
+    [Fact]
+    public async Task Given_ANullLine_When_PlacingOrder_Then_Returns400Malformed()
+    {
+        var body = new { menuDate = Today, pickupStart = new TimeOnly(12, 0), lines = new object?[] { null } };
+
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, body);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.ReadProblemCodeAsync()).Should().Be("Request.Malformed");
+    }
+
+    private static PlaceOrderRequest Portions(Guid dishId, int quantity) =>
+        new(Today, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, quantity)]);
 
     public async Task InitializeAsync()
     {

@@ -9,7 +9,8 @@ public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
 {
     private static readonly DateOnly Monday = new(2026, 11, 2);
 
-    private readonly CanteenApiFactory _factory = new();
+    // R29 set aside (D61): these tests turn students away from a sold-out dish with orders larger than its share.
+    private readonly CanteenApiFactory _factory = new(CanteenApiFactory.WholeDishShare);
     private HttpClient _manager = null!;
 
     [Fact]
@@ -58,17 +59,18 @@ public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
         await _manager.PublishMenuAsync(Monday, soup.Id, pasta.Id);
         var turnedAway = await _factory.CreateStudentAsync();
         var gotItLater = await _factory.CreateStudentAsync();
+        await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday, soup.Id);
 
-        await turnedAway.PostAsJsonAsync(ApiClientExtensions.Orders, ElevenPortions(soup.Id));
-        await gotItLater.PostAsJsonAsync(ApiClientExtensions.Orders, ElevenPortions(soup.Id));
+        await turnedAway.PostAsJsonAsync(ApiClientExtensions.Orders, TenPortions(soup.Id));
+        await gotItLater.PostAsJsonAsync(ApiClientExtensions.Orders, TenPortions(soup.Id));
         await gotItLater.PlaceOrderAsync(Monday, soup.Id);
         var response = await _manager.GetAsync(ApiClientExtensions.DailyReport(Monday));
 
         var body = await response.Content.ReadFromJsonAsync<GetDailyReportResponse>();
         body!.Dishes.Should().Equal(
             new GetDailyReportDishResponse(pasta.Id, "Pasta", 10, 10, 0, 0, 0, 0, 0),
-            new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 9, 1, 1, 0, 0, 11));
-        body.TurnedAway.Should().Be(11);
+            new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 8, 2, 2, 0, 0, 10));
+        body.TurnedAway.Should().Be(10);
         (await _factory.InDatabaseAsync(db => db.SoldOutRefusals.CountAsync())).Should().Be(2);
     }
 
@@ -114,8 +116,8 @@ public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private static PlaceOrderRequest ElevenPortions(Guid dishId) =>
-        new(Monday, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 11)]);
+    private static PlaceOrderRequest TenPortions(Guid dishId) =>
+        new(Monday, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 10)]);
 
     public void Dispose()
     {

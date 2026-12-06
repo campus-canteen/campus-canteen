@@ -11,7 +11,8 @@ public sealed class GetPeriodReportEndpointTests : IAsyncLifetime, IDisposable
     private static readonly DateOnly Monday = new(2026, 11, 2);
     private static readonly DateOnly Tuesday = Monday.AddDays(1);
 
-    private readonly CanteenApiFactory _factory = new();
+    // R29 set aside (D61): these tests turn students away from a sold-out dish with orders larger than its share.
+    private readonly CanteenApiFactory _factory = new(CanteenApiFactory.WholeDishShare);
     private HttpClient _manager = null!;
 
     [Fact]
@@ -29,7 +30,7 @@ public sealed class GetPeriodReportEndpointTests : IAsyncLifetime, IDisposable
         var cancelled = await canceller.PlaceOrderAsync(Monday, soup.Id);
         var noShow = await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday, pasta.Id);
         var turnedAway = await _factory.CreateStudentAsync();
-        await turnedAway.PostAsJsonAsync(ApiClientExtensions.Orders, ElevenPortions(Monday, soup.Id));
+        await turnedAway.PostAsJsonAsync(ApiClientExtensions.Orders, TenPortions(Monday, soup.Id));
         await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Tuesday, soup.Id);
         var counter = await _factory.CreateClientAsAsync(AccountRole.CounterStaff);
         await canceller.CancelOrderAsync(cancelled.Id);
@@ -58,7 +59,7 @@ public sealed class GetPeriodReportEndpointTests : IAsyncLifetime, IDisposable
             0.5));
         body.Dishes.Should().Equal(
             new GetPeriodReportDishResponse(pasta.Id, "Pasta", "Soup", 1, 10, 1, 0, 1, 0),
-            new GetPeriodReportDishResponse(soup.Id, "Tomato soup", "Soup", 2, 20, 3, 1, 0, 11));
+            new GetPeriodReportDishResponse(soup.Id, "Tomato soup", "Soup", 2, 20, 3, 1, 0, 10));
         var counted = await _factory.InDatabaseAsync(db => db.Orders
             .Where(order => order.MenuDate >= Monday && order.MenuDate <= Tuesday && order.Status != OrderStatus.Cancelled)
             .SelectMany(order => order.Lines)
@@ -101,8 +102,8 @@ public sealed class GetPeriodReportEndpointTests : IAsyncLifetime, IDisposable
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private static PlaceOrderRequest ElevenPortions(DateOnly date, Guid dishId) =>
-        new(date, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 11)]);
+    private static PlaceOrderRequest TenPortions(DateOnly date, Guid dishId) =>
+        new(date, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 10)]);
 
     public void Dispose() => _factory.Dispose();
 }

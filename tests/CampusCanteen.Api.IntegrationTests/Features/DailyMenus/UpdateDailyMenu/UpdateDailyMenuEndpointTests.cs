@@ -53,9 +53,9 @@ public sealed class UpdateDailyMenuEndpointTests : IAsyncLifetime, IDisposable
     {
         var soup = await _manager.CreateMenuItemAsync("Tomato soup");
         var menu = await _manager.PublishMenuAsync(Tomorrow, soup.Id);
-        var order = new PlaceOrderRequest(Tomorrow, new TimeOnly(12, 0), [new PlaceOrderLineRequest(soup.Id, 4)]);
+        var order = new PlaceOrderRequest(Tomorrow, new TimeOnly(12, 0), [new PlaceOrderLineRequest(soup.Id, 2)]);
         (await (await _factory.CreateStudentAsync()).PostAsJsonAsync(ApiClientExtensions.Orders, order)).EnsureSuccessStatusCode();
-        var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 3)], [ApiClientExtensions.Noon()]);
+        var request = new UpdateDailyMenuRequest([new MenuEntryRequest(soup.Id, 1)], [ApiClientExtensions.Noon()]);
 
         var response = await _manager.PutAsJsonAsync($"{ApiClientExtensions.DailyMenus}/{menu.Id}", request);
 
@@ -63,7 +63,7 @@ public sealed class UpdateDailyMenuEndpointTests : IAsyncLifetime, IDisposable
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.BelowReserved");
         var entry = await _factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().AsNoTracking().SingleAsync());
         entry.PortionsTotal.Should().Be(10);
-        entry.PortionsLeft.Should().Be(6);
+        entry.PortionsLeft.Should().Be(8);
     }
 
     [Fact]

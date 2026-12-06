@@ -18,12 +18,13 @@ export function product(overrides: Partial<Product> = {}): Product {
   return { id: id('0195d000'), name: 'Tomato soup', category: 'Soup', price: 12.5, isActive: true, description: '', allergens: [], ...overrides };
 }
 
+/** A dish of 10 portions; one order may hold 2 of them, the API's default share of 20 % (R29). */
 export function dish(overrides: Partial<MenuDish> = {}): MenuDish {
-  return { ...product(), portionsLeft: 10, portionsTotal: 10, ...overrides };
+  return { ...product(), portionsLeft: 10, portionsTotal: 10, maxPerOrder: 2, ...overrides };
 }
 
 export function entry(menuItemId: string, overrides: Partial<MenuEntry> = {}): MenuEntry {
-  return { id: id('0195e000'), menuItemId, portionsTotal: 10, portionsLeft: 10, ...overrides };
+  return { id: id('0195e000'), menuItemId, portionsTotal: 10, portionsLeft: 10, maxPerOrder: 2, ...overrides };
 }
 
 export function slot(start: string, overrides: Partial<PickupSlot> = {}): PickupSlot {

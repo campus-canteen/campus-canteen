@@ -1,5 +1,6 @@
 using CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
 using CampusCanteen.Api.Features.DailyMenus.Shared;
+using CampusCanteen.Api.Features.Orders.PlaceOrder;
 using CampusCanteen.Api.Features.Orders.UpdateOrder;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.Orders;
@@ -24,17 +25,17 @@ public sealed class UpdateOrderEndpointTests : IAsyncLifetime, IDisposable
         await PublishWithTwoWindowsAsync(laterCapacity: 5, soup.Id);
         var order = await _student.PlaceOrderAsync(Today, soup.Id);
 
-        var response = await _student.UpdateOrderAsync(order.Id, Quarter, (soup.Id, 3));
+        var response = await _student.UpdateOrderAsync(order.Id, Quarter, (soup.Id, 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<UpdateOrderResponse>();
         body!.Id.Should().Be(order.Id);
         body.PickupStart.Should().Be(Quarter);
-        body.Lines.Should().BeEquivalentTo([new UpdateOrderLineResponse(soup.Id, 3)]);
+        body.Lines.Should().BeEquivalentTo([new UpdateOrderLineResponse(soup.Id, 2)]);
         var stored = await StoredOrderAsync(order.Id);
         stored.Pickup.Start.Should().Be(Quarter);
-        stored.Lines.Should().ContainSingle(line => line.MenuItemId == soup.Id && line.Quantity == 3);
-        (await PortionsLeftAsync(soup.Id)).Should().Be(7);
+        stored.Lines.Should().ContainSingle(line => line.MenuItemId == soup.Id && line.Quantity == 2);
+        (await PortionsLeftAsync(soup.Id)).Should().Be(8);
         (await BookedAsync(Noon)).Should().Be(0);
         (await BookedAsync(Quarter)).Should().Be(1);
     }
@@ -159,18 +160,24 @@ public sealed class UpdateOrderEndpointTests : IAsyncLifetime, IDisposable
     [Trait("Rule", "R19")]
     public async Task Given_MoreThanIsLeft_When_UpdatingOrder_Then_Returns409AndRecordsTheExtraPortionsTurnedAway()
     {
-        var soup = await _manager.CreateMenuItemAsync("Soup");
-        await _manager.PublishMenuAsync(Today, soup.Id);
-        var order = await _student.PlaceOrderAsync(Today, soup.Id);
+        // R29 set aside (D61): this test is about stock, so one order may take the whole dish.
+        using var factory = new CanteenApiFactory(CanteenApiFactory.WholeDishShare);
+        var manager = await factory.CreateClientAsAsync(AccountRole.Manager);
+        var student = await factory.CreateClientAsAsync(AccountRole.Student);
+        var soup = await manager.CreateMenuItemAsync("Soup");
+        await manager.PublishMenuAsync(Today, soup.Id);
+        var order = await student.PlaceOrderAsync(Today, soup.Id);
+        var other = await factory.CreateStudentAsync();
+        (await other.PostAsJsonAsync(ApiClientExtensions.Orders, new PlaceOrderRequest(Today, Noon, [new PlaceOrderLineRequest(soup.Id, 8)]))).EnsureSuccessStatusCode();
 
-        var response = await _student.UpdateOrderAsync(order.Id, Noon, (soup.Id, 11));
+        var response = await student.UpdateOrderAsync(order.Id, Noon, (soup.Id, 3));
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.ReadProblemCodeAsync()).Should().Be("DailyMenu.SoldOut");
-        (await _factory.InDatabaseAsync(db => db.SoldOutRefusals.AsNoTracking().ToListAsync()))
-            .Should().ContainSingle(refusal => refusal.MenuItemId == soup.Id && refusal.Portions == 10);
-        (await StoredOrderAsync(order.Id)).Lines.Should().ContainSingle(line => line.Quantity == 1);
-        (await PortionsLeftAsync(soup.Id)).Should().Be(9);
+        (await factory.InDatabaseAsync(db => db.SoldOutRefusals.AsNoTracking().ToListAsync()))
+            .Should().ContainSingle(refusal => refusal.MenuItemId == soup.Id && refusal.Portions == 2);
+        (await factory.InDatabaseAsync(db => db.Orders.AsNoTracking().Include(stored => stored.Lines).SingleAsync(stored => stored.Id == order.Id))).Lines.Should().ContainSingle(line => line.Quantity == 1);
+        (await factory.InDatabaseAsync(db => db.Set<DailyMenuEntry>().AsNoTracking().Select(entry => entry.PortionsLeft).SingleAsync())).Should().Be(1);
     }
 
     [Fact]
@@ -191,6 +198,37 @@ public sealed class UpdateOrderEndpointTests : IAsyncLifetime, IDisposable
         (await StoredOrderAsync(order.Id)).Pickup.Start.Should().Be(Noon);
         (await BookedAsync(Noon)).Should().Be(1);
         (await BookedAsync(Quarter)).Should().Be(1);
+    }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_MoreThanTheShareOfADish_When_UpdatingOrder_Then_Returns422TooManyPortionsAndChangesNothing()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, soup.Id);
+        var order = await _student.PlaceOrderAsync(Today, soup.Id);
+
+        var response = await _student.UpdateOrderAsync(order.Id, Noon, (soup.Id, 3));
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.ReadProblemCodeAsync()).Should().Be("Order.TooManyPortions");
+        (await StoredOrderAsync(order.Id)).Lines.Should().ContainSingle(line => line.Quantity == 1);
+        (await PortionsLeftAsync(soup.Id)).Should().Be(9);
+    }
+
+    [Fact]
+    public async Task Given_ANullLine_When_UpdatingOrder_Then_Returns400Malformed()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, soup.Id);
+        var order = await _student.PlaceOrderAsync(Today, soup.Id);
+        var body = new { pickupStart = Noon, lines = new object?[] { null } };
+
+        var response = await _student.PutAsJsonAsync($"{ApiClientExtensions.Orders}/{order.Id}", body);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.ReadProblemCodeAsync()).Should().Be("Request.Malformed");
+        (await StoredOrderAsync(order.Id)).Lines.Should().ContainSingle(line => line.Quantity == 1);
     }
 
     public async Task InitializeAsync()
