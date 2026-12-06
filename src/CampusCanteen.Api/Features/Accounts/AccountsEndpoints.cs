@@ -1,7 +1,9 @@
 using CampusCanteen.Api.Features.Accounts.ChangePassword;
 using CampusCanteen.Api.Features.Accounts.CreateStaffAccount;
 using CampusCanteen.Api.Features.Accounts.GetStaffAccounts;
+using CampusCanteen.Api.Features.Accounts.ResetPassword;
 using CampusCanteen.Api.Features.Accounts.ResetStaffPassword;
+using CampusCanteen.Api.Features.Accounts.SendPasswordResetCode;
 using CampusCanteen.Api.Features.Accounts.SendRegistrationCode;
 using CampusCanteen.Api.Features.Accounts.UpdateStaffAccount;
 using CampusCanteen.Api.Features.Accounts.VerifyRegistration;
@@ -18,6 +20,10 @@ public static class AccountsEndpoints
         // Sign-up with a verified university email (R23, R24, D53); the old POST /register was retired with it (EV2).
         SendRegistrationCodeEndpoint.Map(group);
         VerifyRegistrationEndpoint.Map(group);
+
+        // A student who forgot the password resets it with an emailed code (R25, D58); both open and revealing nothing.
+        SendPasswordResetCodeEndpoint.Map(group);
+        ResetPasswordEndpoint.Map(group);
 
         // The administrator's staff accounts (R18).
         GetStaffAccountsEndpoint.Map(group);

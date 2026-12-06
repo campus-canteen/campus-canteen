@@ -321,6 +321,30 @@
     {
       "key": "cartStudentEmail",
       "value": ""
+    },
+    {
+      "key": "resetEmail",
+      "value": ""
+    },
+    {
+      "key": "resetSignUpCode",
+      "value": ""
+    },
+    {
+      "key": "resetCode",
+      "value": ""
+    },
+    {
+      "key": "resetCodeWrong",
+      "value": ""
+    },
+    {
+      "key": "resetCode2",
+      "value": ""
+    },
+    {
+      "key": "resetUnknownEmail",
+      "value": ""
     }
   ],
   "item": [
@@ -6726,7 +6750,7 @@
     },
     {
       "name": "Accounts",
-      "description": "A student's sign-up with a code (SendRegistrationCode, VerifyRegistration: R15, R23, R24, D53; the old POST /api/v1/accounts/register is retired; the code read back from the Development-only GET /api/v1/dev/mail/latest-code) and the administrator's staff accounts (R18): GET, POST /api/v1/accounts/staff and PUT /api/v1/accounts/staff/{id}; the administrator's reset of a staff password and the change of one's own password (R26, D58: PUT /api/v1/accounts/staff/{id}/password, PUT /api/v1/me/password), both on the staff account made this run. Setup signs in as the SYNTHETIC administrator with its password and TOTP code ({{adminCode}}, computed before every request by the collection's pre-request script). Each run registers a new student and makes a new staff account, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two writes at the same moment; the handlers' unit tests cover it).",
+      "description": "A student's sign-up with a code (SendRegistrationCode, VerifyRegistration: R15, R23, R24, D53; the old POST /api/v1/accounts/register is retired; the code read back from the Development-only GET /api/v1/dev/mail/latest-code) and the administrator's staff accounts (R18): GET, POST /api/v1/accounts/staff and PUT /api/v1/accounts/staff/{id}; the administrator's reset of a staff password and the change of one's own password (R26, D58: PUT /api/v1/accounts/staff/{id}/password, PUT /api/v1/me/password), both on the staff account made this run; a student's forgotten password reset by an emailed code (R25, D58: POST /api/v1/accounts/password/reset/code, POST /api/v1/accounts/password/reset), on a student signed up this run. Setup signs in as the SYNTHETIC administrator with its password and TOTP code ({{adminCode}}, computed before every request by the collection's pre-request script). Each run registers a new student and makes a new staff account, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two writes at the same moment; the handlers' unit tests cover it).",
       "item": [
         {
           "name": "Setup",
@@ -8875,6 +8899,881 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"currentPassword\": \"changed-pass-2026\",\n  \"newPassword\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "SendPasswordResetCode",
+          "description": "R25 (D58): POST /api/v1/accounts/password/reset/code, open. Its Setup signs up a new SYNTHETIC @info.uaic.ro student each run; the reset code is read back from the Development-only GET /api/v1/dev/mail/latest-code. Every email of the right shape answers the same 202 with no body; only a student gets a code. Not reachable here: a mail server that refuses (still 202, nothing saved; the integration tests point SMTP at a closed port).",
+          "item": [
+            {
+              "name": "Setup - a student who forgot the password",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('resetEmail', 'cara.' + Date.now().toString(36) + '@info.uaic.ro');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202', function () { pm.response.to.have.status(202); });",
+                      "pm.sendRequest({ url: pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/dev/mail/latest-code?to=' + encodeURIComponent(pm.collectionVariables.get('resetEmail')) }, function (error, response) {",
+                      "    if (error || response.code !== 200) { throw new Error('reading the code failed: ' + (error || response.code)); }",
+                      "    const code = response.json().code;",
+                      "    pm.collectionVariables.set('resetSignUpCode', code);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"name\": \"Cara Pop\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "A new student each run, whose password this folder and ResetPassword reset."
+              }
+            },
+            {
+              "name": "Setup - the student's account",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/register/verify",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetSignUpCode}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Ask - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202', function () { pm.response.to.have.status(202); });",
+                      "pm.test('no body, as for any email', function () { pm.expect(pm.response.text()).to.eql(''); });",
+                      "pm.sendRequest({ url: pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/dev/mail/latest-code?to=' + encodeURIComponent(pm.collectionVariables.get('resetEmail')) }, function (error, response) {",
+                      "    if (error || response.code !== 200) { throw new Error('reading the code failed: ' + (error || response.code)); }",
+                      "    const code = response.json().code;",
+                      "    pm.collectionVariables.set('resetCode', code);",
+                      "    pm.collectionVariables.set('resetCodeWrong', code === '000000' ? '111111' : '000000');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \" {{resetEmail}} \",\n  \"language\": \"fr\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "The code goes to the student in French (D57); the mailbox reads the newest code, this one."
+              }
+            },
+            {
+              "name": "Ask - again at once -> 202",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202', function () { pm.response.to.have.status(202); });",
+                      "pm.test('no body, as for any email', function () { pm.expect(pm.response.text()).to.eql(''); });",
+                      "pm.sendRequest({ url: pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/dev/mail/latest-code?to=' + encodeURIComponent(pm.collectionVariables.get('resetEmail')) }, function (error, response) {",
+                      "    pm.test('no new code within 60 s', function () { pm.expect(error).to.eql(null); pm.expect(response.json().code).to.eql(pm.collectionVariables.get('resetCode')); });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Ask - an unknown email -> 202",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('resetUnknownEmail', 'nobody.' + Date.now().toString(36) + '@info.uaic.ro');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202', function () { pm.response.to.have.status(202); });",
+                      "pm.test('no body, as for any email', function () { pm.expect(pm.response.text()).to.eql(''); });",
+                      "pm.sendRequest({ url: pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/dev/mail/latest-code?to=' + encodeURIComponent(pm.collectionVariables.get('resetUnknownEmail')) }, function (error, response) {",
+                      "    pm.test('nothing was sent', function () { pm.expect(error).to.eql(null); pm.expect(response.code).to.eql(404); });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetUnknownEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Answered as for a student, so the route never says whether an account exists."
+              }
+            },
+            {
+              "name": "Ask - a staff email -> 202",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202', function () { pm.response.to.have.status(202); });",
+                      "pm.test('no body, as for any email', function () { pm.expect(pm.response.text()).to.eql(''); });",
+                      "pm.sendRequest({ url: pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/dev/mail/latest-code?to=' + encodeURIComponent(pm.variables.get('managerEmail')) }, function (error, response) {",
+                      "    pm.test('nothing was sent', function () { pm.expect(error).to.eql(null); pm.expect(response.code).to.eql(404); });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Staff passwords are the administrator's to reset (route 40): no code, the same answer."
+              }
+            },
+            {
+              "name": "Ask - no email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"language\": \"en\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Ask - not an email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailInvalid', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailInvalid'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"not-an-email\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "ResetPassword",
+          "description": "R25 (D58): POST /api/v1/accounts/password/reset, open, on the student and code SendPasswordResetCode left (it runs just before, in this folder). An unknown email, a staff email and no reset waiting all answer Account.CodeWrong, as a wrong code does. Then a second code is voided by five wrong ones. Not reachable here: Account.CodeExpired (needs 15 minutes of the real clock; the integration tests move the test clock), Concurrency.Conflict (two writes at the same moment; unit tests).",
+          "item": [
+            {
+              "name": "Reset with code - short new password -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.PasswordTooShort', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooShort'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetCode}}\",\n  \"newPassword\": \"short\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - not an email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailInvalid', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailInvalid'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"not-an-email\",\n  \"code\": \"{{resetCode}}\",\n  \"newPassword\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - an unknown email -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetUnknownEmail}}\",\n  \"code\": \"{{resetCode}}\",\n  \"newPassword\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - a staff email -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"code\": \"{{resetCode}}\",\n  \"newPassword\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "A staff email has no reset: answered as a wrong code, and the seeded manager's password is untouched."
+              }
+            },
+            {
+              "name": "Reset with code - wrong code -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetCodeWrong}}\",\n  \"newPassword\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \" {{resetEmail}} \",\n  \"code\": \"{{resetCode}}\",\n  \"newPassword\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - the same code again -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetCode}}\",\n  \"newPassword\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "The reset is gone once used: no reset waiting answers as a wrong code."
+              }
+            },
+            {
+              "name": "Reset with code - the old password -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Account.InvalidCredentials', function () { pm.expect(pm.response.json().code).to.eql('Account.InvalidCredentials'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"password\": \"correct-horse\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - the new password signs in",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('the student', function () { pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('resetEmail')); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"password\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Ask - a new code after the reset",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 202', function () { pm.response.to.have.status(202); });",
+                      "pm.sendRequest({ url: pm.environment.replaceIn('{{baseUrl}}') + '/api/v1/dev/mail/latest-code?to=' + encodeURIComponent(pm.collectionVariables.get('resetEmail')) }, function (error, response) {",
+                      "    if (error || response.code !== 200) { throw new Error('reading the code failed: ' + (error || response.code)); }",
+                      "    const code = response.json().code;",
+                      "    pm.collectionVariables.set('resetCode2', code);",
+                      "    pm.collectionVariables.set('resetCodeWrong', code === '000000' ? '111111' : '000000');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset/code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "No reset is waiting any more, so a new code is sent at once; five wrong codes void it."
+              }
+            },
+            {
+              "name": "Reset with code - wrong code 1 of 5 -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetCodeWrong}}\",\n  \"newPassword\": \"another-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - wrong code 2 of 5 -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetCodeWrong}}\",\n  \"newPassword\": \"another-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - wrong code 3 of 5 -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetCodeWrong}}\",\n  \"newPassword\": \"another-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - wrong code 4 of 5 -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetCodeWrong}}\",\n  \"newPassword\": \"another-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - wrong code 5 of 5 -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeAttemptsExceeded', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeAttemptsExceeded'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetCodeWrong}}\",\n  \"newPassword\": \"another-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset with code - the right code after five wrong -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CodeAttemptsExceeded', function () { pm.expect(pm.response.json().code).to.eql('Account.CodeAttemptsExceeded'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/password/reset",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{resetEmail}}\",\n  \"code\": \"{{resetCode2}}\",\n  \"newPassword\": \"another-pass-2026\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

@@ -390,6 +390,29 @@ public class AccountTests
         check.IsSuccess.Should().BeTrue();
     }
 
+    [Theory]
+    [Trait("Rule", "R25")]
+    [InlineData(null, "Account.EmailRequired")]
+    [InlineData("  ", "Account.EmailRequired")]
+    [InlineData("ana", "Account.EmailInvalid")]
+    [InlineData("ana@info", "Account.EmailInvalid")]
+    [InlineData("a na@info.uaic.ro", "Account.EmailInvalid")]
+    public void Given_AMissingOrMalformedEmail_When_CheckingEmail_Then_ReturnsItsCode(string? email, string code)
+    {
+        var check = Account.CheckEmail(email);
+
+        check.Error.Code.Should().Be(code);
+    }
+
+    [Fact]
+    [Trait("Rule", "R25")]
+    public void Given_AnEmailWithSpacesAround_When_CheckingEmail_Then_Succeeds()
+    {
+        var check = Account.CheckEmail(" Ana@Info.UAIC.ro ");
+
+        check.IsSuccess.Should().BeTrue();
+    }
+
     [Fact]
     [Trait("Rule", "R26")]
     public void Given_AnAccount_When_SettingAPassword_Then_KeepsTheNewHashAndTakesANewStamp()

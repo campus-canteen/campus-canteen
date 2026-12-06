@@ -16,6 +16,8 @@ public sealed class RouteAuthorizationTests : IDisposable
     [
         ("POST", "/api/v1/accounts/register/code", Open),
         ("POST", "/api/v1/accounts/register/verify", Open),
+        ("POST", "/api/v1/accounts/password/reset/code", Open),
+        ("POST", "/api/v1/accounts/password/reset", Open),
         ("POST", "/api/v1/auth/sign-in", Open),
         ("POST", "/api/v1/auth/sign-out", Open),
         ("GET", "/api/v1/canteen/settings", Open),

@@ -2,8 +2,10 @@ using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Accounts.ChangePassword;
 using CampusCanteen.Api.Features.Accounts.CreateStaffAccount;
 using CampusCanteen.Api.Features.Accounts.GetStaffAccounts;
+using CampusCanteen.Api.Features.Accounts.ResetPassword;
 using CampusCanteen.Api.Features.Accounts.ResetStaffPassword;
 using CampusCanteen.Api.Features.Accounts.SeedAccounts;
+using CampusCanteen.Api.Features.Accounts.SendPasswordResetCode;
 using CampusCanteen.Api.Features.Accounts.SendRegistrationCode;
 using CampusCanteen.Api.Features.Accounts.Shared;
 using CampusCanteen.Api.Features.Accounts.UpdateStaffAccount;
@@ -24,6 +26,8 @@ public static class AccountsHandlers
         services.AddScoped<ICommandHandler<UpdateStaffAccountCommand, StaffAccountResponse>, UpdateStaffAccountHandler>();
         services.AddScoped<ICommandHandler<ResetStaffPasswordCommand>, ResetStaffPasswordHandler>();
         services.AddScoped<ICommandHandler<ChangePasswordCommand, SignedInAccount>, ChangePasswordHandler>();
+        services.AddScoped<ICommandHandler<SendPasswordResetCodeCommand>, SendPasswordResetCodeHandler>();
+        services.AddScoped<ICommandHandler<ResetPasswordCommand>, ResetPasswordHandler>();
         services.AddOptions<AccountSeedOptions>().BindConfiguration(AccountSeedOptions.SectionName);
 
         // R23, R24 (D53): the student email domains and the code's settings, refused at startup when unusable.
