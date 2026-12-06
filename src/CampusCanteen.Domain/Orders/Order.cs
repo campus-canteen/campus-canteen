@@ -193,6 +193,23 @@ public sealed class Order
         return Result.Success();
     }
 
+    /// <summary>R27: only a <c>PickedUp</c> or <c>NoShow</c> order, and only on its menu date.</summary>
+    public Result UndoMark(DateOnly todayLocal)
+    {
+        if (Status is not (OrderStatus.PickedUp or OrderStatus.NoShow))
+        {
+            return OrderErrors.InvalidTransition(Status, OrderStatus.Placed);
+        }
+
+        if (todayLocal != MenuDate)
+        {
+            return OrderErrors.NotOnMenuDate;
+        }
+
+        Status = OrderStatus.Placed;
+        return Result.Success();
+    }
+
     private static Result<IReadOnlyList<OrderLine>> CreateLines(Guid studentId, DateOnly menuDate, IEnumerable<NewOrderLine> lines)
     {
         if (studentId == Guid.Empty)

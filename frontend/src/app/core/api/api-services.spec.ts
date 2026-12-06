@@ -223,6 +223,12 @@ describe('API services', () => {
     expect(http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001/no-show').request.method).toBe('POST');
   });
 
+  it('given OrdersApiService, when undoing a mark, then it POSTs to the undo-mark route of the order', () => {
+    TestBed.inject(OrdersApiService).undoMark('0195b000-0000-7000-8000-000000000001').subscribe();
+
+    expect(http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001/undo-mark').request.method).toBe('POST');
+  });
+
   it('given ForecastApiService, when getting the forecast, then it GETs /api/v1/menu/forecast for the brief\'s 5 days', () => {
     TestBed.inject(ForecastApiService).getForecast().subscribe();
 

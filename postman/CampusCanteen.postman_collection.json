@@ -4321,6 +4321,125 @@
           "description": "Not here: the happy path needs a pickup window that has ended; the integration tests cover it with a test clock."
         },
         {
+          "name": "UndoOrderMark",
+          "item": [
+            {
+              "name": "Undo - unknown order -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Order.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Order.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders/00000000-0000-0000-0000-000000000099/undo-mark"
+              }
+            },
+            {
+              "name": "Undo - placed order -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is Order.InvalidTransition', function () { pm.expect(pm.response.json().code).to.eql('Order.InvalidTransition'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders/{{orderId2}}/undo-mark"
+              }
+            },
+            {
+              "name": "Undo - cancelled order -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is Order.InvalidTransition', function () { pm.expect(pm.response.json().code).to.eql('Order.InvalidTransition'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders/{{orderId}}/undo-mark"
+              }
+            },
+            {
+              "name": "Setup - sign in as the order student again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{orderStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Undo - as a student -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                      "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders/{{orderId2}}/undo-mark"
+              }
+            }
+          ],
+          "description": "Not here: 204 and Order.NotOnMenuDate (422) need a marked order on today, which Newman cannot count on; the integration tests cover both."
+        },
+        {
           "name": "GetDayOrders",
           "item": [
             {

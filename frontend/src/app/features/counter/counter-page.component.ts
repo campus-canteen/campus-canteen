@@ -163,6 +163,12 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
                           <button ccButton variant="secondary" type="button" class="whitespace-nowrap" (click)="noShow(order)" [disabled]="busy() !== null" i18n="@@counter.noShow">Mark no-show</button>
                         }
                       </div>
+                    } @else if (order.status === 'PickedUp' || order.status === 'NoShow') {
+                      <div class="flex flex-nowrap justify-end gap-2">
+                        <button ccButton variant="secondary" type="button" class="whitespace-nowrap" (click)="undo(order)" [disabled]="busy() !== null" [attr.aria-label]="undoLabel(order)">
+                          @if (busy() === order.id) { <ng-container i18n="@@counter.saving">Saving</ng-container> } @else { <ng-container i18n="@@counter.undo">Undo</ng-container> }
+                        </button>
+                      </div>
                     }
                   </td>
                 </tr>
@@ -277,12 +283,44 @@ export class CounterPageComponent {
       $localize`:@@counter.noShowFailed:The order could not be marked a no-show.`);
   }
 
+  undoLabel(order: DayOrder): string {
+    const name = order.studentName;
+    return name
+      ? $localize`:@@counter.undoFor:Undo for ${name}:name:`
+      : $localize`:@@counter.undoUnnamed:Undo mark`;
+  }
+
+  undo(order: DayOrder): void {
+    const name = order.studentName;
+    this.act(order, this.ordersApi.undoMark(order.id),
+      name ? $localize`:@@counter.undone:${name}:name:: back to waiting.` : $localize`:@@counter.undoneUnnamed:The order is back to waiting.`,
+      $localize`:@@counter.undoFailed:The mark could not be undone.`,
+      error => this.undoError(error));
+  }
+
+  private undoError(error: unknown): string {
+    const code = problemCode(error);
+    if (code === 'Order.InvalidTransition') {
+      return $localize`:@@counter.undoInvalidTransition:The mark could not be undone. The order is no longer marked picked up or a no-show.`;
+    }
+    if (code === 'Order.NotOnMenuDate') {
+      return $localize`:@@counter.undoNotOnMenuDate:The mark could not be undone. A mark can only be undone on the order’s own day.`;
+    }
+    return problemMessage(error, $localize`:@@counter.undoFailed:The mark could not be undone.`);
+  }
+
   /** Sends one action, shows its result, then reads the list again whatever the answer. */
-  private act(order: DayOrder, request: Observable<void>, done: string, fallback: string): void {
+  private act(
+    order: DayOrder,
+    request: Observable<void>,
+    done: string,
+    fallback: string,
+    formatError: (error: unknown) => string = error => problemMessage(error, fallback)
+  ): void {
     this.busy.set(order.id);
     request.subscribe({
       next: () => { this.notify(done); this.read(() => this.busy.set(null)); },
-      error: (error: unknown) => { this.notify('', problemMessage(error, fallback)); this.read(() => this.busy.set(null)); }
+      error: (error: unknown) => { this.notify('', formatError(error)); this.read(() => this.busy.set(null)); }
     });
   }
 

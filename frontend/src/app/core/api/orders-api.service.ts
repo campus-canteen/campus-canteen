@@ -44,4 +44,9 @@ export class OrdersApiService {
   markNoShow(orderId: string): Observable<void> {
     return this.http.post<void>(`/api/v1/orders/${orderId}/no-show`, null);
   }
+
+  /** Counter staff: undoes a pickup or no-show mark on the order's menu date (UC-29, R27). */
+  undoMark(orderId: string): Observable<void> {
+    return this.http.post<void>(`/api/v1/orders/${orderId}/undo-mark`, null);
+  }
 }
