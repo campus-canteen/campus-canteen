@@ -6726,7 +6726,7 @@
     },
     {
       "name": "Accounts",
-      "description": "A student's sign-up with a code (SendRegistrationCode, VerifyRegistration: R15, R23, R24, D53; the old POST /api/v1/accounts/register is retired; the code read back from the Development-only GET /api/v1/dev/mail/latest-code) and the administrator's staff accounts (R18): GET, POST /api/v1/accounts/staff and PUT /api/v1/accounts/staff/{id}. Setup signs in as the SYNTHETIC administrator with its password and TOTP code ({{adminCode}}, computed before every request by the collection's pre-request script). Each run registers a new student and makes a new staff account, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two writes at the same moment; the handlers' unit tests cover it).",
+      "description": "A student's sign-up with a code (SendRegistrationCode, VerifyRegistration: R15, R23, R24, D53; the old POST /api/v1/accounts/register is retired; the code read back from the Development-only GET /api/v1/dev/mail/latest-code) and the administrator's staff accounts (R18): GET, POST /api/v1/accounts/staff and PUT /api/v1/accounts/staff/{id}; the administrator's reset of a staff password and the change of one's own password (R26, D58: PUT /api/v1/accounts/staff/{id}/password, PUT /api/v1/me/password), both on the staff account made this run. Setup signs in as the SYNTHETIC administrator with its password and TOTP code ({{adminCode}}, computed before every request by the collection's pre-request script). Each run registers a new student and makes a new staff account, so the folder re-runs on one database. Not reachable here: Concurrency.Conflict (two writes at the same moment; the handlers' unit tests cover it).",
       "item": [
         {
           "name": "Setup",
@@ -8386,6 +8386,501 @@
                 "method": "PATCH",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/accounts/staff"
+              }
+            }
+          ]
+        },
+        {
+          "name": "ResetStaffPassword",
+          "description": "R26 (D58): PUT /api/v1/accounts/staff/{id}/password, by the administrator, on the staff account CreateStaffAccount made this run (never a seeded account: the seed never resets a password, so a changed seeded one would break every later run). Not reachable here: Concurrency.Conflict (unit tests).",
+          "item": [
+            {
+              "name": "Reset - short password -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.PasswordTooShort', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooShort'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff/{{staffAccountId}}/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"short\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset - password too long -> 400",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set('longPassword', 'x'.repeat(129));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.PasswordTooLong', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooLong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff/{{staffAccountId}}/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"{{longPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset - a student -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Account.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Account.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff/{{accountStudentId}}/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "R18: students are not staff, so the staff routes do not find them (the student registered above)."
+              }
+            },
+            {
+              "name": "Reset - unknown account -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Account.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Account.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff/00000000-0000-0000-0000-000000000099/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/accounts/staff/{{staffAccountId}}/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset - the old password -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Account.InvalidCredentials', function () { pm.expect(pm.response.json().code).to.eql('Account.InvalidCredentials'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"password\": \"cook-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "A refused sign-in leaves the administrator signed in."
+              }
+            },
+            {
+              "name": "Reset - the new password signs in",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('it is the staff account', function () { pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('staffEmail')); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"password\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Signs in as the staff account: ChangePassword below changes its own password."
+              }
+            }
+          ]
+        },
+        {
+          "name": "ChangePassword",
+          "description": "R26 (D58): PUT /api/v1/me/password, any signed-in role, as the staff account CreateStaffAccount made this run and ResetStaffPassword signed in (never a seeded account). Its own Setup signs that account in again, so the folder needs only the staff account. That another session ends is the integration tests' (two sessions of one account). Not reachable here: Account.NotFound (an account deleted while signed in), Concurrency.Conflict (unit tests).",
+          "item": [
+            {
+              "name": "Setup - sign in as the staff account",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"password\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Change - wrong current password -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Account.CurrentPasswordWrong', function () { pm.expect(pm.response.json().code).to.eql('Account.CurrentPasswordWrong'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"not-the-password\",\n  \"newPassword\": \"changed-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Change - short new password -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.PasswordTooShort', function () { pm.expect(pm.response.json().code).to.eql('Account.PasswordTooShort'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"reset-pass-2026\",\n  \"newPassword\": \"short\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Change - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"reset-pass-2026\",\n  \"newPassword\": \"changed-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Change - this session stays signed in",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('it is the staff account', function () { pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('staffEmail')); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/auth/me",
+                "description": "The answer to the change carried a cookie with the new security stamp."
+              }
+            },
+            {
+              "name": "Change - the old password -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Account.InvalidCredentials', function () { pm.expect(pm.response.json().code).to.eql('Account.InvalidCredentials'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"password\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Change - signed out -> 401",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/auth/sign-out', method: 'POST' }, function (err, res) {",
+                      "  if (err || res.code !== 204) { throw new Error('sign-out failed: ' + (err || res.code)); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Auth.SignInRequired', function () { pm.expect(pm.response.json().code).to.eql('Auth.SignInRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"changed-pass-2026\",\n  \"newPassword\": \"reset-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               }
             }
           ]

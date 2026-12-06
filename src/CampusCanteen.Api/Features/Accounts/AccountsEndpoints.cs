@@ -1,5 +1,7 @@
+using CampusCanteen.Api.Features.Accounts.ChangePassword;
 using CampusCanteen.Api.Features.Accounts.CreateStaffAccount;
 using CampusCanteen.Api.Features.Accounts.GetStaffAccounts;
+using CampusCanteen.Api.Features.Accounts.ResetStaffPassword;
 using CampusCanteen.Api.Features.Accounts.SendRegistrationCode;
 using CampusCanteen.Api.Features.Accounts.UpdateStaffAccount;
 using CampusCanteen.Api.Features.Accounts.VerifyRegistration;
@@ -21,6 +23,11 @@ public static class AccountsEndpoints
         GetStaffAccountsEndpoint.Map(group);
         CreateStaffAccountEndpoint.Map(group);
         UpdateStaffAccountEndpoint.Map(group);
+        ResetStaffPasswordEndpoint.Map(group);
+
+        // Every signed-in account changes its own password (R26, D58): /me/password, the account taken from the cookie.
+        var me = app.MapGroup("/me").WithTags("Accounts");
+        ChangePasswordEndpoint.Map(me);
 
         return app;
     }

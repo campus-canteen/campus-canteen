@@ -7,16 +7,17 @@ using CampusCanteen.Domain.Common;
 namespace CampusCanteen.Api.Features.Auth.SignIn;
 
 /// <summary>
-/// Checks an email and a password and returns the account they belong to (D42). It changes nothing stored, so it has
+/// Checks an email and a password and returns the account they belong to, with its security stamp for the cookie (D42,
+/// D58). It changes nothing stored, so it has
 /// no unit of work; the endpoint issues the cookie. An unknown email, an empty field and a wrong password all give the
 /// same <c>Account.InvalidCredentials</c> (401), and so does a deactivated account (R18). An administrator also gives
 /// the code of its authenticator app; with the right password and a missing or wrong code the answer is
 /// <c>Account.CodeRequired</c> (401, R17), so the sign-in page knows to ask for it.
 /// </summary>
 public sealed class SignInHandler(IAccountRepository accounts, IPasswordHasher hasher, TotpCodes totp)
-    : ICommandHandler<SignInCommand, AccountResponse>
+    : ICommandHandler<SignInCommand, SignedInAccount>
 {
-    public async Task<Result<AccountResponse>> HandleAsync(SignInCommand command, CancellationToken cancellationToken)
+    public async Task<Result<SignedInAccount>> HandleAsync(SignInCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -37,6 +38,6 @@ public sealed class SignInHandler(IAccountRepository accounts, IPasswordHasher h
             return AccountErrors.CodeRequired;
         }
 
-        return AccountResponse.From(account.Value);
+        return SignedInAccount.From(account.Value);
     }
 }

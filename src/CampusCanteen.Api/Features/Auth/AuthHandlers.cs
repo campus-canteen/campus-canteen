@@ -10,7 +10,7 @@ public static class AuthHandlers
     /// <summary>Registers every Auth handler by its interface (sign-out has none: it only clears the cookie).</summary>
     public static IServiceCollection AddAuthHandlers(this IServiceCollection services)
     {
-        services.AddScoped<ICommandHandler<SignInCommand, AccountResponse>, SignInHandler>();
+        services.AddScoped<ICommandHandler<SignInCommand, SignedInAccount>, SignInHandler>();
         services.AddScoped<IQueryHandler<GetMeQuery, AccountResponse>, GetMeHandler>();
 
         return services;

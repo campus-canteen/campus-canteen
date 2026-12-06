@@ -55,5 +55,9 @@ public static class AccountErrors
     public static Error CodeAttemptsExceeded => Error.BusinessRule(
         "Account.CodeAttemptsExceeded", "Too many wrong codes. Ask for a new one.");
 
+    /// <summary>R26: changing one's own password starts with the current one, and it was wrong.</summary>
+    public static Error CurrentPasswordWrong => Error.BusinessRule(
+        "Account.CurrentPasswordWrong", "The current password is wrong.");
+
     public static Error TotpSecretNotAllowed => Error.Validation("Account.TotpSecretNotAllowed", "Only an administrator has a TOTP secret.");
 }

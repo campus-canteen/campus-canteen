@@ -20,7 +20,7 @@ public static class SignInEndpoint
 
     private static async Task<Results<Ok<AccountResponse>, ProblemHttpResult>> HandleAsync(
         SignInRequest request,
-        ICommandHandler<SignInCommand, AccountResponse> handler,
+        ICommandHandler<SignInCommand, SignedInAccount> handler,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
@@ -31,10 +31,10 @@ public static class SignInEndpoint
         }
 
         // The one thing the handler cannot do: set the HTTP-only cookie on this response (ADR-042).
-        var account = result.Value;
+        var account = result.Value.Account;
         await httpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            AccountClaims.ToPrincipal(account.Id, Enum.Parse<AccountRole>(account.Role)));
+            AccountClaims.ToPrincipal(account.Id, Enum.Parse<AccountRole>(account.Role), result.Value.SecurityStamp));
         return TypedResults.Ok(account);
     }
 }

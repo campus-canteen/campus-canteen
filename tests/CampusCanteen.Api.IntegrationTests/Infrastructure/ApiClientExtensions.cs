@@ -32,6 +32,12 @@ public static class ApiClientExtensions
 
     public static string StaffAccount(Guid id) => $"{Staff}/{id}";
 
+    /// <summary>The administrator sets a staff account's password (R26, D58).</summary>
+    public static string StaffPassword(Guid id) => $"{Staff}/{id}/password";
+
+    /// <summary>The signed-in account changes its own password (R26, D58).</summary>
+    public const string MyPassword = "/api/v1/me/password";
+
     /// <summary><c>GetMyOrders</c>: the signed-in student's orders.</summary>
     public const string MyOrders = "/api/v1/me/orders";
 

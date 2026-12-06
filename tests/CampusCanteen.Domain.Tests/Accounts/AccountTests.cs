@@ -348,4 +348,102 @@ public class AccountTests
 
         result.IsSuccess.Should().BeTrue();
     }
+
+    [Fact]
+    [Trait("Rule", "R26")]
+    public void Given_ANewAccount_When_Creating_Then_HasASecurityStampOfItsOwn()
+    {
+        var first = Account.Create("a@canteen.example", "A", Hash, AccountRole.Student).Value;
+        var second = Account.Create("b@canteen.example", "B", Hash, AccountRole.Student).Value;
+
+        first.SecurityStamp.Should().HaveLength(32).And.NotBe(second.SecurityStamp);
+    }
+
+    [Theory]
+    [Trait("Rule", "R15")]
+    [InlineData(null, "Account.PasswordTooShort")]
+    [InlineData("1234567", "Account.PasswordTooShort")]
+    public void Given_APasswordUnder8Characters_When_CheckingPassword_Then_ReturnsPasswordTooShort(string? password, string code)
+    {
+        var check = Account.CheckPassword(password);
+
+        check.Error.Code.Should().Be(code);
+    }
+
+    [Fact]
+    [Trait("Rule", "R15")]
+    public void Given_APasswordOf129Characters_When_CheckingPassword_Then_ReturnsPasswordTooLong()
+    {
+        var check = Account.CheckPassword(new string('x', 129));
+
+        check.Error.Code.Should().Be("Account.PasswordTooLong");
+    }
+
+    [Theory]
+    [Trait("Rule", "R15")]
+    [InlineData(8)]
+    [InlineData(128)]
+    public void Given_APasswordOf8To128Characters_When_CheckingPassword_Then_Succeeds(int length)
+    {
+        var check = Account.CheckPassword(new string('x', length));
+
+        check.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    [Trait("Rule", "R26")]
+    public void Given_AnAccount_When_SettingAPassword_Then_KeepsTheNewHashAndTakesANewStamp()
+    {
+        var account = Account.Create("a@canteen.example", "A", Hash, AccountRole.Student).Value;
+        var stamp = account.SecurityStamp;
+
+        account.SetPassword("hash-of-a-new-password");
+
+        account.PasswordHash.Should().Be("hash-of-a-new-password");
+        account.SecurityStamp.Should().HaveLength(32).And.NotBe(stamp);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void Given_NoHash_When_SettingAPassword_Then_Throws(string? hash)
+    {
+        var account = Account.Create("a@canteen.example", "A", Hash, AccountRole.Student).Value;
+
+        var set = () => account.SetPassword(hash!);
+
+        set.Should().Throw<ArgumentException>();
+    }
+
+    [Theory]
+    [Trait("Rule", "R26")]
+    [InlineData(AccountRole.Manager)]
+    [InlineData(AccountRole.CounterStaff)]
+    public void Given_AStaffAccount_When_ResettingItsPassword_Then_SetsItWithANewStamp(AccountRole role)
+    {
+        var account = Account.Create("s@canteen.example", "S", Hash, role).Value;
+        var stamp = account.SecurityStamp;
+
+        var result = account.ResetStaffPassword("hash-of-a-new-password");
+
+        result.IsSuccess.Should().BeTrue();
+        account.PasswordHash.Should().Be("hash-of-a-new-password");
+        account.SecurityStamp.Should().NotBe(stamp);
+    }
+
+    [Theory]
+    [Trait("Rule", "R18")]
+    [InlineData(AccountRole.Student, null)]
+    [InlineData(AccountRole.Administrator, Secret)]
+    public void Given_AnAccountThatIsNotStaff_When_ResettingItsPassword_Then_ReturnsNotFoundAndChangesNothing(AccountRole role, string? secret)
+    {
+        var account = Account.Create("x@canteen.example", "X", Hash, role, secret).Value;
+        var stamp = account.SecurityStamp;
+
+        var result = account.ResetStaffPassword("hash-of-a-new-password");
+
+        result.Error.Code.Should().Be("Account.NotFound");
+        account.PasswordHash.Should().Be(Hash);
+        account.SecurityStamp.Should().Be(stamp);
+    }
 }
