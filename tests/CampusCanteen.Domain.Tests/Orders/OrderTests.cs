@@ -455,5 +455,99 @@ public class OrderTests
         markNoShow.Should().Throw<ArgumentException>().WithParameterName("pickupEndUtc");
     }
 
+    [Fact]
+    [Trait("Rule", "R27")]
+    public void Given_PickedUpOrderOnItsMenuDate_When_UndoingMark_Then_IsPlaced()
+    {
+        var order = PlacedOrder();
+        order.MarkPickedUp(MenuDate);
+
+        var result = order.UndoMark(MenuDate);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Status.Should().Be(OrderStatus.Placed);
+    }
+
+    [Fact]
+    [Trait("Rule", "R27")]
+    public void Given_NoShowOrderOnItsMenuDate_When_UndoingMark_Then_IsPlaced()
+    {
+        var order = PlacedOrder();
+        order.MarkNoShow(PickupEnd, PickupEnd);
+
+        var result = order.UndoMark(MenuDate);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Status.Should().Be(OrderStatus.Placed);
+    }
+
+    [Fact]
+    [Trait("Rule", "R27")]
+    public void Given_PlacedOrder_When_UndoingMark_Then_ReturnsInvalidTransition()
+    {
+        var order = PlacedOrder();
+
+        var result = order.UndoMark(MenuDate);
+
+        result.Error.Code.Should().Be("Order.InvalidTransition");
+        order.Status.Should().Be(OrderStatus.Placed);
+    }
+
+    [Fact]
+    [Trait("Rule", "R27")]
+    public void Given_CancelledOrder_When_UndoingMark_Then_ReturnsInvalidTransition()
+    {
+        var order = PlacedOrder();
+        order.Cancel(PlacedAt, PlacedAt.AddHours(1));
+
+        var result = order.UndoMark(MenuDate);
+
+        result.Error.Code.Should().Be("Order.InvalidTransition");
+        order.Status.Should().Be(OrderStatus.Cancelled);
+    }
+
+    [Theory]
+    [Trait("Rule", "R27")]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void Given_PickedUpOrderOnAnotherDay_When_UndoingMark_Then_ReturnsNotOnMenuDate(int dayOffset)
+    {
+        var order = PlacedOrder();
+        order.MarkPickedUp(MenuDate);
+
+        var result = order.UndoMark(MenuDate.AddDays(dayOffset));
+
+        result.Error.Code.Should().Be("Order.NotOnMenuDate");
+        order.Status.Should().Be(OrderStatus.PickedUp);
+    }
+
+    [Fact]
+    [Trait("Rule", "R27")]
+    public void Given_UndoneOrder_When_MarkingPickedUpAgain_Then_IsPickedUp()
+    {
+        var order = PlacedOrder();
+        order.MarkNoShow(PickupEnd, PickupEnd);
+        order.UndoMark(MenuDate);
+
+        var result = order.MarkPickedUp(MenuDate);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Status.Should().Be(OrderStatus.PickedUp);
+    }
+
+    [Fact]
+    [Trait("Rule", "R27")]
+    public void Given_UndoneOrder_When_MarkingNoShowAgainAfterWindow_Then_IsNoShow()
+    {
+        var order = PlacedOrder();
+        order.MarkPickedUp(MenuDate);
+        order.UndoMark(MenuDate);
+
+        var result = order.MarkNoShow(PickupEnd, PickupEnd);
+
+        result.IsSuccess.Should().BeTrue();
+        order.Status.Should().Be(OrderStatus.NoShow);
+    }
+
     private static Order PlacedOrder() => Order.Place(Student, MenuDate, Noon, PlacedAt, [new(Soup, 1)]).Value;
 }

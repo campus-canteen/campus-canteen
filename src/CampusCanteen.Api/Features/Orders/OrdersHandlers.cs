@@ -5,6 +5,7 @@ using CampusCanteen.Api.Features.Orders.GetMyOrders;
 using CampusCanteen.Api.Features.Orders.MarkNoShow;
 using CampusCanteen.Api.Features.Orders.MarkPickedUp;
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
+using CampusCanteen.Api.Features.Orders.UndoOrderMark;
 using CampusCanteen.Api.Features.Orders.UpdateOrder;
 
 namespace CampusCanteen.Api.Features.Orders;
@@ -18,6 +19,7 @@ public static class OrdersHandlers
         services.AddScoped<ICommandHandler<CancelOrderCommand>, CancelOrderHandler>();
         services.AddScoped<ICommandHandler<MarkPickedUpCommand>, MarkPickedUpHandler>();
         services.AddScoped<ICommandHandler<MarkNoShowCommand>, MarkNoShowHandler>();
+        services.AddScoped<ICommandHandler<UndoOrderMarkCommand>, UndoOrderMarkHandler>();
         services.AddScoped<IQueryHandler<GetMyOrdersQuery, GetMyOrdersResponse>, GetMyOrdersHandler>();
         services.AddScoped<IQueryHandler<GetDayOrdersQuery, GetDayOrdersResponse>, GetDayOrdersHandler>();
         return services;

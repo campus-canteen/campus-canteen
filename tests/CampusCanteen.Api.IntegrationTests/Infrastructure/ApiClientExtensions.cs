@@ -123,6 +123,9 @@ public static class ApiClientExtensions
     public static Task<HttpResponseMessage> MarkNoShowAsync(this HttpClient client, Guid orderId) =>
         client.PostAsync($"{Orders}/{orderId}/no-show", content: null);
 
+    public static Task<HttpResponseMessage> UndoOrderMarkAsync(this HttpClient client, Guid orderId) =>
+        client.PostAsync($"{Orders}/{orderId}/undo-mark", content: null);
+
 
     /// <summary>The id of the account <paramref name="client"/> is signed in as (<c>GET /auth/me</c>).</summary>
     public static async Task<Guid> AccountIdAsync(this HttpClient client) =>

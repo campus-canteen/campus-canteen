@@ -155,10 +155,19 @@ describe('CounterPageComponent', () => {
     expect(button(card('Ana'), 'Mark no-show')).toBeTruthy();
   });
 
-  it('given an order already picked up, when shown, then it offers no action', async () => {
-    await answer([bob]);
+  it('given an order already picked up or marked a no-show, when shown, then it offers Undo and no other action', async () => {
+    const noShow = dayOrder({ id: 'o4', studentName: 'Dina Rus (SYNTHETIC)', pickupStart: '12:00:00', pickupEnd: '12:15:00', status: 'NoShow' });
+    await answer([bob, noShow, stefan]);
 
-    expect(card('Bob').querySelectorAll('button').length).toBe(0);
+    const bobUndo = card('Bob').querySelector('button')!;
+    expect(bobUndo.textContent?.trim()).toBe('Undo');
+    expect(bobUndo.getAttribute('aria-label')).toBe('Undo for Bob Rusu (SYNTHETIC)');
+    expect(card('Bob').querySelectorAll('button').length).toBe(1);
+
+    const dinaUndo = card('Dina').querySelector('button')!;
+    expect(dinaUndo.textContent?.trim()).toBe('Undo');
+    expect(dinaUndo.getAttribute('aria-label')).toBe('Undo for Dina Rus (SYNTHETIC)');
+    expect(card('Ștefan').textContent).not.toContain('Undo');
   });
 
   it('given a search without diacritics, when typed, then only that student\'s order shows, ended windows open', async () => {
@@ -224,17 +233,61 @@ describe('CounterPageComponent', () => {
     expect(text()).toContain('The order is marked a no-show.');
   });
 
+  it('given a picked-up order, when Undo is clicked, then it POSTs undo-mark, restores To collect and says so', async () => {
+    await answer([bob]);
+
+    button(card('Bob'), 'Undo')!.click();
+    http.expectOne(`/api/v1/orders/${bob.id}/undo-mark`).flush(null);
+    await answer([{ ...bob, status: 'Placed' }]);
+
+    expect(text()).toContain('Bob Rusu (SYNTHETIC): back to waiting.');
+    expect(card('Bob').textContent).toContain('To collect');
+  });
+
+  it('given an unnamed no-show order, when Undo is clicked, then the aria-label and message speak of the order', async () => {
+    const unnamed = { ...ana, studentName: null, status: 'NoShow' as const };
+    await answer([unnamed]);
+
+    const undoButton = button(card('Unknown student'), 'Undo')!;
+    expect(undoButton.getAttribute('aria-label')).toBe('Undo mark');
+    undoButton.click();
+    http.expectOne(`/api/v1/orders/${unnamed.id}/undo-mark`).flush(null);
+    await answer([{ ...unnamed, status: 'Placed' }]);
+
+    expect(text()).toContain('The order is back to waiting.');
+  });
+
   it('given an action running, when shown, then every action waits', async () => {
-    await answer([ana, stefan]);
+    await answer([ana, bob, stefan]);
 
     button(card('Ana'), 'Mark picked up')!.click();
     await fixture.whenStable();
 
     expect(button(card('Ana'), 'Saving')!.disabled).toBe(true);
+    expect(button(card('Bob'), 'Undo')!.disabled).toBe(true);
     expect(button(card('Ștefan'), 'Mark picked up')!.disabled).toBe(true);
     http.expectOne(`/api/v1/orders/${ana.id}/pickup`).flush(null);
-    await answer([ana, stefan]);
+    await answer([ana, bob, stefan]);
   });
+
+  const undoRefusals: [string, number, string][] = [
+    ['Order.InvalidTransition', 409, 'The mark could not be undone. The order is no longer marked picked up or a no-show.'],
+    ['Order.NotOnMenuDate', 422, 'The mark could not be undone. A mark can only be undone on the order’s own day.'],
+    ['Concurrency.Conflict', 409, 'Someone else changed this at the same moment. Please try again.']
+  ];
+  for (const [code, status, message] of undoRefusals) {
+    it(`given the API refuses Undo with ${code}, when clicked, then the counter's message shows and the row stays`, async () => {
+      await answer([bob]);
+
+      button(card('Bob'), 'Undo')!.click();
+      const refusal = problem(code, status);
+      http.expectOne(`/api/v1/orders/${bob.id}/undo-mark`).flush(refusal.body, refusal.init);
+      await answer([bob]);
+
+      expect(page().querySelector('[role=alert]')!.textContent).toContain(message);
+      expect(card('Bob').textContent).toContain('Picked up');
+    });
+  }
 
   const refusals: [string, number, string][] = [
     ['Order.TooEarlyForNoShow', 422, 'This order’s pickup window has not ended yet. Mark it a no-show once the window is over.'],
