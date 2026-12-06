@@ -60,7 +60,7 @@ import { STAFF_AREAS, StaffArea } from './areas';
           </ul>
         </nav>
         <div [class]="narrow() ? 'lg:hidden' : fade()" class="mt-8 space-y-6 border-t border-rim pt-6 lg:mt-auto" data-rail-foot>
-          <cc-account-card class="px-3" />
+          <cc-account-card class="px-3" [changePassword]="true" />
           <div>
             <p class="px-3 pb-2 text-sm text-fg-muted" i18n="@@shell.theme">Theme</p>
             <cc-theme-switch />

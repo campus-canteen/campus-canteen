@@ -304,4 +304,122 @@ describe('StaffAccountsPageComponent', () => {
     expect(alert()).toContain('That account is not a staff account any more.');
     expect(rows().length).toBe(1);
   });
+
+  describe('Reset password (R26, PW3)', () => {
+    const dialog = () => page().querySelector('dialog') as HTMLDialogElement;
+    const RESET = `${STAFF}/${manager.id}/password`;
+    const openReset = async () => {
+      await answerLoad([manager, counter]);
+      button('Reset the password of Maria Manager (SYNTHETIC)').click();
+      fixture.detectChanges();
+    };
+    const setPassword = async (password = 'second-password', confirm = password) => {
+      type('New password', password);
+      type('Confirm password', confirm);
+      fixture.detectChanges();
+      button('Set password').click();
+      await fixture.whenStable();
+    };
+
+    it('given the list, when shown, then the dialog is closed', async () => {
+      await answerLoad([manager, counter]);
+
+      expect(dialog().hasAttribute('open')).toBe(false);
+    });
+
+    it('given a row, when Reset password is pressed, then a dialog names the person and gives password managers their email', async () => {
+      await openReset();
+
+      expect(dialog().hasAttribute('open')).toBe(true);
+      expect(dialog().querySelector('h2')!.textContent!.trim()).toBe('Reset password');
+      expect(words(dialog())).toContain('A new password for Maria Manager (SYNTHETIC) .');
+      const username = dialog().querySelector('input[autocomplete="username"]') as HTMLInputElement;
+      expect(username.value).toBe('maria@canteen.example');
+      expect(username.hidden).toBe(true);
+      expect(input('New password').getAttribute('autocomplete')).toBe('new-password');
+      expect(button('Set password').disabled).toBe(true);
+    });
+
+    it('given a new password, when set, then it PUTs it, closes the dialog and says the person is signed out', async () => {
+      await openReset();
+
+      await setPassword();
+      expect((dialog().querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+      const request = http.expectOne(RESET);
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await fixture.whenStable();
+
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ password: 'second-password' });
+      expect(dialog().hasAttribute('open')).toBe(false);
+      expect(status()).toContain('Maria Manager (SYNTHETIC) has a new password and is signed out. Tell it to them.');
+    });
+
+    it('given a confirmation that differs, when set, then nothing is sent and the mismatch shows under Confirm password until a password changes', async () => {
+      await openReset();
+
+      await setPassword('second-password', 'second-pasword');
+
+      expect(fieldMessage('Confirm password')).toBe('The passwords do not match.');
+      type('Confirm password', 'second-password');
+      fixture.detectChanges();
+      expect(fieldMessage('Confirm password')).toBe('');
+    });
+
+    it('given a short password, when refused, then the API’s words show under New password and the dialog stays', async () => {
+      await openReset();
+      await setPassword('short');
+
+      http.expectOne(RESET).flush(
+        { code: 'Account.PasswordTooShort', detail: 'Password must have at least 8 characters.' },
+        { status: 400, statusText: 'Bad Request' });
+      await fixture.whenStable();
+
+      expect(fieldMessage('New password')).toBe('Password must have at least 8 characters.');
+      expect(dialog().hasAttribute('open')).toBe(true);
+    });
+
+    it('given the account is no longer staff, when set, then the dialog closes, the page says so and reloads the list', async () => {
+      await openReset();
+      await setPassword();
+
+      http.expectOne(RESET).flush(problem('Account.NotFound', 404).body, problem('Account.NotFound', 404).init);
+      await answerLoad([counter]);
+
+      expect(dialog().hasAttribute('open')).toBe(false);
+      expect(alert()).toContain('That account is not a staff account any more.');
+      expect(rows().length).toBe(1);
+    });
+
+    it('given any other refusal, when set, then the dialog says so', async () => {
+      await openReset();
+      await setPassword();
+
+      http.expectOne(RESET).flush(null, { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+
+      expect(dialog().querySelector('[role="alert"]')!.textContent).toContain('The password could not be set. Try again.');
+      expect(dialog().hasAttribute('open')).toBe(true);
+    });
+
+    it('given the dialog open, when Cancel is pressed, then it closes and nothing is sent', async () => {
+      await openReset();
+
+      button('Cancel').click();
+      fixture.detectChanges();
+
+      expect(dialog().hasAttribute('open')).toBe(false);
+    });
+
+    it('given a password being set, when Close is pressed, then the dialog stays until the answer', async () => {
+      await openReset();
+      await setPassword();
+
+      (dialog().querySelector('[data-dialog-close]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(dialog().hasAttribute('open')).toBe(true);
+      http.expectOne(RESET).flush(null, { status: 204, statusText: 'No Content' });
+    });
+  });
 });

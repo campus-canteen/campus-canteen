@@ -8,6 +8,8 @@ import { ButtonComponent } from '../../shared/ui/button.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { ChipComponent } from '../../shared/ui/chip.component';
+import { DialogComponent } from '../../shared/ui/dialog.component';
+import { PASSWORDS_DIFFER } from '../../shared/ui/passwords';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { RevealButtonComponent, SecretInputDirective } from '../../shared/ui/reveal.component';
 import { ForecastLogComponent } from './forecast-log.component';
@@ -78,11 +80,12 @@ function messageOf(error: unknown, fallback: string): string {
  * only staff here. A change takes effect at the person's next request (their session ends), so no confirmation is asked
  * for: every change can be undone from the same row. The accounts are one table at every width (D51, UI4), scrolling
  * sideways on a phone with the name in view, and *Export CSV* saves what it shows (no password: the API never sends one).
+ * *Reset password* gives a staff account a new password in a dialog (R26, PW3), which signs that person out everywhere.
  * Below them, the forecast log's download (EX2), the one thing the administrator takes from the canteen's work.
  */
 @Component({
   selector: 'cc-staff-accounts-page',
-  imports: [FormsModule, ButtonComponent, ChipComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
+  imports: [FormsModule, ButtonComponent, ChipComponent, DialogComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.staffAccounts">Staff accounts</h1>
@@ -170,6 +173,8 @@ function messageOf(error: unknown, fallback: string): string {
                           <button ccButton variant="secondary" type="button" [disabled]="busy() === account.id" (click)="setActive(account, true)"
                                   [attr.aria-label]="reactivateNamed(account.name)" i18n="@@staff.reactivate">Reactivate</button>
                         }
+                        <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="openReset(account)" aria-haspopup="dialog"
+                                [attr.aria-label]="resetNamed(account.name)" i18n="@@staff.resetPassword">Reset password</button>
                       </div>
                     </td>
                   </tr>
@@ -181,6 +186,28 @@ function messageOf(error: unknown, fallback: string): string {
       </section>
 
       <cc-forecast-log class="mt-10" />
+
+      <cc-dialog heading="Reset password" i18n-heading="@@staff.resetPassword" [open]="!!resetting()" (closed)="closeReset()">
+        @if (resetting(); as account) {
+          <form (ngSubmit)="resetPassword(account)" novalidate class="mt-4 grid gap-5" data-reset-password>
+            <p class="text-sm text-fg-muted" i18n="@@staff.resetLede">A new password for <strong class="font-semibold text-fg">{{ account.name }}</strong>. They are signed out everywhere and sign in with it at Staff sign-in.</p>
+            @if (resetError()) { <p role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ resetError() }}</p> }
+            <input type="email" name="username" autocomplete="username" [value]="account.email" readonly hidden tabindex="-1" aria-hidden="true">
+            <cc-field label="New password" i18n-label="@@field.newPassword" hint="8 characters or more. Tell it to the person." i18n-hint="@@staff.newPasswordHint" [error]="resetFieldError().password ?? ''">
+              <input ccInput ccSecret #resetSecret="ccSecret" type="password" name="new-password" autocomplete="new-password" spellcheck="false" [ngModel]="newPassword()" (ngModelChange)="newPassword.set($event); clearMismatch()">
+              <button ccReveal [secret]="resetSecret"></button>
+            </cc-field>
+            <cc-field label="Confirm password" i18n-label="@@field.confirmPassword" [error]="resetFieldError().confirm ?? ''">
+              <input ccInput ccSecret #resetConfirm="ccSecret" type="password" name="confirm-password" autocomplete="new-password" spellcheck="false" [ngModel]="confirmPassword()" (ngModelChange)="confirmPassword.set($event); clearMismatch()">
+              <button ccReveal [secret]="resetConfirm"></button>
+            </cc-field>
+            <div class="flex flex-wrap gap-3">
+              <button ccButton type="submit" [disabled]="resetBusy() || newPassword() === ''">@if (resetBusy()) {<ng-container i18n="@@action.saving">Saving</ng-container>} @else {<ng-container i18n="@@staff.setPassword">Set password</ng-container>}</button>
+              <button ccButton variant="quiet" type="button" (click)="closeReset()" [disabled]="resetBusy()" i18n="@@action.cancel">Cancel</button>
+            </div>
+          </form>
+        }
+      </cc-dialog>
     </main>
   `
 })
@@ -218,6 +245,66 @@ export class StaffAccountsPageComponent {
   deactivateNamed(name: string): string { return $localize`:@@staff.deactivateNamed:Deactivate ${name}:name:`; }
 
   reactivateNamed(name: string): string { return $localize`:@@staff.reactivateNamed:Reactivate ${name}:name:`; }
+
+  resetNamed(name: string): string { return $localize`:@@staff.resetPasswordNamed:Reset the password of ${name}:name:`; }
+
+  /** The account whose password the dialog sets, or null while it is closed. */
+  readonly resetting = signal<StaffAccount | null>(null);
+  readonly newPassword = signal('');
+  readonly confirmPassword = signal('');
+  readonly resetBusy = signal(false);
+  readonly resetError = signal('');
+  readonly resetFieldError = signal<{ password?: string; confirm?: string }>({});
+
+  openReset(account: StaffAccount): void {
+    this.newPassword.set('');
+    this.confirmPassword.set('');
+    this.resetError.set('');
+    this.resetFieldError.set({});
+    this.resetting.set(account);
+  }
+
+  closeReset(): void {
+    if (!this.resetBusy()) this.resetting.set(null);
+  }
+
+  /** A change to either password takes the mismatch away until the next submit. */
+  clearMismatch(): void {
+    if (this.resetFieldError().confirm) this.resetFieldError.update(errors => ({ ...errors, confirm: undefined }));
+  }
+
+  /**
+   * Sets the new password (route 40). Its length is the API's (R15, under the field); an account no longer staff closes
+   * the dialog and says so above the list, which is read again.
+   */
+  resetPassword(account: StaffAccount): void {
+    if (this.resetBusy() || this.newPassword() === '') return;
+    this.resetError.set('');
+    if (this.confirmPassword() !== this.newPassword()) {
+      this.resetFieldError.set({ confirm: PASSWORDS_DIFFER });
+      return;
+    }
+    this.resetBusy.set(true);
+    this.resetFieldError.set({});
+    this.accounts.resetStaffPassword(account.id, { password: this.newPassword() }).subscribe({
+      next: () => {
+        this.resetBusy.set(false);
+        this.resetting.set(null);
+        this.notify($localize`:@@staff.passwordReset:${account.name}:name: has a new password and is signed out. Tell it to them.`);
+      },
+      error: (error: unknown) => {
+        this.resetBusy.set(false);
+        const code = problemCode(error);
+        const message = messageOf(error, $localize`:@@staff.resetFailed:The password could not be set. Try again.`);
+        if (code.startsWith('Account.Password')) this.resetFieldError.set({ password: message });
+        else if (code === 'Account.NotFound') {
+          this.resetting.set(null);
+          this.notify('', message);
+          this.load();
+        } else this.resetError.set(message);
+      }
+    });
+  }
 
   otherRole(account: StaffAccount): StaffRole {
     return account.role === 'Manager' ? 'CounterStaff' : 'Manager';

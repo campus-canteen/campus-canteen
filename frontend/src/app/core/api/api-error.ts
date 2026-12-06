@@ -60,6 +60,7 @@ const messages: Record<string, string> = {
   'Account.CodeWrong': $localize`:@@error.Account.CodeWrong:That code is not right. Check the newest email from CampusCanteen and try again.`,
   'Account.CodeExpired': $localize`:@@error.Account.CodeExpired:This code has expired. Send a new code.`,
   'Account.CodeAttemptsExceeded': $localize`:@@error.Account.CodeAttemptsExceeded:Too many wrong codes, so this one no longer works. Send a new code.`,
+  'Account.CurrentPasswordWrong': $localize`:@@error.Account.CurrentPasswordWrong:Your current password is not right. Type the one you sign in with now.`,
   'Email.SendFailed': $localize`:@@error.Email.SendFailed:The email with your code could not be sent just now. Try again in a moment.`,
   'Auth.SignInRequired': $localize`:@@error.Auth.SignInRequired:Your sign-in has ended. Sign in again to continue.`,
   'Auth.Forbidden': $localize`:@@error.Auth.Forbidden:Your account cannot do this. Sign in with an account that can.`,

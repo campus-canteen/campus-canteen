@@ -36,6 +36,13 @@ describe('MePageComponent', () => {
     expect(doc().querySelector('a[href="/orders"]')!.textContent).toContain('My orders');
   });
 
+  it('given Me, when shown, then it has a Change password section with the form', () => {
+    const section = doc().querySelector('[aria-labelledby="password-title"]')!;
+
+    expect(section.querySelector('h2')!.textContent!.trim()).toBe('Change password');
+    expect(section.querySelector('cc-change-password')).not.toBeNull();
+  });
+
   it('given Me, when choosing Dark, then the theme is dark and Dark is pressed', () => {
     button('Dark').click();
     harness.detectChanges();

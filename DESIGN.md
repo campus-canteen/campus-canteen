@@ -208,7 +208,7 @@ Two faces, bundled from `@fontsource-variable` (OFL, no CDN), both with tabular 
 Flat steel with one lift. Panels and pans are separated by a hairline rim and a step in tone (counter, pan, well), not by shadow.
 
 ### Shadow vocabulary
-- **Lift** (`shadow-lift`; light `0 1px 2px rgb(27 32 38 / .08), 0 8px 24px -8px rgb(27 32 38 / .18)`, dark `0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6)`): only what floats over the counter: the ticket, an open rail or menu.
+- **Lift** (`shadow-lift`; light `0 1px 2px rgb(27 32 38 / .08), 0 8px 24px -8px rgb(27 32 38 / .18)`, dark `0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6)`): only what floats over the counter: the ticket, an open rail or menu, a dialog.
 
 ## Shapes
 
@@ -253,6 +253,9 @@ D49, AL2. **Words, never icons alone:** a dish's allergens read "Allergens: Glut
 
 ### The window slot
 `button[ccWindowSlot]`: a pickup window in the timetable column: start in bold, "to" end, one 2–4 px mark per place (filled when booked, on one row at every width), then "N left" or "Full". Chosen is the `action` fill with `aria-pressed`; a full window is disabled.
+
+### Dialogs
+`cc-dialog` (PW3): the browser's `<dialog>` opened as modal, so the focus stays in it, the page behind is inert and Escape closes it. A `surface` panel, `rounded-lg`, the `rim` hairline and the lift, at most 28 rem wide (the viewport less 2 rem on a phone), over a `fg` backdrop at 40 %; its heading names it, *Close* (an icon, 44 px) at its top right, and it arrives with `animate-reveal` (none under reduced motion). Only for a short form about one thing the page already shows (change your password, reset a person's password); never for a message or a confirmation that a second click can do.
 
 ### The ticket
 `cc-cart-panel`: the cart as a ticket on a lifted panel: the day ("Lunch today, Tue 24 Nov"), the cutoff line, the dishes with a food strip and a − / + stepper, the perforation, the pickup windows, the chosen time large, the total and *Place pre-order*. The order page is the ticket's stub; straight after an order is placed (`?placed=1`) or changed (`?changed=1`) it **prints**: it slides down out of the counter's slot as its clip opens (`animate-print`, the count duration), once; opened from My orders it simply stands there.

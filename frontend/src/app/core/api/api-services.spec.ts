@@ -60,6 +60,38 @@ describe('API services', () => {
     expect(request.body).toEqual({ email: 'ana.pop@info.uaic.ro', code: '123456' });
   });
 
+  it('given AccountsApiService, when asking for a reset code, then it POSTs the email and language to /api/v1/accounts/password/reset/code', () => {
+    TestBed.inject(AccountsApiService).sendPasswordResetCode({ email: 'ana.pop@info.uaic.ro', language: 'ro' }).subscribe();
+
+    const request = http.expectOne('/api/v1/accounts/password/reset/code').request;
+    expect(request.method).toBe('POST');
+    expect(request.body).toEqual({ email: 'ana.pop@info.uaic.ro', language: 'ro' });
+  });
+
+  it('given AccountsApiService, when resetting a password, then it POSTs the email, code and new password to /api/v1/accounts/password/reset', () => {
+    TestBed.inject(AccountsApiService).resetPassword({ email: 'ana.pop@info.uaic.ro', code: '123456', newPassword: 'new horse staple' }).subscribe();
+
+    const request = http.expectOne('/api/v1/accounts/password/reset').request;
+    expect(request.method).toBe('POST');
+    expect(request.body).toEqual({ email: 'ana.pop@info.uaic.ro', code: '123456', newPassword: 'new horse staple' });
+  });
+
+  it('given AccountsApiService, when changing the own password, then it PUTs both passwords to /api/v1/me/password', () => {
+    TestBed.inject(AccountsApiService).changePassword({ currentPassword: 'correct horse', newPassword: 'new horse staple' }).subscribe();
+
+    const request = http.expectOne('/api/v1/me/password').request;
+    expect(request.method).toBe('PUT');
+    expect(request.body).toEqual({ currentPassword: 'correct horse', newPassword: 'new horse staple' });
+  });
+
+  it('given AccountsApiService, when resetting a staff password, then it PUTs the password to /api/v1/accounts/staff/{id}/password', () => {
+    TestBed.inject(AccountsApiService).resetStaffPassword('0195f000-0000-7000-8000-000000000001', { password: 'second-password' }).subscribe();
+
+    const request = http.expectOne('/api/v1/accounts/staff/0195f000-0000-7000-8000-000000000001/password').request;
+    expect(request.method).toBe('PUT');
+    expect(request.body).toEqual({ password: 'second-password' });
+  });
+
   it('given AccountsApiService, when getting the staff, then it GETs /api/v1/accounts/staff', () => {
     TestBed.inject(AccountsApiService).getStaff().subscribe();
 
