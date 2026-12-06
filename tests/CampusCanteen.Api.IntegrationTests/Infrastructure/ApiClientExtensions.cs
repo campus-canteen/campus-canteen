@@ -38,6 +38,11 @@ public static class ApiClientExtensions
     /// <summary>The signed-in account changes its own password (R26, D58).</summary>
     public const string MyPassword = "/api/v1/me/password";
 
+    /// <summary>A student's forgotten password (R25, D58): ask for a code, then reset with it.</summary>
+    public const string PasswordResetCode = "/api/v1/accounts/password/reset/code";
+
+    public const string PasswordReset = "/api/v1/accounts/password/reset";
+
     /// <summary><c>GetMyOrders</c>: the signed-in student's orders.</summary>
     public const string MyOrders = "/api/v1/me/orders";
 

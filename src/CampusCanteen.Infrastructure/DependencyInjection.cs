@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<ISoldOutLog, EfSoldOutLog>();
         services.AddScoped<IAccountRepository, EfAccountRepository>();
         services.AddScoped<IPendingRegistrationRepository, EfPendingRegistrationRepository>();
+        services.AddScoped<IPendingPasswordResetRepository, EfPendingPasswordResetRepository>();
         services.AddScoped<ICartRepository, EfCartRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 

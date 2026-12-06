@@ -214,16 +214,26 @@ public sealed class Account
             : AccountErrors.TotpSecretInvalid;
     }
 
-    private static Result CheckDetails(string? email, string? name)
+    /// <summary>
+    /// R15: an email is given and has an email's shape (<c>Account.EmailRequired</c>, <c>Account.EmailInvalid</c>, 400).
+    /// Part of <see cref="CanCreate"/>; the password reset (R25) checks only this before it looks anything up.
+    /// </summary>
+    public static Result CheckEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))
         {
             return AccountErrors.EmailRequired;
         }
 
-        if (!IsEmail(email.Trim()))
+        return IsEmail(email.Trim()) ? Result.Success() : AccountErrors.EmailInvalid;
+    }
+
+    private static Result CheckDetails(string? email, string? name)
+    {
+        var valid = CheckEmail(email);
+        if (valid.IsFailure)
         {
-            return AccountErrors.EmailInvalid;
+            return valid;
         }
 
         if (string.IsNullOrWhiteSpace(name))

@@ -22,8 +22,6 @@ public sealed class VerifyRegistrationHandler(
     IOptions<StudentSignUpOptions> options)
     : ICommandHandler<VerifyRegistrationCommand, AccountResponse>
 {
-    private const int CodeLength = 6;
-
     private readonly VerificationPolicy _policy = options.Value.ToPolicy();
 
     public async Task<Result<AccountResponse>> HandleAsync(VerifyRegistrationCommand command, CancellationToken cancellationToken)
@@ -49,19 +47,13 @@ public sealed class VerifyRegistrationHandler(
             return await EndAsync(registration, AccountErrors.EmailTaken, cancellationToken);
         }
 
-        var verified = registration.Verify(Matches(registration, command.Code), clock.UtcNow, _policy);
+        var verified = registration.Verify(TypedCode.Matches(hasher, registration.CodeHash, command.Code), clock.UtcNow, _policy);
         if (verified.IsFailure)
         {
             return await CountAttemptAsync(registration, verified.Error, cancellationToken);
         }
 
         return await CreateAccountAsync(registration, cancellationToken);
-    }
-
-    private bool Matches(PendingRegistration registration, string? code)
-    {
-        var typed = code?.Trim();
-        return typed is { Length: CodeLength } && typed.All(char.IsAsciiDigit) && hasher.Verify(registration.CodeHash, typed);
     }
 
     private async Task<Result<AccountResponse>> CreateAccountAsync(
