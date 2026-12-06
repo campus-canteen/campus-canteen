@@ -54,7 +54,8 @@ describe('app routes', () => {
     ['/sign-in', 'cc-sign-in-page', 'Sign in'],
     ['/staff/sign-in', 'cc-sign-in-page', 'Staff sign-in'],
     ['/admin/sign-in', 'cc-sign-in-page', 'Administrator sign-in'],
-    ['/register', 'cc-register-page', 'Create an account']
+    ['/register', 'cc-register-page', 'Create an account'],
+    ['/forgot-password', 'cc-forgot-password-page', 'Forgot your password?']
   ])('given nobody signed in, when opening %s, then %s shows %s without a shell', async (path, page, heading) => {
     signedOut();
 
@@ -99,7 +100,8 @@ describe('app routes', () => {
   it.each([
     ['Student', '/sign-in', '/'],
     ['Manager', '/staff/sign-in', '/manage'],
-    ['Student', '/register', '/']
+    ['Student', '/register', '/'],
+    ['Student', '/forgot-password', '/']
   ] as const)('given a %s signed in, when opening %s, then it goes to %s', async (role, path, home) => {
     signedInAs(role);
 

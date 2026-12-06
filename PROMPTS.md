@@ -1011,6 +1011,15 @@ Template for the next entries:
 - **Plan change:** the plan said "only an active student"; a student is never deactivated (R18 reaches staff only), so the `IsActive` check could never be false for a student and its branch could never be covered: dropped from both handlers, with a comment.
 - **Skill change:** `cqrs` rule 1 step 5: the save's failure is returned, except on a route whose rule says the answer never changes (R25's route 37). *Context* of `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman` (the two slices, the shared helpers, the repository and its fake, the routes, counts) and two rows in `cqrs`' rules table. No wrong output.
 
+### 98 · 2026-12-06 · Passwords: the UI (Sprint 7 item 2, step PW3, D58, R25, R26)
+
+- **Asked:** "start PW3" (item 2's step plan and M1's answers of 6 Dec).
+- **Skills:** `angular-frontend`, `frontend-testing`.
+- **Result:** `/forgot-password` (two steps, routes 37 and 38, the request in the page's language, `?reason=reset` on the student sign-in page, which links to it); `cc-change-password` (route 39) as a section of Me and in a dialog from the staff rail's account card; *Reset password* on each Staff row in a dialog (route 40); `cc-dialog`, the first dialog (the browser's modal `<dialog>`), and `shared/ui/passwords.ts` (the confirm check's message, moved out of the register page). Every form that sets a password carries a hidden, read-only username field with the account's email, never sent. `Account.CurrentPasswordWrong` has its message; on the forgot page `Account.CodeWrong` also names the email, since the API answers it for an email with no student account. 30 texts in ro and fr (719 each). 1214 specs in 65 files (50 new); a new e2e file `passwords` (3 flows on desktop and phone), 23 tests and 46 runs green twice on one fresh database; shots in ro and fr at 360 px and the rail at 1440 px, light and dark.
+- **Shots found:** the sent-to sentence put the email on a line of its own (*Si* alone above it, register's `block` copied); it is inline now. A third button in a Staff row pushed *Deactivate* out of view at 1440 px; *Reset password* went last so the existing actions stay where they were (the Romanian row was already cut before PW3).
+- **Skill change:** *Context* of `angular-frontend` (the four service methods, the forgot page, the change form and the card's `changePassword`, the staff page's dialog, `cc-dialog`, `passwords.ts`, the hidden username field) and `frontend-testing` (counts, the `passwords` flow, dialogs in jsdom: no `showModal`, so the attribute is read). No wrong output.
+- **Not yet:** the live check (a reset code in a real `@info.uaic.ro` inbox through `http-live-mail`) waits for M1's new Gmail refresh token; item 2's deliverable stays unticked until then.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*

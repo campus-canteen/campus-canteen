@@ -21,6 +21,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/register-page.component').then(m => m.RegisterPageComponent)
   },
   {
+    path: 'forgot-password', title: title($localize`:@@route.forgotPassword:Forgot password`), canActivate: [signedOutGuard],
+    loadComponent: () => import('./features/auth/forgot-password-page.component').then(m => m.ForgotPasswordPageComponent)
+  },
+  {
     path: 'manage', canActivate: [areaGuard('Manager')], loadComponent: staffShell, data: { area: 'manage' },
     children: [
       { path: '', pathMatch: 'full', title: title($localize`:@@route.today:Today`), loadComponent: () => import('./features/manage/today-page.component').then(m => m.TodayPageComponent) },

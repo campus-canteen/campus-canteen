@@ -12,6 +12,9 @@ import { account } from '../../../testing/api-fakes';
 @Component({ selector: 'cc-host', imports: [AccountCardComponent], template: '<cc-account-card />' })
 class HostPage {}
 
+@Component({ selector: 'cc-rail-host', imports: [AccountCardComponent], template: '<cc-account-card [changePassword]="true" />' })
+class RailHostPage {}
+
 @Component({ selector: 'cc-page-stub', template: 'signed out' })
 class PageStub {}
 
@@ -21,10 +24,11 @@ describe('AccountCardComponent', () => {
   const doc = () => harness.routeNativeElement!.ownerDocument;
   const signOutButton = () => doc().querySelector('cc-account-card button') as HTMLButtonElement;
 
-  const open = async (role: AccountRole) => {
+  const open = async (role: AccountRole, url = '/here') => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([
         { path: 'here', component: HostPage },
+        { path: 'rail', component: RailHostPage },
         { path: 'sign-in', component: PageStub },
         { path: 'staff/sign-in', component: PageStub },
         { path: 'admin/sign-in', component: PageStub }
@@ -32,7 +36,7 @@ describe('AccountCardComponent', () => {
     });
     http = TestBed.inject(HttpTestingController);
     TestBed.inject(SessionStore).signedIn(account({ role }));
-    harness = await RouterTestingHarness.create('/here');
+    harness = await RouterTestingHarness.create(url);
   };
 
   afterEach(() => http.verify());
@@ -72,6 +76,29 @@ describe('AccountCardComponent', () => {
     expect(signOutButton().disabled).toBe(false);
     expect(TestBed.inject(SessionStore).account()).not.toBeNull();
     expect(TestBed.inject(Router).url).toBe('/here');
+  });
+
+  it('given Me’s card, when shown, then it offers no Change password (Me has its own section)', async () => {
+    await open('Student');
+
+    expect(doc().querySelector('[data-open-change-password]')).toBeNull();
+    expect(doc().querySelector('cc-change-password')).toBeNull();
+  });
+
+  it('given the rail’s card, when Change password is pressed, then a dialog of that name opens with the form, and Close shuts it', async () => {
+    await open('Manager', '/rail');
+    const dialog = () => doc().querySelector('cc-account-card dialog') as HTMLDialogElement;
+    expect(dialog().hasAttribute('open')).toBe(false);
+
+    (doc().querySelector('[data-open-change-password]') as HTMLButtonElement).click();
+    harness.detectChanges();
+
+    expect(dialog().hasAttribute('open')).toBe(true);
+    expect(dialog().querySelector('h2')!.textContent!.trim()).toBe('Change password');
+    expect(dialog().querySelector('cc-change-password')).not.toBeNull();
+    (dialog().querySelector('[data-dialog-close]') as HTMLButtonElement).click();
+    harness.detectChanges();
+    expect(dialog().hasAttribute('open')).toBe(false);
   });
 
   it('given nobody signed in, when shown, then it shows nothing', async () => {

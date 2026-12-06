@@ -43,6 +43,7 @@ describe('SignInPageComponent', () => {
         { path: 'staff/sign-in', component: SignInPageComponent, data: { page: 'staff' } },
         { path: 'admin/sign-in', component: SignInPageComponent, data: { page: 'admin' } },
         { path: 'register', component: PageStub },
+        { path: 'forgot-password', component: PageStub },
         { path: 'orders', component: PageStub },
         { path: 'manage', children: [{ path: '', component: PageStub }, { path: 'menus', component: PageStub }] },
         { path: 'counter', component: PageStub },
@@ -312,6 +313,24 @@ describe('SignInPageComponent', () => {
     harness = await RouterTestingHarness.create('/sign-in?reason=created');
 
     expect(doc().querySelector('[role="status"]')!.textContent).toContain('Your account was created. Sign in with your email and password.');
+  });
+
+  it('given the forgot password page set a new password, when shown, then it says to sign in with the new one', async () => {
+    harness = await RouterTestingHarness.create('/sign-in?reason=reset');
+
+    expect(doc().querySelector('[role="status"]')!.textContent).toContain('Your password is changed. Sign in with the new one.');
+  });
+
+  it.each([
+    ['/sign-in', 1],
+    ['/staff/sign-in', 0],
+    ['/admin/sign-in', 0]
+  ])('given %s, when shown, then it has %i link to Forgot your password? (students only, R25)', async (path, count) => {
+    harness = await RouterTestingHarness.create(path);
+
+    const links = Array.from(doc().querySelectorAll('a[href="/forgot-password"]'));
+    expect(links.length).toBe(count);
+    expect(links.map(a => a.textContent!.trim())).toEqual(count ? ['Forgot your password?'] : []);
   });
 
   it('given nothing ended, when shown, then no notice shows', async () => {

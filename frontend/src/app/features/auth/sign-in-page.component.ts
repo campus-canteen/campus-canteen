@@ -60,6 +60,8 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
           <p role="status" class="rounded border border-closed/40 bg-closed-soft p-4 text-sm font-semibold text-closed" i18n="@@signIn.ended">Your sign-in has ended. Sign in again to continue.</p>
         } @else if (reason() === 'created') {
           <p role="status" class="rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" i18n="@@signIn.created">Your account was created. Sign in with your email and password.</p>
+        } @else if (reason() === 'reset') {
+          <p role="status" class="rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" i18n="@@signIn.reset">Your password is changed. Sign in with the new one.</p>
         }
         <cc-field label="Email" i18n-label="@@field.email">
           <input ccInput type="email" name="email" autocomplete="username" spellcheck="false" [(ngModel)]="email">
@@ -68,6 +70,9 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
           <input ccInput ccSecret #secret="ccSecret" type="password" name="password" autocomplete="current-password" [(ngModel)]="password">
           <button ccReveal [secret]="secret"></button>
         </cc-field>
+        @if (page() === 'student') {
+          <a routerLink="/forgot-password" class="-mt-2 inline-flex min-h-tap items-center justify-self-start text-sm font-semibold text-fg underline underline-offset-2" i18n="@@signIn.forgot">Forgot your password?</a>
+        }
         @if (page() === 'admin') {
           <cc-field label="Authenticator code" i18n-label="@@field.authenticatorCode" hint="The 6 digits your authenticator app shows now." i18n-hint="@@signIn.codeHint">
             <!-- A number, so the display face with tabular figures (rule 13), spaced for reading six digits off a phone;
@@ -106,7 +111,7 @@ export class SignInPageComponent {
   readonly page = input<SignInPage>('student');
   /**
    * From the query: the page to return to; `ended` when the sign-in ran out, `created` when the register page made the
-   * account but could not sign in with it.
+   * account but could not sign in with it, `reset` after the forgot password page set a new one (R25).
    */
   readonly next = input<string | undefined>();
   readonly reason = input<string | undefined>();

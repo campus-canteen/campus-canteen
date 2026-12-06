@@ -10,15 +10,13 @@ import { activeLanguage } from '../../core/state/language.store';
 import { SessionStore } from '../../core/state/session.store';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
+import { PASSWORDS_DIFFER } from '../../shared/ui/passwords';
 import { RevealButtonComponent, SecretInputDirective } from '../../shared/ui/reveal.component';
 import { AuthFrameComponent } from './auth-frame.component';
 
 type Field = 'name' | 'email' | 'password' | 'confirm' | 'code';
 /** The page's two steps (R24, D53): the details, then the code emailed to the address. */
 export type RegisterStep = 'details' | 'code';
-
-/** The form's own check (item 10): the API never sees the second field, so this is not a business rule. */
-export const PASSWORDS_DIFFER = $localize`:@@register.passwordsDiffer:The passwords do not match.`;
 
 /** The fields each step shows: an error for a field the step does not show goes to the banner. */
 const FIELDS_OF: Record<RegisterStep, readonly Field[]> = { details: ['name', 'email', 'password', 'confirm'], code: ['code'] };

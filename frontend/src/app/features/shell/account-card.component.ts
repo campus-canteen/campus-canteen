@@ -1,20 +1,35 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { problemMessage } from '../../core/api/api-error';
 import { SIGN_IN_PAGE_OF, SIGN_IN_PATH } from '../../core/auth/access';
 import { SessionStore } from '../../core/state/session.store';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { DialogComponent } from '../../shared/ui/dialog.component';
+import { ChangePasswordComponent } from './change-password.component';
 
-/** Who is signed in (name and email, as the API said) and Sign out, which returns to that account's sign-in page. */
+/**
+ * Who is signed in (name and email, as the API said) and Sign out, which returns to that account's sign-in page. In the
+ * staff rail (`changePassword`) it also opens *Change password* in a dialog (R26, PW3); the student's Me has a section.
+ */
 @Component({
   selector: 'cc-account-card',
-  imports: [ButtonComponent],
+  imports: [ButtonComponent, DialogComponent, ChangePasswordComponent],
   template: `
     @if (session.account(); as account) {
       <p class="font-semibold text-fg">{{ account.name }}</p>
       <p class="break-all text-sm text-fg-muted">{{ account.email }}</p>
       @if (error()) { <p role="alert" class="mt-2 text-sm font-semibold text-danger">{{ error() }}</p> }
-      <button ccButton variant="secondary" type="button" class="mt-3" (click)="signOut()" [disabled]="busy()" i18n="@@account.signOut">Sign out</button>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button ccButton variant="secondary" type="button" (click)="signOut()" [disabled]="busy()" i18n="@@account.signOut">Sign out</button>
+        @if (changePassword()) {
+          <button ccButton variant="quiet" type="button" class="whitespace-nowrap" (click)="dialogOpen.set(true)" aria-haspopup="dialog" data-open-change-password i18n="@@password.change">Change password</button>
+        }
+      </div>
+      @if (changePassword()) {
+        <cc-dialog heading="Change password" i18n-heading="@@password.change" [open]="dialogOpen()" (closed)="dialogOpen.set(false)">
+          <cc-change-password class="mt-4" />
+        </cc-dialog>
+      }
     }
   `,
   host: { class: 'block' }
@@ -22,6 +37,9 @@ import { ButtonComponent } from '../../shared/ui/button.component';
 export class AccountCardComponent {
   readonly session = inject(SessionStore);
   private readonly router = inject(Router);
+  /** The staff rail's card offers *Change password* in a dialog. */
+  readonly changePassword = input(false);
+  readonly dialogOpen = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
 

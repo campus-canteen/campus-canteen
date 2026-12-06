@@ -298,6 +298,12 @@ export interface SendRegistrationCodeRequest { email: string; name: string; pass
 export interface RegistrationCodeSent { email: string; expiresAt: string; resendAt: string; }
 /** Step 2: `POST /api/v1/accounts/register/verify`; its 201 is the new `Account`, not signed in. */
 export interface VerifyRegistrationRequest { email: string; code: string; }
+/** A student's forgotten password, step 1 (R25): `POST /api/v1/accounts/password/reset/code`, 202 with no body for every email of the right shape. */
+export interface SendPasswordResetCodeRequest { email: string; language?: 'ro' | 'en' | 'fr'; }
+/** Step 2: `POST /api/v1/accounts/password/reset`, 204; it does not sign in. */
+export interface ResetPasswordRequest { email: string; code: string; newPassword: string; }
+/** The signed-in account's own password (R26): `PUT /api/v1/me/password`, 204 with a new cookie. */
+export interface ChangePasswordRequest { currentPassword: string; newPassword: string; }
 
 /** The two roles the administrator manages (R18). */
 export type StaffRole = 'Manager' | 'CounterStaff';
@@ -306,3 +312,5 @@ export interface StaffAccount { id: Guid; email: string; name: string; role: Sta
 export interface CreateStaffAccountRequest { email: string; name: string; password: string; role: StaffRole; }
 /** An omitted field keeps its value. */
 export interface UpdateStaffAccountRequest { role?: StaffRole; isActive?: boolean; }
+/** The administrator's new password for a staff account (R26): `PUT /api/v1/accounts/staff/{id}/password`, 204. */
+export interface ResetStaffPasswordRequest { password: string; }
