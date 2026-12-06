@@ -46,7 +46,7 @@ public sealed class PlaceOrderHandlerTests
             _carts,
             _unitOfWork,
             _soldOutLog,
-            _clock.ToCanteenClock());
+            _clock.ToCanteenClock(), TestCanteenOptions.Default);
         var command = new PlaceOrderCommand(Guid.CreateVersion7(), Monday, DailyMenuBuilder.Noon, []);
 
         var result = await handler.HandleAsync(command, CancellationToken.None);
@@ -67,7 +67,7 @@ public sealed class PlaceOrderHandlerTests
             _carts,
             _unitOfWork,
             _soldOutLog,
-            clock.ToCanteenClock());
+            clock.ToCanteenClock(), TestCanteenOptions.Default);
 
         var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
 
@@ -85,7 +85,7 @@ public sealed class PlaceOrderHandlerTests
             _carts,
             _unitOfWork,
             _soldOutLog,
-            _clock.ToCanteenClock());
+            _clock.ToCanteenClock(), TestCanteenOptions.Default);
 
         var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
 
@@ -149,9 +149,11 @@ public sealed class PlaceOrderHandlerTests
     [Trait("Rule", "R4")]
     public async Task Given_MorePortionsThanLeft_When_PlacingOrder_Then_ReturnsSoldOutAndDoesNotSave()
     {
-        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        menu.ReservePortions(_soup.Id, 9);
+        var handler = CreateHandler(menu, _soup);
 
-        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 11), CancellationToken.None);
+        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 2), CancellationToken.None);
 
         result.Error.Code.Should().Be("DailyMenu.SoldOut");
         _orders.Orders.Should().BeEmpty();
@@ -164,13 +166,15 @@ public sealed class PlaceOrderHandlerTests
     {
         var pasta = MenuItemBuilder.Active("Pasta");
         var studentId = Guid.CreateVersion7();
-        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id, pasta.Id), _soup, pasta);
-        var command = new PlaceOrderCommand(studentId, Monday, DailyMenuBuilder.Noon, [new(_soup.Id, 1), new(pasta.Id, 11)]);
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id, pasta.Id);
+        menu.ReservePortions(pasta.Id, 9);
+        var handler = CreateHandler(menu, _soup, pasta);
+        var command = new PlaceOrderCommand(studentId, Monday, DailyMenuBuilder.Noon, [new(_soup.Id, 1), new(pasta.Id, 2)]);
 
         var result = await handler.HandleAsync(command, CancellationToken.None);
 
         result.Error.Code.Should().Be("DailyMenu.SoldOut");
-        _soldOutLog.Refusals.Should().Equal(new SoldOutRefusal(Monday, pasta.Id, studentId, 11, _clock.GetUtcNow().UtcDateTime));
+        _soldOutLog.Refusals.Should().Equal(new SoldOutRefusal(Monday, pasta.Id, studentId, 2, _clock.GetUtcNow().UtcDateTime));
         _unitOfWork.SaveCount.Should().Be(0);
     }
 
@@ -285,10 +289,72 @@ public sealed class PlaceOrderHandlerTests
         await _carts.AddAsync(CartOf(studentId, Monday));
         var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
 
-        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 11, studentId: studentId), CancellationToken.None);
+        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 3, studentId: studentId), CancellationToken.None);
 
-        result.Error.Code.Should().Be("DailyMenu.SoldOut");
+        result.Error.Code.Should().Be("Order.TooManyPortions");
         _carts.Carts.Should().ContainSingle();
+    }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_ExactlyTheShareOfADish_When_PlacingOrder_Then_PlacesIt()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        var handler = CreateHandler(menu, _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 2), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        menu.Entries.Single().PortionsLeft.Should().Be(8);
+    }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_MoreThanTheShareOfADish_When_PlacingOrder_Then_ReturnsTooManyPortionsAndReservesNothing()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        var handler = CreateHandler(menu, _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 3), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Order.TooManyPortions");
+        menu.Entries.Single().PortionsLeft.Should().Be(10);
+        menu.Slots.Single().Booked.Should().Be(0);
+        _soldOutLog.Refusals.Should().BeEmpty();
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Theory]
+    [Trait("Rule", "R29")]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task Given_ADishWithFewPortions_When_PlacingOrder_Then_AllowsOnePortion(int quantity, bool placed)
+    {
+        var menu = DailyMenu.Publish(Monday, [new NewMenuEntry(_soup.Id, 4)], [DailyMenuBuilder.Slot()], Monday).Value;
+        var handler = CreateHandler(menu, _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id, quantity), CancellationToken.None);
+
+        result.IsSuccess.Should().Be(placed);
+    }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_ALargerShareInTheSettings_When_PlacingOrder_Then_UsesIt()
+    {
+        var handler = new PlaceOrderHandler(
+            _orders,
+            new FakeDailyMenuRepository(DailyMenuBuilder.On(Monday, _soup.Id)),
+            new FakeMenuItemRepository(_soup),
+            _carts,
+            _unitOfWork,
+            _soldOutLog,
+            _clock.ToCanteenClock(),
+            TestCanteenOptions.WithShare(50));
+
+        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 5), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
     }
 
     private PlaceOrderHandler CreateHandler(DailyMenu menu, params MenuItem[] dishes) =>
@@ -299,7 +365,7 @@ public sealed class PlaceOrderHandlerTests
             _carts,
             _unitOfWork,
             _soldOutLog,
-            _clock.ToCanteenClock());
+            _clock.ToCanteenClock(), TestCanteenOptions.Default);
 
     private static PlaceOrderCommand Command(
         Guid dishId,

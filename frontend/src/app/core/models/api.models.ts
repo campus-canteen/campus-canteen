@@ -49,6 +49,8 @@ export interface MenuEntry {
   menuItemId: Guid;
   portionsTotal: number;
   portionsLeft: number;
+  /** The most portions of this dish one order may hold (R29, D61), computed by the API. */
+  maxPerOrder: number;
 }
 export interface PickupSlot {
   id: Guid;
@@ -74,8 +76,8 @@ export interface UpdateDailyMenuRequest {
   entries: { menuItemId: Guid; portionsTotal: number }[];
   slots: { start: IsoTime; end: IsoTime; capacity: number }[];
 }
-/** A dish on the chosen day's menu, with the portions still left out of those cooked (R4). */
-export interface MenuDish extends Product { portionsLeft: number; portionsTotal: number; }
+/** A dish on the chosen day's menu, with the portions still left out of those cooked (R4) and the most one order may hold (R29). */
+export interface MenuDish extends Product { portionsLeft: number; portionsTotal: number; maxPerOrder: number; }
 export interface CartItem { product: MenuDish; quantity: number; }
 /** The student is the signed-in account (D42), never part of the body. */
 export interface PlaceOrderRequest {

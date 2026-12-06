@@ -29,6 +29,12 @@ public sealed class CanteenOptions
     public int MaxOrdersPerWindow { get; init; } = 20;
 
     /// <summary>
+    /// R29 (D61): the share of a dish's cooked portions one order may hold, in percent; at least one portion is always allowed.
+    /// </summary>
+    [Range(1, 100)]
+    public int MaxShareOfDishPercent { get; init; } = 20;
+
+    /// <summary>
     /// Whether the pickup hours run forwards and hold a whole number of windows, so the default slots tile them exactly
     /// (validated at startup, Program.cs).
     /// </summary>

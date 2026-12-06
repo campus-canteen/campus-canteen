@@ -7,11 +7,13 @@ using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
 
+using Microsoft.Extensions.Options;
+
 namespace CampusCanteen.Api.Features.Orders.PlaceOrder;
 
 /// <summary>
-/// UC-04: validates the request, then checks the cutoff (R1), one active order per student (R11) and the dishes, lets
-/// the menu reserve stock (R4) and book the slot (R3), and saves once. A lost race (R5) is retried once (D1). A sold-out
+/// UC-04: validates the request, then checks the cutoff (R1), one active order per student (R11), the dishes and each
+/// dish's share (R29), lets the menu reserve stock (R4) and book the slot (R3), and saves once. A lost race (R5) is retried once (D1). A sold-out
 /// dish is recorded as demand turned away (R19, D47). The student's cart for the day goes in the same save (D60), so a
 /// refused order keeps it.
 /// </summary>
@@ -22,7 +24,8 @@ public sealed class PlaceOrderHandler(
     ICartRepository carts,
     IUnitOfWork unitOfWork,
     ISoldOutLog soldOutLog,
-    CanteenClock clock) : ICommandHandler<PlaceOrderCommand, PlaceOrderResponse>
+    CanteenClock clock,
+    IOptions<CanteenOptions> options) : ICommandHandler<PlaceOrderCommand, PlaceOrderResponse>
 {
     public async Task<Result<PlaceOrderResponse>> HandleAsync(PlaceOrderCommand command, CancellationToken cancellationToken)
     {
@@ -68,6 +71,12 @@ public sealed class PlaceOrderHandler(
         if (dishes.IsFailure)
         {
             return dishes.Error;
+        }
+
+        var share = menu.Value.CheckShare(command.Lines.Select(line => (line.MenuItemId, line.Quantity)), options.Value.MaxShareOfDishPercent);
+        if (share.IsFailure)
+        {
+            return share.Error;
         }
 
         return await ReserveAndCommitAsync(menu.Value, command, cancellationToken);

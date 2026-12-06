@@ -29,6 +29,20 @@ public sealed class GetDailyMenuEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_DishesWithDifferentPortions_When_GettingByDate_Then_EachHasTheMostOneOrderMayHold()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        var cake = await _manager.CreateMenuItemAsync("Cake");
+        var request = new PublishDailyMenuRequest(Tomorrow, [new MenuEntryRequest(soup.Id, 40), new MenuEntryRequest(cake.Id, 4)], [ApiClientExtensions.Noon()]);
+        (await _manager.PostAsJsonAsync(ApiClientExtensions.DailyMenus, request)).EnsureSuccessStatusCode();
+
+        var body = await _manager.GetFromJsonAsync<GetDailyMenuResponse>($"{ApiClientExtensions.DailyMenus}/by-date/2026-11-03");
+
+        body!.Entries.Select(entry => (entry.MenuItemId, entry.MaxPerOrder)).Should().BeEquivalentTo([(soup.Id, 8), (cake.Id, 1)]);
+    }
+
+    [Fact]
     public async Task Given_SlotsPublishedOutOfOrder_When_GettingByDate_Then_ReturnsThemInTimeOrder()
     {
         var soup = await _manager.CreateMenuItemAsync("Tomato soup");

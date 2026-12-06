@@ -4,11 +4,11 @@ import { dish, entry, menu, product } from '../../../testing/api-fakes';
 describe('serving-line', () => {
   it('given a menu and the dishes, when joining them, then each entry gets its dish with the portions; an unknown dish is left out', () => {
     const soup = product({ id: 'soup', name: 'Tomato soup' });
-    const day = menu('2026-11-03', [entry('soup', { portionsLeft: 3, portionsTotal: 8 }), entry('gone')]);
+    const day = menu('2026-11-03', [entry('soup', { portionsLeft: 3, portionsTotal: 8, maxPerOrder: 1 }), entry('gone')]);
 
     const dishes = dishesOf(day, [soup]);
 
-    expect(dishes).toEqual([{ ...soup, portionsLeft: 3, portionsTotal: 8 }]);
+    expect(dishes).toEqual([{ ...soup, portionsLeft: 3, portionsTotal: 8, maxPerOrder: 1 }]);
   });
 
   it('given dishes of mixed categories, when making the line, then the food categories come in order and any other after them by name', () => {

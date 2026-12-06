@@ -74,7 +74,7 @@ public sealed class SaveCartHandlerTests
     {
         await _carts.AddAsync(Cart.Create(StudentId, Monday, null, [new(Soup, 2)], Now).Value);
         var afterCutoff = TestClock.AtLocal(2026, 11, 2, 10, 0);
-        var handler = new SaveCartHandler(_carts, new FakeDailyMenuRepository(), _unitOfWork, afterCutoff.ToCanteenClock());
+        var handler = new SaveCartHandler(_carts, new FakeDailyMenuRepository(), _unitOfWork, afterCutoff.ToCanteenClock(), TestCanteenOptions.Default);
 
         var result = await handler.HandleAsync(Command([]), CancellationToken.None);
 
@@ -130,7 +130,7 @@ public sealed class SaveCartHandlerTests
     {
         var afterCutoff = TestClock.AtLocal(2026, 11, 2, 10, 0);
         var handler = new SaveCartHandler(
-            _carts, new FakeDailyMenuRepository(DailyMenuBuilder.On(Monday, Soup)), _unitOfWork, afterCutoff.ToCanteenClock());
+            _carts, new FakeDailyMenuRepository(DailyMenuBuilder.On(Monday, Soup)), _unitOfWork, afterCutoff.ToCanteenClock(), TestCanteenOptions.Default);
 
         var result = await handler.HandleAsync(Command([new(Soup, 1)]), CancellationToken.None);
 
@@ -180,12 +180,14 @@ public sealed class SaveCartHandlerTests
     [Trait("Rule", "R28")]
     public async Task Given_MorePortionsThanLeft_When_Saving_Then_SavesTheCartAnyway()
     {
-        var handler = CreateHandler(DailyMenuBuilder.On(Monday, Soup));
+        var menu = DailyMenuBuilder.On(Monday, Soup);
+        menu.ReservePortions(Soup, 9);
+        var handler = CreateHandler(menu);
 
-        var result = await handler.HandleAsync(Command([new(Soup, 50)]), CancellationToken.None);
+        var result = await handler.HandleAsync(Command([new(Soup, 2)]), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        _carts.Carts.Should().ContainSingle().Which.Lines.Should().Equal(new CartLine(Soup, 50));
+        _carts.Carts.Should().ContainSingle().Which.Lines.Should().Equal(new CartLine(Soup, 2));
     }
 
     [Fact]
@@ -253,12 +255,25 @@ public sealed class SaveCartHandlerTests
         _unitOfWork.ResetCount.Should().Be(0);
     }
 
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_MoreThanTheShareOfADish_When_Saving_Then_ReturnsTooManyPortionsAndSavesNothing()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, Soup));
+
+        var result = await handler.HandleAsync(Command([new(Soup, 3)]), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Order.TooManyPortions");
+        _carts.Carts.Should().BeEmpty();
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
     private SaveCartHandler CreateHandler(DailyMenu? menu) =>
         new(
             _carts,
             menu is null ? new FakeDailyMenuRepository() : new FakeDailyMenuRepository(menu),
             _unitOfWork,
-            _clock.ToCanteenClock());
+            _clock.ToCanteenClock(), TestCanteenOptions.Default);
 
     private static SaveCartCommand Command(CartLine[] lines, TimeOnly? pickupStart = null) =>
         new(StudentId, Monday, pickupStart, lines);

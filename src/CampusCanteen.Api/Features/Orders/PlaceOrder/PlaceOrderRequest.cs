@@ -12,4 +12,8 @@ public sealed record PlaceOrderRequest(
         new(studentId, MenuDate, PickupStart, (Lines ?? []).Select(line => new NewOrderLine(line.MenuItemId, line.Quantity)).ToArray());
 }
 
-public sealed record PlaceOrderLineRequest(Guid MenuItemId, int Quantity);
+/// <summary>
+/// One dish of the order. A value type on purpose (cqrs rule 7): a <c>null</c> element in <c>lines</c> then fails JSON
+/// binding (400) instead of reaching <see cref="PlaceOrderRequest.ToCommand"/> as a null reference (500).
+/// </summary>
+public readonly record struct PlaceOrderLineRequest(Guid MenuItemId, int Quantity);

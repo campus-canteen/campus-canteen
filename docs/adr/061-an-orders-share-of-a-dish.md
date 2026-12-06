@@ -24,3 +24,7 @@ Chosen by M1 on 5 Dec 2026 (a share of each dish, 20 %, in the canteen's setting
 - Route 9's answer gains `maxPerOrder` per dish (no breaking change); the canteen settings gain one option; no migration.
 - New: the rule in the domain, the error code in §7's mapping, unit and integration tests at the edges (at, above, the minimum of 1, a change above it, a menu whose portions change), Postman requests, the cart's *+* and specs.
 - Not done: a limit per menu or per dish set by the manager, a limit across days, a limit on the whole order.
+
+## Amendment (Q1, 6 Dec 2026)
+
+Built in step Q1. `maxPerOrder` is on **every menu answer** (the shared `MenuEntryResponse` of routes 6 to 10), not on route 9 only: the student's menu and ticket read the menus of the coming days through route 8, so route 9 alone would never reach the cart. The rule, its number and its error code are as decided above.

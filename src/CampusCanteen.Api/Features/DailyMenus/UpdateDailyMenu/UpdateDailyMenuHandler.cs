@@ -5,6 +5,8 @@ using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 
+using Microsoft.Extensions.Options;
+
 namespace CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu;
 
 /// <summary>
@@ -15,7 +17,8 @@ public sealed class UpdateDailyMenuHandler(
     IDailyMenuRepository dailyMenus,
     IMenuItemRepository menuItems,
     IUnitOfWork unitOfWork,
-    CanteenClock clock) : ICommandHandler<UpdateDailyMenuCommand, UpdateDailyMenuResponse>
+    CanteenClock clock,
+    IOptions<CanteenOptions> options) : ICommandHandler<UpdateDailyMenuCommand, UpdateDailyMenuResponse>
 {
     public async Task<Result<UpdateDailyMenuResponse>> HandleAsync(UpdateDailyMenuCommand command, CancellationToken cancellationToken)
     {
@@ -57,6 +60,6 @@ public sealed class UpdateDailyMenuHandler(
         }
 
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
-        return saved.IsSuccess ? UpdateDailyMenuResponse.From(stored.Value) : saved.Error;
+        return saved.IsSuccess ? UpdateDailyMenuResponse.From(stored.Value, options.Value.MaxShareOfDishPercent) : saved.Error;
     }
 }

@@ -84,7 +84,7 @@ export const ALLERGEN_NOTE = $localize`:@@menu.allergenNote:Allergens are entere
               </h2>
               <div class="mt-3 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
                 @for (dish of group.dishes; track dish.id) {
-                  <cc-product-card [product]="dish" [portionsLeft]="dish.portionsLeft" [portionsTotal]="dish.portionsTotal" [inCart]="cart.quantityOf(dish.id)" [ownPortions]="cart.ownPortions(dish.id)" [closed]="closed(menuDate())" (add)="cart.add(dish)"></cc-product-card>
+                  <cc-product-card [product]="dish" [portionsLeft]="dish.portionsLeft" [portionsTotal]="dish.portionsTotal" [maxPerOrder]="dish.maxPerOrder" [inCart]="cart.quantityOf(dish.id)" [ownPortions]="cart.ownPortions(dish.id)" [closed]="closed(menuDate())" (add)="cart.add(dish)"></cc-product-card>
                 }
               </div>
             </section>

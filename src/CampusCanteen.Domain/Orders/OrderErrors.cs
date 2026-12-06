@@ -35,5 +35,8 @@ public static class OrderErrors
 
     public static Error InvalidPage => Error.Validation("Order.InvalidPage", "'page' must be 1 or more.");
 
+    public static Error TooManyPortions(Guid menuItemId, int maxPerOrder) =>
+        Error.BusinessRule("Order.TooManyPortions", $"An order can hold at most {maxPerOrder} of dish '{menuItemId}'.");
+
     public static Error TooEarlyForNoShow => Error.BusinessRule("Order.TooEarlyForNoShow", "The pickup window has not ended yet.");
 }

@@ -36,6 +36,28 @@ describe('CartStore', () => {
     expect(cart.canAdd(soup)).toBe(false);
   });
 
+  it('given ten portions left and a share of two, when adding the dish three times, then the cart holds two (R29)', () => {
+    const soup = dish({ portionsLeft: 10, maxPerOrder: 2 });
+
+    cart.add(soup);
+    cart.add(soup);
+    cart.add(soup);
+
+    expect(cart.quantityOf(soup.id)).toBe(2);
+    expect(cart.canAdd(soup)).toBe(false);
+    expect(cart.atShare(soup)).toBe(true);
+  });
+
+  it('given a share above the portions left, when every portion is in the cart, then the stock stops it, not the share', () => {
+    const soup = dish({ portionsLeft: 2, maxPerOrder: 8 });
+
+    cart.add(soup);
+    cart.add(soup);
+
+    expect(cart.limitOf(soup)).toBe(2);
+    expect(cart.atShare(soup)).toBe(false);
+  });
+
   it('given two dishes, when adding them, then count and total add up', () => {
     const soup = dish({ price: 12.5 });
     const pasta = dish({ price: 20 });
@@ -461,6 +483,16 @@ describe('CartStore', () => {
 
       expect(cart.syncError()).toBe('Ordering for this day has closed: its orders can no longer be placed or changed. Pick a later day.');
       expect(cart.quantityOf('soup')).toBe(1);
+    });
+
+    it('given the API refuses a dish above the share, when saving, then the cart says to take fewer (R29)', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      const refusal = problem('Order.TooManyPortions', 422);
+
+      saves()[0].flush(refusal.body, refusal.init);
+
+      expect(cart.syncError()).toBe('One order can take only part of each dish, so others can order it too. Take fewer portions of it and try again.');
     });
 
     it('given the API fails with no code, when saving, then the cart says it is only on this device', () => {

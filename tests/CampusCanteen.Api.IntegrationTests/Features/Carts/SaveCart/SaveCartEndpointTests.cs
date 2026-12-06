@@ -45,13 +45,13 @@ public sealed class SaveCartEndpointTests : IAsyncLifetime, IDisposable
         (await _student.SaveCartAsync(Today, Noon, (soup.Id, 2))).EnsureSuccessStatusCode();
         var first = await StoredCartAsync();
 
-        var response = await _student.SaveCartAsync(Today, null, (pasta.Id, 1), (soup.Id, 3));
+        var response = await _student.SaveCartAsync(Today, null, (pasta.Id, 1), (soup.Id, 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         var cart = await StoredCartAsync();
         cart.Id.Should().Be(first.Id);
         cart.PickupStart.Should().BeNull();
-        cart.Lines.Should().BeEquivalentTo([new CartLine(pasta.Id, 1), new CartLine(soup.Id, 3)]);
+        cart.Lines.Should().BeEquivalentTo([new CartLine(pasta.Id, 1), new CartLine(soup.Id, 2)]);
     }
 
     [Fact]
@@ -186,11 +186,25 @@ public sealed class SaveCartEndpointTests : IAsyncLifetime, IDisposable
         var other = await _factory.CreateStudentAsync();
         (await other.SaveCartAsync(Today, Noon, (dish.Id, 1))).EnsureSuccessStatusCode();
 
-        var response = await _student.SaveCartAsync(Today, null, (dish.Id, 3));
+        var response = await _student.SaveCartAsync(Today, null, (dish.Id, 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         var quantities = await _factory.InDatabaseAsync(db => db.Carts.AsNoTracking().ToListAsync());
-        quantities.Select(cart => cart.Lines.Single().Quantity).Should().BeEquivalentTo([1, 3]);
+        quantities.Select(cart => cart.Lines.Single().Quantity).Should().BeEquivalentTo([1, 2]);
+    }
+
+    [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_MoreThanTheShareOfADish_When_SavingACart_Then_Returns422TooManyPortionsAndStoresNothing()
+    {
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+
+        var response = await _student.SaveCartAsync(Today, Noon, (dish.Id, 3));
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.ReadProblemCodeAsync()).Should().Be("Order.TooManyPortions");
+        (await _factory.InDatabaseAsync(db => db.Carts.CountAsync())).Should().Be(0);
     }
 
     public async Task InitializeAsync()

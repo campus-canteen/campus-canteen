@@ -332,7 +332,8 @@ describe('StudentMenuPageComponent', () => {
     it('given a change, when saving it, then it sends PUT with the new lines and opens the order as changed', () => {
       openChange([order]);
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      buttons().filter(b => b.textContent!.includes('Add to cart'))[1].click();
+      // The order's 2 soups are the soup's share (R29), so pasta's is the only Add to cart.
+      buttons().filter(b => b.textContent!.includes('Add to cart'))[0].click();
       fixture.detectChanges();
 
       buttonWith('Save changes').click();

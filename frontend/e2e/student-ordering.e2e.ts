@@ -17,19 +17,19 @@ test.describe('student ordering', () => {
     const [date] = await freeMenuDates(request, 1);
     const soup = await createDish(request, `Tomato soup ${runId}`, 'Soup', 12.5, { description: 'With basil (SYNTHETIC)', allergens: ['Celery', 'Milk'] });
     const pasta = await createDish(request, `Pasta ${runId}`, 'Main', 20);
-    await publishMenu(request, date, [soup.id, pasta.id], { portions: 2, capacity: 1 });
+    // One portion each: a dish of one portion is one order's whole share (R29), so one order sells it out.
+    await publishMenu(request, date, [soup.id, pasta.id], { portions: 1, capacity: 1 });
     const canteen = { cutoff: (await settings(request)).orderCutoffLocal.slice(0, 5) };
 
     await registerNewStudent(page);
     await chooseDay(page, date);
-    await expect(dishCard(page, soup.name)).toContainText('2 left');
+    await expect(dishCard(page, soup.name)).toContainText('1 left');
     // D49: each pan says what the canteen entered, and the note says once who entered it.
     await expect(dishCard(page, soup.name)).toContainText('With basil (SYNTHETIC)');
     await expect(dishCard(page, soup.name)).toContainText('Allergens: Milk, Celery'); // the list's order, not the order sent
     await expect(dishCard(page, pasta.name)).toContainText('No allergens listed');
     await expect(page.getByText('Allergens are entered by the canteen. If you have an allergy, check at the counter.')).toHaveCount(1);
-    await expect(page.locator('[data-hero-portions]').getByText('of 4 portions left on this menu')).toBeVisible();
-    await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
+    await expect(page.locator('[data-hero-portions]').getByText('of 2 portions left on this menu')).toBeVisible();
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
     await expect(dishCard(page, soup.name).getByRole('button')).toHaveText(/All portions in your cart/);
     await expect(dishCard(page, soup.name).getByRole('button')).toBeDisabled();
@@ -65,7 +65,7 @@ test.describe('student ordering', () => {
 
     await page.getByRole('link', { name: 'Back to menu' }).click();
     await chooseDay(page, date);
-    await expect(dishCard(page, soup.name)).toContainText('2 left');
+    await expect(dishCard(page, soup.name)).toContainText('1 left');
   });
 
   test('week page → a day with its dishes, then its order link opens the menu on that day', async ({ page, request }) => {

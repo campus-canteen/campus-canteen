@@ -25,7 +25,7 @@ test.describe('change order', () => {
     const [date] = await freeMenuDates(request, 1);
     const soup = await createDish(request, `Change soup ${runId}`);
     const pasta = await createDish(request, `Change pasta ${runId}`, 'Main', 20);
-    await publishMenu(request, date, [soup.id, pasta.id], { portions: 3, capacity: 1 });
+    await publishMenu(request, date, [soup.id, pasta.id], { portions: 10, capacity: 1 });
     published = date;
 
     await registerNewStudent(page);
@@ -38,7 +38,7 @@ test.describe('change order', () => {
 
     await page.getByRole('link', { name: 'Change order' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Menu for ${formatMenuDate(date)}`);
-    await expect(dishCard(page, soup.name)).toContainText('2 left');
+    await expect(dishCard(page, soup.name)).toContainText('9 left');
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
     await dishCard(page, pasta.name).getByRole('button', { name: 'Add to cart' }).click();
     await openTicket(page);

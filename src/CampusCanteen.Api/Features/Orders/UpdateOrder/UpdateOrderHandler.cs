@@ -6,11 +6,13 @@ using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
 
+using Microsoft.Extensions.Options;
+
 namespace CampusCanteen.Api.Features.Orders.UpdateOrder;
 
 /// <summary>
 /// UC-20: the signed-in student changes their own placed order before the cutoff (R20): its dishes, quantities and
-/// pickup window, never its date. Only what changes is checked and moved: the menu reserves what grows (R4) and
+/// pickup window, never its date. The full new list keeps each dish's share (R29). Only what changes is checked and moved: the menu reserves what grows (R4) and
 /// releases what shrinks, and the booking moves to the new window (R3). One save; a lost race is retried once (R5, D1).
 /// The extra portions of a sold-out dish are recorded as demand turned away (R19).
 /// </summary>
@@ -20,7 +22,8 @@ public sealed class UpdateOrderHandler(
     IMenuItemRepository menuItems,
     IUnitOfWork unitOfWork,
     ISoldOutLog soldOutLog,
-    CanteenClock clock) : ICommandHandler<UpdateOrderCommand, UpdateOrderResponse>
+    CanteenClock clock,
+    IOptions<CanteenOptions> options) : ICommandHandler<UpdateOrderCommand, UpdateOrderResponse>
 {
     public async Task<Result<UpdateOrderResponse>> HandleAsync(UpdateOrderCommand command, CancellationToken cancellationToken)
     {
@@ -72,6 +75,13 @@ public sealed class UpdateOrderHandler(
         if (dishes.IsFailure)
         {
             return dishes.Error;
+        }
+
+        // R29 on the full new list: an order above the share from before the rule fits it once it changes (D61).
+        var share = menu.Value.CheckShare(command.Lines.Select(line => (line.MenuItemId, line.Quantity)), options.Value.MaxShareOfDishPercent);
+        if (share.IsFailure)
+        {
+            return share.Error;
         }
 
         return await ApplyAndCommitAsync(order.Value, menu.Value, command, changes, now, cancellationToken);

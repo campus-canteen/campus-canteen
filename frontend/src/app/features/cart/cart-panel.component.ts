@@ -61,7 +61,8 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
           @for (item of cart.items(); track item.product.id) {
             <li class="flex items-center gap-3">
               <span class="h-8 w-1.5 shrink-0 rounded-sm" [class]="fill(item.product.category)" aria-hidden="true"></span>
-              <div class="min-w-0 flex-1"><p class="text-sm font-semibold leading-5">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ item.product.price | ron }}</p></div>
+              <div class="min-w-0 flex-1"><p class="text-sm font-semibold leading-5">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ item.product.price | ron }}</p>
+                @if (cart.atShare(item.product)) {<p class="text-xs text-fg-muted" data-share-limit i18n="@@ticket.atMostPerOrder">One order takes at most {{ item.product.maxPerOrder }} of this dish.</p>}</div>
               <div class="flex items-center gap-1 rounded border border-rim-strong">
                 <button (click)="cart.decrement(item.product.id)" [attr.aria-label]="oneLess(item.product.name)" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
                 <span class="w-5 text-center font-display font-bold">{{ item.quantity }}</span>

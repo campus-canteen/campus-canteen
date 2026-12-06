@@ -12,7 +12,7 @@ public class GetDailyMenusHandlerTests
     [Fact]
     public async Task Given_ARange_When_Listing_Then_ReturnsTheMenusInsideItOrderedByDate()
     {
-        var handler = new GetDailyMenusHandler(new FakeDailyMenuRepository(_thursday, _tuesday, _wednesday));
+        var handler = new GetDailyMenusHandler(new FakeDailyMenuRepository(_thursday, _tuesday, _wednesday), TestCanteenOptions.Default);
 
         var result = await handler.HandleAsync(new GetDailyMenusQuery(new DateOnly(2026, 11, 3), new DateOnly(2026, 11, 4)), CancellationToken.None);
 
@@ -20,9 +20,20 @@ public class GetDailyMenusHandlerTests
     }
 
     [Fact]
+    [Trait("Rule", "R29")]
+    public async Task Given_ALargerShareInTheSettings_When_Listing_Then_EachDishHasTheMostOneOrderMayHold()
+    {
+        var handler = new GetDailyMenusHandler(new FakeDailyMenuRepository(_tuesday), TestCanteenOptions.WithShare(50));
+
+        var result = await handler.HandleAsync(new GetDailyMenusQuery(null, null), CancellationToken.None);
+
+        result.Value.Items.Single().Entries.Single().MaxPerOrder.Should().Be(5);
+    }
+
+    [Fact]
     public async Task Given_NoBounds_When_Listing_Then_ReturnsEveryMenu()
     {
-        var handler = new GetDailyMenusHandler(new FakeDailyMenuRepository(_thursday, _tuesday, _wednesday));
+        var handler = new GetDailyMenusHandler(new FakeDailyMenuRepository(_thursday, _tuesday, _wednesday), TestCanteenOptions.Default);
 
         var result = await handler.HandleAsync(new GetDailyMenusQuery(null, null), CancellationToken.None);
 
@@ -32,7 +43,7 @@ public class GetDailyMenusHandlerTests
     [Fact]
     public async Task Given_FromAfterTo_When_Listing_Then_ReturnsInvalidDateRange()
     {
-        var handler = new GetDailyMenusHandler(new FakeDailyMenuRepository(_tuesday));
+        var handler = new GetDailyMenusHandler(new FakeDailyMenuRepository(_tuesday), TestCanteenOptions.Default);
 
         var result = await handler.HandleAsync(new GetDailyMenusQuery(new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 3)), CancellationToken.None);
 
@@ -42,7 +53,7 @@ public class GetDailyMenusHandlerTests
     [Fact]
     public async Task Given_NullQuery_When_Listing_Then_Throws()
     {
-        var handler = new GetDailyMenusHandler(new FakeDailyMenuRepository());
+        var handler = new GetDailyMenusHandler(new FakeDailyMenuRepository(), TestCanteenOptions.Default);
 
         var list = () => handler.HandleAsync(null!, CancellationToken.None);
 

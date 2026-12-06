@@ -26,13 +26,16 @@ test.describe('saved cart', () => {
     const [date] = await freeMenuDates(request, 1);
     const soup = await createDish(request, `Cart soup ${runId}`);
     const pasta = await createDish(request, `Cart pasta ${runId}`, 'Main', 20);
-    await publishMenu(request, date, [soup.id, pasta.id], { portions: 5, capacity: 5 });
+    await publishMenu(request, date, [soup.id, pasta.id], { portions: 10, capacity: 5 });
     published = date;
 
     const student = await registerNewStudent(page);
     await chooseDay(page, date);
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
+    // 10 portions cooked: one order takes at most 2 (R29, the API's maxPerOrder), though 8 are left.
+    await expect(dishCard(page, soup.name).getByRole('button')).toHaveText(/At most 2 per order/);
+    await expect(dishCard(page, soup.name).getByRole('button')).toBeDisabled();
     await dishCard(page, pasta.name).getByRole('button', { name: 'Add to cart' }).click();
     await openTicket(page);
     await ticket(page).getByRole('button', { name: /^12:15/ }).click();

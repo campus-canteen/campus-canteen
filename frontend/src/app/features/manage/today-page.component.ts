@@ -31,8 +31,8 @@ const SPLIT_TITLE = $localize`:@@today.splitChart:Portions cooked today`;
 /** The category of a dish the list no longer holds. */
 const OTHER_CATEGORY = $localize`:@@today.otherCategory:Other`;
 
-/** A dish of today's line with what was ordered of it. */
-interface TodayDish extends MenuDish {
+/** A dish of today's line with what was ordered of it; a report carries no share of an order (R29). */
+interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
   portionsOrdered: number;
 }
 
@@ -203,7 +203,7 @@ export class TodayPageComponent {
     });
   });
   /** The dishes in serving-line order (soup, main, side, dessert, then the rest; by name in each). */
-  readonly line = computed(() => servingLine(this.dishes()).flatMap(group => group.dishes) as TodayDish[]);
+  readonly line = computed(() => servingLine(this.dishes()).flatMap(group => group.dishes));
   readonly soldOut = computed(() => this.dishes().filter(dish => dish.portionsLeft <= 0).map(dish => dish.name).sort((a, b) => a.localeCompare(b)));
   /** Each dish that turned portions away (R19, D47), by name, with how many: "Tomato soup: 11". */
   readonly turnedAway = computed(() => (this.report()?.dishes ?? [])

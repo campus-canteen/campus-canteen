@@ -25,6 +25,12 @@ public sealed class DailyMenuEntry
 
     public int PortionsReserved => PortionsTotal - PortionsLeft;
 
+    /// <summary>
+    /// R29 (D61): the most portions of this dish one order may hold, <c>max(1, floor(sharePercent / 100 × PortionsTotal))</c>.
+    /// It follows the total, so a manager's change of portions (R14) changes it too.
+    /// </summary>
+    public int MaxPerOrder(int sharePercent) => Math.Max(1, PortionsTotal * sharePercent / 100);
+
     internal static Result<DailyMenuEntry> Create(NewMenuEntry input)
     {
         if (input.MenuItemId == Guid.Empty)

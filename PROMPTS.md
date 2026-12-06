@@ -987,6 +987,14 @@ Template for the next entries:
 - **Result:** frontend only. `CartsApiService` (routes 35, 36) and its models; `CartStore` reads a day's saved cart in `forDate(date, dishes, slots)` (a dish no longer on the menu left out, the saved window kept in the day's windows) and saves the whole cart 500 ms after the student's last change, one `PUT` at a time, never while a placed order is changed (that stays in `sessionStorage`, with the cart's day); a failed read or save is said on the ticket (`syncError`) and the cart kept; sign-out sends a waiting save, then forgets the cart in the browser only; the ticket page reads the cart itself when opened after a reload. Messages for `Cart.MenuDateRequired`, `MenuItemRequired`, `InvalidQuantity`, `DuplicateLine` and the two cart sentences in three languages (686 texts). The new e2e `saved-cart` (fill, sign out, sign in: same dishes, total and window; desktop and phone); the languages test now gives its menu day back. `npm run build` clean · `npm run i18n:check` 686 of 686 · 1155/1156 specs (45 new; the one failure is `app.routes.spec.ts`' `/manage` timing out under a full run, which fails the same way on `main` and passes alone) · end to end 40 runs passed, 1 skipped, twice on one fresh database (Edge). README §8.2, §8.5, §11, §12 (item 7's deliverable ticked).
 - **Skill change:** `angular-frontend`: rule 10 (a delayed save goes before a reload or a sign-out) and *Context* (`carts`, the new `CartStore`, `saveNow`, `reset`, the switch). `frontend-testing`: *Context* (counts, `src/testing/cart.ts`, fake timers restored first, the free days). Wrong output, all found by the e2e runs, not the specs: the language switch reloaded while the cart's save was still waiting (a dish added just before was lost), then, once that save was sent first, while an earlier save was on its way (lost once in four runs): `saveNow` now waits until no save is on its way (improvement 19). Also found: since L6 each run held 8 free menu days and the second run on one database failed, so the languages test gives its day back.
 
+### 95 · 2026-12-06 · The share of a dish (Sprint 7 item 8, step Q1, D61, R29)
+
+- **Asked:** "start Q1".
+- **Skills:** `cqrs`, `unit-testing`, `integration-testing`, `postman-newman`, then `angular-frontend` and `frontend-testing`.
+- **Result:** R29: `Canteen:MaxShareOfDishPercent` (20, 1 to 100), `DailyMenuEntry.MaxPerOrder(share)` = `max(1, floor(share × PortionsTotal))`, `DailyMenu.CheckShare(lines, share)` and `Order.TooManyPortions` (422), checked by `PlaceOrder`, `UpdateOrder` (the full new list) and `SaveCart`; every menu answer gives each dish `maxPerOrder`. First M1's fix from C1: `PlaceOrderLineRequest` and `UpdateOrderLineRequest` are `readonly record struct`, so a `null` line is 400 `Request.Malformed`. No migration. The cart's *+* stops at `min(maxPerOrder, portionsLeft + own)` (`CartStore.limitOf`), the pan says *At most 2 per order* and the ticket *One order takes at most 2 of this dish.* in three languages (689 texts). 1216 tests (27 unit, 7 integration more), 100 % (2254/2254 lines, 780/780 branches, 34 handlers); Newman 353 requests and 818 assertions twice on one fresh database, and `DailyMenus`, `Orders`, `Reports`, `Carts` each alone; 1164 specs; end to end 40 runs passed, 1 skipped (Edge). README §5 (R29), §6.2, §7, §8.5, §11, §12 (item 8's deliverable ticked), §15 (D61), §17; ADR 061.
+- **Plan change:** D61 put `maxPerOrder` on route 9 only, but the student's menu and ticket read the range (route 8): it is on every menu answer (the shared `MenuEntryResponse`), noted in D61 and ADR 061.
+- **Skill change:** `cqrs`, `unit-testing`, `angular-frontend`, `frontend-testing`: *Context* (the option, the domain methods, the rule's row, `TestCanteenOptions`, `limitOf` / `atShare`, the fakes' share of 2, counts). Wrong output: the integration tests that reach *sold out* set the share to 100 % and still asked 11 of 10 portions, which R29 refuses first at any share; they now let another order take portions before asking for no more than the total (improvement 20). `postman-newman` said to dump the collection with LF line ends, which would have rewritten every line of a file kept with CRLF; the check that the file round-trips caught it (improvement 21).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1409,3 +1417,27 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "**A store that saves to the API after a delay** (the cart, D60) sends a save still waiting, and waits for one on its way, before anything that ends the page or the sign-in: signing out and the language switch's reload go through `saveNow()` first (…)."
 
 **Re-run:** `cart.store.spec.ts` *given a save on its way, when saving now, then it answers only once that save has answered* and `language-switch.component.spec.ts` *given a cart change waiting to be saved, when pressing Română, then the cart is saved first and the page reloads after* pass; the e2e suite passed twice on one database, the languages test included.
+
+### 20 · `integration-testing`: a stock test within the share
+
+**Before:** nothing about R29: a sold-out test asked 11 of a menu's 10 portions.
+
+**Bad output it produced.** With R29 those tests answered 422 `Order.TooManyPortions`. Giving them a factory with the share at 100 % was not enough: an order may never hold more than the dish's total, so *11 of 10* is still refused before the stock is checked.
+
+**After:**
+
+> "**The share of a dish (R29, D61):** (…) A test about stock (R4) or the demand turned away (R19) that needs more takes `new CanteenApiFactory(CanteenApiFactory.WholeDishShare)` (…) **and** lets another order take portions first: even at 100 % an order may not hold more than the dish's total, so *11 of 10* is `Order.TooManyPortions`, never `DailyMenu.SoldOut`."
+
+**Re-run:** 423/423 integration tests.
+
+### 21 · `postman-newman`: the collection's own line ends
+
+**Before** (*Editing the file*): "`json.dump(c, f, indent=2, ensure_ascii=False)` plus a final newline, LF endings".
+
+**Bad output it would have produced.** The working copy holds the collection with CRLF line ends: an LF dump rewrites every line, the whole-file reformat the skill's next sentence warns about. Checking first that a load and dump gives back the same bytes showed it before anything was written.
+
+**After:**
+
+> "`json.dumps(c, indent=2, ensure_ascii=False)` with CRLF line ends and a final CRLF, as the working copy holds it; the load-and-dump round-trips the file byte for byte, so check that first"
+
+**Re-run:** `git diff --stat` shows only the changed requests.

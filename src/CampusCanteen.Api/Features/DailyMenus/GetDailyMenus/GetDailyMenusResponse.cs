@@ -4,9 +4,9 @@ namespace CampusCanteen.Api.Features.DailyMenus.GetDailyMenus;
 
 public sealed record GetDailyMenusResponse(IReadOnlyList<GetDailyMenusResponseItem> Items)
 {
-    public static GetDailyMenusResponse From(IEnumerable<DailyMenu> menus)
+    public static GetDailyMenusResponse From(IEnumerable<DailyMenu> menus, int sharePercent)
     {
         ArgumentNullException.ThrowIfNull(menus);
-        return new(menus.Select(GetDailyMenusResponseItem.From).ToArray());
+        return new(menus.Select(menu => GetDailyMenusResponseItem.From(menu, sharePercent)).ToArray());
     }
 }

@@ -26,7 +26,8 @@ public sealed class GetDemandForecastEndpointTests : IAsyncLifetime, IDisposable
             .Where(date => date != new DateOnly(2026, 11, 30) && date != new DateOnly(2026, 12, 1)),
     ];
 
-    private readonly CanteenApiFactory _factory = new();
+    // R29 set aside (D61): these tests turn students away from a sold-out dish with orders larger than its share.
+    private readonly CanteenApiFactory _factory = new(CanteenApiFactory.WholeDishShare);
     private HttpClient _manager = null!;
 
     [Fact]
@@ -118,21 +119,21 @@ public sealed class GetDemandForecastEndpointTests : IAsyncLifetime, IDisposable
     public async Task Given_ASoldOutDishThatTurnedPortionsAway_When_Forecasting_Then_ItsWeightCountsThemAsDemand()
     {
         var (soup, stew, _) = await ArrangeAWeekOfSoupAndStewAsync();
-        // Still Mon 2 Nov 09:30: a fifth student asks for 11 stews of the 9 left and is turned away (R19).
+        // Still Mon 2 Nov 09:30: a fifth student asks for 10 stews of the 9 left and is turned away (R19).
         var refused = await (await _factory.CreateStudentAsync()).PostAsJsonAsync(
             ApiClientExtensions.Orders,
-            new PlaceOrderRequest(Monday, new TimeOnly(12, 0), [new PlaceOrderLineRequest(stew, 11)]));
+            new PlaceOrderRequest(Monday, new TimeOnly(12, 0), [new PlaceOrderLineRequest(stew, 10)]));
         refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
         _factory.Clock.Advance(TimeSpan.FromDays(5) - TimeSpan.FromMinutes(30));
 
         var body = await (await _manager.GetAsync($"{Route}?days=5")).Content.ReadFromJsonAsync<GetDemandForecastResponse>();
 
-        // Monday: soup 3 and stew 1 + 11 of 15 on a menu of 2 → 0.4 and 1.6; the other days 1.5 and 0.5. Means 1.28, 0.72.
+        // Monday: soup 3 and stew 1 + 10 of 14 on a menu of 2 → 0.43 and 1.57; the other days 1.5 and 0.5. Means 1.29, 0.71.
         body!.DishWeights.Where(weight => weight.DaysServed > 0).Should().BeEquivalentTo(
             new[]
             {
-                new GetDemandForecastDishWeightResponse(stew, "Beef stew", 0.72, 5),
-                new GetDemandForecastDishWeightResponse(soup, "Tomato soup", 1.28, 5),
+                new GetDemandForecastDishWeightResponse(stew, "Beef stew", 0.71, 5),
+                new GetDemandForecastDishWeightResponse(soup, "Tomato soup", 1.29, 5),
             },
             options => options.WithStrictOrdering());
     }

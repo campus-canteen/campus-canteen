@@ -14,6 +14,7 @@ const messages: Record<string, string> = {
   'Order.InvalidTransition': $localize`:@@error.Order.InvalidTransition:This order is no longer open, so it cannot be changed.`,
   'Order.TooEarlyForNoShow': $localize`:@@error.Order.TooEarlyForNoShow:This order’s pickup window has not ended yet. Mark it a no-show once the window is over.`,
   'Order.NotOnMenuDate': $localize`:@@error.Order.NotOnMenuDate:This order is for another day. It can only be handed out on its own day.`,
+  'Order.TooManyPortions': $localize`:@@error.Order.TooManyPortions:One order can take only part of each dish, so others can order it too. Take fewer portions of it and try again.`,
   'DailyMenu.SoldOut': $localize`:@@error.DailyMenu.SoldOut:One of the dishes sold out in the meantime. Check the portions left and try again.`,
   'DailyMenu.ItemNotOnMenu': $localize`:@@error.DailyMenu.ItemNotOnMenu:One of the dishes is not on this day’s menu any more.`,
   'DailyMenu.NotFound': $localize`:@@error.DailyMenu.NotFound:There is no menu published for this day.`,
