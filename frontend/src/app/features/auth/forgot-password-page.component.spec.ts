@@ -6,6 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ForgotPasswordPageComponent } from './forgot-password-page.component';
 import { useLanguage } from '../../core/state/language.store';
+import { REMEMBER_PASSWORD } from '../../shared/ui/passwords';
 import { problem } from '../../../testing/api-fakes';
 
 @Component({ selector: 'cc-page-stub', template: 'sign in' })
@@ -17,6 +18,7 @@ const RESET = '/api/v1/accounts/password/reset';
 describe('ForgotPasswordPageComponent', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
+  let remembered: [string, string][];
   const doc = () => harness.routeNativeElement!.ownerDocument;
   const field = (label: string) => Array.from(doc().querySelectorAll('cc-field'))
     .find(f => f.querySelector('span')!.textContent!.trim() === label)!;
@@ -58,8 +60,9 @@ describe('ForgotPasswordPageComponent', () => {
   };
 
   beforeEach(async () => {
+    remembered = [];
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: REMEMBER_PASSWORD, useValue: (email: string, password: string) => remembered.push([email, password]) }, provideRouter([
         { path: 'forgot-password', component: ForgotPasswordPageComponent },
         { path: 'sign-in', component: PageStub }
       ])]
@@ -138,6 +141,7 @@ describe('ForgotPasswordPageComponent', () => {
 
     expect(request.request.body).toEqual({ email: 'ana.pop@info.uaic.ro', code: '123456', newPassword: 'new horse staple' });
     expect(TestBed.inject(Router).url).toBe('/sign-in?reason=reset');
+    expect(remembered).toEqual([['ana.pop@info.uaic.ro', 'new horse staple']]);
   });
 
   it('given a confirmation that differs, when set, then nothing is sent and the mismatch shows under Confirm password until a password changes', async () => {
@@ -161,6 +165,7 @@ describe('ForgotPasswordPageComponent', () => {
 
     expect(message('Code')).toBe('That code does not work for this email. Check the email and the newest code from CampusCanteen.');
     expect(TestBed.inject(Router).url).toBe('/forgot-password');
+    expect(remembered).toEqual([]);
   });
 
   it('given an expired code, when refused, then the app’s message shows under Code', async () => {

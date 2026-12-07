@@ -5,7 +5,7 @@ import { problemCode, problemMessage } from '../../core/api/api-error';
 import { SessionStore } from '../../core/state/session.store';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
-import { PASSWORDS_DIFFER } from '../../shared/ui/passwords';
+import { PASSWORDS_DIFFER, REMEMBER_PASSWORD } from '../../shared/ui/passwords';
 import { RevealButtonComponent, SecretInputDirective } from '../../shared/ui/reveal.component';
 
 type Field = 'current' | 'password' | 'confirm';
@@ -15,7 +15,8 @@ type Field = 'current' | 'password' | 'confirm';
  * length is the API's to check (R15, its own words under *New password*), the current one too
  * (`Account.CurrentPasswordWrong` under *Current password*); *Confirm password* is the form's check. On success the API
  * ends every other session of the account and gives this one a new cookie, so nothing changes on the page but the
- * message. A hidden, read-only username field carries the account's email for password managers (it is never sent).
+ * message. A hidden, read-only username field carries the account's email for password managers (it is never sent),
+ * and the new password is handed to the browser's password manager (`REMEMBER_PASSWORD`).
  * The student's Me shows it as a section; staff and the administrator open it in a dialog from the rail's account card.
  */
 @Component({
@@ -53,6 +54,7 @@ type Field = 'current' | 'password' | 'confirm';
 export class ChangePasswordComponent {
   private readonly accounts = inject(AccountsApiService);
   private readonly session = inject(SessionStore);
+  private readonly rememberPassword = inject(REMEMBER_PASSWORD);
   /** After the API accepted the new password. */
   readonly changed = output<void>();
 
@@ -78,6 +80,7 @@ export class ChangePasswordComponent {
     this.fieldError.set({});
     this.accounts.changePassword({ currentPassword: this.currentPassword(), newPassword: this.newPassword() }).subscribe({
       next: () => {
+        this.rememberPassword(this.email(), this.newPassword());
         this.busy.set(false);
         this.currentPassword.set('');
         this.newPassword.set('');
