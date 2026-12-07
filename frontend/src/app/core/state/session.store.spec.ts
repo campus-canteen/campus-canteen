@@ -43,6 +43,17 @@ describe('SessionStore', () => {
     expect(store.account()).toBeNull();
   });
 
+  it('given an allergen filter left by a student who never signed out, when the API says nobody is signed in, then the filter is forgotten', () => {
+    const filter = TestBed.inject(AllergenFilterStore);
+    filter.toggle('Milk');
+
+    store.current().subscribe();
+    http.expectOne('/api/v1/auth/me').flush(problem('Auth.SignInRequired', 401).body, problem('Auth.SignInRequired', 401).init);
+
+    expect(filter.avoided()).toEqual([]);
+    expect(localStorage.getItem(AVOIDED_ALLERGENS_KEY)).toBeNull();
+  });
+
   it('given the API unreachable, when asking, then nobody is signed in for now and the next call asks again', () => {
     const answers: (Account | null)[] = [];
 
@@ -52,6 +63,16 @@ describe('SessionStore', () => {
     http.expectOne('/api/v1/auth/me').flush(account());
 
     expect(answers.map(a => a?.name ?? null)).toEqual([null, 'Ana Pop (SYNTHETIC)']);
+  });
+
+  it('given an allergen filter, when the API is unreachable, then the filter stays', () => {
+    const filter = TestBed.inject(AllergenFilterStore);
+    filter.toggle('Milk');
+
+    store.current().subscribe();
+    http.expectOne('/api/v1/auth/me').error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+
+    expect(filter.avoided()).toEqual(['Milk']);
   });
 
   it('given a sign-in, when it succeeded, then the account is known without asking the API', () => {

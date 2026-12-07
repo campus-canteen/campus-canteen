@@ -23,7 +23,7 @@ export function readAvoided(raw: string | null): Allergen[] {
 
 /**
  * The allergens the student hides on the menu (D49, Sprint 7 item 4). Remembered in localStorage under
- * `cc.avoidedAllergens` across days and reloads, and cleared on sign-out so a shared computer never reveals a student's
+ * `cc.avoidedAllergens` across days and reloads, and cleared on sign-out or when the API says nobody is signed in, so a shared computer never reveals a student's
  * choices to the next person.
  */
 @Injectable({ providedIn: 'root' })

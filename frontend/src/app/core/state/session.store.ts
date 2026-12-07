@@ -27,7 +27,12 @@ export class SessionStore {
       tap(account => this.state.set(account)),
       catchError((error: unknown) => {
         // Only a 401 says nobody is signed in; any other failure is not remembered, so the next navigation asks again.
-        if (error instanceof HttpErrorResponse && error.status === 401) this.state.set(null);
+        // A 401 also forgets the allergen filter: a student who left without signing out never shows the next person
+        // on this browser which allergens they avoid (D49).
+        if (error instanceof HttpErrorResponse && error.status === 401) {
+          this.state.set(null);
+          this.allergenFilter.clear();
+        }
         return of(null);
       })
     );
