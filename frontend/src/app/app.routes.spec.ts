@@ -26,6 +26,8 @@ describe('app routes', () => {
     harness = await RouterTestingHarness.create();
   });
 
+  // The first visit to an area loads its chunk (the manager's carries the charts): in a busy full run that took more than
+  // vitest's 5 s for /manage and /manage/menus, so this table gets 20 s.
   it.each([
     ['/', 'Student', 'cc-student-shell', 'cc-student-menu-page'],
     ['/week', 'Student', 'cc-student-shell', 'cc-week-page'],
@@ -48,7 +50,7 @@ describe('app routes', () => {
     expect(url()).toBe(path);
     expect(shown(shell)).not.toBeNull();
     expect(shown(page)).not.toBeNull();
-  });
+  }, 20_000);
 
   it.each([
     ['/sign-in', 'cc-sign-in-page', 'Sign in'],
