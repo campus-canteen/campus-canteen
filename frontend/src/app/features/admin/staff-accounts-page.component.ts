@@ -162,15 +162,17 @@ function messageOf(error: unknown, fallback: string): string {
                         <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg-muted" i18n="@@staff.deactivated">Deactivated</span>
                       }
                     </td>
-                    <td class="w-px">
-                      <div class="flex flex-nowrap justify-end gap-2">
+                    <!-- From 1024 px the actions wrap when the row has no room for all three (Romanian at 1440 px, #149); below it the frame
+                         scrolls sideways as before (UI4). A button never breaks. -->
+                    <td>
+                      <div class="flex flex-nowrap justify-end gap-2 lg:flex-wrap">
                         <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="switchRole(account)"
                                 [attr.aria-label]="roleTexts[otherRole(account)].makeNamed(account.name)">{{ roleTexts[otherRole(account)].make }}</button>
                         @if (account.isActive) {
-                          <button ccButton variant="danger" type="button" [disabled]="busy() === account.id" (click)="setActive(account, false)"
+                          <button ccButton variant="danger" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="setActive(account, false)"
                                   [attr.aria-label]="deactivateNamed(account.name)" i18n="@@staff.deactivate">Deactivate</button>
                         } @else {
-                          <button ccButton variant="secondary" type="button" [disabled]="busy() === account.id" (click)="setActive(account, true)"
+                          <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="setActive(account, true)"
                                   [attr.aria-label]="reactivateNamed(account.name)" i18n="@@staff.reactivate">Reactivate</button>
                         }
                         <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="openReset(account)" aria-haspopup="dialog"
