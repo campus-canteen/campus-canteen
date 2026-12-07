@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-02 (Sprint 6, item 11)
 - **README:** §15 D53 · §3 · §12 Sprint 6 (item 11); amends D42 (only students register) and, for one route, D17 (versioning)
-- **Amended by:** [ADR-058](058-password-change-and-reset.md) (the password-reset code is a second email, sent by R24's rules); [ADR-055](055-real-email-through-mailkit-and-a-team-gmail-account.md) (the SMTP adapter on MailKit, a team Gmail account, real email on a machine through the `http-live-mail` profile)
+- **Amended by:** [ADR-058](058-password-change-and-reset.md) (the password-reset code is a second email, sent by R24's rules); [ADR-055](055-real-email-through-mailkit-and-a-team-gmail-account.md) (the SMTP adapter on MailKit, a team Gmail account, real email on a machine through the `http-live-mail` profile); [ADR-063](063-an-email-confirming-a-placed-order.md) (a placed order is confirmed by email: notifications are no longer wholly out of scope)
 
 ## Context
 
