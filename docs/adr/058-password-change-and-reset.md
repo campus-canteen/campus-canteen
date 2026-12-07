@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-03 (Sprint 7, item 2)
 - **README:** §15 D58 · §3 · §12 Sprint 7 (item 2); amends D53 (the code is no longer the only email) and D42 / R18 (when a session ends) · later §5, §6, §7, §8.5 and §11 in the item's PRs
+- **Amended by:** [ADR-063](063-an-email-confirming-a-placed-order.md) (a third email, confirming a placed order)
 
 ## Context
 
