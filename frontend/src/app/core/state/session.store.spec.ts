@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Account } from '../models/api.models';
+import { AllergenFilterStore, AVOIDED_ALLERGENS_KEY } from './allergen-filter.store';
 import { CartStore } from './cart.store';
 import { SessionStore } from './session.store';
 import { account, dish, problem } from '../../../testing/api-fakes';
@@ -12,6 +13,7 @@ describe('SessionStore', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
+    localStorage.clear();
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     store = TestBed.inject(SessionStore);
     http = TestBed.inject(HttpTestingController);
@@ -92,14 +94,18 @@ describe('SessionStore', () => {
     expect(store.account()).toBeNull();
   });
 
-  it('given the sign-in ended, when the API says so, then the cart is forgotten here', () => {
+  it('given the sign-in ended, when the API says so, then the cart and allergen filter are forgotten here', () => {
     const cart = TestBed.inject(CartStore);
+    const filter = TestBed.inject(AllergenFilterStore);
     loadCart(cart, http, '2026-11-03', [[dish(), 1]]);
+    filter.toggle('Milk');
 
     store.ended();
 
     expect(cart.count()).toBe(0);
     expect(cart.date()).toBe('');
+    expect(filter.avoided()).toEqual([]);
+    expect(localStorage.getItem(AVOIDED_ALLERGENS_KEY)).toBeNull();
   });
 
   it('given signing out fails, when the API is unreachable, then the account stays', () => {

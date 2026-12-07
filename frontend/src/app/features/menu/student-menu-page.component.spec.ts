@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter, Router } from '@angular/router';
 import { StudentMenuPageComponent } from './student-menu-page.component';
 import { CanteenSettings, CartLine, DailyMenu, Product } from '../../core/models/api.models';
+import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
 import { CART_SAVE_DELAY_MS, CartStore } from '../../core/state/cart.store';
 import { words } from '../../../testing/dom';
 import { entry, menu, placedOrder, problem, product, settings, slot, studentOrder } from '../../../testing/api-fakes';
@@ -42,6 +43,7 @@ describe('StudentMenuPageComponent', () => {
   }
 
   beforeEach(() => {
+    localStorage.clear();
     // The cart saves CART_SAVE_DELAY_MS after a change (D60): the clock moves only when a spec moves it.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
@@ -375,6 +377,101 @@ describe('StudentMenuPageComponent', () => {
 
       expect(text()).toContain('A dish of this order is no longer offered');
       expect(TestBed.inject(CartStore).changing()?.orderId).toBe(order.id);
+    });
+  });
+
+  describe('allergen filter (D49)', () => {
+    const milkPasta = product({ ...pasta, allergens: ['Gluten', 'Milk'] });
+    const eggCake = product({ id: 'cake', name: 'Egg cake', category: 'Dessert', allergens: ['Eggs', 'Milk'] });
+
+    const toggleButton = () => fixture.nativeElement.querySelector('[data-allergen-toggle]') as HTMLButtonElement;
+    const checkbox = (allergen: string) =>
+      fixture.nativeElement.querySelector(`label[data-allergen="${allergen}"] input[type="checkbox"]`) as HTMLInputElement;
+    const dishNames = () =>
+      Array.from(fixture.nativeElement.querySelectorAll('cc-product-card h3') as NodeListOf<HTMLElement>).map(h => h.textContent!.trim());
+
+    it('given Milk chosen, when filtering, then the dish listing Milk is hidden and the dish with none listed stays with No allergens listed', () => {
+      answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, milkPasta]);
+
+      toggleButton().click();
+      fixture.detectChanges();
+      checkbox('Milk').click();
+      fixture.detectChanges();
+
+      expect(dishNames()).toEqual(['Tomato soup']);
+      const allergens = fixture.nativeElement.querySelector('[data-pan-allergens]') as HTMLElement;
+      expect(words(allergens)).toBe('No allergens listed');
+      expect(fixture.nativeElement.querySelector('[data-filter-status]').textContent).toContain('1 dish hidden');
+    });
+
+    it('given allergens chosen, when the disclosure is closed, then the button shows how many are chosen and Show all clears them', () => {
+      const three = menu('2026-11-03', [entry(soup.id), entry(milkPasta.id), entry(eggCake.id)]);
+      answerLoad(settings({ todayOrdersClosed: true }), [today, three], [soup, milkPasta, eggCake]);
+
+      toggleButton().click();
+      fixture.detectChanges();
+      checkbox('Milk').click();
+      checkbox('Eggs').click();
+      toggleButton().click();
+      fixture.detectChanges();
+
+      expect(toggleButton().getAttribute('aria-expanded')).toBe('false');
+      expect(fixture.nativeElement.querySelector('[data-filter-count]').textContent!.trim()).toBe('2');
+      expect(fixture.nativeElement.querySelector('[data-filter-status]').textContent).toContain('2 dishes hidden');
+
+      buttonWith('Show all').click();
+      fixture.detectChanges();
+
+      expect(dishNames()).toEqual(['Tomato soup', 'Pasta', 'Egg cake']);
+      expect(fixture.nativeElement.querySelector('[data-filter-count]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-filter-status]')).toBeNull();
+      expect(TestBed.inject(AllergenFilterStore).avoided()).toEqual([]);
+    });
+
+    it('given an allergen filter and a search, when both are set, then only dishes passing both show', () => {
+      const rice = product({ id: 'rice', name: 'Tomato rice', category: 'Side', allergens: [] });
+      const rich = menu('2026-11-03', [entry(soup.id), entry(milkPasta.id), entry(rice.id)]);
+      answerLoad(settings({ todayOrdersClosed: true }), [today, rich], [soup, milkPasta, rice]);
+
+      TestBed.inject(AllergenFilterStore).toggle('Milk');
+      fixture.componentInstance.search.set('rice');
+      fixture.detectChanges();
+
+      expect(dishNames()).toEqual(['Tomato rice']);
+    });
+
+    it('given every dish hidden by the filter, when shown, then the empty state says so and Show all restores the menu', () => {
+      const milkyMenu = menu('2026-11-03', [entry(milkPasta.id), entry(eggCake.id)]);
+      answerLoad(settings({ todayOrdersClosed: true }), [today, milkyMenu], [milkPasta, eggCake]);
+
+      TestBed.inject(AllergenFilterStore).toggle('Milk');
+      fixture.detectChanges();
+
+      const empty = fixture.nativeElement.querySelector('[data-all-hidden]') as HTMLElement;
+      expect(empty.textContent).toContain('Every dish on this menu is hidden by your allergen filter.');
+      expect(fixture.nativeElement.querySelectorAll('cc-product-card').length).toBe(0);
+
+      buttonWith('Show all').click();
+      fixture.detectChanges();
+
+      expect(dishNames()).toEqual(['Pasta', 'Egg cake']);
+    });
+
+    it('given dishes hidden by the filter, when shown, then the hero counts stay about the whole menu and a dish already in the cart stays on the ticket', () => {
+      const lean = menu('2026-11-03', [entry(soup.id, { portionsLeft: 0 }), entry(milkPasta.id, { portionsLeft: 7 })]);
+      answerLoad(settings({ todayOrdersClosed: true }), [today, lean], [soup, milkPasta]);
+      buttons().filter(b => b.textContent!.includes('Add to cart'))[0].click();
+      fixture.detectChanges();
+
+      TestBed.inject(AllergenFilterStore).toggle('Milk');
+      fixture.detectChanges();
+
+      expect(dishNames()).toEqual(['Tomato soup']);
+      const hero = fixture.nativeElement.querySelector('[data-hero-portions]') as HTMLElement;
+      expect(words(hero)).toContain('7 of 20 portions left on this menu');
+      expect(hero.textContent).toContain('1 dish sold out');
+      expect(TestBed.inject(CartStore).quantityOf(milkPasta.id)).toBe(1);
+      expect(fixture.nativeElement.querySelector('cc-cart-panel').textContent).toContain('Pasta');
     });
   });
 });
