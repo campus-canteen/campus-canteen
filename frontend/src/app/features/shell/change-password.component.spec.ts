@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ChangePasswordComponent } from './change-password.component';
 import { SessionStore } from '../../core/state/session.store';
+import { REMEMBER_PASSWORD } from '../../shared/ui/passwords';
 import { account, problem } from '../../../testing/api-fakes';
 
 const CHANGE = '/api/v1/me/password';
@@ -11,6 +12,7 @@ describe('ChangePasswordComponent', () => {
   let fixture: ComponentFixture<ChangePasswordComponent>;
   let http: HttpTestingController;
   let changes: number;
+  let remembered: [string, string][];
   const page = () => fixture.nativeElement as HTMLElement;
   const field = (label: string) => Array.from(page().querySelectorAll('cc-field'))
     .find(f => f.querySelector('span')!.textContent!.trim() === label)!;
@@ -32,7 +34,10 @@ describe('ChangePasswordComponent', () => {
   const refuse = (code: string, status: number) => http.expectOne(CHANGE).flush(problem(code, status).body, problem(code, status).init);
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    remembered = [];
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: REMEMBER_PASSWORD, useValue: (email: string, password: string) => remembered.push([email, password]) }]
+    });
     http = TestBed.inject(HttpTestingController);
     TestBed.inject(SessionStore).signedIn(account({ email: 'maria@canteen.example' }));
     fixture = TestBed.createComponent(ChangePasswordComponent);
@@ -73,6 +78,16 @@ describe('ChangePasswordComponent', () => {
     expect(changes).toBe(1);
   });
 
+  it('given a new password accepted, when done, then the browser’s password manager is given it for the account, once', async () => {
+    await fill('correct horse', 'new horse staple');
+    expect(remembered).toEqual([]);
+
+    http.expectOne(CHANGE).flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    expect(remembered).toEqual([['maria@canteen.example', 'new horse staple']]);
+  });
+
   it('given a confirmation that differs, when sent, then nothing is sent and the mismatch shows under Confirm password until a password changes', async () => {
     await fill('correct horse', 'new horse staple', 'new horse stapel');
 
@@ -87,6 +102,7 @@ describe('ChangePasswordComponent', () => {
 
     refuse('Account.CurrentPasswordWrong', 422);
     await fixture.whenStable();
+    expect(remembered).toEqual([]);
 
     expect(message('Current password')).toBe('Your current password is not right. Type the one you sign in with now.');
     expect(changes).toBe(0);

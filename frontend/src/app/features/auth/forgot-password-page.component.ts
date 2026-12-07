@@ -7,7 +7,7 @@ import { SIGN_IN_PATH } from '../../core/auth/access';
 import { activeLanguage } from '../../core/state/language.store';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
-import { PASSWORDS_DIFFER } from '../../shared/ui/passwords';
+import { PASSWORDS_DIFFER, REMEMBER_PASSWORD } from '../../shared/ui/passwords';
 import { RevealButtonComponent, SecretInputDirective } from '../../shared/ui/reveal.component';
 import { AuthFrameComponent } from './auth-frame.component';
 
@@ -36,7 +36,7 @@ function fieldOf(code: string): Field | null {
  * language), whose 202 never says whether the email has an account, so the page says only that a code is on its way if
  * it does; then the code and the new password twice (`POST /accounts/password/reset`), which leads to the student
  * sign-in page with `?reason=reset`: resetting does not sign in. A hidden, read-only username field carries the email
- * for password managers. Staff passwords are the administrator's (R26), which the page says.
+ * for password managers, and the new password is handed to the browser's password manager (`REMEMBER_PASSWORD`). Staff passwords are the administrator's (R26), which the page says.
  */
 @Component({
   selector: 'cc-forgot-password-page',
@@ -95,6 +95,7 @@ function fieldOf(code: string): Field | null {
 export class ForgotPasswordPageComponent {
   private readonly accounts = inject(AccountsApiService);
   private readonly router = inject(Router);
+  private readonly rememberPassword = inject(REMEMBER_PASSWORD);
   readonly signInPath = SIGN_IN_PATH.student;
 
   readonly step = signal<ForgotStep>('email');
@@ -133,7 +134,10 @@ export class ForgotPasswordPageComponent {
     }
     this.start();
     this.accounts.resetPassword({ email: this.sentTo(), code: this.code().trim(), newPassword: this.password() }).subscribe({
-      next: () => void this.router.navigate([this.signInPath], { queryParams: { reason: 'reset' } }),
+      next: () => {
+        this.rememberPassword(this.sentTo(), this.password());
+        void this.router.navigate([this.signInPath], { queryParams: { reason: 'reset' } });
+      },
       error: (error: unknown) => this.fail(error, $localize`:@@forgot.resetFailed:The password could not be set. Try again.`)
     });
   }
