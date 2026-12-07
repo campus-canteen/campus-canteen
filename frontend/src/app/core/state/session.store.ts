@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, of, switchMap, tap } from 'rxjs';
 import { AuthApiService } from '../api/auth-api.service';
 import { Account } from '../models/api.models';
+import { AllergenFilterStore } from './allergen-filter.store';
 import { CartStore } from './cart.store';
 
 /**
@@ -13,6 +14,7 @@ import { CartStore } from './cart.store';
 export class SessionStore {
   private readonly auth = inject(AuthApiService);
   private readonly cart = inject(CartStore);
+  private readonly allergenFilter = inject(AllergenFilterStore);
   /** `undefined` until the API was asked; `null` when nobody is signed in. */
   private readonly state = signal<Account | null | undefined>(undefined);
   readonly account = this.state.asReadonly();
@@ -25,7 +27,12 @@ export class SessionStore {
       tap(account => this.state.set(account)),
       catchError((error: unknown) => {
         // Only a 401 says nobody is signed in; any other failure is not remembered, so the next navigation asks again.
-        if (error instanceof HttpErrorResponse && error.status === 401) this.state.set(null);
+        // A 401 also forgets the allergen filter: a student who left without signing out never shows the next person
+        // on this browser which allergens they avoid (D49).
+        if (error instanceof HttpErrorResponse && error.status === 401) {
+          this.state.set(null);
+          this.allergenFilter.clear();
+        }
         return of(null);
       })
     );
@@ -36,10 +43,11 @@ export class SessionStore {
     this.state.set(account);
   }
 
-  /** The API said the sign-in ended (a 401 on another route): the cart is forgotten here, the API keeps it (D60). */
+  /** The API said the sign-in ended (a 401 on another route): the cart and allergen filter are forgotten here; the API keeps the cart (D60). */
   ended(): void {
     this.state.set(null);
     this.cart.reset();
+    this.allergenFilter.clear();
   }
 
   /**

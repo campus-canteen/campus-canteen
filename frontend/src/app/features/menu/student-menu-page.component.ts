@@ -4,11 +4,13 @@ import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { ProductCardComponent } from './product-card.component';
 import { CartPanelComponent } from '../cart/cart-panel.component';
+import { ButtonComponent } from '../../shared/ui/button.component';
 import { ChipComponent } from '../../shared/ui/chip.component';
 import { IconComponent } from '../../shared/icon.component';
 import { FOOD_FILL, categoryLabel, foodTone } from '../../shared/ui/food';
 import { RonPipe } from '../../shared/ui/ron.pipe';
 import { plural } from '../../core/state/plural';
+import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
@@ -18,6 +20,8 @@ import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { addDays, dayLabel, formatMenuDate, isClosed, orderDeadline } from '../../core/time/canteen-time';
 import { DailyMenu, Guid, IsoDate, Product, StudentOrder, StudentOrdersResponse } from '../../core/models/api.models';
 import { DAYS_AHEAD, dishesOf, portionsByCategory, servingLine } from './serving-line';
+import { hidesDish } from './allergen-filter';
+import { AllergenFilterComponent } from './allergen-filter.component';
 import { MenuHeroComponent } from './menu-hero.component';
 
 /** Shown once per menu page (D49): the UI never says a dish is safe. */
@@ -36,7 +40,7 @@ export const ALLERGEN_NOTE = $localize`:@@menu.allergenNote:Allergens are entere
  */
 @Component({
   selector: 'cc-student-menu-page',
-  imports: [RonPipe, FormsModule, RouterLink, ProductCardComponent, MenuHeroComponent, CartPanelComponent, ChipComponent, IconComponent],
+  imports: [RonPipe, FormsModule, RouterLink, ProductCardComponent, MenuHeroComponent, CartPanelComponent, ButtonComponent, ChipComponent, IconComponent, AllergenFilterComponent],
   template: `
     <main class="mx-auto grid max-w-[1560px] grid-cols-1 gap-8 px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-12 xl:px-12">
       <section aria-labelledby="menu-title">
@@ -65,12 +69,36 @@ export const ALLERGEN_NOTE = $localize`:@@menu.allergenNote:Allergens are entere
             }
           </div>
 
-          <label class="relative mt-5 block sm:w-72">
-            <span class="sr-only" i18n="@@menu.search">Search this menu</span>
-            <cc-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
-            <input type="search" [(ngModel)]="search" placeholder="Search this menu" i18n-placeholder="@@menu.search"
-              class="h-tap w-full rounded border border-rim-strong bg-surface pl-10 pr-3 text-base text-fg transition-colors duration-quick ease-out placeholder:text-fg-muted hover:border-fg">
-          </label>
+          <div class="mt-5 flex flex-wrap items-center gap-3">
+            <label class="relative block w-full sm:w-72">
+              <span class="sr-only" i18n="@@menu.search">Search this menu</span>
+              <cc-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
+              <input type="search" [(ngModel)]="search" placeholder="Search this menu" i18n-placeholder="@@menu.search"
+                class="h-tap w-full rounded border border-rim-strong bg-surface pl-10 pr-3 text-base text-fg transition-colors duration-quick ease-out placeholder:text-fg-muted hover:border-fg">
+            </label>
+            <button ccButton variant="secondary" type="button" (click)="filterOpen.set(!filterOpen())"
+              [attr.aria-expanded]="filterOpen()" aria-controls="allergen-filter-panel" data-allergen-toggle>
+              <ng-container i18n="@@menu.filter.toggle">Hide dishes with…</ng-container>
+              @if (!filterOpen() && allergenFilter.avoided().length) {
+                &ngsp;<span class="inline-flex min-w-6 items-center justify-center rounded-sm bg-action px-1.5 py-0.5 font-display text-sm font-bold text-on-action" data-filter-count>{{ allergenFilter.avoided().length }}</span>
+              }
+              <cc-icon name="chevron" class="shrink-0 transition-transform duration-quick ease-out" [class.rotate-180]="filterOpen()" />
+            </button>
+          </div>
+
+          @if (filterOpen()) {
+            <cc-allergen-filter id="allergen-filter-panel" class="mt-3"
+              [avoided]="allergenFilter.avoided()" (toggleAllergen)="allergenFilter.toggle($event)" />
+          }
+
+          @if (allergenFilter.avoided().length) {
+            <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-filter-status>
+              <p class="text-sm font-semibold text-fg" role="status">{{ hiddenText() }}</p>
+              @if (!allHidden()) {
+                <button ccButton variant="secondary" type="button" (click)="clearAllergens()" i18n="@@menu.filter.showAll">Show all</button>
+              }
+            </div>
+          }
 
           @if (error()) { <div class="mt-5 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger" role="alert">{{ error() }}</div> }
 
@@ -89,7 +117,16 @@ export const ALLERGEN_NOTE = $localize`:@@menu.allergenNote:Allergens are entere
               </div>
             </section>
           } @empty {
-            <div class="mt-8 rounded border border-dashed border-rim-strong p-10 text-center text-fg-muted" i18n="@@menu.noMatch">No dish on this menu matches “{{ search() }}”.</div>
+            @if (allHidden()) {
+              <div class="mt-8 rounded border border-dashed border-rim-strong p-10 text-center" data-all-hidden>
+                <p class="text-sm text-fg-muted" i18n="@@menu.filter.allHidden">Every dish on this menu is hidden by your allergen filter.</p>
+                <div class="mt-4">
+                  <button ccButton variant="secondary" type="button" (click)="clearAllergens()" i18n="@@menu.filter.showAll">Show all</button>
+                </div>
+              </div>
+            } @else {
+              <div class="mt-8 rounded border border-dashed border-rim-strong p-10 text-center text-fg-muted" i18n="@@menu.noMatch">No dish on this menu matches “{{ search() }}”.</div>
+            }
           }
         }
       </section>
@@ -122,12 +159,14 @@ export class StudentMenuPageComponent {
   private readonly router = inject(Router);
   readonly clock = inject(CanteenClockStore);
   readonly cart = inject(CartStore);
+  readonly allergenFilter = inject(AllergenFilterStore);
   /** `?day=yyyy-MM-dd` (`withComponentInputBinding`): the day the week page asked for. */
   readonly day = input('');
   /** `?change=<order id>`: the student's placed order to change (R20). */
   readonly change = input('');
   /** The search box, bound with [(ngModel)]. */
   readonly search = signal('');
+  readonly filterOpen = signal(false);
 
   readonly menus = signal<DailyMenu[]>([]);
   readonly products = signal<Product[]>([]);
@@ -155,11 +194,24 @@ export class StudentMenuPageComponent {
     const menu = this.selectedMenu();
     return menu ? dishesOf(menu, this.products()) : [];
   });
+  readonly hiddenCount = computed(() =>
+    this.dishes().filter(dish => hidesDish(dish.allergens, this.allergenFilter.avoided())).length);
+  readonly allHidden = computed(() => this.dishes().length > 0 && this.hiddenCount() === this.dishes().length);
+  readonly hiddenText = computed(() => {
+    const count = this.hiddenCount();
+    return plural(count, {
+      one: $localize`:@@menu.filter.hidden.one:${count}:count: dish hidden`,
+      few: $localize`:@@menu.filter.hidden.few:${count}:count: dishes hidden`,
+      other: $localize`:@@menu.filter.hidden.other:${count}:count: dishes hidden`
+    });
+  });
   readonly line = computed(() => {
     const query = this.search().trim().toLowerCase();
-    return servingLine(this.dishes().filter(dish => dish.name.toLowerCase().includes(query)));
+    const avoided = this.allergenFilter.avoided();
+    return servingLine(
+      this.dishes().filter(dish => dish.name.toLowerCase().includes(query) && !hidesDish(dish.allergens, avoided)));
   });
-  /** The chosen menu's portions per category for the hero band, whatever the search shows. */
+  /** The chosen menu's portions per category for the hero band, whatever the search or allergen filter shows. */
   readonly portions = computed(() => portionsByCategory(servingLine(this.dishes())));
   readonly soldOut = computed(() => this.dishes().filter(dish => dish.portionsLeft <= 0).length);
   readonly deadline = computed(() => {
@@ -195,6 +247,10 @@ export class StudentMenuPageComponent {
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];
+  }
+
+  clearAllergens(): void {
+    this.allergenFilter.clear();
   }
 
   selectDate(date: IsoDate): void {
