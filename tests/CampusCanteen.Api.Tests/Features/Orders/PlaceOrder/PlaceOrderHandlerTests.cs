@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
+using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
@@ -16,6 +17,11 @@ public sealed class PlaceOrderHandlerTests
     private readonly FakeCartRepository _carts = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeSoldOutLog _soldOutLog = new();
+    private readonly Account _student = AccountBuilder.With("ana@info.uaic.ro");
+    private readonly FakeAccountRepository _accounts;
+    private readonly FakeEmailSender _email = new();
+
+    public PlaceOrderHandlerTests() => _accounts = new FakeAccountRepository(_student);
 
     [Fact]
     [Trait("Rule", "R4")]
@@ -44,6 +50,8 @@ public sealed class PlaceOrderHandlerTests
             new FakeDailyMenuRepository(),
             new FakeMenuItemRepository(),
             _carts,
+            _accounts,
+            _email,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(), TestCanteenOptions.Default);
@@ -65,6 +73,8 @@ public sealed class PlaceOrderHandlerTests
             new FakeDailyMenuRepository(DailyMenuBuilder.On(Monday, _soup.Id)),
             new FakeMenuItemRepository(_soup),
             _carts,
+            _accounts,
+            _email,
             _unitOfWork,
             _soldOutLog,
             clock.ToCanteenClock(), TestCanteenOptions.Default);
@@ -83,6 +93,8 @@ public sealed class PlaceOrderHandlerTests
             new FakeDailyMenuRepository(),
             new FakeMenuItemRepository(_soup),
             _carts,
+            _accounts,
+            _email,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(), TestCanteenOptions.Default);
@@ -347,6 +359,8 @@ public sealed class PlaceOrderHandlerTests
             new FakeDailyMenuRepository(DailyMenuBuilder.On(Monday, _soup.Id)),
             new FakeMenuItemRepository(_soup),
             _carts,
+            _accounts,
+            _email,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(),
@@ -357,12 +371,106 @@ public sealed class PlaceOrderHandlerTests
         result.IsSuccess.Should().BeTrue();
     }
 
+    [Fact]
+    [Trait("Decision", "D63")]
+    public async Task Given_TheStudentsAccount_When_PlacingOrder_Then_EmailsThemOneConfirmationOfTheSavedOrder()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 2, studentId: _student.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _unitOfWork.SaveCount.Should().Be(1);
+        var mail = _email.Sent.Should().ContainSingle().Subject;
+        mail.To.Should().Be("ana@info.uaic.ro");
+        mail.Subject.Should().Be("Your CampusCanteen order for Monday 2 November 2026");
+        mail.Body.Should().Contain("Pickup: 12:00–12:15").And.Contain("2 × Soup: 20.00 RON").And.Contain("until 10:00");
+    }
+
+    [Fact]
+    [Trait("Decision", "D63")]
+    public async Task Given_ThePagesLanguage_When_PlacingOrder_Then_TheConfirmationIsInIt()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+
+        await handler.HandleAsync(Command(_soup.Id, studentId: _student.Id, language: "ro"), CancellationToken.None);
+
+        _email.Sent.Should().ContainSingle().Which.Subject.Should().Be("Comanda ta CampusCanteen pentru luni, 2 noiembrie 2026");
+    }
+
+    [Fact]
+    [Trait("Decision", "D63")]
+    public async Task Given_TheSendFails_When_PlacingOrder_Then_TheOrderIsStillPlacedAndSaved()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+        _email.NextError = EmailErrors.SendFailed;
+
+        var result = await handler.HandleAsync(Command(_soup.Id, studentId: _student.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _orders.Orders.Should().ContainSingle(order => order.Id == result.Value.Id);
+        _unitOfWork.SaveCount.Should().Be(1);
+        _email.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Decision", "D63")]
+    public async Task Given_ARefusedOrder_When_PlacingOrder_Then_SendsNothing()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id, quantity: 3, studentId: _student.Id), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        _email.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Decision", "D63")]
+    public async Task Given_BothSavesLoseARace_When_PlacingOrder_Then_SendsNothing()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+        _unitOfWork.FailNextSaves(ConcurrencyErrors.Conflict, times: 2);
+        _unitOfWork.OnReset = _orders.Clear;
+
+        await handler.HandleAsync(Command(_soup.Id, studentId: _student.Id), CancellationToken.None);
+
+        _email.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Decision", "D63")]
+    public async Task Given_TheFirstSaveLosesARace_When_PlacingOrder_Then_EmailsOnceAfterTheRetry()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+        _unitOfWork.NextSaveError = ConcurrencyErrors.Conflict;
+        _unitOfWork.OnReset = _orders.Clear;
+
+        await handler.HandleAsync(Command(_soup.Id, studentId: _student.Id), CancellationToken.None);
+
+        _email.Sent.Should().ContainSingle();
+    }
+
+    [Fact]
+    [Trait("Decision", "D63")]
+    public async Task Given_NoAccountForTheStudent_When_PlacingOrder_Then_PlacesTheOrderAndSendsNothing()
+    {
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+
+        var result = await handler.HandleAsync(Command(_soup.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _email.Sent.Should().BeEmpty();
+    }
+
     private PlaceOrderHandler CreateHandler(DailyMenu menu, params MenuItem[] dishes) =>
         new(
             _orders,
             new FakeDailyMenuRepository(menu),
             new FakeMenuItemRepository(dishes),
             _carts,
+            _accounts,
+            _email,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(), TestCanteenOptions.Default);
@@ -371,8 +479,9 @@ public sealed class PlaceOrderHandlerTests
         Guid dishId,
         int quantity = 1,
         TimeOnly? pickupStart = null,
-        Guid? studentId = null) =>
-        new(studentId ?? Guid.CreateVersion7(), Monday, pickupStart ?? DailyMenuBuilder.Noon, [new(dishId, quantity)]);
+        Guid? studentId = null,
+        string? language = null) =>
+        new(studentId ?? Guid.CreateVersion7(), Monday, pickupStart ?? DailyMenuBuilder.Noon, [new(dishId, quantity)], language);
 
     private Cart CartOf(Guid studentId, DateOnly date) =>
         Cart.Create(studentId, date, null, [new CartLine(_soup.Id, 1)], _clock.GetUtcNow().UtcDateTime).Value;

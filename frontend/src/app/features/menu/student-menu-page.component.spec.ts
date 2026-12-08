@@ -136,7 +136,7 @@ describe('StudentMenuPageComponent', () => {
     expect(text()).toContain('Something broke on the server.');
   });
 
-  it('given dishes in the cart, when placing the order, then it sends the day, the first free window and the lines and opens the order', () => {
+  it('given dishes in the cart, when placing the order, then it sends the day, the first free window, the lines and the language and opens the order', () => {
     answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, pasta]);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     buttons().filter(b => b.textContent!.includes('Add to cart'))[0].click();
@@ -148,7 +148,8 @@ describe('StudentMenuPageComponent', () => {
     expect(request.request.body).toEqual({
       menuDate: '2026-11-03',
       pickupStart: '12:15:00',
-      lines: [{ menuItemId: soup.id, quantity: 1 }]
+      lines: [{ menuItemId: soup.id, quantity: 1 }],
+      language: 'en'
     });
     const order = placedOrder();
     request.flush(order);

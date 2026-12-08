@@ -3196,7 +3196,7 @@
                 "url": "{{baseUrl}}/api/v1/orders",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"language\": \"ro\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"

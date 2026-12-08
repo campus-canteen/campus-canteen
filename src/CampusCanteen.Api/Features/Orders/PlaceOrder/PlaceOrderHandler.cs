@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Orders.Shared;
+using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
@@ -15,13 +16,16 @@ namespace CampusCanteen.Api.Features.Orders.PlaceOrder;
 /// UC-04: validates the request, then checks the cutoff (R1), one active order per student (R11), the dishes and each
 /// dish's share (R29), lets the menu reserve stock (R4) and book the slot (R3), and saves once. A lost race (R5) is retried once (D1). A sold-out
 /// dish is recorded as demand turned away (R19, D47). The student's cart for the day goes in the same save (D60), so a
-/// refused order keeps it.
+/// refused order keeps it. Once the order is saved, the student is emailed a confirmation in the page's language (D63);
+/// a send that fails (the sender has logged why) never changes the answer, and a refused order sends nothing.
 /// </summary>
 public sealed class PlaceOrderHandler(
     IOrderRepository orders,
     IDailyMenuRepository dailyMenus,
     IMenuItemRepository menuItems,
     ICartRepository carts,
+    IAccountRepository accounts,
+    IEmailSender email,
     IUnitOfWork unitOfWork,
     ISoldOutLog soldOutLog,
     CanteenClock clock,
@@ -67,7 +71,8 @@ public sealed class PlaceOrderHandler(
         }
 
         List<Guid> ids = [.. command.Lines.Select(line => line.MenuItemId)];
-        var dishes = OrderedDishes.Check(ids, await menuItems.GetByIdsAsync(ids, cancellationToken));
+        var items = await menuItems.GetByIdsAsync(ids, cancellationToken);
+        var dishes = OrderedDishes.Check(ids, items);
         if (dishes.IsFailure)
         {
             return dishes.Error;
@@ -79,12 +84,13 @@ public sealed class PlaceOrderHandler(
             return share.Error;
         }
 
-        return await ReserveAndCommitAsync(menu.Value, command, cancellationToken);
+        return await ReserveAndCommitAsync(menu.Value, command, items, cancellationToken);
     }
 
     private async Task<Result<PlaceOrderResponse>> ReserveAndCommitAsync(
         DailyMenu menu,
         PlaceOrderCommand command,
+        IReadOnlyList<MenuItem> items,
         CancellationToken cancellationToken)
     {
         var reserved = await ReservePortionsAsync(menu, command, cancellationToken);
@@ -113,7 +119,42 @@ public sealed class PlaceOrderHandler(
         await carts.RemoveAsync(command.StudentId, command.MenuDate, cancellationToken);
 
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
-        return saved.IsSuccess ? PlaceOrderResponse.From(order) : saved.Error;
+        if (saved.IsFailure)
+        {
+            return saved.Error;
+        }
+
+        await SendConfirmationAsync(order, items, command.Language, cancellationToken);
+        return PlaceOrderResponse.From(order);
+    }
+
+    /// <summary>
+    /// D63: the order is saved, so whatever happens here the answer is the order. A send that fails is
+    /// <c>Email.SendFailed</c>, logged by the sender; it is not returned. The student is the signed-in account (D42), so it
+    /// is found; if it were not, nothing is sent.
+    /// </summary>
+    private async Task SendConfirmationAsync(
+        Order order, IReadOnlyList<MenuItem> items, string? language, CancellationToken cancellationToken)
+    {
+        var student = await accounts.GetByIdAsync(order.StudentId, cancellationToken);
+        if (student.IsFailure)
+        {
+            return;
+        }
+
+        // OrderedDishes.Check found every dish of the order among these items.
+        List<OrderConfirmationEmail.Dish> dishes =
+        [
+            .. order.Lines.Select(line =>
+            {
+                var item = items.First(candidate => candidate.Id == line.MenuItemId);
+                return new OrderConfirmationEmail.Dish(item.Name, line.Quantity, item.Price.Amount);
+            }),
+        ];
+        var message = OrderConfirmationEmail.Create(
+            student.Value.Email, student.Value.Name, order.MenuDate, order.Pickup.Start, order.Pickup.End, dishes,
+            clock.OrderCutoffLocal, language);
+        _ = await email.SendAsync(message, cancellationToken);
     }
 
     /// <summary>
