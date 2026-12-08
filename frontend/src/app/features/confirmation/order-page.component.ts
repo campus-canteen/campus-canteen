@@ -8,6 +8,8 @@ import { problemMessage } from '../../core/api/api-error';
 import { formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { QrCodeComponent } from '../../shared/ui/qr-code.component';
+import { orderQrText } from '../../shared/ui/qr';
 
 /**
  * One of the student's orders at `/orders/:id`, shown as the ticket's tear-off stub with the pickup time large (README
@@ -15,7 +17,8 @@ import { ButtonComponent } from '../../shared/ui/button.component';
  * so the page finds it among the student's orders (newest first, so a new order is on the first page). After a change
  * is saved (`?changed=1`) it says so; while the order can still change, Change order opens it on the menu (R20). When
  * the page opens straight after the order was placed (`?placed=1`) or changed, the ticket prints: it slides down out of
- * the counter (D51, `animate-print`), never under reduced motion (styles.css turns every animation off).
+ * the counter (D51, `animate-print`), never under reduced motion (styles.css turns every animation off). While the order
+ * waits to be picked up it carries a QR code of its id (D64), which the counter scans to find it.
  */
 /** A query flag such as `?changed=1`: present and not `0` or `false`. */
 function flag(value: unknown): boolean {
@@ -24,7 +27,7 @@ function flag(value: unknown): boolean {
 
 @Component({
   selector: 'cc-order-page',
-  imports: [RouterLink, IconComponent, ButtonComponent],
+  imports: [RouterLink, IconComponent, ButtonComponent, QrCodeComponent],
   template: `
     <main class="grid place-items-center px-4 py-10 md:min-h-[calc(100vh-4rem)] md:px-12 md:py-16">
       @if (order(); as placed) {
@@ -55,6 +58,12 @@ function flag(value: unknown): boolean {
           <ul class="mt-6 flex flex-wrap gap-2" aria-label="Dishes" i18n-aria-label="@@order.dishes">
             @for (line of placed.lines; track line.menuItemId) { <li class="rounded border border-rim bg-canvas px-3 py-1 text-sm"><span class="font-display font-bold">{{ line.quantity }}</span> × {{ line.name || menuItem }}</li> }
           </ul>
+          @if (placed.status === 'Placed') {
+            <div class="mt-6 flex items-center gap-4" data-ticket-qr>
+              <cc-qr-code [text]="qrText()" [label]="qrLabel()" class="aspect-square w-36 shrink-0 md:w-40" />
+              <p class="text-sm leading-6 text-fg-muted" i18n="@@order.qrHint">Show this code at the counter: staff scan it to find your order.</p>
+            </div>
+          }
           @if (canChange()) {
             <p class="mt-6 max-w-sm text-sm leading-6 text-fg-muted">
               @if (isToday()) { <ng-container i18n="@@order.changeUntilToday">Changed your mind? Change or cancel it until {{ canteen()?.cutoff }} today.</ng-container> }
@@ -101,6 +110,12 @@ export class OrderPageComponent {
   /** The order's day in a sentence ("Wed 25 Nov"); read only while an order shows. */
   readonly day = computed(() => formatMenuDate(this.order()!.menuDate));
   readonly number = computed(() => `#${(this.order()?.id ?? '').slice(-6).toUpperCase()}`);
+  /** What the ticket's QR code holds (D64); read only while an order shows. */
+  readonly qrText = computed(() => orderQrText(this.order()!.id));
+  readonly qrLabel = computed(() => {
+    const number = this.number();
+    return $localize`:@@order.qrLabel:QR code of order ${number}:number:`;
+  });
   /** A hint only (R20): a placed order before its day's cutoff, from the API's clock. */
   readonly canChange = computed(() => {
     const order = this.order();

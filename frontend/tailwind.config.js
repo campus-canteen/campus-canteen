@@ -33,7 +33,9 @@ module.exports = {
       closed: { DEFAULT: token('closed'), soft: token('closed-soft') },
       soldout: { DEFAULT: token('soldout'), soft: token('soldout-soft') },
       /** Charts (D51): two steps of one steel blue for plain series, and the grid's hairline. Read by the chart theme. */
-      chart: { 1: token('chart-1'), 2: token('chart-2'), grid: token('chart-grid') }
+      chart: { 1: token('chart-1'), 2: token('chart-2'), grid: token('chart-grid') },
+      /** The ticket's QR code (D64): dark on light in both themes, so a camera reads it. */
+      qr: { ink: token('qr-ink'), paper: token('qr-paper') }
     },
     /** Tight radii, as on a gastronorm pan: 4 px for pans, chips and controls, 8 px for panels. */
     borderRadius: { none: '0', sm: '2px', DEFAULT: '4px', md: '6px', lg: '8px', full: '9999px' },

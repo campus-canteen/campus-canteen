@@ -1036,6 +1036,15 @@ Template for the next entries:
 - **Result:** `PlaceOrder` emails the student after a successful save (the retry's too), never on a refusal; a failed send is still 201 (the sender logs it). `OrderConfirmationEmail` writes the day, the window, each dish with its amount, the total in RON and the cutoff, as text and HTML, in `ro`, `en` or `fr` (day and month names written out, so no machine's culture data changes the text; no six-digit word in the subject, which `PickupFolderMailbox` would read as a code). `EmailText` in `Common/Email`: `Pick` (now also behind `CodeEmail.Pick`) and `Html`, which encodes only `& < > " '`. Route 12 takes an optional `language`; `CartStore.toOrder()` sends `activeLanguage()`. 940 unit and 484 integration tests, 100 % (2676/2676 lines, 868/868 branches: `CodeEmail.Pick`'s switch moved to `Common/Email`, outside the scope, with its own tests); Newman 409 requests, 932 assertions, twice on one fresh database (the happy-path order asks for `ro`; its email read in `.mail/`); 1253 specs in 69 files; `npm run build` clean. Live check with real email: M1's, with a new Gmail token.
 - **Skill change:** `cqrs` *Context* (`EmailText`, `PlaceOrder`'s email), rule 1.5 (an email that only reports what was saved goes after the save and its failure is not returned) and the slice table's D63 row; `unit-testing` and `integration-testing` *Context* (the `EmailText` tests, the count). No wrong output to fix.
 
+### 101 · 2026-12-08 · A QR code on the ticket, scanned at the counter (Sprint 7 item 12, step QR1, D64)
+
+- **Asked:** "start QR1" (the plan `sprint-7-added-items.md` and ADR 064): check `qrcode` and `jsqr` licences and sizes first.
+- **Skills:** `angular-frontend`, `frontend-testing`.
+- **Check first:** `qrcode` 1.5.4 MIT, `jsqr` 1.4.0 Apache-2.0 (as ADR 064 says), both pinned, `@types/qrcode` 1.5.6 for the types; `npm audit` 0. Built, `qrcode`'s browser entry is about 8 KB and `jsQR` about 27 KB compressed, each a lazy chunk; the first page is unchanged.
+- **Result:** frontend only, no API change. `shared/ui/qr.ts` (`orderQrText`, `orderIdFromQr`, `qrPath`, and the tokens `QR_MATRIX`, `QR_DECODER`, `CAMERA`, each importing its package when first called) and `cc-qr-code` (one SVG path in the new `qr-ink` / `qr-paper` tokens, dark on white in both themes); the order page shows the code while the order waits to be picked up; the counter's *Scan ticket* opens `cc-qr-scanner` in a `cc-dialog`, and a code read shows its order (search cleared, ended window opened, row outlined, its first button focused), or says it is not ours or not today's (after reading the day once more). 15 texts in ro and fr (754 each). 1300 specs in 72 files (47 new); e2e 26 tests, 53 runs and 1 skipped, twice on one fresh database in Edge (the new `qr-ticket` test reads the student's real code through a stand-in camera); shots of the ticket in en, ro, fr and dark at 360 px, the counter at 360 and 1440 px, and a scan of today's order on a 23:59-cutoff database.
+- **Bad output, found by the e2e run, not the specs:** (1) `qrcode` drew nothing in the browser: its CommonJS exports reach the app's bundle as `default`, while in Vitest the named `create` exists, so every spec passed. (2) The camera started when the counter page opened: content projected into `cc-dialog` is created with the page even while the dialog is closed, so the scanner read the code at once and the dialog then opened on a dead scanner; the specs' camera never resolved, so none saw it. Fixed with `module.default ?? module` and `@if (scanning())` around the scanner, with a spec that counts camera requests. (3) The shots: an outline on the found `tr` hid under the sticky first cell and the row's tint under its cells' ground; the row is now marked on its cells (`.cc-table tr[data-found] > td`, inset shadows), and its status label, whose `sunken` ground the row now had, takes `surface` there (M1 asked for it after the shots).
+- **Skill change:** `angular-frontend` rule 14 (a package one page needs is a dynamic import in a token's factory; CommonJS in `allowedCommonJsDependencies`, `module.default ?? module`; improvement 23) and *Context* (`cc-dialog` creates its content with the parent, the QR helpers and component, the counter's scan); `frontend-testing` *Context* (settling a promise no zone tracks, the scanner's specs, the stand-in camera in e2e, the counts, `qr-ticket` on the tablet; improvement 24).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1494,3 +1503,27 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "**Add translations as text**, as new lines before the file's closing braces: `messages.fr.json` keeps one no-break space as the escape `\u00a0`, so loading and re-dumping it with `json.dumps` rewrites a line nobody changed (S1)."
 
 **Re-run:** `git diff` of `messages.fr.json` shows only the four new lines; `npm run i18n:check` 739 of 739.
+
+### 23 · `angular-frontend`: a CommonJS package one page needs
+
+**Before** (rule 14): "A new npm dependency only with a reason in the PR; versions are pinned (…)", nothing about how to load it.
+
+**Bad output it produced.** `const { create } = await import('qrcode')` passed every spec (Vitest loads the CommonJS module with its names) and drew no QR code in the browser, where the bundler hands the exports over as `default`: `t is not a function`, caught and shown as an empty box.
+
+**After:**
+
+> "A package only one page needs is imported with `await import('<pkg>')` inside a token's factory, so it is a lazy chunk; a CommonJS one goes in `angular.json`'s `allowedCommonJsDependencies` with its own CommonJS dependencies (the build names them), and its exports arrive as `default` from the app's bundler but as the module itself in Vitest: `const { create } = module.default ?? module`"
+
+**Re-run:** the QR e2e test finds the code on the ticket on all three projects.
+
+### 24 · `frontend-testing`: projected content exists while the dialog is closed
+
+**Before** (*Dialogs*): how a spec opens and closes `cc-dialog`; nothing about its content's life.
+
+**Bad output it produced.** The counter's scanner, projected into `cc-dialog`, was created with the page: the camera started on load, read the code and emitted before *Scan ticket* was pressed, and the dialog then opened on a scanner that had stopped. The specs' camera never resolved, so none of them saw it; the e2e run did.
+
+**After:**
+
+> "a counter (`cameraAsked`) proves the camera starts only when *Scan ticket* opens the dialog, since **projected content is created with the parent even while `cc-dialog` is closed**" (and in `angular-frontend`'s *Context*: such a child goes inside the page's own `@if (open)`)
+
+**Re-run:** the counter page's specs (59) and the QR e2e test, green.

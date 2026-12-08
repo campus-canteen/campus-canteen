@@ -1,9 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { COUNTER_REFRESH_MS, CounterPageComponent } from './counter-page.component';
 import { DayOrder } from '../../core/models/api.models';
 import { SAVE_FILE } from '../../core/export/csv';
+import { CAMERA, QR_DECODER, orderQrText } from '../../shared/ui/qr';
+import { QrScannerComponent } from './qr-scanner.component';
 import { dayOrder, menu, problem, settings, slot } from '../../../testing/api-fakes';
 import { SavedFile, cellWords, csvLines, recordSaves, words } from '../../../testing/dom';
 
@@ -47,10 +50,20 @@ describe('CounterPageComponent', () => {
   };
 
   let saved: SavedFile[];
+  /** How many times the page's scanner asked for the camera. */
+  let cameraAsked: number;
 
   beforeEach(() => {
     saved = [];
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SAVE_FILE, useValue: recordSaves(saved) }] });
+    cameraAsked = 0;
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), { provide: SAVE_FILE, useValue: recordSaves(saved) },
+        // The scanner's camera never starts here: a scan is the scanner's output, emitted by the spec (D64).
+        { provide: CAMERA, useValue: () => { cameraAsked++; return new Promise<MediaStream>(() => undefined); } },
+        { provide: QR_DECODER, useValue: () => new Promise(() => undefined) }
+      ]
+    });
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CounterPageComponent);
@@ -498,5 +511,163 @@ describe('CounterPageComponent', () => {
     halfMinute();
 
     http.expectNone('/api/v1/canteen/settings');
+  });
+  describe('Scan ticket (D64)', () => {
+    const dialog = () => page().querySelector('dialog')!;
+    const scanButton = () => page().querySelector<HTMLButtonElement>('[data-scan]')!;
+    /** Opens the scanner and has it read a code. */
+    const scan = async (code: string) => {
+      scanButton().click();
+      await fixture.whenStable();
+      fixture.debugElement.query(By.directive(QrScannerComponent)).componentInstance.scanned.emit(code);
+      await fixture.whenStable();
+    };
+    const found = () => page().querySelector<HTMLElement>('[data-found]');
+    const success = () => page().querySelector('[role=status].bg-ok-soft');
+
+    it('given the page open, when nothing is clicked, then the camera is not asked for; Scan ticket asks once', async () => {
+      await answer([ana, bob]);
+
+      expect(cameraAsked).toBe(0);
+      scanButton().click();
+      await fixture.whenStable();
+
+      expect(cameraAsked).toBe(1);
+    });
+
+    it('given today\'s orders, when Scan ticket is clicked, then the scanner opens in a dialog named Scan a ticket', async () => {
+      await answer([ana, bob]);
+
+      scanButton().click();
+      await fixture.whenStable();
+
+      expect(dialog().hasAttribute('open')).toBe(true);
+      expect(words(dialog().querySelector('h2')!)).toBe('Scan a ticket');
+      expect(dialog().querySelector('cc-qr-scanner')).not.toBeNull();
+    });
+
+    it('given an order to collect in an ended window, when its ticket is scanned, then the dialog closes, its window opens and its row is outlined with Mark picked up focused', async () => {
+      await answer([ana, bob]);
+
+      await scan(orderQrText(ana.id));
+
+      expect(dialog().hasAttribute('open')).toBe(false);
+      expect((windows()[2] as HTMLDetailsElement).open).toBe(true);
+      expect(found()!.getAttribute('data-order-id')).toBe(ana.id);
+      expect(document.activeElement?.textContent?.trim()).toBe('Mark picked up');
+      expect(found()!.contains(document.activeElement)).toBe(true);
+      expect(words(success()!)).toBe('Ana Pop (SYNTHETIC): order found. Press Mark picked up.');
+    });
+
+    it('given a scanned order, when shown, then its status label takes the panel ground, since the row takes the ground of the label', async () => {
+      await answer([ana, { ...bob, status: 'NoShow' }]);
+
+      await scan(orderQrText(ana.id));
+
+      expect(found()!.querySelector('[data-status]')!.className).toContain('bg-surface');
+      expect(card('Bob').querySelector('[data-status]')!.className).toContain('bg-sunken');
+    });
+
+    it('given a search that hides the order, when its ticket is scanned, then the search is cleared and the row shows', async () => {
+      await answer([ana, bob]);
+      await search('bob');
+
+      await scan(orderQrText(ana.id));
+
+      expect(page().querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('');
+      expect(found()!.textContent).toContain('Ana Pop');
+    });
+
+    it('given a scanned order, when it is marked picked up, then its row stays outlined and its window stays open', async () => {
+      await answer([ana, bob]);
+      await scan(orderQrText(ana.id));
+
+      button(found()!, 'Mark picked up')!.click();
+      http.expectOne(`/api/v1/orders/${ana.id}/pickup`).flush(null);
+      await answer([{ ...ana, status: 'PickedUp' }, bob]);
+
+      expect(found()!.getAttribute('data-order-id')).toBe(ana.id);
+      expect((windows()[2] as HTMLDetailsElement).open).toBe(true);
+    });
+
+    const done: [string, DayOrder['status'], string][] = [
+      ['picked up', 'PickedUp', 'Bob Rusu (SYNTHETIC): this order is already picked up.'],
+      ['marked a no-show', 'NoShow', 'Bob Rusu (SYNTHETIC): this order is marked a no-show.'],
+      ['cancelled', 'Cancelled', 'Bob Rusu (SYNTHETIC): this order is cancelled.']
+    ];
+    for (const [what, status, message] of done) {
+      it(`given an order already ${what}, when its ticket is scanned, then its row is outlined and the alert says so`, async () => {
+        await answer([ana, { ...bob, status }]);
+
+        await scan(orderQrText(bob.id));
+
+        expect(found()!.textContent).toContain('Bob Rusu');
+        expect(page().querySelector('[role=alert]')!.textContent).toContain(message);
+      });
+    }
+
+    it('given an order whose student has no name, when its ticket is scanned, then the message says Unknown student', async () => {
+      const nameless = dayOrder({ studentName: null, pickupStart: '12:15:00', pickupEnd: '12:30:00' });
+      await answer([nameless]);
+
+      await scan(orderQrText(nameless.id));
+
+      expect(words(success()!)).toBe('Unknown student: order found. Press Mark picked up.');
+    });
+
+    it('given a code that is not our ticket, when scanned, then the alert says so, nothing is outlined and nothing is asked', async () => {
+      await answer([ana, bob]);
+
+      await scan('https://example.com/');
+
+      expect(page().querySelector('[role=alert]')!.textContent).toContain('This code is not a CampusCanteen ticket.');
+      expect(found()).toBeNull();
+    });
+
+    it('given a ticket not on the list, when scanned, then the day is read again, and an order placed since is shown', async () => {
+      await answer([bob]);
+      const late = dayOrder({ studentName: 'Late Student (SYNTHETIC)', pickupStart: '12:15:00', pickupEnd: '12:30:00' });
+
+      await scan(orderQrText(late.id));
+      await answer([bob, late]);
+
+      expect(found()!.textContent).toContain('Late Student');
+      expect(words(success()!)).toBe('Late Student (SYNTHETIC): order found. Press Mark picked up.');
+    });
+
+    it('given a ticket of another day, when scanned, then after reading the day again the alert says it is not one of today\'s orders', async () => {
+      await answer([ana, bob]);
+
+      await scan(orderQrText('0195b000-0000-7000-8000-999999999999'));
+      await answer([ana, bob]);
+
+      expect(page().querySelector('[role=alert]')!.textContent).toContain('This ticket is not one of today’s orders.');
+      expect(found()).toBeNull();
+    });
+
+    it('given a ticket not on the list, when reading the day again fails, then only the failure shows', async () => {
+      await answer([ana, bob]);
+
+      await scan(orderQrText('0195b000-0000-7000-8000-999999999999'));
+      const p = problem('Server.Error', 500);
+      http.expectOne('/api/v1/canteen/settings').flush(p.body, p.init);
+      await fixture.whenStable();
+
+      const alert = page().querySelector('[role=alert]')!.textContent!;
+      expect(alert).toContain('Server.Error (detail from the API)');
+      expect(alert).not.toContain('not one of today’s orders');
+    });
+
+    it('given the scanner open, when it is closed, then the dialog closes and nothing is outlined', async () => {
+      await answer([ana, bob]);
+      scanButton().click();
+      await fixture.whenStable();
+
+      page().querySelector<HTMLButtonElement>('[data-dialog-close]')!.click();
+      await fixture.whenStable();
+
+      expect(dialog().hasAttribute('open')).toBe(false);
+      expect(found()).toBeNull();
+    });
   });
 });

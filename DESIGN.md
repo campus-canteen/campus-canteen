@@ -34,6 +34,8 @@ colors:
   chart-cat-6: "#8C7A00"
   chart-cat-7: "#3A8FD0"
   chart-cat-8: "#3D8A2A"
+  qr-ink: "#1B2026"
+  qr-paper: "#FFFFFF"
 typography:
   display:
     fontFamily: "Archivo Variable, ui-sans-serif, system-ui, sans-serif"
@@ -171,6 +173,7 @@ Every colour is a CSS variable stored as RGB channels (Tailwind's opacity modifi
 - **Chart grid** (`chart-grid`, `#D3D9DF` / `#2C3238`): the grid's hairlines and the track behind a column (a window's capacity); recessive on purpose, so it carries no data and has no contrast pair.
 - A neutral reference series (the baseline) is `rim-strong`, drawn dashed.
 - **Categorical** (`chart-cat-1` to `chart-cat-8`, D54; light `#1E3F66 #D0661A #0B8276 #7A4FC9 #C13A6A #8C7A00 #3A8FD0 #3D8A2A`, dark `#A9CBF0 #E8823A #26B39C #A58BF2 #F0779F #CFAE2E #3F7FCF #78C25E`): eight hues for the parts of a whole that are not states, a dish's share in a donut, always in this order and each part by its place in the list, never by its rank. Neighbours, the eighth beside the first included, are checked with the `dataviz` validator (colour-blind ΔE 9.4 light, 12.6 dark; normal vision 19.8 and 16.8), so a donut keeps its parts in the page's order, never sorted by size, which would put any two side by side. Each is at 3:1 or more on `surface`. The first is `chart-1`; the validator's lightness and chroma checks fail on that steel by design, as on every chart token.
+- **QR code** (`qr-ink` `#1B2026` on `qr-paper` `#FFFFFF`, the same in both themes, D64): only the ticket's QR code. A camera and `jsQR` read dark modules on a light ground best, so the code keeps them in the dark theme too, a white tile on the steel-black ticket.
 
 ### Named rules
 - **Food means food.** The four food colours are the only saturated colours and appear only where a dish or its category is shown. A state is never shown in a food colour, and a food colour never shows a state.
@@ -255,7 +258,9 @@ D49, AL2. **Words, never icons alone:** a dish's allergens read "Allergens: Glut
 `button[ccWindowSlot]`: a pickup window in the timetable column: start in bold, "to" end, one 2–4 px mark per place (filled when booked, on one row at every width), then "N left" or "Full". Chosen is the `action` fill with `aria-pressed`; a full window is disabled.
 
 ### Dialogs
-`cc-dialog` (PW3): the browser's `<dialog>` opened as modal, so the focus stays in it, the page behind is inert and Escape closes it. A `surface` panel, `rounded-lg`, the `rim` hairline and the lift, at most 28 rem wide (the viewport less 2 rem on a phone), over a `fg` backdrop at 40 %; its heading names it, *Close* (an icon, 44 px) at its top right, and it arrives with `animate-reveal` (none under reduced motion). Only for a short form about one thing the page already shows (change your password, reset a person's password); never for a message or a confirmation that a second click can do.
+`cc-dialog` (PW3): the browser's `<dialog>` opened as modal, so the focus stays in it, the page behind is inert and Escape closes it. A `surface` panel, `rounded-lg`, the `rim` hairline and the lift, at most 28 rem wide (the viewport less 2 rem on a phone), over a `fg` backdrop at 40 %; its heading names it, *Close* (an icon, 44 px) at its top right, and it arrives with `animate-reveal` (none under reduced motion). Only for a short form about one thing the page already shows (change your password, reset a person's password) or a tool that works on it (the counter's scanner, D64); never for a message or a confirmation that a second click can do.
+
+`cc-qr-code` (D64): a QR code drawn as one SVG path of `qr-ink` modules on a `qr-paper` square with a four-module margin and `rounded` corners, crisp at any size. On the ticket it sits below the dishes, 9 rem wide on a phone and 10 rem from `md`, with *Show this code at the counter: staff scan it to find your order.* beside it; only while the order waits to be picked up. At the counter, the row a scan found sits on `sunken` with a 2 px line in the `action` colour inside its edges, until the next scan; a status label on it that is normally on `sunken` (*To collect*, *No-show*) takes `surface` there, so it still reads as a label.
 
 ### The ticket
 `cc-cart-panel`: the cart as a ticket on a lifted panel: the day ("Lunch today, Tue 24 Nov"), the cutoff line, the dishes with a food strip and a − / + stepper, the perforation, the pickup windows, the chosen time large, the total and *Place pre-order*. The order page is the ticket's stub; straight after an order is placed (`?placed=1`) or changed (`?changed=1`) it **prints**: it slides down out of the counter's slot as its clip opens (`animate-print`, the count duration), once; opened from My orders it simply stands there.

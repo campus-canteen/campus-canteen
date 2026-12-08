@@ -32,6 +32,11 @@
             ],
             "polyfills": [
               "@angular/localize/init"
+            ],
+            "allowedCommonJsDependencies": [
+              "qrcode",
+              "dijkstrajs",
+              "jsqr"
             ]
           },
           "configurations": {

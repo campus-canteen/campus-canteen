@@ -48,6 +48,10 @@
      normal vision with the dataviz validator, every slot 3:1 on the surface. The first is chart-1. */
   --chart-cat-1: 30 63 102; --chart-cat-2: 208 102 26; --chart-cat-3: 11 130 118; --chart-cat-4: 122 79 201;
   --chart-cat-5: 193 58 106; --chart-cat-6: 140 122 0; --chart-cat-7: 58 143 208; --chart-cat-8: 61 138 42;
+  /* The ticket's QR code (D64): dark modules on a light ground in both themes, since a camera and jsQR read a code
+     best that way round; the same values in the dark blocks. */
+  --qr-ink: 27 32 38;
+  --qr-paper: 255 255 255;
   /* Depth: one soft lift for what floats (open menus, the ticket), never a hard offset. */
   --lift: 0 1px 2px rgb(27 32 38 / .08), 0 8px 24px -8px rgb(27 32 38 / .18);
 }
@@ -65,6 +69,7 @@
     --chart-1: 169 203 240; --chart-2: 74 120 170; --chart-grid: 44 50 57;
     --chart-cat-1: 169 203 240; --chart-cat-2: 232 130 58; --chart-cat-3: 38 179 156; --chart-cat-4: 165 139 242;
     --chart-cat-5: 240 119 159; --chart-cat-6: 207 174 46; --chart-cat-7: 63 127 207; --chart-cat-8: 120 194 94;
+    --qr-ink: 27 32 38; --qr-paper: 255 255 255;
     --lift: 0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6);
   }
 }
@@ -78,6 +83,7 @@
   --chart-1: 169 203 240; --chart-2: 74 120 170; --chart-grid: 44 50 57;
   --chart-cat-1: 169 203 240; --chart-cat-2: 232 130 58; --chart-cat-3: 38 179 156; --chart-cat-4: 165 139 242;
   --chart-cat-5: 240 119 159; --chart-cat-6: 207 174 46; --chart-cat-7: 63 127 207; --chart-cat-8: 120 194 94;
+  --qr-ink: 27 32 38; --qr-paper: 255 255 255;
   --lift: 0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6);
 }
 
@@ -162,6 +168,12 @@ p { text-wrap: pretty; }
   .cc-table-sticky-first th:first-child, .cc-table-sticky-first td:first-child { @apply sticky left-0 border-r border-r-rim; }
   .cc-table-sticky-first th:first-child { @apply z-20; }
   .cc-table td.cc-expanded { @apply static border-r-0 bg-sunken py-4; }
+  /* The row a scan found (D64, the counter): its cells on the sunken ground, with a 2 px line in the action colour inside
+     the row's edges, drawn by each cell (inset shadows), since an outline on the row is hidden under the sticky first
+     cell and a row's own ground under its cells' (QR1's shots). */
+  .cc-table tr[data-found] > td { @apply bg-sunken; box-shadow: inset 0 2px 0 rgb(var(--action)), inset 0 -2px 0 rgb(var(--action)); }
+  .cc-table tr[data-found] > td:first-child { box-shadow: inset 2px 2px 0 rgb(var(--action)), inset 0 -2px 0 rgb(var(--action)); }
+  .cc-table tr[data-found] > td:last-child { box-shadow: inset -2px 2px 0 rgb(var(--action)), inset 0 -2px 0 rgb(var(--action)); }
   .cc-expanded-body { @apply sticky left-3; width: calc(100cqw - 1.5rem); }
 }
 

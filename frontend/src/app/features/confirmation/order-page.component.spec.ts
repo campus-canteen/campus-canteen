@@ -5,11 +5,14 @@ import { provideRouter } from '@angular/router';
 import { OrderPageComponent } from './order-page.component';
 import { CanteenSettings, StudentOrder } from '../../core/models/api.models';
 import { problem, settings, studentOrder } from '../../../testing/api-fakes';
+import { QR_MATRIX, QrMatrix } from '../../shared/ui/qr';
 
 describe('OrderPageComponent', () => {
   let fixture: ComponentFixture<OrderPageComponent>;
   let http: HttpTestingController;
   const text = () => fixture.nativeElement.textContent as string;
+  /** The texts the ticket asked a QR code for. */
+  let codes: string[];
 
   function show(id: string, canteen: CanteenSettings, orders: StudentOrder[]): void {
     fixture.componentRef.setInput('id', id);
@@ -20,7 +23,13 @@ describe('OrderPageComponent', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    codes = [];
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: QR_MATRIX, useValue: (code: string) => { codes.push(code); return Promise.resolve<QrMatrix>({ size: 1, dark: [true] }); } }
+      ]
+    });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(OrderPageComponent);
   });
@@ -37,6 +46,30 @@ describe('OrderPageComponent', () => {
     expect(text()).toContain('12:15');
     expect(text()).toContain('until 11:30 on Tue 3 Nov');
   });
+
+  it('given a placed order, when shown, then the ticket carries a QR code of its id, named by its number, and says to show it at the counter', async () => {
+    const order = studentOrder();
+
+    show(order.id, settings(), [order]);
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+
+    expect(codes).toEqual([`campuscanteen:order:${order.id}`]);
+    const qr = (fixture.nativeElement as HTMLElement).querySelector('[data-ticket-qr] svg')!;
+    expect(qr.getAttribute('aria-label')).toBe(`QR code of order #${order.id.slice(-6).toUpperCase()}`);
+    expect(text()).toContain('Show this code at the counter: staff scan it to find your order.');
+  });
+
+  for (const status of ['PickedUp', 'NoShow', 'Cancelled'] as const) {
+    it(`given an order ${status}, when shown, then it has no QR code`, () => {
+      const order = studentOrder({ status });
+
+      show(order.id, settings(), [order]);
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-ticket-qr]')).toBeNull();
+      expect(codes).toEqual([]);
+    });
+  }
 
   it('given an order for the canteen\'s today, when shown, then it says today', () => {
     const order = studentOrder({ menuDate: '2026-11-02' });

@@ -8,6 +8,8 @@ let nextId = 0;
  * the page behind is inert and Escape closes it. The parent owns whether it is open (`open`) and hears every way it
  * closes (*Close*, Escape) through `closed`, then sets `open` to false. Its heading names it; it floats, so it is the
  * one place besides the ticket with `shadow-lift`, and it arrives with `animate-reveal` (off under reduced motion).
+ * Its content shows only while open, but Angular creates projected content with the parent, open or not: content that
+ * starts something when created (the counter's scanner and its camera) goes inside the parent's own `@if`.
  */
 @Component({
   selector: 'cc-dialog',

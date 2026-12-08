@@ -44,7 +44,9 @@ const graphicPairs: [string, string][] = [
   // Chart series sit on a panel (surface). The grid (chart-grid) is a recessive hairline on purpose: it carries no data.
   ['chart-1', 'surface'], ['chart-2', 'surface'],
   // The categorical palette (D54): each slice of a donut against the panel.
-  ...[1, 2, 3, 4, 5, 6, 7, 8].map(slot => [`chart-cat-${slot}`, 'surface'] as [string, string])
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map(slot => [`chart-cat-${slot}`, 'surface'] as [string, string]),
+  // The ticket's QR code (D64): its modules on its own light ground, in both themes.
+  ['qr-ink', 'qr-paper']
 ];
 
 describe('the colour tokens', () => {
