@@ -154,7 +154,7 @@ describe('TicketPageComponent', () => {
     buttonWith('Place pre-order').click();
 
     const request = http.expectOne('/api/v1/orders');
-    expect(request.request.body).toEqual({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, quantity: 1 }] });
+    expect(request.request.body).toEqual({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, quantity: 1 }], language: 'en' });
     const order = placedOrder();
     request.flush(order);
     expect(navigate).toHaveBeenCalledWith(['/orders', order.id], { queryParams: { placed: 1 } });

@@ -3,6 +3,7 @@ import { BehaviorSubject, Observable, catchError, filter, map, take } from 'rxjs
 import { CartsApiService } from '../api/carts-api.service';
 import { OrdersApiService } from '../api/orders-api.service';
 import { problemMessage } from '../api/api-error';
+import { activeLanguage } from './language.store';
 import {
   CartItem, Guid, IsoDate, IsoTime, MenuDish, PickupSlot, PlaceOrderRequest, SaveCartRequest, StudentOrder, UpdateOrderRequest
 } from '../models/api.models';
@@ -220,7 +221,7 @@ export class CartStore {
 
   /** The order this cart makes for its day: what `POST /api/v1/orders` receives (the API takes the student from the sign-in). */
   toOrder(): PlaceOrderRequest {
-    return { menuDate: this.dateState(), ...this.toUpdate() };
+    return { menuDate: this.dateState(), ...this.toUpdate(), language: activeLanguage() };
   }
 
   /** The change this cart makes to the order it is changing: what `PUT /api/v1/orders/{id}` receives. */

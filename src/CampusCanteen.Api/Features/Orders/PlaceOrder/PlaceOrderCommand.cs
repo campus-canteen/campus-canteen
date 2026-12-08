@@ -6,4 +6,5 @@ public sealed record PlaceOrderCommand(
     Guid StudentId,
     DateOnly MenuDate,
     TimeOnly PickupStart,
-    IReadOnlyList<NewOrderLine> Lines);
+    IReadOnlyList<NewOrderLine> Lines,
+    string? Language = null);

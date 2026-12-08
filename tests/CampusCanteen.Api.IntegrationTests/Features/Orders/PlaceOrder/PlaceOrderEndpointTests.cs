@@ -39,6 +39,23 @@ public sealed class PlaceOrderEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    [Trait("Decision", "D63")]
+    public async Task Given_AnOrderPlaced_When_PlacingOrder_Then_TheStudentIsEmailedAConfirmationInThePagesLanguage()
+    {
+        var dish = await _manager.CreateMenuItemAsync("Soup");
+        await _manager.PublishMenuAsync(Today, dish.Id);
+        var studentId = await _student.AccountIdAsync();
+        var email = await _factory.InDatabaseAsync(db => db.Accounts.AsNoTracking().Where(account => account.Id == studentId).Select(account => account.Email).SingleAsync());
+        var request = ApiClientExtensions.OrderRequest(Today, dish.Id) with { Language = "fr" };
+
+        var response = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var mails = Directory.GetFiles(_factory.MailDirectory, "*.eml").Select(File.ReadAllText).ToArray();
+        mails.Should().ContainSingle().Which.Should().Contain($"To: {email}").And.Contain("du lundi 2 novembre 2026");
+    }
+
+    [Fact]
     public async Task Given_AnotherStudentsIdInTheBody_When_PlacingOrder_Then_TheOrderIsTheSignedInStudents()
     {
         var dish = await _manager.CreateMenuItemAsync("Soup");

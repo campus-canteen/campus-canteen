@@ -79,11 +79,12 @@ export interface UpdateDailyMenuRequest {
 /** A dish on the chosen day's menu, with the portions still left out of those cooked (R4) and the most one order may hold (R29). */
 export interface MenuDish extends Product { portionsLeft: number; portionsTotal: number; maxPerOrder: number; }
 export interface CartItem { product: MenuDish; quantity: number; }
-/** The student is the signed-in account (D42), never part of the body. */
+/** The student is the signed-in account (D42), never part of the body. `language` is the UI's (D57): the confirmation email is written in it (D63). */
 export interface PlaceOrderRequest {
   menuDate: IsoDate;
   pickupStart: IsoTime;
   lines: { menuItemId: Guid; quantity: number }[];
+  language?: 'ro' | 'en' | 'fr';
 }
 export interface PlaceOrderResponse {
   id: Guid;

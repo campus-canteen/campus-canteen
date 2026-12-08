@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 
+using CampusCanteen.Api.Common.Email;
 using CampusCanteen.Domain.Common;
 
 namespace CampusCanteen.Api.Features.Accounts.Shared;
@@ -20,12 +21,7 @@ public static class CodeEmail
 
     /// <summary><c>ro</c> and <c>fr</c> (any case, spaces trimmed) pick their words; anything else, missing included, is English.</summary>
     public static Words Pick(string? language, Words english, Words romanian, Words french) =>
-        language?.Trim().ToLowerInvariant() switch
-        {
-            "ro" => romanian,
-            "fr" => french,
-            _ => english,
-        };
+        EmailText.Pick(language, english, romanian, french);
 
     public static EmailMessage Create(string to, string code, int minutes, Words words)
     {

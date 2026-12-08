@@ -1029,6 +1029,13 @@ Template for the next entries:
 - **Shots found:** the French link to a new password wrapped and kept the `ml-1` of the inline *Go to* link, starting off the text's edge; it is now a line of its own at a tap's height.
 - **Skill change:** *Context* of all six (the throttle, `Error.RetryAfter`, `ToProblem(error, response)`, the settings, the slice rules, counts, the lock request, the page's link); `integration-testing` names the shared address count of a factory; `frontend-testing` says how an end-to-end test fails sign-ins; `angular-frontend` rule 17: add translations as text (improvement 22).
 
+### 100 · 2026-12-08 · An email confirming a placed order (Sprint 7 item 11, step E1, D63)
+
+- **Asked:** "start E1" (the plan `sprint-7-added-items.md` and ADR 063).
+- **Skills:** `cqrs`, `unit-testing`; integration test, Postman and specs by their skills' rules.
+- **Result:** `PlaceOrder` emails the student after a successful save (the retry's too), never on a refusal; a failed send is still 201 (the sender logs it). `OrderConfirmationEmail` writes the day, the window, each dish with its amount, the total in RON and the cutoff, as text and HTML, in `ro`, `en` or `fr` (day and month names written out, so no machine's culture data changes the text; no six-digit word in the subject, which `PickupFolderMailbox` would read as a code). `EmailText` in `Common/Email`: `Pick` (now also behind `CodeEmail.Pick`) and `Html`, which encodes only `& < > " '`. Route 12 takes an optional `language`; `CartStore.toOrder()` sends `activeLanguage()`. 940 unit and 484 integration tests, 100 % (2676/2676 lines, 868/868 branches: `CodeEmail.Pick`'s switch moved to `Common/Email`, outside the scope, with its own tests); Newman 409 requests, 932 assertions, twice on one fresh database (the happy-path order asks for `ro`; its email read in `.mail/`); 1253 specs in 69 files; `npm run build` clean. Live check with real email: M1's, with a new Gmail token.
+- **Skill change:** `cqrs` *Context* (`EmailText`, `PlaceOrder`'s email), rule 1.5 (an email that only reports what was saved goes after the save and its failure is not returned) and the slice table's D63 row; `unit-testing` and `integration-testing` *Context* (the `EmailText` tests, the count). No wrong output to fix.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*

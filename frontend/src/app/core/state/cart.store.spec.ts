@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CART_KEY, CART_SAVE_DELAY_MS, CartStore } from './cart.store';
+import { useLanguage } from './language.store';
 import { dish, placedOrder, problem, slot, studentOrder } from '../../../testing/api-fakes';
 import { answerCart, loadCart } from '../../../testing/cart';
 
@@ -19,6 +20,7 @@ describe('CartStore', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    useLanguage('en');
     http.verify();
   });
 
@@ -254,14 +256,18 @@ describe('CartStore', () => {
     expect(cart.pickupStart()).toBe('');
   });
 
-  it('given dishes and a window, when making the order, then it carries the day, the window and one line per dish', () => {
+  it('given dishes and a window, when making the order, then it carries the day, the window, one line per dish and the page language', () => {
     const soup = dish({ id: 'soup' });
     const pasta = dish({ id: 'pasta' });
     loadCart(cart, http, '2026-11-03', [[soup, 2], [pasta, 1]], '12:15:00');
+    useLanguage('ro');
 
     const order = cart.toOrder();
 
-    expect(order).toEqual({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', quantity: 2 }, { menuItemId: 'pasta', quantity: 1 }] });
+    expect(order).toEqual({
+      menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', quantity: 2 }, { menuItemId: 'pasta', quantity: 1 }],
+      language: 'ro'
+    });
   });
 
   describe('changing a placed order (R20)', () => {

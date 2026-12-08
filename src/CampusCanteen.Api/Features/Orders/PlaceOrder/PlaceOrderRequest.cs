@@ -2,14 +2,18 @@ using CampusCanteen.Domain.Orders;
 
 namespace CampusCanteen.Api.Features.Orders.PlaceOrder;
 
-/// <summary>The body; the student is the signed-in account (D42), never a value the client sends.</summary>
+/// <summary>
+/// The body; the student is the signed-in account (D42), never a value the client sends. <c>Language</c> is the page's
+/// (<c>ro</c>, <c>en</c> or <c>fr</c>, D57), the language of the confirmation email (D63); any other or none is English.
+/// </summary>
 public sealed record PlaceOrderRequest(
     DateOnly MenuDate,
     TimeOnly PickupStart,
-    IReadOnlyList<PlaceOrderLineRequest>? Lines)
+    IReadOnlyList<PlaceOrderLineRequest>? Lines,
+    string? Language = null)
 {
     public PlaceOrderCommand ToCommand(Guid studentId) =>
-        new(studentId, MenuDate, PickupStart, (Lines ?? []).Select(line => new NewOrderLine(line.MenuItemId, line.Quantity)).ToArray());
+        new(studentId, MenuDate, PickupStart, (Lines ?? []).Select(line => new NewOrderLine(line.MenuItemId, line.Quantity)).ToArray(), Language);
 }
 
 /// <summary>
