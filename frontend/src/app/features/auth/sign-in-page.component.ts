@@ -38,7 +38,9 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
  * the administrator. All call the same API route; an account signed in on another kind's page is signed out again and
  * pointed to its own page. After signing in, the page asked for (`next`) when it is in the account's area, else its home.
  * The administrator's page also asks for the code of an authenticator app (R17); an administrator on another page gets
- * `Account.CodeRequired` from the API and is pointed to its own page.
+ * `Account.CodeRequired` from the API and is pointed to its own page. Too many wrong sign-ins lock an email for a while
+ * (R30, `Account.TooManySignIns`): the message says how long, and the student's page also links to a new password,
+ * which lifts the lock at once.
  */
 @Component({
   selector: 'cc-sign-in-page',
@@ -54,6 +56,10 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
             {{ error() }}
             @if (otherPage(); as other) {
               <a [routerLink]="paths[other]" class="ml-1 text-danger underline underline-offset-2" i18n="@@signIn.goTo">Go to {{ pages[other].link }}</a>
+            }
+            @if (locked() && page() === 'student') {
+              <!-- On a line of its own at a tap's height: a sentence long enough to wrap in French. -->
+              <a routerLink="/forgot-password" class="flex min-h-tap w-fit items-center text-danger underline underline-offset-2" i18n="@@signIn.lockedReset">Set a new password to sign in now</a>
             }
           </div>
         } @else if (reason() === 'ended') {
@@ -125,6 +131,8 @@ export class SignInPageComponent {
   readonly error = signal('');
   /** The page the account belongs to, when it signed in on another kind's page. */
   readonly otherPage = signal<SignInPage | null>(null);
+  /** The last answer was R30's lock (D62). */
+  readonly locked = signal(false);
   readonly complete = computed(() =>
     this.email().trim() !== '' && this.password() !== '' && (this.page() !== 'admin' || this.code().trim() !== ''));
 
@@ -158,12 +166,14 @@ export class SignInPageComponent {
           return;
         }
         this.notify(problemMessage(error, $localize`:@@signIn.failed:Signing in did not work. Try again.`));
+        this.locked.set(problemCode(error) === 'Account.TooManySignIns');
       }
     });
   }
 
   private notify(error: string, otherPage: SignInPage | null = null): void {
     this.error.set(error);
+    this.locked.set(false);
     this.otherPage.set(otherPage);
   }
 }

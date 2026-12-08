@@ -46,6 +46,13 @@ describe('problemMessage', () => {
     expect(message).toBe('A report period covers at most 92 days. Pick a shorter one.');
   });
 
+  it('given the sign-in lock (R30), when making the message, then it is the UI\'s with the API\'s minutes', () => {
+    const locked = (minutes: number) => problemMessage(httpError(429, { code: 'Account.TooManySignIns', detail: `Too many wrong sign-ins. Try again in ${minutes} min.` }), 'fallback');
+
+    expect(locked(15)).toBe('Too many wrong sign-ins. Try again in 15 minutes.');
+    expect(locked(1)).toBe('Too many wrong sign-ins. Try again in 1 minute.');
+  });
+
   it('given a numbered code whose detail has no numbers, when making the message, then it is the API\'s detail', () => {
     expect(problemMessage(httpError(400, { code: 'Report.PeriodTooLong', detail: 'Too long.' }), 'fallback')).toBe('Too long.');
     expect(problemMessage(httpError(422, { code: 'Forecast.NotEnoughHistory', detail: 'Needs 5.' }), 'fallback')).toBe('Needs 5.');

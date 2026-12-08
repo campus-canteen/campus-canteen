@@ -735,6 +735,10 @@
     "password.changed": "Votre mot de passe a été changé. Tout autre appareil connecté avec lui est déconnecté.",
     "field.currentPassword": "Mot de passe actuel",
     "password.changing": "Changement du mot de passe",
-    "password.changeFailed": "Le mot de passe n’a pas pu être changé. Réessayez."
+    "password.changeFailed": "Le mot de passe n’a pas pu être changé. Réessayez.",
+    "error.Account.TooManySignIns.one": "Trop de connexions erronées. Réessayez dans {$minutes} minute.",
+    "error.Account.TooManySignIns.few": "Trop de connexions erronées. Réessayez dans {$minutes} minutes.",
+    "error.Account.TooManySignIns.other": "Trop de connexions erronées. Réessayez dans {$minutes} minutes.",
+    "signIn.lockedReset": "Choisissez un nouveau mot de passe pour vous connecter maintenant"
   }
 }

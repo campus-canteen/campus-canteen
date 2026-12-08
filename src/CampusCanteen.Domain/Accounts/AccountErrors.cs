@@ -28,6 +28,19 @@ public static class AccountErrors
     /// <summary>The administrator's second factor (R17): the 6-digit code was missing or wrong, the password was right.</summary>
     public static Error CodeRequired => Error.Unauthorized("Account.CodeRequired", "Administrators also give the 6-digit code from their authenticator app; it was missing or wrong.");
 
+    /// <summary>
+    /// R30 (D62): too many wrong sign-ins for this email or from this address; every sign-in waits until
+    /// <paramref name="wait"/> has passed, the right password too.
+    /// </summary>
+    public static Error TooManySignIns(TimeSpan wait)
+    {
+        var minutes = Math.Max(1, (int)Math.Ceiling(wait.TotalMinutes));
+        return Error.TooManyRequests("Account.TooManySignIns", $"Too many wrong sign-ins. Try again in {minutes} min.") with
+        {
+            RetryAfter = wait,
+        };
+    }
+
     public static Error RoleNotStaff => Error.Validation("Account.RoleNotStaff", "Role must be Manager or CounterStaff.");
 
     public static Error TotpSecretInvalid => Error.Validation("Account.TotpSecretInvalid", $"An administrator needs a TOTP secret of at least {Account.MinTotpSecretLength} base32 characters (A-Z, 2-7).");

@@ -7,6 +7,7 @@ import { totpCode } from './support/totp';
 // Passwords (R25, R26, Sprint 7 item 2, PW3), through the real UI and API: a student who forgot it sets a new one with
 // the code emailed to them (read from the Development mail folder, route 34); a student changes it on Me; the
 // administrator gives a throwaway staff account a new one, and that account changes its own from the rail's dialog.
+// Five wrong passwords lock a student's sign-in (R30, D62), and a new password lifts the lock at once.
 // Every run makes its own student and staff account and never touches a seeded account's password (the seed never resets
 // one), so it re-runs on one database. Runs on a desktop and on a phone (playwright.config.ts).
 
@@ -42,6 +43,34 @@ test.describe('passwords', () => {
     await expect(page.getByRole('status')).toHaveText('Your password is changed. Sign in with the new one.');
 
     await expectRefused(page, student);
+    await fillSignIn(page, { email: student.email, password: newPassword });
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('a student locked out by five wrong passwords follows the lock\'s link, sets a new password → signs in at once', async ({ page }) => {
+    const student = await registerNewStudent(page);
+    const newPassword = 'e2e-unlocked-2026';
+    await signOut(page, 'student');
+    for (let i = 0; i < 5; i++) {
+      await fillSignIn(page, { email: student.email, password: `wrong-${i}` });
+      // The page empties the password once the API has answered, so each try is counted before the next.
+      await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+    }
+
+    await fillSignIn(page, student);
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Too many wrong sign-ins. Try again in 15 minutes.');
+    await alert.getByRole('link', { name: 'Set a new password to sign in now' }).click();
+
+    await expect(page).toHaveURL(/\/forgot-password$/);
+    await page.getByLabel('Email', { exact: true }).fill(student.email);
+    await page.getByRole('button', { name: 'Send code' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check your email');
+    await page.getByLabel('Code', { exact: true }).fill(await latestCode(page.request, student.email));
+    await page.getByLabel('New password', { exact: true }).fill(newPassword);
+    await page.getByLabel('Confirm password', { exact: true }).fill(newPassword);
+    await page.getByRole('button', { name: 'Set new password' }).click();
+    await expect(page).toHaveURL(/\/sign-in\?reason=reset$/);
     await fillSignIn(page, { email: student.email, password: newPassword });
     await expect(page).toHaveURL(/\/$/);
   });
