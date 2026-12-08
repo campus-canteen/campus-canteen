@@ -1020,6 +1020,15 @@ Template for the next entries:
 - **Skill change:** *Context* of `angular-frontend` (the four service methods, the forgot page, the change form and the card's `changePassword`, the staff page's dialog, `cc-dialog`, `passwords.ts`, the hidden username field) and `frontend-testing` (counts, the `passwords` flow, dialogs in jsdom: no `showModal`, so the attribute is read). No wrong output.
 - **Not yet:** the live check (a reset code in a real `@info.uaic.ro` inbox through `http-live-mail`) waits for M1's new Gmail refresh token; item 2's deliverable stays unticked until then.
 
+### 99 · 2026-12-08 · A limit on wrong sign-ins (Sprint 7 item 10, step S1, D62, R30)
+
+- **Asked:** "build S1" (the plan `sprint-7-added-items.md` and ADR 062), after M1 chose on 8 Dec that a student's password reset lifts the lock (ADR 062 had said the lock simply ends).
+- **Skills:** `cqrs`, `unit-testing`, `integration-testing`, `postman-newman`, `angular-frontend`, `frontend-testing`.
+- **Result:** `SignInThrottle` (`ISignInThrottle`, a singleton in memory on `TimeProvider`: a sliding window per email and per client address, a blank email for the address only, a sweep once a window); `SignIn` checks it first (the right password refused while locked, nothing counted), counts each refusal and clears the email's count on success; `ResetPassword` clears it once saved. `AccountErrors.TooManySignIns(wait)` (429) carries the wait in the new `Error.RetryAfter`, which `ErrorHttpMapping.ToProblem(error, response)` writes as `Retry-After`. Three canteen settings, checked at startup; Development counts 500 per address, since Newman (about 14 wrong sign-ins a run) and the end-to-end tests fail sign-ins on purpose from `localhost`. The UI words the code with the API's minutes (`numbered`), and the students' page adds a link to a new password. 4 texts in ro and fr (739 each). 917 unit and 483 integration tests, 100 % (2558/2558 lines, 870/870 branches, 39 handlers); Newman 409 requests, 932 assertions, twice on one fresh database, and `Auth` alone; 1253 specs in 69 files; e2e 25 tests, 50 runs, all green in Edge; shots in ro, fr and en at 360 px and 1440 px.
+- **Check first (from the plan):** before S1, Newman made about 9 wrong sign-ins a run and the e2e 2 per browser project, with one seeded account among them: the administrator without its code, each time followed by its successful sign-in, which clears the count. Nothing fails a seeded account 5 times.
+- **Shots found:** the French link to a new password wrapped and kept the `ml-1` of the inline *Go to* link, starting off the text's edge; it is now a line of its own at a tap's height.
+- **Skill change:** *Context* of all six (the throttle, `Error.RetryAfter`, `ToProblem(error, response)`, the settings, the slice rules, counts, the lock request, the page's link); `integration-testing` names the shared address count of a factory; `frontend-testing` says how an end-to-end test fails sign-ins; `angular-frontend` rule 17: add translations as text (improvement 22).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1466,3 +1475,15 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "`json.dumps(c, indent=2, ensure_ascii=False)` with CRLF line ends and a final CRLF, as the working copy holds it; the load-and-dump round-trips the file byte for byte, so check that first"
 
 **Re-run:** `git diff --stat` shows only the changed requests.
+
+### 22 · `angular-frontend`: add translations as text
+
+**Before** (rule 17): nothing about how to edit the translation files.
+
+**Bad output it would have produced.** Loading `messages.fr.json` and writing it back with `json.dumps` turns the one no-break space the file keeps as the escape `\u00a0` into the character itself: a changed line in a file where only four lines were added. A check that the load and dump give back the same bytes caught it before anything was written; `messages.ro.json` round-trips.
+
+**After:**
+
+> "**Add translations as text**, as new lines before the file's closing braces: `messages.fr.json` keeps one no-break space as the escape `\u00a0`, so loading and re-dumping it with `json.dumps` rewrites a line nobody changed (S1)."
+
+**Re-run:** `git diff` of `messages.fr.json` shows only the four new lines; `npm run i18n:check` 739 of 739.

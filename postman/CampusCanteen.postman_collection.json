@@ -10133,6 +10133,61 @@
               }
             },
             {
+              "name": "Sign in - five wrong sign-ins lock the email -> 429",
+              "description": "R30 (D62): five wrong sign-ins lock an email for 15 minutes. On a per-run unknown email, so no account (and no later request) is locked; the right password refused while locked, the lock ending and a reset lifting it are the integration tests' (they move the clock).",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set('lockedEmail', 'locked.' + pm.collectionVariables.get('authEmail'));",
+                      "const signIn = { url: pm.variables.replaceIn('{{baseUrl}}') + '/api/v1/auth/sign-in', method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify({ email: pm.variables.get('lockedEmail'), password: 'wrong-password' }) } };",
+                      "const fail = (left) => {",
+                      "    if (left === 0) { return; }",
+                      "    pm.sendRequest(signIn, (err, res) => {",
+                      "        if (err || res.code !== 401) { throw new Error('setup wrong sign-in should be 401, got ' + (err || res.code)); }",
+                      "        fail(left - 1);",
+                      "    });",
+                      "};",
+                      "fail(5);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 429', function () { pm.response.to.have.status(429); });",
+                      "pm.test('error code is Account.TooManySignIns', function () { pm.expect(pm.response.json().code).to.eql('Account.TooManySignIns'); });",
+                      "pm.test('Retry-After gives the seconds left', function () { const s = Number(pm.response.headers.get('Retry-After')); pm.expect(s).to.be.within(1, 900); });",
+                      "pm.test('no cookie is set', function () { pm.expect(pm.response.headers.has('Set-Cookie')).to.eql(false); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{lockedEmail}}\",\n  \"password\": \"wrong-password\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "Sign in - happy path",
               "event": [
                 {

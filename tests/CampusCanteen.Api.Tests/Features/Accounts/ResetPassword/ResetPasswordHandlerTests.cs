@@ -1,3 +1,5 @@
+using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Features.Accounts.ResetPassword;
 using CampusCanteen.Api.Features.Accounts.Shared;
 using CampusCanteen.Domain.Accounts;
@@ -19,17 +21,28 @@ public class ResetPasswordHandlerTests
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly Account _student = AccountBuilder.With(Email);
     private readonly PendingPasswordReset _reset;
+    private readonly SignInThrottle _throttle;
 
     public ResetPasswordHandlerTests()
     {
         _ = _accounts.AddAsync(_student).Result;
         _reset = PendingPasswordReset.Start(_student.Id, "hashed:" + Code, _clock.GetUtcNow().UtcDateTime, VerificationPolicy.Default);
         _ = _resets.AddAsync(_reset).Result;
+        _throttle = new SignInThrottle(_clock, Options.Create(new CanteenOptions()));
+    }
+
+    private void LockTheSignIn()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            _throttle.Failed(Email, "10.0.0.7");
+        }
     }
 
     private ResetPasswordHandler Handler => new(
         _accounts, _resets, _hasher, _unitOfWork, _clock.ToCanteenClock(),
-        Options.Create(new StudentSignUpOptions { StudentEmailDomains = ["info.uaic.ro"] }));
+        Options.Create(new StudentSignUpOptions { StudentEmailDomains = ["info.uaic.ro"] }),
+        _throttle);
 
     [Fact]
     [Trait("Rule", "R25")]
@@ -164,6 +177,42 @@ public class ResetPasswordHandlerTests
 
         result.Error.Code.Should().Be("Account.CodeWrong");
         _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_ALockedSignIn_When_ResettingWithTheRightCode_Then_TheLockIsLifted()
+    {
+        LockTheSignIn();
+
+        var result = await Handler.HandleAsync(new ResetPasswordCommand(Email, Code, NewPassword), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _throttle.LockedFor(Email, "10.0.0.8").Should().BeNull();
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_ALockedSignIn_When_SavingTheNewPasswordFails_Then_TheLockStays()
+    {
+        LockTheSignIn();
+        _unitOfWork.NextSaveError = ConcurrencyErrors.Conflict;
+
+        var result = await Handler.HandleAsync(new ResetPasswordCommand(Email, Code, NewPassword), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Concurrency.Conflict");
+        _throttle.LockedFor(Email, "10.0.0.8").Should().NotBeNull();
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_ALockedSignIn_When_TheCodeIsWrong_Then_TheLockStays()
+    {
+        LockTheSignIn();
+
+        await Handler.HandleAsync(new ResetPasswordCommand(Email, "000000", NewPassword), CancellationToken.None);
+
+        _throttle.LockedFor(Email, "10.0.0.8").Should().NotBeNull();
     }
 
     [Fact]

@@ -126,6 +126,25 @@ public sealed class ResetPasswordEndpointTests : IDisposable
         reset.FailedAttempts.Should().Be(0);
     }
 
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_ALockedSignIn_When_ResettingThePassword_Then_TheNewPasswordSignsInAtOnce()
+    {
+        var code = await AskForACodeAsync();
+        for (var i = 0; i < 5; i++)
+        {
+            await _client.SignInAsync(Email, "wrong-password");
+        }
+
+        (await _client.SignInAsync(Email, CanteenApiFactoryBase.TestPassword)).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+
+        (await _client.PostAsJsonAsync(ApiClientExtensions.PasswordReset, new ResetPasswordRequest(Email, code, NewPassword)))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var response = await _client.SignInAsync(Email, NewPassword);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     private async Task<string?> AskForACodeAsync()
     {
         await _factory.AddAccountAsync(Email, AccountRole.Student);

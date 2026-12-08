@@ -239,6 +239,51 @@ describe('SignInPageComponent', () => {
     expect(url()).toBe('/admin/sign-in');
   });
 
+  it('given the student page, when the email is locked (R30), then the message says how long and links to a new password', async () => {
+    harness = await RouterTestingHarness.create('/sign-in');
+
+    await fillAndSubmit();
+    const locked = problem('Account.TooManySignIns', 429, 'Too many wrong sign-ins. Try again in 15 min.');
+    http.expectOne('/api/v1/auth/sign-in').flush(locked.body, locked.init);
+    await harness.fixture.whenStable();
+
+    expect(alert()!.textContent).toContain('Too many wrong sign-ins. Try again in 15 minutes.');
+    const link = alert()!.querySelector('a')!;
+    expect(link.textContent).toContain('Set a new password to sign in now');
+    expect(link.getAttribute('href')).toBe('/forgot-password');
+    expect(input('Password').value).toBe('');
+  });
+
+  it('given a locked email, when the next attempt gives another answer, then the link to a new password goes', async () => {
+    harness = await RouterTestingHarness.create('/sign-in');
+    const locked = problem('Account.TooManySignIns', 429, 'Too many wrong sign-ins. Try again in 3 min.');
+    await fillAndSubmit();
+    http.expectOne('/api/v1/auth/sign-in').flush(locked.body, locked.init);
+    await harness.fixture.whenStable();
+
+    await fillAndSubmit();
+    http.expectOne('/api/v1/auth/sign-in').flush(problem('Account.InvalidCredentials', 401).body, problem('Account.InvalidCredentials', 401).init);
+    await harness.fixture.whenStable();
+
+    expect(alert()!.textContent).toContain('That email and password do not match an account.');
+    expect(alert()!.querySelector('a')).toBeNull();
+  });
+
+  it.each([
+    ['/staff/sign-in', 'manager@canteen.example', undefined],
+    ['/admin/sign-in', 'admin@canteen.example', '123456']
+  ])('given %s, when the email is locked (R30), then the message says how long with no link (staff have no emailed reset)', async (path, email, code) => {
+    harness = await RouterTestingHarness.create(path);
+
+    await fillAndSubmit(email, 'a password', code);
+    const locked = problem('Account.TooManySignIns', 429, 'Too many wrong sign-ins. Try again in 15 min.');
+    http.expectOne('/api/v1/auth/sign-in').flush(locked.body, locked.init);
+    await harness.fixture.whenStable();
+
+    expect(alert()!.textContent).toContain('Try again in 15 minutes.');
+    expect(alert()!.querySelector('a')).toBeNull();
+  });
+
   it.each([
     ['/sign-in', 'students'],
     ['/staff/sign-in', 'the canteen manager and counter staff']

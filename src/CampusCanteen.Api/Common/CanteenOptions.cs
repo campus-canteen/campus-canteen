@@ -44,6 +44,18 @@ public sealed class CanteenOptions
         return PickupEndLocal > PickupStartLocal && PickupWindowMinutes > 0 && minutes % PickupWindowMinutes == 0;
     }
 
+    /// <summary>R30 (D62): wrong sign-ins for one email within <see cref="SignInLockMinutes"/> that lock its sign-in.</summary>
+    [Range(1, 100)]
+    public int SignInFailuresPerEmail { get; init; } = 5;
+
+    /// <summary>R30 (D62): wrong sign-ins from one client address within <see cref="SignInLockMinutes"/> that lock it.</summary>
+    [Range(1, 10_000)]
+    public int SignInFailuresPerAddress { get; init; } = 50;
+
+    /// <summary>R30 (D62): the window the wrong sign-ins are counted in, and so how long a lock lasts at most.</summary>
+    [Range(1, 1440)]
+    public int SignInLockMinutes { get; init; } = 15;
+
     /// <summary>How many orders one page of <c>GetMyOrders</c> holds (UC-08, D27).</summary>
     [Range(1, 100)]
     public int OrdersPageSize { get; init; } = 20;

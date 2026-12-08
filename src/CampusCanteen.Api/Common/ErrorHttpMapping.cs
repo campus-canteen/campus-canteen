@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using CampusCanteen.Domain.Common;
 
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -45,5 +47,22 @@ public static class ErrorHttpMapping
             detail: error.Message,
             statusCode: error.Type.ToStatusCode(),
             extensions: new Dictionary<string, object?> { ["code"] = error.Code });
+    }
+
+    /// <summary>
+    /// As <see cref="ToProblem(Error)"/>, and for an error that ends by itself (<see cref="Error.RetryAfter"/>, R30) also
+    /// the <c>Retry-After</c> header in whole seconds, at least 1.
+    /// </summary>
+    public static ProblemHttpResult ToProblem(this Error error, HttpResponse response)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(response);
+
+        if (error.RetryAfter is { } wait)
+        {
+            response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        }
+
+        return error.ToProblem();
     }
 }

@@ -1,6 +1,9 @@
+using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Features.Auth.SignIn;
 using CampusCanteen.Domain.Accounts;
+
+using Microsoft.Extensions.Options;
 
 namespace CampusCanteen.Api.Tests.Features.Auth.SignIn;
 
@@ -14,8 +17,22 @@ public class SignInHandlerTests
         AccountBuilder.With("admin@canteen.example", AccountRole.Administrator),
         AccountBuilder.Deactivated("former@canteen.example", AccountRole.CounterStaff));
 
-    private SignInHandler Handler =>
-        new(_accounts, new FakePasswordHasher(), new TotpCodes(TestClock.AtUtc(DateTimeOffset.FromUnixTimeSeconds(59))));
+    private const string Address = "10.0.0.7";
+
+    private readonly TestClock _clock = TestClock.AtUtc(DateTimeOffset.FromUnixTimeSeconds(59));
+    private readonly SignInThrottle _throttle;
+
+    public SignInHandlerTests() => _throttle = new SignInThrottle(_clock, Options.Create(new CanteenOptions()));
+
+    private SignInHandler Handler => new(_accounts, new FakePasswordHasher(), new TotpCodes(_clock), _throttle);
+
+    private async Task FailAsync(string email, int times, string? code = null)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            await Handler.HandleAsync(new SignInCommand(email, "wrong-password", code, Address), CancellationToken.None);
+        }
+    }
 
     [Fact]
     [Trait("Rule", "R18")]
@@ -109,5 +126,68 @@ public class SignInHandlerTests
         var result = await Handler.HandleAsync(new SignInCommand("manager@canteen.example", AccountBuilder.Password), CancellationToken.None);
 
         result.Value.SecurityStamp.Should().Be(_accounts.Accounts[0].SecurityStamp);
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FiveWrongPasswords_When_SigningInWithTheRightOne_Then_ReturnsTooManySignInsWithTheWait()
+    {
+        await FailAsync("manager@canteen.example", 5);
+
+        var result = await Handler.HandleAsync(new SignInCommand("manager@canteen.example", AccountBuilder.Password, null, Address), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Account.TooManySignIns");
+        result.Error.RetryAfter.Should().Be(TimeSpan.FromMinutes(15));
+        result.Error.Message.Should().Contain("15 min");
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FourWrongPasswords_When_SigningInWithTheRightOne_Then_SucceedsAndClearsTheCount()
+    {
+        await FailAsync("manager@canteen.example", 4);
+
+        var result = await Handler.HandleAsync(new SignInCommand("manager@canteen.example", AccountBuilder.Password, null, Address), CancellationToken.None);
+        await FailAsync("manager@canteen.example", 4);
+
+        result.IsSuccess.Should().BeTrue();
+        _throttle.LockedFor("manager@canteen.example", Address).Should().BeNull();
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_ALockedEmail_When_TheWindowHasPassed_Then_TheRightPasswordSignsIn()
+    {
+        await FailAsync("manager@canteen.example", 5);
+        _clock.Advance(TimeSpan.FromMinutes(15));
+
+        var result = await Handler.HandleAsync(new SignInCommand("manager@canteen.example", AccountBuilder.Password, null, Address), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FiveWrongSignInsForAnUnknownEmail_When_SigningInAgain_Then_ItIsLockedLikeAnAccount()
+    {
+        await FailAsync("nobody@canteen.example", 5);
+
+        var result = await Handler.HandleAsync(new SignInCommand("nobody@canteen.example", "anything", null, Address), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Account.TooManySignIns");
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FiveWrongAdministratorCodes_When_SigningInWithTheRightCode_Then_ReturnsTooManySignIns()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            await Handler.HandleAsync(new SignInCommand("admin@canteen.example", AccountBuilder.Password, "000000", Address), CancellationToken.None);
+        }
+
+        var result = await Handler.HandleAsync(new SignInCommand("admin@canteen.example", AccountBuilder.Password, AdminCode, Address), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Account.TooManySignIns");
     }
 }

@@ -117,6 +117,75 @@ public sealed class SignInEndpointTests : IDisposable
         (await response.ReadProblemCodeAsync()).Should().Be("Account.InvalidCredentials");
     }
 
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FiveWrongPasswords_When_SigningInWithTheRightOne_Then_Returns429TooManySignInsWithRetryAfterAndNoCookie()
+    {
+        await _factory.RegisterStudentAsync(_client, "ana@info.uaic.ro");
+        await FailAsync("ana@info.uaic.ro", 5);
+
+        var response = await _client.SignInAsync("ana@info.uaic.ro");
+
+        response.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await response.ReadProblemCodeAsync()).Should().Be("Account.TooManySignIns");
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromMinutes(15));
+        response.Headers.Contains("Set-Cookie").Should().BeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_ALockedEmail_When_TheOldestWrongSignInIs15MinutesOld_Then_TheRightPasswordSignsIn()
+    {
+        await _factory.RegisterStudentAsync(_client, "ana@info.uaic.ro");
+        await FailAsync("ana@info.uaic.ro", 5);
+        _factory.Clock.Advance(TimeSpan.FromMinutes(14));
+        (await _client.SignInAsync("ana@info.uaic.ro")).Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromMinutes(1));
+
+        _factory.Clock.Advance(TimeSpan.FromMinutes(1));
+        var response = await _client.SignInAsync("ana@info.uaic.ro");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_ALockedEmail_When_AnotherEmailSignsIn_Then_ItIsNotLocked()
+    {
+        await _factory.RegisterStudentAsync(_client, "ana@info.uaic.ro");
+        await FailAsync("ana@info.uaic.ro", 5);
+        await _factory.AddAccountAsync("manager@canteen.example", AccountRole.Manager);
+
+        var response = await _client.SignInAsync("manager@canteen.example");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_TheAddressLimitReachedWithManyEmails_When_AnyEmailSignsIn_Then_Returns429()
+    {
+        using var factory = new CanteenApiFactory(("Canteen:SignInFailuresPerAddress", "3"));
+        using var client = factory.CreateClient();
+        await factory.AddAccountAsync("manager@canteen.example", AccountRole.Manager);
+        foreach (var email in new[] { "a@canteen.example", "b@canteen.example", "c@canteen.example" })
+        {
+            (await client.SignInAsync(email, "wrong-password")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
+
+        var response = await client.SignInAsync("manager@canteen.example");
+
+        response.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await response.ReadProblemCodeAsync()).Should().Be("Account.TooManySignIns");
+    }
+
+    private async Task FailAsync(string email, int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            (await _client.SignInAsync(email, "wrong-password")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
+    }
+
     public void Dispose()
     {
         _client.Dispose();

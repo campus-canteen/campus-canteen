@@ -17,6 +17,12 @@ namespace CampusCanteen.Domain.Common;
 /// </remarks>
 public sealed record Error(string Code, string Message, ErrorType Type)
 {
+    /// <summary>
+    /// For a refusal that ends by itself (R30's sign-in lock): how long until the same request may succeed. The API
+    /// sends it as a <c>Retry-After</c> header; <c>null</c> for every other error.
+    /// </summary>
+    public TimeSpan? RetryAfter { get; init; }
+
     public static Error Validation(string code, string message) => new(code, message, ErrorType.Validation);
 
     public static Error NotFound(string code, string message) => new(code, message, ErrorType.NotFound);

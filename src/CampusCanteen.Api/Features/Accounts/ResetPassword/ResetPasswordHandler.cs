@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Accounts.Shared;
 using CampusCanteen.Domain.Accounts;
@@ -14,7 +15,8 @@ namespace CampusCanteen.Api.Features.Accounts.ResetPassword;
 /// account with no reset waiting all answer <c>Account.CodeWrong</c>, as a wrong code does, so the route reveals
 /// nothing. The code follows R24's rules; a wrong one is counted and that count saved although the answer is a failure.
 /// A right one sets the password (a new security stamp, so every session of the account ends, R26) and removes the
-/// reset, in one save. It does not sign in.
+/// reset, in one save. It does not sign in, but once saved it lifts the email's sign-in lock (R30, D62): the student
+/// has just shown they read the email's inbox. The lock on a client address stays.
 /// </summary>
 public sealed class ResetPasswordHandler(
     IAccountRepository accounts,
@@ -22,7 +24,8 @@ public sealed class ResetPasswordHandler(
     IPasswordHasher hasher,
     IUnitOfWork unitOfWork,
     CanteenClock clock,
-    IOptions<StudentSignUpOptions> options)
+    IOptions<StudentSignUpOptions> options,
+    ISignInThrottle throttle)
     : ICommandHandler<ResetPasswordCommand>
 {
     private readonly VerificationPolicy _policy = options.Value.ToPolicy();
@@ -73,7 +76,18 @@ public sealed class ResetPasswordHandler(
         }
 
         var removed = await resets.RemoveAsync(reset, cancellationToken);
-        return removed.IsFailure ? removed : await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (removed.IsFailure)
+        {
+            return removed;
+        }
+
+        var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (saved.IsSuccess)
+        {
+            throttle.Clear(account.Email);
+        }
+
+        return saved;
     }
 
     /// <summary>Saves the attempt a wrong code counted (and nothing else changed for an expired or void one), then refuses.</summary>

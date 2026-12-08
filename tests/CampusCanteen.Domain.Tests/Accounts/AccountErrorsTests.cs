@@ -86,6 +86,26 @@ public class AccountErrorsTests
         error.Message.Should().Contain(expected);
     }
 
+    [Theory]
+    [InlineData(5, "1 min")]
+    [InlineData(14 * 60 + 1, "15 min")]
+    [Trait("Rule", "R30")]
+    public void Given_AWait_When_CreatingTooManySignIns_Then_NamesTheWholeMinutesLeftAndCarriesTheWait(double seconds, string expected)
+    {
+        var error = AccountErrors.TooManySignIns(TimeSpan.FromSeconds(seconds));
+
+        error.Code.Should().Be("Account.TooManySignIns");
+        error.Type.Should().Be(ErrorType.TooManyRequests);
+        error.Message.Should().Contain(expected);
+        error.RetryAfter.Should().Be(TimeSpan.FromSeconds(seconds));
+    }
+
+    [Fact]
+    public void Given_AnyOtherError_When_Created_Then_HasNoRetryAfter()
+    {
+        AccountErrors.CodeResendTooSoon(TimeSpan.FromSeconds(30)).RetryAfter.Should().BeNull();
+    }
+
     [Fact]
     [Trait("Rule", "R24")]
     public void Given_NoSignUpWaiting_When_CreatingRegistrationNotFound_Then_IsNotFound()

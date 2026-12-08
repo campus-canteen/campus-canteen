@@ -79,6 +79,12 @@ const numbered: Record<string, (numbers: number[]) => string | null> = {
     const shortfall = historyText(numbers);
     return shortfall && `${$localize`:@@error.Forecast.NotEnoughHistory:Not enough order history for a forecast yet.`} ${shortfall}`;
   },
+  // R30 (D62): the minutes come from the API's detail, since the API sets how long a lock lasts.
+  'Account.TooManySignIns': ([minutes]) => (minutes === undefined ? null : plural(minutes, {
+    one: $localize`:@@error.Account.TooManySignIns.one:Too many wrong sign-ins. Try again in ${minutes}:minutes: minute.`,
+    few: $localize`:@@error.Account.TooManySignIns.few:Too many wrong sign-ins. Try again in ${minutes}:minutes: minutes.`,
+    other: $localize`:@@error.Account.TooManySignIns.other:Too many wrong sign-ins. Try again in ${minutes}:minutes: minutes.`
+  })),
   'Report.PeriodTooLong': ([max]) => (max === undefined ? null : plural(max, {
     one: $localize`:@@error.Report.PeriodTooLong.one:A report period covers at most ${max}:max: day. Pick a shorter one.`,
     few: $localize`:@@error.Report.PeriodTooLong.few:A report period covers at most ${max}:max: days. Pick a shorter one.`,

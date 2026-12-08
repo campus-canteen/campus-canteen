@@ -13,14 +13,37 @@ namespace CampusCanteen.Api.Features.Auth.SignIn;
 /// same <c>Account.InvalidCredentials</c> (401), and so does a deactivated account (R18). An administrator also gives
 /// the code of its authenticator app; with the right password and a missing or wrong code the answer is
 /// <c>Account.CodeRequired</c> (401, R17), so the sign-in page knows to ask for it.
+/// R30 (D62) comes first: while the email or the client address is locked every sign-in is
+/// <c>Account.TooManySignIns</c> (429), the right password too, and nothing is checked or counted. Otherwise each of
+/// the refusals above counts one wrong sign-in, and a success clears the email's count.
 /// </summary>
-public sealed class SignInHandler(IAccountRepository accounts, IPasswordHasher hasher, TotpCodes totp)
+public sealed class SignInHandler(IAccountRepository accounts, IPasswordHasher hasher, TotpCodes totp, ISignInThrottle throttle)
     : ICommandHandler<SignInCommand, SignedInAccount>
 {
     public async Task<Result<SignedInAccount>> HandleAsync(SignInCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        if (throttle.LockedFor(command.Email, command.ClientAddress) is { } wait)
+        {
+            return AccountErrors.TooManySignIns(wait);
+        }
+
+        var signedIn = await CheckAsync(command, cancellationToken);
+        if (signedIn.IsFailure)
+        {
+            throttle.Failed(command.Email, command.ClientAddress);
+        }
+        else
+        {
+            throttle.Clear(signedIn.Value.Account.Email);
+        }
+
+        return signedIn;
+    }
+
+    private async Task<Result<SignedInAccount>> CheckAsync(SignInCommand command, CancellationToken cancellationToken)
+    {
         if (string.IsNullOrWhiteSpace(command.Email) || string.IsNullOrEmpty(command.Password))
         {
             return AccountErrors.InvalidCredentials;

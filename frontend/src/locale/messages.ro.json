@@ -735,6 +735,10 @@
     "password.changed": "Parola ta a fost schimbată. Orice alt dispozitiv autentificat cu ea a fost deconectat.",
     "field.currentPassword": "Parola actuală",
     "password.changing": "Se schimbă parola",
-    "password.changeFailed": "Parola nu a putut fi schimbată. Încearcă din nou."
+    "password.changeFailed": "Parola nu a putut fi schimbată. Încearcă din nou.",
+    "error.Account.TooManySignIns.one": "Prea multe autentificări greșite. Încearcă din nou peste {$minutes} minut.",
+    "error.Account.TooManySignIns.few": "Prea multe autentificări greșite. Încearcă din nou peste {$minutes} minute.",
+    "error.Account.TooManySignIns.other": "Prea multe autentificări greșite. Încearcă din nou peste {$minutes} de minute.",
+    "signIn.lockedReset": "Alege o parolă nouă ca să intri acum"
   }
 }
