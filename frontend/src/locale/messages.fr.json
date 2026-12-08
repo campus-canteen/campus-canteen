@@ -739,6 +739,21 @@
     "error.Account.TooManySignIns.one": "Trop de connexions erronées. Réessayez dans {$minutes} minute.",
     "error.Account.TooManySignIns.few": "Trop de connexions erronées. Réessayez dans {$minutes} minutes.",
     "error.Account.TooManySignIns.other": "Trop de connexions erronées. Réessayez dans {$minutes} minutes.",
-    "signIn.lockedReset": "Choisissez un nouveau mot de passe pour vous connecter maintenant"
+    "signIn.lockedReset": "Choisissez un nouveau mot de passe pour vous connecter maintenant",
+    "counter.scan": "Scanner le ticket",
+    "counter.scan.heading": "Scanner un ticket",
+    "counter.scan.starting": "Démarrage de la caméra.",
+    "counter.scan.hint": "Présentez le ticket de l’étudiant à la caméra. La commande s’affiche dès que son code est lu.",
+    "counter.scan.refused": "La caméra n’est pas autorisée. Autorisez-la dans la barre d’adresse du navigateur, ou fermez et tapez le nom de l’étudiant.",
+    "counter.scan.noCamera": "Aucune caméra trouvée. Fermez et tapez le nom de l’étudiant.",
+    "counter.scan.failed": "Le scanner n’a pas pu démarrer. Fermez et tapez le nom de l’étudiant.",
+    "counter.scan.notOurs": "Ce code n’est pas un ticket CampusCanteen.",
+    "counter.scan.notToday": "Ce ticket n’est pas une commande d’aujourd’hui. Vérifiez le jour sur le ticket de l’étudiant.",
+    "counter.scan.found": "{$name} : commande trouvée. Appuyez sur Marquer retirée.",
+    "counter.scan.alreadyPickedUp": "{$name} : cette commande est déjà retirée.",
+    "counter.scan.alreadyNoShow": "{$name} : cette commande est marquée non retirée.",
+    "counter.scan.cancelled": "{$name} : cette commande est annulée.",
+    "order.qrHint": "Montrez ce code au comptoir : le personnel le scanne pour trouver votre commande.",
+    "order.qrLabel": "Code QR de la commande {$number}"
   }
 }

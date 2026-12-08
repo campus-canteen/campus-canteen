@@ -739,6 +739,21 @@
     "error.Account.TooManySignIns.one": "Prea multe autentificări greșite. Încearcă din nou peste {$minutes} minut.",
     "error.Account.TooManySignIns.few": "Prea multe autentificări greșite. Încearcă din nou peste {$minutes} minute.",
     "error.Account.TooManySignIns.other": "Prea multe autentificări greșite. Încearcă din nou peste {$minutes} de minute.",
-    "signIn.lockedReset": "Alege o parolă nouă ca să intri acum"
+    "signIn.lockedReset": "Alege o parolă nouă ca să intri acum",
+    "counter.scan": "Scanează bonul",
+    "counter.scan.heading": "Scanează un bon",
+    "counter.scan.starting": "Pornește camera.",
+    "counter.scan.hint": "Ține bonul studentului în fața camerei. Comanda apare imediat ce codul e citit.",
+    "counter.scan.refused": "Camera nu e permisă. Permite-o din bara de adrese a browserului sau închide și scrie numele studentului.",
+    "counter.scan.noCamera": "Nu s-a găsit nicio cameră. Închide și scrie numele studentului.",
+    "counter.scan.failed": "Scanerul nu a putut porni. Închide și scrie numele studentului.",
+    "counter.scan.notOurs": "Acest cod nu e un bon CampusCanteen.",
+    "counter.scan.notToday": "Acest bon nu e printre comenzile de azi. Verifică ziua de pe bonul studentului.",
+    "counter.scan.found": "{$name}: comanda e găsită. Apasă Marchează ridicată.",
+    "counter.scan.alreadyPickedUp": "{$name}: comanda e deja ridicată.",
+    "counter.scan.alreadyNoShow": "{$name}: comanda e marcată neridicată.",
+    "counter.scan.cancelled": "{$name}: comanda e anulată.",
+    "order.qrHint": "Arată acest cod la ghișeu: personalul îl scanează ca să-ți găsească comanda.",
+    "order.qrLabel": "Codul QR al comenzii {$number}"
   }
 }

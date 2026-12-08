@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, catchError, forkJoin, of, throwError } from 'rxjs';
@@ -14,6 +14,10 @@ import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { IconComponent } from '../../shared/icon.component';
+import { DialogComponent } from '../../shared/ui/dialog.component';
+import { REDUCED_MOTION } from '../../shared/ui/motion';
+import { orderIdFromQr } from '../../shared/ui/qr';
+import { QrScannerComponent } from './qr-scanner.component';
 import { CounterWindow, STATUS_LABEL, UNKNOWN_DISH, UNKNOWN_STUDENT, counterWindows, matchesStudent } from './counter';
 
 /** How often the counter asks the API again while it is open and seen (D51: a live page refreshes itself, CR1). */
@@ -36,11 +40,14 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
  * done, of its orders) as a bar in its header; *Export CSV* saves the whole day's orders by window, whatever the search
  * shows, and says beside the button that the file holds students' names. Every 30 s, while the tab is seen, the page
  * reads the day again quietly (CR1), but never while an action or another read runs or while someone types in the
- * search; *Updated* says when the list was last read, by the API's clock.
+ * search; *Updated* says when the list was last read, by the API's clock. *Scan ticket* (D64) opens the camera in a
+ * dialog; a read ticket's order is shown (its window opened, the search cleared), outlined, scrolled to and its first
+ * button focused, *Mark picked up* for an order to collect. A scan never marks anything: staff still press the button.
+ * A code that is not ours, or an order not on today's list (read once more first, in case it was placed since), says so.
  */
 @Component({
   selector: 'cc-counter-page',
-  imports: [FormsModule, NgTemplateOutlet, ButtonComponent, FieldComponent, InputDirective, IconComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
+  imports: [FormsModule, NgTemplateOutlet, ButtonComponent, FieldComponent, InputDirective, IconComponent, TableFrameComponent, TableComponent, ExportCsvComponent, DialogComponent, QrScannerComponent],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
@@ -52,6 +59,10 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
         </div>
         <div class="flex flex-wrap items-center gap-3">
           @if (updatedAt()) { <p class="text-sm text-fg-muted" data-updated i18n="@@counter.updated">Updated <span class="font-display">{{ updatedAt() }}</span>, refreshes every 30 seconds</p> }
+          <!-- Always offered: a ticket scanned on a day without orders still gets its answer (not today's). -->
+          <button ccButton type="button" class="whitespace-nowrap" (click)="scanning.set(true)" data-scan>
+            <cc-icon name="scan" /><ng-container i18n="@@counter.scan">Scan ticket</ng-container>
+          </button>
           <button ccButton variant="secondary" type="button" (click)="load()" [disabled]="loading()">@if (loading()) { <ng-container i18n="@@counter.refreshing">Refreshing</ng-container> } @else { <ng-container i18n="@@counter.refresh">Refresh</ng-container> }</button>
         </div>
       </div>
@@ -89,7 +100,7 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
 
           @for (window of shown(); track window.start) {
             @if (window.state === 'ended' && !searching()) {
-              <details class="group mt-6 rounded-lg border border-rim bg-surface" data-window>
+              <details class="group mt-6 rounded-lg border border-rim bg-surface" data-window [open]="holdsFound(window)">
                 <summary class="flex min-h-tap cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
                   <span class="whitespace-nowrap font-display text-lg font-bold text-fg">{{ windowLabel(window) }}</span>
                   <span class="text-sm text-fg-muted">
@@ -129,6 +140,11 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
       } @else if (loading()) {
         <p class="mt-8 text-sm text-fg-muted" i18n="@@counter.loading">Loading today’s orders.</p>
       }
+
+      <cc-dialog [open]="scanning()" heading="Scan a ticket" i18n-heading="@@counter.scan.heading" (closed)="scanning.set(false)">
+        <!-- Inside @if: projected content is created by this page even while the dialog is closed, which started the camera. -->
+        @if (scanning()) { <cc-qr-scanner (scanned)="scanned($event)" /> }
+      </cc-dialog>
     </main>
 
     <ng-template #list let-window>
@@ -145,7 +161,7 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
             </thead>
             <tbody>
               @for (order of visible(window); track order.id) {
-                <tr data-order>
+                <tr data-order [attr.data-order-id]="order.id" [attr.data-found]="found() === order.id ? '' : null">
                   <td class="min-w-[9rem] font-display text-base font-bold text-fg">{{ order.studentName ?? unknownStudent }}</td>
                   <td class="min-w-[11rem] text-base">
                     <ul class="space-y-0.5">
@@ -154,11 +170,11 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
                       }
                     </ul>
                   </td>
-                  <td class="whitespace-nowrap"><span class="rounded px-2 py-0.5 font-semibold" [class]="statusClass[order.status]">{{ statusLabel[order.status] }}</span></td>
+                  <td class="whitespace-nowrap"><span class="rounded px-2 py-0.5 font-semibold" [class]="statusClassOf(order)" data-status>{{ statusLabel[order.status] }}</span></td>
                   <td class="w-px">
                     @if (order.status === 'Placed') {
                       <div class="flex flex-nowrap justify-end gap-2">
-                        <button ccButton type="button" class="whitespace-nowrap" (click)="pickUp(order)" [disabled]="busy() !== null">@if (busy() === order.id) { <ng-container i18n="@@counter.saving">Saving</ng-container> } @else { <ng-container i18n="@@counter.pickUp">Mark picked up</ng-container> }</button>
+                        <button ccButton type="button" class="whitespace-nowrap" data-pick-up (click)="pickUp(order)" [disabled]="busy() !== null">@if (busy() === order.id) { <ng-container i18n="@@counter.saving">Saving</ng-container> } @else { <ng-container i18n="@@counter.pickUp">Mark picked up</ng-container> }</button>
                         @if (window.state === 'ended') {
                           <button ccButton variant="secondary" type="button" class="whitespace-nowrap" (click)="noShow(order)" [disabled]="busy() !== null" i18n="@@counter.noShow">Mark no-show</button>
                         }
@@ -205,6 +221,16 @@ export class CounterPageComponent {
   readonly searching = computed(() => this.search().trim() !== '');
   /** The search box has focus: someone is typing a name, so the 30 s refresh waits. */
   readonly typing = signal(false);
+  /** The scanner's dialog is open (D64). */
+  readonly scanning = signal(false);
+  /**
+   * The order the last scan found: its row stays outlined, and its ended window open, until the next scan (clearing it
+   * after *Mark picked up* would fold that window away under the staff's hands).
+   */
+  readonly found = signal<string | null>(null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly reducedMotion = inject(REDUCED_MOTION);
   /** When the list was last read, by the API's clock ("12:41"). */
   readonly updatedAt = signal('');
   private readonly document = inject(DOCUMENT);
@@ -240,6 +266,65 @@ export class CounterPageComponent {
 
   visible(window: CounterWindow): DayOrder[] {
     return window.orders.filter(order => matchesStudent(order, this.search()));
+  }
+
+  /**
+   * A status label's colours. The found row sits on `sunken`, the ground of three of the labels, so there they take the
+   * panel's `surface` instead and still read as a label (QR1's shots).
+   */
+  statusClassOf(order: DayOrder): string {
+    const colours = this.statusClass[order.status];
+    return this.found() === order.id ? colours.replace('bg-sunken', 'bg-surface') : colours;
+  }
+
+  /** An ended window opens when it holds the order a scan found. */
+  holdsFound(window: CounterWindow): boolean {
+    const found = this.found();
+    return found !== null && window.orders.some(order => order.id === found);
+  }
+
+  /**
+   * A ticket read by the scanner (D64): the scanner closes, and the order is shown, or the page says why not. An id not
+   * on the list may be an order placed since the last read, so the day is read once more before saying so.
+   */
+  scanned(text: string): void {
+    this.scanning.set(false);
+    this.found.set(null);
+    const id = orderIdFromQr(text);
+    if (id === null) {
+      this.notify('', $localize`:@@counter.scan.notOurs:This code is not a CampusCanteen ticket.`);
+      return;
+    }
+    const order = this.orderOf(id);
+    if (order) { this.show(order); return; }
+    this.notify('');
+    this.read(() => {
+      const again = this.orderOf(id);
+      if (again) this.show(again);
+      else if (!this.error()) this.notify('', $localize`:@@counter.scan.notToday:This ticket is not one of today’s orders. Check the day on the student’s ticket.`);
+    });
+  }
+
+  private orderOf(id: string): DayOrder | undefined {
+    return (this.orders() ?? []).find(order => order.id.toLowerCase() === id);
+  }
+
+  /** Shows a scanned order: clears the search, outlines its row, scrolls to it and focuses its first button. */
+  private show(order: DayOrder): void {
+    const name = order.studentName ?? UNKNOWN_STUDENT;
+    this.search.set('');
+    this.found.set(order.id);
+    switch (order.status) {
+      case 'Placed': this.notify($localize`:@@counter.scan.found:${name}:name:: order found. Press Mark picked up.`); break;
+      case 'PickedUp': this.notify('', $localize`:@@counter.scan.alreadyPickedUp:${name}:name:: this order is already picked up.`); break;
+      case 'NoShow': this.notify('', $localize`:@@counter.scan.alreadyNoShow:${name}:name:: this order is marked a no-show.`); break;
+      case 'Cancelled': this.notify('', $localize`:@@counter.scan.cancelled:${name}:name:: this order is cancelled.`); break;
+    }
+    afterNextRender(() => {
+      const row = this.host.nativeElement.querySelector<HTMLElement>(`[data-order-id="${order.id}"]`);
+      row?.scrollIntoView?.({ block: 'center', behavior: this.reducedMotion() ? 'auto' : 'smooth' });
+      row?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+    }, { injector: this.injector });
   }
 
   /** A window's orders handed out or marked a no-show. */
