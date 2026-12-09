@@ -132,7 +132,11 @@ public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeri
             .ToList();
     }
 
-    /// <summary>R31: per dish, the thumbs up and all ratings on orders whose menu date is in the period; a dish with none is left out.</summary>
+    /// <summary>
+    /// R31: per dish, the thumbs up and all ratings on picked-up orders whose menu date is in the period; a dish with none is
+    /// left out. An order whose pickup was undone (R27) keeps its ratings, which count again only once it is picked up again
+    /// (Sprint 7 review, finding 2).
+    /// </summary>
     private async Task<Dictionary<Guid, (int ThumbsUp, int Ratings)>> LoadDishRatingsAsync(
         DateOnly from,
         DateOnly to,
@@ -140,8 +144,8 @@ public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeri
     {
         var rows = await context.DishRatings
             .AsNoTracking()
-            .Join(context.Orders, rating => rating.OrderId, order => order.Id, (rating, order) => new { rating.MenuItemId, rating.Liked, order.MenuDate })
-            .Where(row => row.MenuDate >= from && row.MenuDate <= to)
+            .Join(context.Orders, rating => rating.OrderId, order => order.Id, (rating, order) => new { rating.MenuItemId, rating.Liked, order.MenuDate, order.Status })
+            .Where(row => row.MenuDate >= from && row.MenuDate <= to && row.Status == OrderStatus.PickedUp)
             .GroupBy(row => row.MenuItemId)
             .Select(group => new
             {

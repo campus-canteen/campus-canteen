@@ -124,14 +124,16 @@ public sealed class PlaceOrderHandler(
             return saved.Error;
         }
 
-        await SendConfirmationAsync(order, items, command.Language, cancellationToken);
+        // Not the request's token: a student who leaves the page now still gets the email (Sprint 7 review, finding 1).
+        // Each sender's own timeout bounds the send.
+        await SendConfirmationAsync(order, items, command.Language, CancellationToken.None);
         return PlaceOrderResponse.From(order);
     }
 
     /// <summary>
     /// D63: the order is saved, so whatever happens here the answer is the order. A send that fails is
     /// <c>Email.SendFailed</c>, logged by the sender; it is not returned. The student is the signed-in account (D42), so it
-    /// is found; if it were not, nothing is sent.
+    /// is found; if it were not, nothing is sent. Called with no cancellation, since the order is already saved.
     /// </summary>
     private async Task SendConfirmationAsync(
         Order order, IReadOnlyList<MenuItem> items, string? language, CancellationToken cancellationToken)

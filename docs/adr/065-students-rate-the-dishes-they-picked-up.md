@@ -30,6 +30,7 @@ Chosen by M1 on 7 Dec 2026 (all as recommended):
 Three details the decision left open, settled when the API was built:
 
 - **Route 16 says whether an order can be rated today** (`canRate`, from `DishRating.IsOpen`: picked up and no later than 7 days after its day by the canteen clock), so the UI shows the buttons without a rule of its own.
+- **Route 30 counts only ratings on picked-up orders** (Sprint 7 review, finding 2): an undo (R27, D59) leaves an order's ratings in place, since they are another aggregate, so a pickup taken back, then marked a no-show, would otherwise still count a rating of a meal nobody collected.
 - **Route 30 also gives each dish `likedShare`**, the share of thumbs up rounded to 4 decimals as `noShowRate` is, and `null` when the dish has no rating: the dash is the API's answer, not the UI's guess.
 - **A rating without `liked` is refused** (`DishRating.LikedRequired`, 400), never read as thumbs down. The request's other refusals have their own codes: `DishRating.EmptyRatings`, `MenuItemRequired`, `DuplicateDish`, and `DishRating.DishNotOnOrder` (400), `DishRating.OrderNotPickedUp` (409), `DishRating.RatingClosed` (422). Two first ratings of one dish at once (a double tap) collide on the unique index; the loser is retried once and changes the winner's rating, as `SaveCart` does.
 

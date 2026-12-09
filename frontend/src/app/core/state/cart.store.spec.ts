@@ -622,6 +622,37 @@ describe('CartStore', () => {
       sent.flush(null);
     });
 
+    it('given a save on its way and a change queued behind it, when the order is placed, then the queued change is never sent (R28)', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      const [onItsWay] = saves();
+      cart.add(pasta);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      cart.checkout().subscribe();
+      http.expectOne('/api/v1/orders').flush(placedOrder());
+      onItsWay.flush(null);
+
+      expect(saves().length).toBe(0);
+    });
+
+    it('given a save on its way and a change queued behind it, when the order is refused, then the cart is saved again', () => {
+      cart.add(soup);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      const [onItsWay] = saves();
+      cart.add(pasta);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      const refusal = problem('DailyMenu.SoldOut', 409);
+
+      cart.checkout().subscribe({ error: () => undefined });
+      http.expectOne('/api/v1/orders').flush(refusal.body, refusal.init);
+      onItsWay.flush(null);
+
+      const [sent] = saves();
+      expect(sent.request.body.lines).toEqual([{ menuItemId: 'soup', quantity: 1 }, { menuItemId: 'pasta', quantity: 1 }]);
+      sent.flush(null);
+    });
+
     it('given nothing waiting, when the order is refused, then nothing is saved', () => {
       cart.add(soup);
       vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
