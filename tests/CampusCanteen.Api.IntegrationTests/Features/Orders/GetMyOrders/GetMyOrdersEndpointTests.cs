@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Features.Orders.GetMyOrders;
+using CampusCanteen.Api.Features.Orders.PlaceOrder;
 using CampusCanteen.Domain.Orders;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.Orders.GetMyOrders;
@@ -35,10 +36,35 @@ public sealed class GetMyOrdersEndpointTests : IAsyncLifetime, IDisposable
             (monday.Id, Monday, "Cancelled"));
         body.Items[0].PickupStart.Should().Be(new TimeOnly(12, 0));
         body.Items[0].PickupEnd.Should().Be(new TimeOnly(12, 15));
-        body.Items[0].Lines.Should().Equal(new GetMyOrdersLineResponse(soup.Id, "Tomato soup", 1));
+        body.Items[0].Lines.Should().Equal(new GetMyOrdersLineResponse(soup.Id, "Tomato soup", 1, null));
+        body.Items.Should().OnlyContain(item => !item.CanRate);
         body.TotalCount.Should().Be(2);
         (await _factory.InDatabaseAsync(db => db.Orders.CountAsync(order => order.StudentId == _studentId))).Should().Be(body.TotalCount);
         (await _factory.InDatabaseAsync(db => db.Orders.CountAsync(order => order.Status == OrderStatus.Placed))).Should().Be(2);
+    }
+
+    [Fact]
+    [Trait("Rule", "R31")]
+    public async Task Given_APickedUpOrderWithOneDishRated_When_Listing_Then_GivesEachLineItsRatingAndTheOrderCanRate()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        var pasta = await _manager.CreateMenuItemAsync("Pasta");
+        await _manager.PublishMenuAsync(Monday, soup.Id, pasta.Id);
+        var order = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, new PlaceOrderRequest(
+            Monday, new TimeOnly(12, 0), [new PlaceOrderLineRequest(soup.Id, 1), new PlaceOrderLineRequest(pasta.Id, 1)]));
+        var orderId = (await order.Content.ReadFromJsonAsync<PlaceOrderResponse>())!.Id;
+        await (await _factory.CreateClientAsAsync(AccountRole.CounterStaff)).MarkPickedUpAsync(orderId);
+        await _student.RateAsync(orderId, (pasta.Id, false));
+
+        var response = await _student.GetAsync(ApiClientExtensions.MyOrders);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var item = (await response.Content.ReadFromJsonAsync<GetMyOrdersResponse>())!.Items.Should().ContainSingle().Subject;
+        item.CanRate.Should().BeTrue();
+        item.Lines.Should().BeEquivalentTo([
+            new GetMyOrdersLineResponse(soup.Id, "Tomato soup", 1, null),
+            new GetMyOrdersLineResponse(pasta.Id, "Pasta", 1, false)]);
+        (await _factory.InDatabaseAsync(db => db.DishRatings.AsNoTracking().SingleAsync())).Liked.Should().BeFalse();
     }
 
     [Fact]

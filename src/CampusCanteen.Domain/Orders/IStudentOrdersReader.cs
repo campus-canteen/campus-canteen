@@ -31,5 +31,8 @@ public sealed record StudentOrderRow(
     DateTime PlacedAtUtc,
     IReadOnlyList<StudentOrderLineRow> Lines);
 
-/// <summary>One dish of the order; <paramref name="MenuItemName"/> is <c>null</c> when the dish no longer exists.</summary>
-public sealed record StudentOrderLineRow(Guid MenuItemId, string? MenuItemName, int Quantity);
+/// <summary>
+/// One dish of the order; <paramref name="MenuItemName"/> is <c>null</c> when the dish no longer exists.
+/// <paramref name="Liked"/> is the student's rating of it (R31): <c>true</c> thumbs up, <c>false</c> down, <c>null</c> none.
+/// </summary>
+public sealed record StudentOrderLineRow(Guid MenuItemId, string? MenuItemName, int Quantity, bool? Liked);

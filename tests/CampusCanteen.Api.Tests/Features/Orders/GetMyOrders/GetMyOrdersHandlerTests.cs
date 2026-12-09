@@ -32,7 +32,7 @@ public sealed class GetMyOrdersHandlerTests
             new TimeOnly(12, 15),
             OrderStatus.Cancelled,
             new DateTime(2026, 11, 2, 7, 30, 0, DateTimeKind.Utc),
-            [new StudentOrderLineRow(Guid.CreateVersion7(), "Tomato soup", 2)]);
+            [new StudentOrderLineRow(Guid.CreateVersion7(), "Tomato soup", 2, true)]);
         var handler = CreateHandler(new FakeStudentOrdersReader(new StudentOrdersPage([row], 21)), pageSize: 20);
 
         var result = await handler.HandleAsync(new GetMyOrdersQuery(Student, null, null, 1), CancellationToken.None);
@@ -49,8 +49,37 @@ public sealed class GetMyOrdersHandlerTests
             PickupEnd = new TimeOnly(12, 15),
             Status = "Cancelled",
             row.PlacedAtUtc,
+            CanRate = false,
         });
-        item.Lines.Should().Equal(new GetMyOrdersLineResponse(row.Lines[0].MenuItemId, "Tomato soup", 2));
+        item.Lines.Should().Equal(new GetMyOrdersLineResponse(row.Lines[0].MenuItemId, "Tomato soup", 2, true));
+    }
+
+    [Theory]
+    [Trait("Rule", "R31")]
+    [InlineData(OrderStatus.PickedUp, 0, true)]
+    [InlineData(OrderStatus.PickedUp, -7, true)]
+    [InlineData(OrderStatus.PickedUp, -8, false)]
+    [InlineData(OrderStatus.NoShow, 0, false)]
+    [InlineData(OrderStatus.Placed, 0, false)]
+    [InlineData(OrderStatus.Cancelled, 0, false)]
+    public async Task Given_AnOrder_When_Listing_Then_CanRateOnlyWhenPickedUpWithinSevenDays(
+        OrderStatus status,
+        int menuDateOffset,
+        bool expected)
+    {
+        var row = new StudentOrderRow(
+            Guid.CreateVersion7(),
+            Monday.AddDays(menuDateOffset),
+            new TimeOnly(12, 0),
+            new TimeOnly(12, 15),
+            status,
+            new DateTime(2026, 10, 20, 7, 30, 0, DateTimeKind.Utc),
+            [new StudentOrderLineRow(Guid.CreateVersion7(), "Tomato soup", 1, null)]);
+        var handler = CreateHandler(new FakeStudentOrdersReader(new StudentOrdersPage([row], 1)), pageSize: 20);
+
+        var result = await handler.HandleAsync(new GetMyOrdersQuery(Student, null, null, 1), CancellationToken.None);
+
+        result.Value.Items.Should().ContainSingle().Which.CanRate.Should().Be(expected);
     }
 
     [Fact]
@@ -92,5 +121,5 @@ public sealed class GetMyOrdersHandlerTests
     };
 
     private static GetMyOrdersHandler CreateHandler(FakeStudentOrdersReader reader, int pageSize) =>
-        new(reader, Options.Create(new CanteenOptions { OrdersPageSize = pageSize }));
+        new(reader, Options.Create(new CanteenOptions { OrdersPageSize = pageSize }), TestClock.MondayMorning().ToCanteenClock());
 }

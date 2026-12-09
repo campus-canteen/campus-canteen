@@ -10,10 +10,11 @@ public sealed class GetPeriodReportHandlerTests
     private static readonly DateOnly Monday = new(2026, 11, 2);
 
     [Fact]
-    public async Task Given_TwoDaysAndTwoDishes_When_Reporting_Then_SumsTotalsAndRoundsNoShowRate()
+    [Trait("Rule", "R31")]
+    public async Task Given_TwoDaysAndTwoDishes_When_Reporting_Then_SumsTotalsRoundsRatesAndLeavesAnUnratedDishWithoutShare()
     {
-        var soup = new PeriodReportDish(Guid.CreateVersion7(), "Soup", "Soup", 2, 20, 9, 5, 2, 3);
-        var pasta = new PeriodReportDish(Guid.CreateVersion7(), "Pasta", "Main", 1, 10, 4, 2, 1, 0);
+        var soup = new PeriodReportDish(Guid.CreateVersion7(), "Soup", "Soup", 2, 20, 9, 5, 2, 3, 2, 3);
+        var pasta = new PeriodReportDish(Guid.CreateVersion7(), "Pasta", "Main", 1, 10, 4, 2, 1, 0, 0, 0);
         var day1 = new PeriodReportDay(Monday, 15, 7, 4, 2, 3);
         var day2 = new PeriodReportDay(Monday.AddDays(1), 15, 6, 3, 1, 0);
         var reader = new FakePeriodReportReader(new PeriodReport([day1, day2], [pasta, soup]));
@@ -30,8 +31,8 @@ public sealed class GetPeriodReportHandlerTests
             new GetPeriodReportDayResponse(Monday, 15, 7, 4, 2, 3),
             new GetPeriodReportDayResponse(Monday.AddDays(1), 15, 6, 3, 1, 0));
         result.Value.Dishes.Should().Equal(
-            new GetPeriodReportDishResponse(pasta.MenuItemId, "Pasta", "Main", 1, 10, 4, 2, 1, 0),
-            new GetPeriodReportDishResponse(soup.MenuItemId, "Soup", "Soup", 2, 20, 9, 5, 2, 3));
+            new GetPeriodReportDishResponse(pasta.MenuItemId, "Pasta", "Main", 1, 10, 4, 2, 1, 0, 0, 0, null),
+            new GetPeriodReportDishResponse(soup.MenuItemId, "Soup", "Soup", 2, 20, 9, 5, 2, 3, 2, 3, 0.6667));
     }
 
     [Fact]

@@ -50,7 +50,13 @@ public sealed class EfStudentOrdersReader(CampusCanteenDbContext context) : IStu
                     .Select(line => new StudentOrderLineRow(
                         line.MenuItemId,
                         context.MenuItems.Where(item => item.Id == line.MenuItemId).Select(item => item.Name).FirstOrDefault(),
-                        line.Quantity))
+                        line.Quantity,
+                        // The line's own OrderId (a shadow key), not order.Id: a reference to the outer order here needs
+                        // SQL APPLY, which SQLite does not have.
+                        context.DishRatings
+                            .Where(rating => rating.OrderId == EF.Property<Guid>(line, "OrderId") && rating.MenuItemId == line.MenuItemId)
+                            .Select(rating => (bool?)rating.Liked)
+                            .FirstOrDefault()))
                     .ToList()))
             .ToListAsync(cancellationToken);
 

@@ -6,6 +6,7 @@ using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
+using CampusCanteen.Domain.Ratings;
 using CampusCanteen.Forecasting;
 using CampusCanteen.Infrastructure.Persistence;
 using CampusCanteen.Infrastructure.Persistence.Queries;
@@ -44,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IPendingRegistrationRepository, EfPendingRegistrationRepository>();
         services.AddScoped<IPendingPasswordResetRepository, EfPendingPasswordResetRepository>();
         services.AddScoped<ICartRepository, EfCartRepository>();
+        services.AddScoped<IDishRatingRepository, EfDishRatingRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         // The demand forecast (README §8.4, D37, D45): the daily series and the menus' dishes over the D6 query, and the

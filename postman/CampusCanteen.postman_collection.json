@@ -4626,6 +4626,7 @@
                       "pm.test('2 orders, newest placed first', function () { pm.expect(json.items.map(o => o.id)).to.eql([pm.collectionVariables.get('orderId2'), pm.collectionVariables.get('orderId')]); });",
                       "pm.test('statuses are Placed, Cancelled', function () { pm.expect(json.items.map(o => o.status)).to.eql(['Placed', 'Cancelled']); });",
                       "pm.test('the line names its dish', function () { pm.expect(json.items[0].lines[0].name).to.eql('Order soup ' + pm.collectionVariables.get('runId')); });",
+                      "pm.test('no order can be rated and no line is rated (R31)', function () { pm.expect(json.items.map(o => o.canRate)).to.eql([false, false]); pm.expect(json.items.flatMap(o => o.lines.map(l => l.liked))).to.eql([null, null]); });",
                       "pm.test('page 1 of 20, totalCount 2', function () { pm.expect([json.page, json.pageSize, json.totalCount]).to.eql([1, 20, 2]); });"
                     ]
                   }
@@ -5700,6 +5701,356 @@
               }
             }
           ]
+        },
+        {
+          "name": "RateOrderDishes",
+          "description": "R31 (D65): route 42, a student's ratings of their own picked-up order. Runs after `UpdateOrder`, signed in as its second change student (owner of the cancelled `changeOrderId2`). Not here: the happy path (204), `DishRating.DishNotOnOrder` (400) and `DishRating.RatingClosed` (422) need an order picked up on today before the 10:00 cutoff, which a re-runnable suite cannot make, and `Concurrency.Conflict` parallel requests; the integration and handler tests cover them.",
+          "item": [
+            {
+              "name": "Rate - cancelled order -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is DishRating.OrderNotPickedUp', function () { pm.expect(pm.response.json().code).to.eql('DishRating.OrderNotPickedUp'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId2}}/ratings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ratings\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"liked\": true\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Rate - another student's order -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Order.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Order.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}/ratings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ratings\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"liked\": true\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "description": "R16: another student's order is not found, never forbidden."
+            },
+            {
+              "name": "Rate - unknown order -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Order.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Order.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/00000000-0000-0000-0000-000000000099/ratings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ratings\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"liked\": true\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Rate - no ratings -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is DishRating.EmptyRatings', function () { pm.expect(pm.response.json().code).to.eql('DishRating.EmptyRatings'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId2}}/ratings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ratings\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Rate - rating without a dish -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is DishRating.MenuItemRequired', function () { pm.expect(pm.response.json().code).to.eql('DishRating.MenuItemRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId2}}/ratings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ratings\": [\n    {\n      \"menuItemId\": \"00000000-0000-0000-0000-000000000000\",\n      \"liked\": true\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Rate - rating without liked -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is DishRating.LikedRequired', function () { pm.expect(pm.response.json().code).to.eql('DishRating.LikedRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId2}}/ratings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ratings\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "description": "A missing `liked` is refused, never read as thumbs down."
+            },
+            {
+              "name": "Rate - same dish twice -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is DishRating.DuplicateDish', function () { pm.expect(pm.response.json().code).to.eql('DishRating.DuplicateDish'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId2}}/ratings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ratings\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"liked\": true\n    },\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"liked\": false\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Rate - a null rating -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(pm.response.json().code).to.eql('Request.Malformed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId2}}/ratings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ratings\": [\n    null\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "description": "A null element in ratings cannot be bound: 400, never a 500."
+            },
+            {
+              "name": "Setup - sign in as the change student again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{changeStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Rate - placed order -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                      "pm.test('error code is DishRating.OrderNotPickedUp', function () { pm.expect(pm.response.json().code).to.eql('DishRating.OrderNotPickedUp'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{changeOrderId}}/ratings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ratings\": [\n    {\n      \"menuItemId\": \"{{changeDishId}}\",\n      \"liked\": true\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "description": "The student's own order, placed and not picked up yet."
+            }
+          ]
         }
       ]
     },
@@ -6251,7 +6602,8 @@
                       "  pm.expect(dish.daysOnMenu).to.eql(1);",
                       "  pm.expect(dish.cooked).to.eql(1);",
                       "  pm.expect(dish.ordered).to.eql(1);",
-                      "});"
+                      "});",
+                      "pm.test('no dish has a rating, so no share (R31)', function () { pm.response.json().dishes.forEach(d => { pm.expect([d.thumbsUp, d.ratings, d.likedShare]).to.eql([0, 0, null]); }); });"
                     ]
                   }
                 }

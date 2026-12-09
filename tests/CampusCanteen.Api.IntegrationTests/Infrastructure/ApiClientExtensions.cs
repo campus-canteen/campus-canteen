@@ -6,6 +6,7 @@ using CampusCanteen.Api.Features.DailyMenus.PublishDailyMenu;
 using CampusCanteen.Api.Features.DailyMenus.Shared;
 using CampusCanteen.Api.Features.MenuItems.CreateMenuItem;
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
+using CampusCanteen.Api.Features.Orders.RateOrderDishes;
 using CampusCanteen.Api.Features.Orders.UpdateOrder;
 
 namespace CampusCanteen.Api.IntegrationTests.Infrastructure;
@@ -125,6 +126,14 @@ public static class ApiClientExtensions
 
     public static Task<HttpResponseMessage> UndoOrderMarkAsync(this HttpClient client, Guid orderId) =>
         client.PostAsync($"{Orders}/{orderId}/undo-mark", content: null);
+
+    /// <summary><c>RateOrderDishes</c> (route 42, R31): the signed-in student's ratings of dishes of the order.</summary>
+    public static string Ratings(Guid orderId) => $"{Orders}/{orderId}/ratings";
+
+    public static Task<HttpResponseMessage> RateAsync(this HttpClient client, Guid orderId, params (Guid DishId, bool Liked)[] ratings) =>
+        client.PutAsJsonAsync(
+            Ratings(orderId),
+            new RateOrderDishesRequest([.. ratings.Select(rating => new RateOrderDishRequest(rating.DishId, rating.Liked))]));
 
 
     /// <summary>The id of the account <paramref name="client"/> is signed in as (<c>GET /auth/me</c>).</summary>

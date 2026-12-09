@@ -7,8 +7,11 @@ using Microsoft.Extensions.Options;
 
 namespace CampusCanteen.Api.Features.Orders.GetMyOrders;
 
-/// <summary>UC-08: one page of a student's orders, newest menu date first. A student with no orders gets an empty page.</summary>
-public sealed class GetMyOrdersHandler(IStudentOrdersReader orders, IOptions<CanteenOptions> options)
+/// <summary>
+/// UC-08: one page of a student's orders, newest menu date first. A student with no orders gets an empty page. Each order
+/// says whether it can be rated today (R31), so the UI holds no rule of its own.
+/// </summary>
+public sealed class GetMyOrdersHandler(IStudentOrdersReader orders, IOptions<CanteenOptions> options, CanteenClock clock)
     : IQueryHandler<GetMyOrdersQuery, GetMyOrdersResponse>
 {
     private readonly int _pageSize = options.Value.OrdersPageSize;
@@ -39,6 +42,6 @@ public sealed class GetMyOrdersHandler(IStudentOrdersReader orders, IOptions<Can
             (query.Page - 1) * _pageSize,
             _pageSize,
             cancellationToken);
-        return GetMyOrdersResponse.From(page, query.Page, _pageSize);
+        return GetMyOrdersResponse.From(page, query.Page, _pageSize, clock.Today);
     }
 }

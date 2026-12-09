@@ -31,7 +31,8 @@ public sealed record PeriodReportDay(
 
 /// <summary>
 /// One dish across the period. <paramref name="Name"/> and <paramref name="Category"/> are <c>null</c> when the dish
-/// no longer exists.
+/// no longer exists. <paramref name="Ratings"/> counts the students' ratings of it (R31) on orders of the period's days,
+/// <paramref name="ThumbsUp"/> those of them that are thumbs up.
 /// </summary>
 public sealed record PeriodReportDish(
     Guid MenuItemId,
@@ -42,4 +43,6 @@ public sealed record PeriodReportDish(
     int Ordered,
     int PickedUp,
     int NoShow,
-    int TurnedAway);
+    int TurnedAway,
+    int ThumbsUp,
+    int Ratings);
