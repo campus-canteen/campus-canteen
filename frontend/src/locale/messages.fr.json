@@ -756,6 +756,25 @@
     "order.qrHint": "Montrez ce code au comptoir : le personnel le scanne pour trouver votre commande.",
     "order.qrLabel": "Code QR de la commande {$number}",
     "cart.said.count": "{$dish} : {$count} sur votre ticket.",
-    "cart.said.removed": "{$dish} : retiré de votre ticket."
+    "cart.said.removed": "{$dish} : retiré de votre ticket.",
+    "error.DishRating.OrderNotPickedUp": "Seule une commande retirée peut être notée. Notez-la après le déjeuner.",
+    "error.DishRating.RatingClosed": "Cette commande ne peut plus être notée : la notation se termine une semaine après son jour.",
+    "error.DishRating.DishNotOnOrder": "Ce plat ne fait plus partie de cette commande. Rechargez la page et réessayez.",
+    "order.rate.heading": "Qu’en avez-vous pensé ?",
+    "order.rate.hint": "Notez chaque plat : la cuisine saura quoi préparer à nouveau. Vous pouvez changer une note pendant une semaine après ce jour.",
+    "order.rate.dishes": "Plats à noter",
+    "order.rate.up": "J’ai aimé",
+    "order.rate.down": "Je n’ai pas aimé",
+    "order.rate.of": "Noter {$dish}",
+    "order.rate.savedUp": "Enregistré : vous avez aimé {$dish}.",
+    "order.rate.savedDown": "Enregistré : vous n’avez pas aimé {$dish}.",
+    "order.rate.failed": "Votre note n’a pas pu être enregistrée. Veuillez réessayer.",
+    "period.liked": "Aimé",
+    "period.thumbsUp": "Avis positifs",
+    "period.ratings": "Notes",
+    "period.notRated": "Non noté",
+    "period.likedOf.one": "{$percent} % sur {$ratings} note",
+    "period.likedOf.few": "{$percent} % sur {$ratings} notes",
+    "period.likedOf.other": "{$percent} % sur {$ratings} notes"
   }
 }

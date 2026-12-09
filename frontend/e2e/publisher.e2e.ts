@@ -127,12 +127,13 @@ test.describe('publisher', () => {
     const day = page.locator('table[data-days] tbody tr', { hasText: formatMenuDate(date) });
     await expect(day.locator('td').first()).toHaveText(formatMenuDate(date));
     const periodDish = page.locator('table[data-period-dishes] tbody tr', { hasText: soup });
-    await expect(periodDish.locator('td')).toHaveText([soup, 'Soup', '1', '3', '0', '0', '0', '0']);
+    // Nobody rated it (R31: no order of a published day can be picked up here), so Liked is a dash heard as Not rated.
+    await expect(periodDish.locator('td')).toHaveText([soup, 'Soup', '1', '3', '0', '0', '0', '0', '–Not rated']);
     await expectNoA11yViolations(page, 'Reports, a period');
     const periodDishes = await saveCsv(page, exportOf(page, 'Portions per dish over the period'));
     expect(periodDishes.name).toBe(`campuscanteen-period-dishes-${from}-${date}.csv`);
-    expect(periodDishes.lines[0]).toBe('﻿Dish,Category,Days on menu,Cooked,Ordered,Picked up,No-show,Turned away');
-    expect(periodDishes.lines).toContain(`${soup},Soup,1,3,0,0,0,0`);
+    expect(periodDishes.lines[0]).toBe('﻿Dish,Category,Days on menu,Cooked,Ordered,Picked up,No-show,Turned away,Thumbs up,Ratings');
+    expect(periodDishes.lines).toContain(`${soup},Soup,1,3,0,0,0,0,0,0`);
     const periodDays = await saveCsv(page, exportOf(page, 'Portions per day'));
     expect(periodDays.name).toBe(`campuscanteen-period-days-${from}-${date}.csv`);
     expect(periodDays.lines[0]).toBe('﻿Date,Cooked,Ordered,Picked up,No-show,Turned away');

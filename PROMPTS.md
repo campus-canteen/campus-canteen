@@ -1063,6 +1063,14 @@ Template for the next entries:
 - **Bad output, and where it came from:** (1) route 16's reader looked up a line's rating by `order.Id` inside the lines' projection: EF Core needs SQL `APPLY` for that, SQLite has none, and every `GET /me/orders` was a 500, even for a student with no orders. The build and the unit tests (a fake reader) could not see it; the integration tests did, once the migration was in. The subquery now correlates on the line's own `OrderId`, and `efcore-sqlite-repositories` says so (improvement 28). (2) The period reader's extra lookups pushed `LoadDishesAsync` to complexity 11 (CA1502): the ratings moved to their own method returning a tuple, whose default needs no `??`. (3) My own script put the period report's new Postman check in the request's pre-request script instead of its test script; caught in the diff before any run, so no skill change.
 - **Skill change:** `efcore-sqlite-repositories` (*Read interfaces*: a nested projection's subquery refers only to its own row; *Context*: `DishRatings`, `EfDishRatingRepository`, the two readers), and every skill's *Context* for the new slice, fake, helpers, load test, folder and counts.
 
+### 104 · 2026-12-09 · Dish ratings: the UI (Sprint 7 item 13, step RT2, D65, R31)
+
+- **Asked:** "start RT2" (M1): the rating buttons on a picked-up order's page, the report's *Liked* column and its CSV.
+- **Skills:** `angular-frontend`, `frontend-testing`.
+- **Result:** the models (`StudentOrder.canRate`, each line's `liked`, `DishRatingRequest`, `PeriodReportDish`'s `thumbsUp`, `ratings`, `likedShare`), `OrdersApiService.rateDishes` (route 42), three `DishRating.*` messages in `api-error.ts`, the icons `thumb-up` and `thumb-down`; the order page's *How was it?* (a thumbs up and down per dish, `aria-pressed`, each press saved at once and said in a live region, the API's refusal as an alert); the period report's *Liked* column (*67 % of 3 ratings*, a dash heard as *Not rated*) and the CSV's *Thumbs up* and *Ratings*. 19 texts in ro and fr (775 each). 1373 specs in 74 files (13 new); the publisher's end-to-end flow reads the dash and the CSV's columns. No end-to-end test rates a dish: with the e2e API's 00:00 cutoff no order can be picked up (as the counter's handing out, C2); ADR 065 (*As built*) says so.
+- **Bad output, and where it came from:** (1) I first ran only the changed areas' specs with `--include`; they passed while seven other specs no longer compiled (order lines built inline without the new `liked`). The full `npm test` found them; `frontend-testing` now says `--include` compiles only what it names (improvement 29). (2) `likedText` kept a `?? 0` for a share it is never called without: the coverage report showed the branch, and the template now hands it the share through `@let`. (3) The first end-to-end runs failed at once with *Cannot find module '@axe-core/playwright'*: this machine's `node_modules` predated #158; `npm ci` fixed it, and `frontend-testing` says to run it after a pull that changed the lock. (4) Disabling the thumbs while a rating saves would drop the focus from the button just pressed; they are `aria-disabled` and ignore presses instead, written into `angular-frontend` rule 12 and `DESIGN.md` (*Conventions*).
+- **Skill change:** `frontend-testing` (*Context*: `--include` compiles only what it names; `npm ci` after a changed lock; the counts), `angular-frontend` (rule 12's exception; *Context*: `rateDishes`, the order page's rating, the period report's *Liked*).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1593,3 +1601,15 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "**A subquery inside a nested projection refers only to the row it is in** (the line, through its own key, `EF.Property<Guid>(line, "OrderId")`), never to the outer row (`order.Id`): that needs SQL `APPLY`, which SQLite does not have …"
 
 **Re-run:** `GetMyOrdersEndpointTests`, 7 of 7, then the whole suite.
+
+### 29 · `frontend-testing`: `--include` compiles only the specs it names
+
+**Before** (*Context*): "Measure one frontend area with `npx ng test --watch=false --coverage --include "<glob>"`"; nothing about what it leaves out.
+
+**Bad output it produced.** RT2 added `liked` to `StudentOrder`'s lines. `ng test --include` over the changed areas passed 346 specs, while seven specs elsewhere (the cart store, the ticket, the menu page) built order lines without `liked` and no longer compiled. Only the full `npm test` showed it.
+
+**After:**
+
+> "**`--include` compiles only the specs it names:** `npx ng test --include <glob>` passed a model change that left seven other specs not compiling (…); only the full `npm test` builds every spec, so run it before calling a change done."
+
+**Re-run:** `npm test`, 1373 of 1373 in 74 files.

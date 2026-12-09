@@ -18,7 +18,9 @@ import { orderQrText } from '../../shared/ui/qr';
  * is saved (`?changed=1`) it says so; while the order can still change, Change order opens it on the menu (R20). When
  * the page opens straight after the order was placed (`?placed=1`) or changed, the ticket prints: it slides down out of
  * the counter (D51, `animate-print`), never under reduced motion (styles.css turns every animation off). While the order
- * waits to be picked up it carries a QR code of its id (D64), which the counter scans to find it.
+ * waits to be picked up it carries a QR code of its id (D64), which the counter scans to find it. Once picked up, and
+ * while the API says it can be rated (`canRate`, R31), each dish has a thumbs up and a thumbs down (route 42, D65),
+ * saved at once; a pressed one stays pressed, and pressing the other changes the rating.
  */
 /** A query flag such as `?changed=1`: present and not `0` or `false`. */
 function flag(value: unknown): boolean {
@@ -63,6 +65,35 @@ function flag(value: unknown): boolean {
               <cc-qr-code [text]="qrText()" [label]="qrLabel()" class="aspect-square w-36 shrink-0 md:w-40" />
               <p class="text-sm leading-6 text-fg-muted" i18n="@@order.qrHint">Show this code at the counter: staff scan it to find your order.</p>
             </div>
+          }
+          @if (placed.canRate) {
+            <section class="mt-8" aria-labelledby="rate-heading" data-rating>
+              <h2 id="rate-heading" class="font-display text-xl font-bold" i18n="@@order.rate.heading">How was it?</h2>
+              <p class="mt-1 text-sm leading-6 text-fg-muted" i18n="@@order.rate.hint">Rate each dish: it tells the kitchen what to cook again. You can change a rating for a week after this day.</p>
+              <ul class="mt-4 grid gap-2" aria-label="Dishes to rate" i18n-aria-label="@@order.rate.dishes">
+                @for (line of placed.lines; track line.menuItemId) {
+                  <li class="flex items-center justify-between gap-3 rounded border border-rim bg-canvas py-1 pl-3 pr-1" [attr.data-rate-dish]="line.menuItemId">
+                    <span class="min-w-0 text-sm">{{ line.name || menuItem }}</span>
+                    <div class="flex shrink-0 gap-1" role="group" [attr.aria-label]="labels.rateOf(line.name || menuItem)">
+                      <button type="button" data-thumb="up" aria-label="Thumbs up" i18n-aria-label="@@order.rate.up"
+                        [attr.aria-pressed]="line.liked === true" [attr.aria-disabled]="rating() ? true : null" (click)="rate(line.menuItemId, line.name || menuItem, true)"
+                        class="grid h-tap w-11 place-items-center rounded border" [class]="thumbClass(line.liked === true)">
+                        <cc-icon name="thumb-up" class="h-5 w-5" />
+                      </button>
+                      <button type="button" data-thumb="down" aria-label="Thumbs down" i18n-aria-label="@@order.rate.down"
+                        [attr.aria-pressed]="line.liked === false" [attr.aria-disabled]="rating() ? true : null" (click)="rate(line.menuItemId, line.name || menuItem, false)"
+                        class="grid h-tap w-11 place-items-center rounded border" [class]="thumbClass(line.liked === false)">
+                        <cc-icon name="thumb-down" class="h-5 w-5" />
+                      </button>
+                    </div>
+                  </li>
+                }
+              </ul>
+              <div class="mt-3" aria-live="polite" data-rate-message>
+                @if (rateError()) { <p role="alert" class="rounded border border-danger/40 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger">{{ rateError() }}</p> }
+                @else if (rateSaid()) { <p role="status" class="text-sm text-fg-muted">{{ rateSaid() }}</p> }
+              </div>
+            </section>
           }
           @if (canChange()) {
             <p class="mt-6 max-w-sm text-sm leading-6 text-fg-muted">
@@ -123,6 +154,14 @@ export class OrderPageComponent {
     return !!order && order.status === 'Placed' && !!canteen && !isClosed(order.menuDate, canteen);
   });
 
+  /** The dish whose rating is on its way to the API; the buttons ignore presses meanwhile (route 42). */
+  readonly rating = signal<string | null>(null);
+  readonly rateError = signal('');
+  readonly rateSaid = signal('');
+  protected readonly labels = {
+    rateOf: (dish: string) => $localize`:@@order.rate.of:Rate ${dish}:dish:`
+  };
+
   constructor() {
     // Loads again when the id changes while the page stays (one order's page to another's).
     effect(() => this.load(this.id()));
@@ -138,6 +177,40 @@ export class OrderPageComponent {
 
   statusText(status: OrderStatus): string {
     return this.statusTexts[status];
+  }
+
+  /** A pressed thumb is the chosen option (`bg-action`); the hover is on the other only, so it never repaints the chosen. */
+  thumbClass(pressed: boolean): string {
+    return pressed ? 'border-action bg-action text-on-action' : 'border-rim-strong bg-surface text-fg hover:bg-sunken';
+  }
+
+  /**
+   * Saves one dish's rating at once (R31). Pressing the thumb already pressed sends nothing: a rating can be changed,
+   * never taken back. The buttons stay enabled while it saves (aria-disabled), so the focus stays where it was.
+   */
+  rate(menuItemId: string, dish: string, liked: boolean): void {
+    const order = this.order();
+    const line = order?.lines.find(candidate => candidate.menuItemId === menuItemId);
+    if (!order || !line || this.rating() || line.liked === liked) return;
+    this.rating.set(menuItemId);
+    this.ordersApi.rateDishes(order.id, [{ menuItemId, liked }]).subscribe({
+      next: () => {
+        this.order.update(current => current && {
+          ...current,
+          lines: current.lines.map(candidate => candidate.menuItemId === menuItemId ? { ...candidate, liked } : candidate)
+        });
+        this.rateError.set('');
+        this.rateSaid.set(liked
+          ? $localize`:@@order.rate.savedUp:Saved: thumbs up for ${dish}:dish:.`
+          : $localize`:@@order.rate.savedDown:Saved: thumbs down for ${dish}:dish:.`);
+        this.rating.set(null);
+      },
+      error: (error: unknown) => {
+        this.rateSaid.set('');
+        this.rateError.set(problemMessage(error, $localize`:@@order.rate.failed:Your rating could not be saved. Please try again.`));
+        this.rating.set(null);
+      }
+    });
   }
 
   private load(id: string): void {

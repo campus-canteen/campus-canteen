@@ -53,7 +53,8 @@ export function dayOrder(overrides: Partial<DayOrder> = {}): DayOrder {
 export function studentOrder(overrides: Partial<StudentOrder> = {}): StudentOrder {
   return {
     id: id('0195b000'), menuDate: '2026-11-03', pickupStart: '12:15:00', pickupEnd: '12:30:00', status: 'Placed',
-    placedAtUtc: '2026-11-02T07:00:00Z', lines: [{ menuItemId: id('0195d000'), name: 'Tomato soup', quantity: 2 }], ...overrides
+    placedAtUtc: '2026-11-02T07:00:00Z', canRate: false, lines: [{ menuItemId: id('0195d000'), name: 'Tomato soup', quantity: 2, liked: null }],
+    ...overrides
   };
 }
 
@@ -75,8 +76,10 @@ export function periodReport(overrides: Partial<PeriodReport> = {}): PeriodRepor
       { date: '2026-11-02', cooked: 20, ordered: 12, pickedUp: 8, noShow: 0, turnedAway: 0 }
     ],
     dishes: [
-      { menuItemId: id('0195d000'), name: 'Tomato soup', category: 'Soup', daysOnMenu: 2, cooked: 30, ordered: 21, pickedUp: 17, noShow: 1, turnedAway: 3 },
-      { menuItemId: id('0195d000'), name: 'Apple pie', category: 'Dessert', daysOnMenu: 1, cooked: 15, ordered: 9, pickedUp: 7, noShow: 1, turnedAway: 0 }
+      { menuItemId: id('0195d000'), name: 'Tomato soup', category: 'Soup', daysOnMenu: 2, cooked: 30, ordered: 21, pickedUp: 17, noShow: 1, turnedAway: 3,
+        thumbsUp: 2, ratings: 3, likedShare: 0.6667 },
+      { menuItemId: id('0195d000'), name: 'Apple pie', category: 'Dessert', daysOnMenu: 1, cooked: 15, ordered: 9, pickedUp: 7, noShow: 1, turnedAway: 0,
+        thumbsUp: 0, ratings: 0, likedShare: null }
     ],
     ...overrides
   };

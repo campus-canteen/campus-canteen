@@ -306,7 +306,7 @@ describe('StudentMenuPageComponent', () => {
   });
 
   describe('?change= (R20)', () => {
-    const order = studentOrder({ menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 2 }] });
+    const order = studentOrder({ menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 2, liked: null }] });
 
     /** Answers the first load, then opens `?day=` and `?change=` and answers the load they start, with the orders. */
     function openChange(orders: ReturnType<typeof studentOrder>[], products: Product[] = [soup, pasta]): void {

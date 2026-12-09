@@ -13,6 +13,7 @@ import { KpiComponent } from '../../shared/ui/charts/kpi.component';
 import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
 import { categoryLabel } from '../../shared/ui/food';
 import { MANAGE_WORDS, dateSpan } from './manage-words';
+import { plural } from '../../core/state/plural';
 
 /** The most days a period's chart draws as columns (D54): past it, three columns a day are too thin to read. */
 export const PERIOD_COLUMNS_MAX_DAYS = 14;
@@ -29,6 +30,9 @@ const NUMBER_COLUMNS = [
 const nameOf = (dish: PeriodReportDish) => dish.name || MANAGE_WORDS.unnamedDish;
 
 const DAYS_ON_MENU = $localize`:@@period.daysOnMenu:Days on menu`;
+const LIKED = $localize`:@@period.liked:Liked`;
+const THUMBS_UP = $localize`:@@period.thumbsUp:Thumbs up`;
+const RATINGS = $localize`:@@period.ratings:Ratings`;
 const PORTIONS_PER_DAY = $localize`:@@period.portionsPerDay:Portions per day`;
 
 const DAY_CSV: readonly CsvColumn<PeriodReportDay>[] = [
@@ -40,7 +44,10 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
   { header: MANAGE_WORDS.dish, value: nameOf },
   { header: $localize`:@@dishes.category:Category`, value: dish => dish.category ?? '' },
   { header: DAYS_ON_MENU, value: dish => dish.daysOnMenu },
-  ...NUMBER_COLUMNS.map(column => ({ header: column.label, value: (dish: PeriodReportDish) => dish[column.key] }))
+  ...NUMBER_COLUMNS.map(column => ({ header: column.label, value: (dish: PeriodReportDish) => dish[column.key] })),
+  // R31 (D65): the counts, so a spreadsheet can make its own share; 0 ratings is a dish nobody rated.
+  { header: THUMBS_UP, value: dish => dish.thumbsUp },
+  { header: RATINGS, value: dish => dish.ratings }
 ];
 
 /**
@@ -48,7 +55,9 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
  * days with a menu as a line chart of portions cooked, ordered and picked up with a table of every number, then each
  * dish's totals over the period as a table. Both tables export what they show as CSV, named after the period. Days
  * oldest first and dishes by name (the API returns them so; sorted again, angular-frontend rule 6). The days' chart is
- * lines or, up to PERIOD_COLUMNS_MAX_DAYS days, columns, as the viewer picks (D54, *Show as*).
+ * lines or, up to PERIOD_COLUMNS_MAX_DAYS days, columns, as the viewer picks (D54, *Show as*). The dishes' table ends
+ * with *Liked* (R31, D65): the API's share of thumbs up with the number of ratings beside it, so a 100 % from one rating
+ * reads as such, and a dash for a dish nobody rated.
  */
 @Component({
   selector: 'cc-period-report',
@@ -106,6 +115,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
                 <th scope="col" i18n="@@dishes.category">Category</th>
                 <th scope="col" class="whitespace-nowrap text-right" i18n="@@period.daysOnMenu">Days on menu</th>
                 @for (column of columns; track column.key) { <th scope="col" class="whitespace-nowrap text-right">{{ column.label }}</th> }
+                <th scope="col" class="whitespace-nowrap text-right" i18n="@@period.liked">Liked</th>
               </tr>
             </thead>
             <tbody>
@@ -115,6 +125,12 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
                   <td class="whitespace-nowrap">{{ categoryLabel(dish.category ?? '') }}</td>
                   <td class="cc-num">{{ dish.daysOnMenu }}</td>
                   @for (column of columns; track column.key) { <td class="cc-num">{{ dish[column.key] }}</td> }
+                  <td class="cc-num whitespace-nowrap" data-liked>
+                    @let share = dish.likedShare;
+                    @if (share === null) {
+                      <span aria-hidden="true">–</span><span class="sr-only" i18n="@@period.notRated">Not rated</span>
+                    } @else { {{ likedText(share, dish.ratings) }} }
+                  </td>
                 </tr>
               }
             </tbody>
@@ -154,6 +170,17 @@ export class PeriodReportComponent {
     const percent = formatNumber(Math.round(noShowRate * 1000) / 10, this.locale, '1.0-1');
     return $localize`:@@period.noShowRate:${percent}:percent:\u00a0% of the portions picked up or missed were no-shows.`;
   });
+
+  /** A dish's *Liked* cell: the API's share as a whole percent, and of how many ratings (R31). Only for a rated dish. */
+  likedText(share: number, count: number): string {
+    const percent = formatNumber(Math.round(share * 100), this.locale, '1.0-0');
+    const ratings = formatNumber(count, this.locale, '1.0-0');
+    return plural(count, {
+      one: $localize`:@@period.likedOf.one:${percent}:percent:\u00a0% of ${ratings}:ratings:\u00a0rating`,
+      few: $localize`:@@period.likedOf.few:${percent}:percent:\u00a0% of ${ratings}:ratings:\u00a0ratings`,
+      other: $localize`:@@period.likedOf.other:${percent}:percent:\u00a0% of ${ratings}:ratings:\u00a0ratings`
+    });
+  }
 
   /** *Columns* only up to PERIOD_COLUMNS_MAX_DAYS days with a menu; the form shown is the viewer's when offered. */
   readonly dayForms = computed<ChartForm[]>(() => ['lines', ...(this.days().length <= PERIOD_COLUMNS_MAX_DAYS ? ['columns' as const] : [])]);

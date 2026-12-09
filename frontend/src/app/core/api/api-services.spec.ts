@@ -175,6 +175,16 @@ describe('API services', () => {
     expect(http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001/cancel').request.method).toBe('POST');
   });
 
+  it('given OrdersApiService, when rating dishes, then it PUTs the ratings to the order\'s ratings route (route 42)', () => {
+    const ratings = [{ menuItemId: '0195d000-0000-7000-8000-000000000001', liked: true }];
+
+    TestBed.inject(OrdersApiService).rateDishes('0195b000-0000-7000-8000-000000000001', ratings).subscribe();
+
+    const request = http.expectOne('/api/v1/orders/0195b000-0000-7000-8000-000000000001/ratings').request;
+    expect(request.method).toBe('PUT');
+    expect(request.body).toEqual({ ratings });
+  });
+
   it('given OrdersApiService, when changing an order, then it PUTs the window and the full lines to the order\'s route', () => {
     const change = { pickupStart: '12:15:00', lines: [{ menuItemId: '0195d000-0000-7000-8000-000000000001', quantity: 2 }] };
 

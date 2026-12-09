@@ -116,7 +116,16 @@ export interface StudentOrder {
   pickupEnd: IsoTime;
   status: OrderStatus;
   placedAtUtc: string;
-  lines: { menuItemId: Guid; name: string | null; quantity: number }[];
+  /** Whether its dishes can be rated today (R31: picked up, until 7 days after its day), by the API's clock. */
+  canRate: boolean;
+  /** `liked`: the student's rating of the dish (R31), thumbs up `true`, down `false`, none `null`. */
+  lines: { menuItemId: Guid; name: string | null; quantity: number; liked: boolean | null }[];
+}
+
+/** One dish's rating for route 42 (R31, D65). */
+export interface DishRatingRequest {
+  menuItemId: Guid;
+  liked: boolean;
 }
 /** One order of the day at the counter (`GET /api/v1/orders?date=`, UC-19); the name is null only if the account is gone. */
 export interface DayOrder {
@@ -210,6 +219,11 @@ export interface PeriodReportDish {
   pickedUp: number;
   noShow: number;
   turnedAway: number;
+  /** R31: the students' thumbs up on orders of the period's days, of `ratings` in all. */
+  thumbsUp: number;
+  ratings: number;
+  /** The share of thumbs up (0 to 1, 4 decimals), `null` with no rating: shown as a dash, never 0 %. */
+  likedShare: number | null;
 }
 
 /** `GET /api/v1/menu/forecast` (UC-10, README §10.5): a suggestion for the next working days, never applied to stock (R10). */

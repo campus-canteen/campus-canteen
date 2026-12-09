@@ -756,6 +756,25 @@
     "order.qrHint": "Arată acest cod la ghișeu: personalul îl scanează ca să-ți găsească comanda.",
     "order.qrLabel": "Codul QR al comenzii {$number}",
     "cart.said.count": "{$dish}: {$count} pe bonul tău.",
-    "cart.said.removed": "{$dish}: scos de pe bonul tău."
+    "cart.said.removed": "{$dish}: scos de pe bonul tău.",
+    "error.DishRating.OrderNotPickedUp": "Poți evalua doar o comandă pe care ai ridicat-o. Evaluează-o după prânz.",
+    "error.DishRating.RatingClosed": "Această comandă nu mai poate fi evaluată: evaluarea se închide la o săptămână după ziua ei.",
+    "error.DishRating.DishNotOnOrder": "Acest preparat nu mai este pe comandă. Reîncarcă pagina și încearcă din nou.",
+    "order.rate.heading": "Cum a fost?",
+    "order.rate.hint": "Evaluează fiecare preparat: așa află bucătăria ce să mai gătească. Poți schimba o evaluare timp de o săptămână după această zi.",
+    "order.rate.dishes": "Preparate de evaluat",
+    "order.rate.up": "Mi-a plăcut",
+    "order.rate.down": "Nu mi-a plăcut",
+    "order.rate.of": "Evaluează {$dish}",
+    "order.rate.savedUp": "Salvat: {$dish}, mi-a plăcut.",
+    "order.rate.savedDown": "Salvat: {$dish}, nu mi-a plăcut.",
+    "order.rate.failed": "Evaluarea nu a putut fi salvată. Încearcă din nou.",
+    "period.liked": "Le-a plăcut",
+    "period.thumbsUp": "Voturi pozitive",
+    "period.ratings": "Evaluări",
+    "period.notRated": "Neevaluat",
+    "period.likedOf.one": "{$percent} % din {$ratings} evaluare",
+    "period.likedOf.few": "{$percent} % din {$ratings} evaluări",
+    "period.likedOf.other": "{$percent} % din {$ratings} de evaluări"
   }
 }

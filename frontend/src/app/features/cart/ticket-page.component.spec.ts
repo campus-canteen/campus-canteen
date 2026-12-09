@@ -175,7 +175,7 @@ describe('TicketPageComponent', () => {
   });
 
   it('given an order being changed, when saving, then it sends PUT and opens the order as changed', () => {
-    cart.startChange(studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 1 }] }), [soup]);
+    cart.startChange(studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 1, liked: null }] }), [soup]);
     fixture = TestBed.createComponent(TicketPageComponent);
     fixture.detectChanges();
     answerLoad(settings(), [tomorrow]);
@@ -190,7 +190,7 @@ describe('TicketPageComponent', () => {
   });
 
   it('given every dish taken off an order being changed, when shown, then the ticket stays to add one or discard', () => {
-    cart.startChange(studentOrder({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 1 }] }), [soup]);
+    cart.startChange(studentOrder({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 1, liked: null }] }), [soup]);
     cart.decrement(soup.id);
     fixture = TestBed.createComponent(TicketPageComponent);
     fixture.detectChanges();

@@ -28,6 +28,9 @@ import { Component, input } from '@angular/core';
       @case ('eye-off') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.9 0 3.5-.6 4.9-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M4 4l16 16"/></svg> }
       <!-- A camera's frame around a code: the counter's Scan (D64). -->
       @case ('scan') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 16h3"/></svg> }
+      <!-- A thumb up and down: rating a dish (R31, D65). -->
+      @case ('thumb-up') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M7 11v9H4v-9h3Z"/><path d="M7 11l4-7c1.4 0 2.5 1.2 2.2 2.6L12.6 10H19a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7"/></svg> }
+      @case ('thumb-down') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9h3Z"/><path d="M7 11l4-7c1.4 0 2.5 1.2 2.2 2.6L12.6 10H19a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7"/></g></svg> }
       @case ('close') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m6 6 12 12M18 6 6 18"/></svg> }
       <!-- A chart's forms (D54, cc-chart-choice): each drawn as the marks it shows. -->
       @case ('form-bar') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="9" width="18" height="6"/><path d="M10 9v6M16 9v6"/></svg> }

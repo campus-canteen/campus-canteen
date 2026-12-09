@@ -328,7 +328,7 @@ describe('CartStore', () => {
     const pasta = dish({ id: 'pasta', portionsLeft: 3 });
     const order = studentOrder({
       id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00',
-      lines: [{ menuItemId: 'soup', name: 'Tomato soup', quantity: 2 }]
+      lines: [{ menuItemId: 'soup', name: 'Tomato soup', quantity: 2, liked: null }]
     });
 
     it('given a placed order, when starting to change it, then the cart holds its day, dishes and window', () => {
@@ -635,7 +635,7 @@ describe('CartStore', () => {
     });
 
     it('given a change of a placed order, when the student changes it, then nothing is saved to the API', () => {
-      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', name: 'Soup', quantity: 1 }] });
+      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', name: 'Soup', quantity: 1, liked: null }] });
       cart.startChange(order, [soup, pasta]);
 
       cart.add(pasta);
@@ -647,7 +647,7 @@ describe('CartStore', () => {
 
     it('given a new order\'s change waiting, when a change of a placed order starts, then the waiting save is dropped', () => {
       cart.add(soup);
-      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', name: 'Soup', quantity: 1 }] });
+      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', name: 'Soup', quantity: 1, liked: null }] });
 
       cart.startChange(order, [soup]);
       vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
@@ -769,7 +769,7 @@ describe('CartStore', () => {
 
     it('given a change of a placed order in progress, when the app reloads, then it is still a change of that order', () => {
       const soup = dish();
-      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:30:00', lines: [{ menuItemId: soup.id, name: soup.name, quantity: 1 }] });
+      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:30:00', lines: [{ menuItemId: soup.id, name: soup.name, quantity: 1, liked: null }] });
       cart.startChange(order, [soup]);
       cart.add(soup);
       TestBed.tick();
