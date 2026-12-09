@@ -165,7 +165,7 @@ Reviewed: `src/`, `tests/`, `postman/` and `frontend/` (`src/app`, `e2e`), judge
 
 | # | Decision | Where |
 | --- | --- | --- |
-| 1 | *open* | |
-| 2 | *open* | |
-| 3 | *open* | |
-| 4 | *open* | |
+| 1 | **Fixed as proposed.** `ReserveAndCommitAsync` calls `SendConfirmationAsync` with `CancellationToken.None`; each sender's own timeout still bounds the send. `FakeEmailSender` now throws for a cancelled token, as both real senders do, so it no longer hides the behaviour. A handler test with a token cancelled from the start places the order and sends the email (it threw `OperationCanceledException` without the fix) | #162 |
+| 2 | **Fixed as proposed.** `LoadDishRatingsAsync` keeps only ratings whose order is `PickedUp`; an undone order's ratings stay stored and count again once it is picked up again. An integration test (rate, undo, mark no-show) gives the dish 0 ratings and `likedShare` `null` with the rating still stored (1 rating without the fix). R31 in README §5 and ADR 065 (*As built*) say so | #162 |
+| 3 | **Fixed as proposed.** `checkout` takes the queued save with the waiting one, so nothing is saved after the order; a refused order still saves the cart again. Two specs: placed, no further `PUT /carts` (one without the fix); refused, the whole cart saved once the save on its way answers | #162 |
+| 4 | **Fixed as proposed.** The scanner keeps the stream as soon as the camera gives it, and a failed load stops it before the message. Two specs, with the decoder failing after and before the camera starts: the track is stopped and the scanner *could not start* (left running without the fix) | #162 |

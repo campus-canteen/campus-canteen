@@ -114,4 +114,46 @@ describe('QrScannerComponent', () => {
 
     expect(state().getAttribute('data-state')).toBe('failed');
   });
+
+  // Sprint 7 review, finding 4: the decoder's chunk can fail to load (offline, or the app redeployed meanwhile).
+  describe('given the decoder fails to load', () => {
+    let rejectDecoder: (error: unknown) => void;
+
+    beforeEach(() => {
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: CAMERA, useValue: () => new Promise<MediaStream>((resolve, reject) => { camera = { resolve, reject }; }) },
+          { provide: QR_DECODER, useValue: () => new Promise<QrDecode>((_, reject) => { rejectDecoder = reject; }) }
+        ]
+      });
+      fixture = TestBed.createComponent(QrScannerComponent);
+      fixture.detectChanges();
+    });
+
+    it('when the camera had started, then the camera stops and the scanner could not start', async () => {
+      const { stream, track } = fakeStream();
+      camera.resolve(stream);
+      await settle();
+
+      rejectDecoder(new TypeError('Failed to fetch dynamically imported module'));
+      await settle();
+
+      expect(track.stopped).toBe(true);
+      expect(state().getAttribute('data-state')).toBe('failed');
+    });
+
+    it('when the camera starts only afterwards, then it is stopped at once', async () => {
+      const { stream, track } = fakeStream();
+      rejectDecoder(new TypeError('Failed to fetch dynamically imported module'));
+      await settle();
+
+      camera.resolve(stream);
+      await settle();
+
+      expect(track.stopped).toBe(true);
+      expect(state().getAttribute('data-state')).toBe('failed');
+    });
+  });
 });

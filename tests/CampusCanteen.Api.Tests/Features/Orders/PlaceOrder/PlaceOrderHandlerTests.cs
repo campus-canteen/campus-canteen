@@ -415,6 +415,22 @@ public sealed class PlaceOrderHandlerTests
 
     [Fact]
     [Trait("Decision", "D63")]
+    public async Task Given_TheRequestIsCancelledOnceTheOrderIsSaved_When_PlacingOrder_Then_TheConfirmationIsStillSent()
+    {
+        // The fakes before the email ignore the token, as a save that finished before the student left the page.
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+        using var left = new CancellationTokenSource();
+        await left.CancelAsync();
+
+        var result = await handler.HandleAsync(Command(_soup.Id, studentId: _student.Id), left.Token);
+
+        result.IsSuccess.Should().BeTrue();
+        _unitOfWork.SaveCount.Should().Be(1);
+        _email.Sent.Should().ContainSingle().Which.To.Should().Be("ana@info.uaic.ro");
+    }
+
+    [Fact]
+    [Trait("Decision", "D63")]
     public async Task Given_ARefusedOrder_When_PlacingOrder_Then_SendsNothing()
     {
         var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);

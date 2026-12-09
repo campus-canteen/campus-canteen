@@ -102,6 +102,30 @@ public sealed class GetPeriodReportEndpointTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "R31")]
+    [Trait("Rule", "R27")]
+    public async Task Given_ARatedPickupUndoneAndMarkedNoShow_When_ReportingPeriod_Then_ItsRatingIsNotCounted()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        await _manager.PublishMenuAsync(Monday, soup.Id);
+        var counter = await _factory.CreateClientAsAsync(AccountRole.CounterStaff);
+        var student = await _factory.CreateStudentAsync();
+        var order = await student.PlaceOrderAsync(Monday, soup.Id);
+        await counter.MarkPickedUpAsync(order.Id);
+        await student.RateAsync(order.Id, (soup.Id, true));
+        await counter.UndoOrderMarkAsync(order.Id);
+        _factory.Clock.Advance(TimeSpan.FromHours(3));
+        await counter.MarkNoShowAsync(order.Id);
+
+        var response = await _manager.GetAsync(ApiClientExtensions.PeriodReport(Monday, Monday));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var dish = (await response.Content.ReadFromJsonAsync<GetPeriodReportResponse>())!.Dishes.Should().ContainSingle().Subject;
+        (dish.NoShow, dish.ThumbsUp, dish.Ratings, dish.LikedShare).Should().Be((1, 0, 0, (double?)null));
+        (await _factory.InDatabaseAsync(db => db.DishRatings.CountAsync())).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Given_PeriodWithNoMenus_When_ReportingPeriod_Then_Returns200WithEmptyListsAndZeroTotals()
     {
         var response = await _manager.GetAsync(ApiClientExtensions.PeriodReport(Monday, Tuesday));

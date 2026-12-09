@@ -45,9 +45,19 @@ export class QrScannerComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stop());
-    Promise.all([this.camera(), this.decoder()]).then(
+    // The stream is kept as soon as the camera gives it, so a closed dialog or a decoder that fails to load (Sprint 7
+    // review, finding 4) still stops it.
+    const camera = this.camera().then(stream => {
+      this.stream = stream;
+      if (this.closed) this.stop();
+      return stream;
+    });
+    Promise.all([camera, this.decoder()]).then(
       ([stream, decode]) => this.start(stream, decode),
-      (error: unknown) => this.fail(error));
+      (error: unknown) => {
+        this.stop();
+        this.fail(error);
+      });
   }
 
   failed(): boolean {
@@ -56,8 +66,7 @@ export class QrScannerComponent {
   }
 
   private start(stream: MediaStream, decode: QrDecode): void {
-    this.stream = stream;
-    if (this.closed) { this.stop(); return; }
+    if (this.closed) return;
     const video = this.video().nativeElement;
     video.srcObject = stream;
     // A refused play() (rare: the video is muted) still shows frames once they come; the reading goes on.

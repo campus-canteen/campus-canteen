@@ -253,12 +253,16 @@ export class CartStore {
   /**
    * Sends the ticket: places a new order, or saves the change to the order being changed. On success the cart is
    * emptied (placing the order deleted the saved cart, R28); the answer names the order and whether it was a change,
-   * for the page that shows it. A save still waiting is not sent first, since the order carries the whole cart; if the
+   * for the page that shows it. A save still waiting, for its delay or behind the one on its way, is not sent, since the
+   * order carries the whole cart and a save after it would store the cart again (Sprint 7 review, finding 3); if the
    * order is refused, the cart is saved again.
    */
   checkout(): Observable<{ orderId: Guid; changed: boolean }> {
     const change = this.changeState();
-    const unsaved = this.cancelPending();
+    const waiting = this.cancelPending();
+    const queued = this.queued;
+    this.queued = null;
+    const unsaved = waiting ?? queued;
     const sent = change ? this.ordersApi.updateOrder(change.orderId, this.toUpdate()) : this.ordersApi.placeOrder(this.toOrder());
     return sent.pipe(
       map(order => {
