@@ -42,7 +42,7 @@ import { CHART_FACTORY, ChartHandle } from './echarts';
     }
     <div #canvas class="w-full" role="img" [attr.aria-label]="spec().summary" [style.height]="shownHeight()"></div>
   `,
-  host: { class: 'block w-full' }
+  host: { class: 'block w-full', '(document:keydown.escape)': 'hideTip()' }
 })
 export class ChartComponent {
   readonly spec = input.required<ChartSpec>();
@@ -109,6 +109,11 @@ export class ChartComponent {
       }
       this.hadEnter = !!spec.enter;
     });
+  }
+
+  /** Escape puts the tooltip away without moving the pointer (WCAG 1.4.13); the numbers stay in the page's text. */
+  hideTip(): void {
+    this.chart()?.dispatchAction({ type: 'hideTip' });
   }
 
   private stopSettling(chart: ChartHandle): void {

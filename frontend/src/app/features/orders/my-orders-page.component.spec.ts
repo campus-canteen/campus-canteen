@@ -79,6 +79,27 @@ describe('MyOrdersPageComponent', () => {
     expect(text()).toContain('Cancelled');
   });
 
+  it('given an order cancelled or a cancel refused, when the message shows, then it is a status or an alert in a polite region already in the page', () => {
+    const order = studentOrder();
+    answerLoad(settings(), [order]);
+    const region = fixture.nativeElement.querySelector('[aria-live="polite"]') as HTMLElement;
+    const before = region.textContent!.trim();
+    const refusal = problem('Order.CancelWindowClosed', 422);
+
+    cancelButtons()[0].click();
+    http.expectOne(`/api/v1/orders/${order.id}/cancel`).flush(refusal.body, refusal.init);
+    answerLoad(settings(), [order]);
+    const alert = region.querySelector('[role="alert"]')?.textContent;
+    cancelButtons()[0].click();
+    http.expectOne(`/api/v1/orders/${order.id}/cancel`).flush(null, { status: 204, statusText: 'No Content' });
+    answerLoad(settings(), [{ ...order, status: 'Cancelled' }]);
+
+    expect(before).toBe('');
+    expect(alert).toContain('This order can no longer be cancelled');
+    expect(region.querySelector('[role="status"]')!.textContent).toContain('cancelled. Its portions went back to the menu.');
+    expect(region.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('given the API refuses the cancel, when cancelling, then its message shows', () => {
     const order = studentOrder();
     answerLoad(settings(), [order]);

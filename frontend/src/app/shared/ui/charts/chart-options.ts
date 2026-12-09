@@ -106,6 +106,8 @@ function base(theme: ChartTheme, summary: string): ChartOptions {
     tooltip: {
       trigger: 'axis',
       confine: true,
+      // The pointer can move onto the tooltip without it going (WCAG 1.4.13); Escape puts it away (cc-chart).
+      enterable: true,
       backgroundColor: theme.surface,
       borderColor: theme.axis,
       borderWidth: 1,

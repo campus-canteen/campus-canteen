@@ -15,6 +15,7 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { IconComponent } from '../../shared/icon.component';
 import { DialogComponent } from '../../shared/ui/dialog.component';
+import { focusWhenRendered } from '../../shared/ui/focus';
 import { REDUCED_MOTION } from '../../shared/ui/motion';
 import { orderIdFromQr } from '../../shared/ui/qr';
 import { QrScannerComponent } from './qr-scanner.component';
@@ -60,15 +61,17 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
         <div class="flex flex-wrap items-center gap-3">
           @if (updatedAt()) { <p class="text-sm text-fg-muted" data-updated i18n="@@counter.updated">Updated <span class="font-display">{{ updatedAt() }}</span>, refreshes every 30 seconds</p> }
           <!-- Always offered: a ticket scanned on a day without orders still gets its answer (not today's). -->
-          <button ccButton type="button" class="whitespace-nowrap" (click)="scanning.set(true)" data-scan>
+          <button ccButton type="button" class="whitespace-nowrap" (click)="scanning.set(true)" aria-haspopup="dialog" data-scan>
             <cc-icon name="scan" /><ng-container i18n="@@counter.scan">Scan ticket</ng-container>
           </button>
           <button ccButton variant="secondary" type="button" (click)="load()" [disabled]="loading()">@if (loading()) { <ng-container i18n="@@counter.refreshing">Refreshing</ng-container> } @else { <ng-container i18n="@@counter.refresh">Refresh</ng-container> }</button>
         </div>
       </div>
 
-      @if (error()) { <p role="alert" class="mt-6 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
-      @if (success()) { <p role="status" class="mt-6 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ success() }}</p> }
+      <div aria-live="polite">
+        @if (error()) { <p role="alert" class="mt-6 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
+        @if (success()) { <p role="status" class="mt-6 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ success() }}</p> }
+      </div>
 
       @if (noMenu()) {
         <div class="mt-8 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
@@ -76,7 +79,8 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
           <p class="mt-1 max-w-prose text-sm text-fg-muted" i18n="@@counter.noMenuHint">There are no orders to hand out. The canteen manager publishes the menus.</p>
         </div>
       } @else if (orders(); as all) {
-        <p class="mt-6 text-base text-fg-muted" i18n="@@counter.counts"><span class="font-display font-semibold text-fg">{{ count('Placed') }}</span> to collect, <span class="font-display font-semibold text-fg">{{ count('PickedUp') }}</span> picked up, <span class="font-display font-semibold text-fg">{{ count('NoShow') }}</span> no-show.</p>
+        <!-- Read out whole when a number changes (the 30 s refresh brought an order, or took one away): never the clock beside Refresh. -->
+        <p class="mt-6 text-base text-fg-muted" aria-live="polite" aria-atomic="true" data-counts i18n="@@counter.counts"><span class="font-display font-semibold text-fg">{{ count('Placed') }}</span> to collect, <span class="font-display font-semibold text-fg">{{ count('PickedUp') }}</span> picked up, <span class="font-display font-semibold text-fg">{{ count('NoShow') }}</span> no-show.</p>
 
         @if (!all.length) {
           <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
@@ -181,7 +185,7 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
                       </div>
                     } @else if (order.status === 'PickedUp' || order.status === 'NoShow') {
                       <div class="flex flex-nowrap justify-end gap-2">
-                        <button ccButton variant="secondary" type="button" class="whitespace-nowrap" (click)="undo(order)" [disabled]="busy() !== null" [attr.aria-label]="undoLabel(order)">
+                        <button ccButton variant="secondary" type="button" class="whitespace-nowrap" (click)="undo(order)" [disabled]="busy() !== null" [attr.aria-label]="busy() === order.id ? null : undoLabel(order)">
                           @if (busy() === order.id) { <ng-container i18n="@@counter.saving">Saving</ng-container> } @else { <ng-container i18n="@@counter.undo">Undo</ng-container> }
                         </button>
                       </div>
@@ -231,6 +235,7 @@ export class CounterPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly reducedMotion = inject(REDUCED_MOTION);
+  private readonly focus = focusWhenRendered();
   /** When the list was last read, by the API's clock ("12:41"). */
   readonly updatedAt = signal('');
   private readonly document = inject(DOCUMENT);
@@ -403,9 +408,11 @@ export class CounterPageComponent {
     formatError: (error: unknown) => string = error => problemMessage(error, fallback)
   ): void {
     this.busy.set(order.id);
+    // The pressed button is replaced by the row's next one (Mark picked up by Undo, and back): the focus stays in the row.
+    const settle = () => { this.busy.set(null); this.focus(`[data-order-id="${order.id}"] button`, { ifLost: true }); };
     request.subscribe({
-      next: () => { this.notify(done); this.read(() => this.busy.set(null)); },
-      error: (error: unknown) => { this.notify('', formatError(error)); this.read(() => this.busy.set(null)); }
+      next: () => { this.notify(done); this.read(settle); },
+      error: (error: unknown) => { this.notify('', formatError(error)); this.read(settle); }
     });
   }
 

@@ -14,9 +14,9 @@ import { ButtonComponent } from '../../shared/ui/button.component';
   selector: 'cc-product-card',
   imports: [IconComponent, PanComponent, ButtonComponent],
   template: `
-    <cc-pan [name]="product().name" [category]="product().category" [price]="product().price" [left]="portionsLeft()" [total]="portionsTotal()"
+    <cc-pan #pan [name]="product().name" [category]="product().category" [price]="product().price" [left]="portionsLeft()" [total]="portionsTotal()"
       [description]="product().description" [allergens]="product().allergens">
-      <button ccButton [variant]="canAdd() ? 'primary' : 'secondary'" (click)="add.emit()" [disabled]="!canAdd()" class="w-full">
+      <button ccButton [variant]="canAdd() ? 'primary' : 'secondary'" (click)="add.emit()" [disabled]="!canAdd()" [attr.aria-describedby]="pan.nameId" class="w-full">
         @if (canAdd()) {<cc-icon name="plus"></cc-icon>}{{ buttonText() }}
       </button>
     </cc-pan>

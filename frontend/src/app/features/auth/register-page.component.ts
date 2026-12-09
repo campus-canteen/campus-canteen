@@ -10,6 +10,7 @@ import { activeLanguage } from '../../core/state/language.store';
 import { SessionStore } from '../../core/state/session.store';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
+import { focusWhenRendered } from '../../shared/ui/focus';
 import { PASSWORDS_DIFFER } from '../../shared/ui/passwords';
 import { RevealButtonComponent, SecretInputDirective } from '../../shared/ui/reveal.component';
 import { AuthFrameComponent } from './auth-frame.component';
@@ -104,6 +105,7 @@ export class RegisterPageComponent {
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
   readonly signInPath = SIGN_IN_PATH.student;
+  private readonly focus = focusWhenRendered();
 
   readonly step = signal<RegisterStep>('details');
   readonly name = signal('');
@@ -160,7 +162,7 @@ export class RegisterPageComponent {
           return;
         }
         // A sign-up the API no longer holds (verified elsewhere, or replaced) starts again from the details.
-        if (problemCode(error) === 'Account.RegistrationNotFound') this.step.set('details');
+        if (problemCode(error) === 'Account.RegistrationNotFound') this.show('details');
         this.fail(error, $localize`:@@register.createFailed:Your account could not be created. Try again.`);
       }
     });
@@ -168,7 +170,7 @@ export class RegisterPageComponent {
 
   /** Back to the details, as typed; sending them again sends a new code. */
   changeDetails(): void {
-    this.step.set('details');
+    this.show('details');
     this.code.set('');
     this.notice.set('');
     this.error.set('');
@@ -188,10 +190,21 @@ export class RegisterPageComponent {
         this.sentTo.set(sent.email);
         this.code.set('');
         this.notice.set(notice);
-        this.step.set('code');
+        this.show('code');
       },
       error: (error: unknown) => this.fail(error, $localize`:@@register.sendFailed:The code could not be sent. Try again.`)
     });
+  }
+
+  /**
+   * Shows a step. The other step's form is replaced, the pressed button with it, so the focus goes to the heading,
+   * which now says the new step: a screen reader hears it and a keyboard continues from the form's start. Sending a
+   * new code stays on the step and moves nothing.
+   */
+  private show(step: RegisterStep): void {
+    if (this.step() === step) return;
+    this.step.set(step);
+    this.focus('h1');
   }
 
   private start(): void {

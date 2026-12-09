@@ -56,6 +56,25 @@ describe('StudentShellComponent', () => {
     expect(Array.from(navs[1].querySelectorAll('a')).map(a => a.textContent!.trim())).toEqual(['Menu', 'Week', 'Ticket', 'Me']);
   });
 
+  it('given the shell, when shown, then Skip to content is its first link', () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings());
+
+    expect(fixture.nativeElement.querySelector('a').textContent).toBe('Skip to content');
+  });
+
+  it('given a dish added, when shown, then a polite region that was already in the page says what the cart did', () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings());
+    const said = fixture.nativeElement.querySelector('[data-cart-said]') as HTMLElement;
+    const before = { live: said.getAttribute('aria-live'), atomic: said.getAttribute('aria-atomic'), text: said.textContent };
+
+    TestBed.inject(CartStore).add(dish({ name: 'Tomato soup' }));
+    fixture.detectChanges();
+
+    expect(before).toEqual({ live: 'polite', atomic: 'true', text: '' });
+    expect(said.textContent).toBe('Tomato soup: 1 on your ticket.');
+    expect(said.classList).toContain('sr-only');
+  });
+
   it('given dishes in the cart, when shown, then Ticket carries the count', () => {
     http.expectOne('/api/v1/canteen/settings').flush(settings());
     loadCart(TestBed.inject(CartStore), http, '2026-11-03', [[dish(), 1], [dish(), 1]]);

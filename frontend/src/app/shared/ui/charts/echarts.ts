@@ -27,6 +27,8 @@ export interface ChartHandle {
   setOption(options: ChartOptions, settings: { notMerge: boolean }): void;
   resize(): void;
   dispose(): void;
+  /** Puts the tooltip away (Escape, WCAG 1.4.13). */
+  dispatchAction(action: { type: 'hideTip' }): void;
   /** ECharts' `finished`: every animation of the last draw has ended (a pie's labels come in then, D54). */
   on(event: 'finished', handler: () => void): void;
   off(event: 'finished', handler: () => void): void;

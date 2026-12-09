@@ -362,6 +362,68 @@ describe('DishesPageComponent', () => {
       expect(text()).not.toContain('Delete for good?');
     });
 
+    // The row's buttons swap under the focus (Sprint 7 item 5): it follows them instead of falling to the page.
+    it('given Delete pressed, when it asks again, then the focus is on Keep, and Keep gives it back to the row\'s Delete', () => {
+      button('Delete Pasta').click();
+      fixture.detectChanges();
+      const keep = button('Keep');
+      const onKeep = document.activeElement === keep;
+
+      keep.click();
+      fixture.detectChanges();
+
+      expect(onKeep).toBe(true);
+      expect(document.activeElement).toBe(button('Delete Pasta'));
+    });
+
+    it('given Edit pressed, when the editor opens, then the focus is in its first field, and Cancel gives it back to the row\'s Edit', () => {
+      button('Edit Pasta').click();
+      fixture.detectChanges();
+      const inEditor = document.activeElement === editForm().querySelector('input');
+
+      button('Cancel').click();
+      fixture.detectChanges();
+
+      expect(inEditor).toBe(true);
+      expect(document.activeElement).toBe(button('Edit Pasta'));
+    });
+
+    it('given an edit saved, when the row shows again, then the focus is on its Edit', async () => {
+      button('Edit Pasta').click();
+      fixture.detectChanges();
+
+      (editForm().querySelector('button[type="submit"]') as HTMLButtonElement).click();
+      http.expectOne(`${ITEMS}/${PASTA}`).flush(pasta);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(button('Edit Pasta'));
+    });
+
+    it('given Delete confirmed, when the dish leaves the list, then the focus is on the table, not lost', async () => {
+      button('Delete Pasta').click();
+      fixture.detectChanges();
+
+      button('Delete Pasta for good').click();
+      http.expectOne(`${ITEMS}/${PASTA}`).flush(null, { status: 204, statusText: 'No Content' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(page().querySelector('.cc-table-frame'));
+    });
+
+    it('given a delete the API refuses, when the row\'s buttons come back, then the focus is on its Delete', async () => {
+      button('Delete Pasta').click();
+      fixture.detectChanges();
+
+      button('Delete Pasta for good').click();
+      http.expectOne(`${ITEMS}/${PASTA}`).flush(fail('MenuItem.InUse', 409).body, fail('MenuItem.InUse', 409).init);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(button('Delete Pasta'));
+    });
+
     it('given Delete confirmed, when the API agrees, then the dish leaves the list', async () => {
       button('Delete Pasta').click();
       fixture.detectChanges();

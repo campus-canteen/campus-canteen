@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { expectNoA11yViolations } from './support/a11y';
 import { createDish, freeMenuDates, publishMenu, runId, settings, signInAsManager, todaysMenu } from './support/api';
 import { registerNewStudent } from './support/auth';
 import { goTo, openTicket } from './support/nav';
@@ -43,6 +44,7 @@ test.describe('student ordering', () => {
     await expect(page.getByText('12:15', { exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}\?placed=1$/);
     await expect(page.locator('section[data-printed]')).toBeVisible();
+    await expectNoA11yViolations(page, 'the order just placed, its ticket printed');
 
     await page.getByRole('link', { name: 'Back to menu' }).click();
     await chooseDay(page, date);
@@ -53,6 +55,7 @@ test.describe('student ordering', () => {
     await expect(page.locator('cc-cart-panel').getByRole('button', { name: /^12:15/ })).toBeDisabled();
     await page.getByRole('button', { name: /Place pre-order/ }).click();
     await expect(page.getByText('You already have an order for this day.')).toBeVisible();
+    await expectNoA11yViolations(page, 'the ticket with the order refused');
 
     await goTo(page, 'My orders');
     await expect(page).toHaveURL(/\/orders$/);
@@ -62,6 +65,7 @@ test.describe('student ordering', () => {
     await expect(page.getByText('Its portions went back to the menu.')).toBeVisible();
     await expect(order).toContainText('Cancelled');
     await expect(order.getByRole('button', { name: 'Cancel order' })).toHaveCount(0);
+    await expectNoA11yViolations(page, 'My orders after a cancel');
 
     await page.getByRole('link', { name: 'Back to menu' }).click();
     await chooseDay(page, date);
@@ -79,6 +83,7 @@ test.describe('student ordering', () => {
     // A row per dish, a column per day (UI4): the dish's row says what is left on its one day.
     await expect(page.getByRole('columnheader', { name: formatMenuDate(date) })).toBeVisible();
     await expect(page.getByRole('row').filter({ hasText: soup.name })).toContainText('3 left');
+    await expectNoA11yViolations(page, 'This week with a menu');
     await page.getByRole('link', { name: `Order for ${formatMenuDate(date)}` }).click();
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Menu for ${formatMenuDate(date)}`);
@@ -97,5 +102,6 @@ test.describe('student ordering', () => {
 
     await expect(page.getByText(`Ordering closed at ${canteen.orderCutoffLocal.slice(0, 5)}.`).first()).toBeVisible();
     await expect(page.locator('cc-product-card').first().getByRole('button')).toBeDisabled();
+    await expectNoA11yViolations(page, 'the menu of a closed day');
   });
 });

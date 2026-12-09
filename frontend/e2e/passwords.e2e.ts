@@ -3,6 +3,7 @@ import { runId, staff } from './support/api';
 import { fillSignIn, latestCode, registerNewStudent, signInThroughPage, signOut } from './support/auth';
 import { goTo, isPhone } from './support/nav';
 import { totpCode } from './support/totp';
+import { expectNoA11yViolations } from './support/a11y';
 
 // Passwords (R25, R26, Sprint 7 item 2, PW3), through the real UI and API: a student who forgot it sets a new one with
 // the code emailed to them (read from the Development mail folder, route 34); a student changes it on Me; the
@@ -34,6 +35,7 @@ test.describe('passwords', () => {
     await page.getByRole('button', { name: 'Send code' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check your email');
     await expect(page.getByText(`If ${student.email} has a student account`)).toBeVisible();
+    await expectNoA11yViolations(page, 'forgot password, the code step');
 
     await page.getByLabel('Code', { exact: true }).fill(await latestCode(page.request, student.email));
     await page.getByLabel('New password', { exact: true }).fill(newPassword);
@@ -41,6 +43,7 @@ test.describe('passwords', () => {
     await page.getByRole('button', { name: 'Set new password' }).click();
     await expect(page).toHaveURL(/\/sign-in\?reason=reset$/);
     await expect(page.getByRole('status')).toHaveText('Your password is changed. Sign in with the new one.');
+    await expectNoA11yViolations(page, 'sign-in after a reset');
 
     await expectRefused(page, student);
     await fillSignIn(page, { email: student.email, password: newPassword });
@@ -60,6 +63,7 @@ test.describe('passwords', () => {
     await fillSignIn(page, student);
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('Too many wrong sign-ins. Try again in 15 minutes.');
+    await expectNoA11yViolations(page, 'sign-in locked');
     await alert.getByRole('link', { name: 'Set a new password to sign in now' }).click();
 
     await expect(page).toHaveURL(/\/forgot-password$/);
@@ -86,10 +90,12 @@ test.describe('passwords', () => {
     await section.getByLabel('Confirm password', { exact: true }).fill(newPassword);
     await section.getByRole('button', { name: 'Change password' }).click();
     await expect(section.getByText('Your current password is not right.')).toBeVisible();
+    await expectNoA11yViolations(page, 'Me, the current password refused');
 
     await section.getByLabel('Current password', { exact: true }).fill(student.password);
     await section.getByRole('button', { name: 'Change password' }).click();
     await expect(section.getByRole('status')).toContainText('Your password is changed.');
+    await expectNoA11yViolations(page, 'Me, the password changed');
 
     await signOut(page, 'student');
     await expectRefused(page, student);
@@ -110,9 +116,10 @@ test.describe('passwords', () => {
     const row = page.getByRole('row').filter({ hasText: person.email });
     await expect(row).toBeVisible();
 
-    await row.getByRole('button', { name: `Reset the password of ${person.name}` }).click();
+    await row.getByRole('button', { name: `Reset password for ${person.name}` }).click();
     const dialog = page.getByRole('dialog', { name: 'Reset password' });
     await expect(dialog).toContainText(person.name);
+    await expectNoA11yViolations(page, 'the Reset password dialog');
     await dialog.getByLabel('New password', { exact: true }).fill(reset);
     await dialog.getByLabel('Confirm password', { exact: true }).fill(reset);
     await dialog.getByRole('button', { name: 'Set password' }).click();
@@ -128,6 +135,8 @@ test.describe('passwords', () => {
     await openRail(page);
     await page.getByRole('button', { name: 'Change password' }).click();
     const change = page.getByRole('dialog', { name: 'Change password' });
+    await expect(change.getByLabel('Current password', { exact: true })).toBeVisible();
+    await expectNoA11yViolations(page, 'the Change password dialog over the rail');
     await change.getByLabel('Current password', { exact: true }).fill(reset);
     await change.getByLabel('New password', { exact: true }).fill(own);
     await change.getByLabel('Confirm password', { exact: true }).fill(own);

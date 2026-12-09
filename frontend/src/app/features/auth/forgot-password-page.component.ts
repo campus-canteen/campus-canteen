@@ -7,6 +7,7 @@ import { SIGN_IN_PATH } from '../../core/auth/access';
 import { activeLanguage } from '../../core/state/language.store';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
+import { focusWhenRendered } from '../../shared/ui/focus';
 import { PASSWORDS_DIFFER, REMEMBER_PASSWORD } from '../../shared/ui/passwords';
 import { RevealButtonComponent, SecretInputDirective } from '../../shared/ui/reveal.component';
 import { AuthFrameComponent } from './auth-frame.component';
@@ -97,6 +98,7 @@ export class ForgotPasswordPageComponent {
   private readonly router = inject(Router);
   private readonly rememberPassword = inject(REMEMBER_PASSWORD);
   readonly signInPath = SIGN_IN_PATH.student;
+  private readonly focus = focusWhenRendered();
 
   readonly step = signal<ForgotStep>('email');
   readonly email = signal('');
@@ -144,7 +146,7 @@ export class ForgotPasswordPageComponent {
 
   /** Back to the email, as typed. */
   changeEmail(): void {
-    this.step.set('email');
+    this.show('email');
     this.code.set('');
     this.notice.set('');
     this.error.set('');
@@ -164,10 +166,17 @@ export class ForgotPasswordPageComponent {
         this.sentTo.set(email);
         this.code.set('');
         this.notice.set(notice);
-        this.step.set('code');
+        this.show('code');
       },
       error: (error: unknown) => this.fail(error, $localize`:@@register.sendFailed:The code could not be sent. Try again.`)
     });
+  }
+
+  /** Shows a step and moves the focus to the heading, which now says it (as the register page does); a resend moves nothing. */
+  private show(step: ForgotStep): void {
+    if (this.step() === step) return;
+    this.step.set(step);
+    this.focus('h1');
   }
 
   private start(): void {

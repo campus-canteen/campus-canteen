@@ -105,7 +105,7 @@ function publishedText(date: string, count: number): string {
                 </ul>
               }
             }
-            <a routerLink="/manage/forecast" class="mt-2 inline-block font-semibold text-fg underline underline-offset-2" i18n="@@menus.seeForecast">See the forecast</a>
+            <a routerLink="/manage/forecast" class="-mb-2 flex min-h-tap w-fit items-center font-semibold text-fg underline underline-offset-2" i18n="@@menus.seeForecast">See the forecast</a>
           </div>
           <p class="mt-4 text-sm text-fg-muted">@if (pickupSummary()) { {{ pickupSummary() }} } @else { <ng-container i18n="@@menus.windowsLoading">The pickup windows load with the canteen settings.</ng-container> }</p>
           <button ccButton size="lg" (click)="publish()" [disabled]="saving() || selected().size === 0 || windows().length === 0 || !menuDate()" class="mt-5 w-full" i18n="@@menus.publishMenu">Publish daily menu</button>

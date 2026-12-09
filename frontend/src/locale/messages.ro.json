@@ -754,6 +754,8 @@
     "counter.scan.alreadyNoShow": "{$name}: comanda e marcată neridicată.",
     "counter.scan.cancelled": "{$name}: comanda e anulată.",
     "order.qrHint": "Arată acest cod la ghișeu: personalul îl scanează ca să-ți găsească comanda.",
-    "order.qrLabel": "Codul QR al comenzii {$number}"
+    "order.qrLabel": "Codul QR al comenzii {$number}",
+    "cart.said.count": "{$dish}: {$count} pe bonul tău.",
+    "cart.said.removed": "{$dish}: scos de pe bonul tău."
   }
 }

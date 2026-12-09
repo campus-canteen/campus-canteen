@@ -364,7 +364,7 @@ describe('MenusPageComponent', () => {
       it('given a menu copied in its row, when the API answers, then a status above the list says so and the list and the forecast are read again', async () => {
         await open([soup, pasta], false, forecast(), [later]);
 
-        button('Copy the menu of Wed 4 Nov to another day')!.click();
+        button('Copy to another day: the menu of Wed 4 Nov')!.click();
         await fixture.whenStable();
         (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.trim() === 'Publish copy')!.click();
         const request = http.expectOne(r => r.url === '/api/v1/daily-menus' && r.method === 'POST');

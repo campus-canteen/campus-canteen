@@ -34,13 +34,13 @@ const ROLE_TEXTS: Readonly<Record<StaffRole, {
 }>> = {
   Manager: {
     make: $localize`:@@staff.make.manager:Make manager`,
-    makeNamed: name => $localize`:@@staff.makeNamed.manager:Make ${name}:name: manager`,
+    makeNamed: name => $localize`:@@staff.makeNamed.manager:Make manager: ${name}:name:`,
     created: name => $localize`:@@staff.created.manager:${name}:name: can now sign in at Staff sign-in as manager.`,
     switched: name => $localize`:@@staff.switched.manager:${name}:name: is now manager. They sign in again to continue.`
   },
   CounterStaff: {
     make: $localize`:@@staff.make.counterStaff:Make counter staff`,
-    makeNamed: name => $localize`:@@staff.makeNamed.counterStaff:Make ${name}:name: counter staff`,
+    makeNamed: name => $localize`:@@staff.makeNamed.counterStaff:Make counter staff: ${name}:name:`,
     created: name => $localize`:@@staff.created.counterStaff:${name}:name: can now sign in at Staff sign-in as counter staff.`,
     switched: name => $localize`:@@staff.switched.counterStaff:${name}:name: is now counter staff. They sign in again to continue.`
   }
@@ -248,7 +248,7 @@ export class StaffAccountsPageComponent {
 
   reactivateNamed(name: string): string { return $localize`:@@staff.reactivateNamed:Reactivate ${name}:name:`; }
 
-  resetNamed(name: string): string { return $localize`:@@staff.resetPasswordNamed:Reset the password of ${name}:name:`; }
+  resetNamed(name: string): string { return $localize`:@@staff.resetPasswordNamed:Reset password for ${name}:name:`; }
 
   /** The account whose password the dialog sets, or null while it is closed. */
   readonly resetting = signal<StaffAccount | null>(null);

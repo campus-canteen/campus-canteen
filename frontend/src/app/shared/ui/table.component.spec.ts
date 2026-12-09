@@ -78,6 +78,77 @@ describe('TableFrameComponent and TableComponent', () => {
   });
 });
 
+@Component({
+  imports: [TableFrameComponent, TableComponent],
+  template: `
+    <cc-table-frame label="Menus by day">
+      <table ccTable [stickyFirst]="true">
+        <tbody><tr><td data-first>Ciorbă</td><td><a href="/a" data-link>Order</a></td></tr></tbody>
+      </table>
+    </cc-table-frame>
+  `
+})
+class WideTableHost {}
+
+// A frame scrolled sideways (a phone, a zoomed desktop): the browser brings a focused control to the frame's edge,
+// where its ring is cut, or under the sticky first column, which it does not know about.
+describe('TableFrameComponent, the focus inside a scrolled frame', () => {
+  const box = (left: number, right: number) => ({ left, right, top: 0, bottom: 44, width: right - left, height: 44, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+  const place = (lefts: { frame: [number, number]; first: [number, number]; link: [number, number] }) => {
+    const fixture = TestBed.createComponent(WideTableHost);
+    fixture.detectChanges();
+    const frame: HTMLElement = fixture.nativeElement.querySelector('[role="region"]');
+    const link: HTMLElement = fixture.nativeElement.querySelector('[data-link]');
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(box(...lefts.frame));
+    vi.spyOn(fixture.nativeElement.querySelector('[data-first]') as HTMLElement, 'getBoundingClientRect').mockReturnValue(box(...lefts.first));
+    vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(box(...lefts.link));
+    frame.scrollLeft = 200;
+    return { frame, link };
+  };
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('given a link the browser left under the sticky first column, when it takes the focus, then the frame scrolls it clear with room for its ring', () => {
+    const { frame, link } = place({ frame: [16, 344], first: [16, 136], link: [20, 120] });
+
+    link.focus();
+    vi.advanceTimersByTime(20);
+
+    expect(frame.scrollLeft).toBe(200 - (136 - (20 - 8)));
+  });
+
+  it('given a link flush with the frame’s right edge, when it takes the focus, then the frame scrolls on by the ring’s room', () => {
+    const { frame, link } = place({ frame: [16, 344], first: [16, 136], link: [260, 344] });
+
+    link.focus();
+    vi.advanceTimersByTime(20);
+
+    expect(frame.scrollLeft).toBe(208);
+  });
+
+  it('given a link in clear view, when it takes the focus, then the frame stays where it is', () => {
+    const { frame, link } = place({ frame: [16, 344], first: [16, 136], link: [160, 240] });
+
+    link.focus();
+    vi.advanceTimersByTime(20);
+
+    expect(frame.scrollLeft).toBe(200);
+  });
+
+  it('given the frame itself, when it takes the focus, then nothing scrolls', () => {
+    const { frame } = place({ frame: [16, 344], first: [16, 136], link: [20, 120] });
+
+    frame.focus();
+    vi.advanceTimersByTime(20);
+
+    expect(frame.scrollLeft).toBe(200);
+  });
+});
+
 describe('nextSort', () => {
   it('given the table sorted by another column, when a header is clicked, then it sorts by that column ascending', () => {
     const state = nextSort<'name' | 'price'>({ key: 'price', direction: 'descending' }, 'name');

@@ -8,6 +8,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
+import { focusWhenRendered } from '../../shared/ui/focus';
 import { FOOD_FILL, categoryLabel, foodTone } from '../../shared/ui/food';
 import { ALLERGEN_NAMES, NO_ALLERGENS, allergenWords } from '../../shared/ui/allergens';
 import { RonPipe } from '../../shared/ui/ron.pipe';
@@ -125,7 +126,7 @@ const LABELS = {
               <tbody>
                 @for (dish of shown(); track dish.id) {
                   @if (editing() === dish.id) {
-                    <tr data-dish-editor>
+                    <tr data-dish-editor [attr.data-dish]="dish.id">
                       <td colspan="6" class="cc-expanded">
                         <form (ngSubmit)="save(dish)" novalidate [attr.aria-label]="labels.editNamed(dish.name)" class="cc-expanded-body grid grid-cols-1 gap-4">
                           <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem]">
@@ -139,13 +140,13 @@ const LABELS = {
                           <cc-allergen-picker [(allergens)]="editAllergens" data-edit-allergens />
                           <div class="flex gap-2">
                             <button ccButton type="submit" [disabled]="busy() === dish.id || !editComplete()">@if (busy() === dish.id) { <ng-container i18n="@@action.saving">Saving</ng-container> } @else { <ng-container i18n="@@action.save">Save</ng-container> }</button>
-                            <button ccButton variant="quiet" type="button" (click)="editing.set('')" i18n="@@action.cancel">Cancel</button>
+                            <button ccButton variant="quiet" type="button" (click)="closeEditor(dish)" i18n="@@action.cancel">Cancel</button>
                           </div>
                         </form>
                       </td>
                     </tr>
                   } @else {
-                    <tr [class.text-fg-muted]="!dish.isActive">
+                    <tr [class.text-fg-muted]="!dish.isActive" [attr.data-dish]="dish.id">
                       <td class="min-w-[9rem]">
                         <span class="font-semibold" [class.text-fg]="dish.isActive">{{ dish.name }}</span>
                         @if (dish.description) { <span class="block w-0 min-w-full truncate text-fg-muted" [title]="dish.description" data-dish-description>{{ dish.description }}</span> }
@@ -164,17 +165,17 @@ const LABELS = {
                           <div class="flex flex-nowrap items-center justify-end gap-2">
                             <span class="whitespace-nowrap font-semibold text-fg" i18n="@@action.deleteForGood">Delete for good?</span>
                             <button ccButton variant="danger" type="button" [disabled]="busy() === dish.id" (click)="remove(dish)" [attr.aria-label]="labels.deleteForGoodNamed(dish.name)" i18n="@@action.delete">Delete</button>
-                            <button ccButton variant="quiet" type="button" (click)="confirming.set('')" i18n="@@action.keep">Keep</button>
+                            <button ccButton variant="quiet" type="button" (click)="keep(dish)" data-keep i18n="@@action.keep">Keep</button>
                           </div>
                         } @else {
                           <div class="flex flex-nowrap justify-end gap-2">
-                            <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="edit(dish)" [attr.aria-label]="labels.editNamed(dish.name)" i18n="@@action.edit">Edit</button>
+                            <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="edit(dish)" [attr.aria-label]="labels.editNamed(dish.name)" data-edit i18n="@@action.edit">Edit</button>
                             @if (dish.isActive) {
                               <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, false)" [attr.aria-label]="labels.deactivateNamed(dish.name)" i18n="@@dishes.deactivate">Deactivate</button>
                             } @else {
                               <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, true)" [attr.aria-label]="labels.reactivateNamed(dish.name)" i18n="@@dishes.reactivate">Reactivate</button>
                             }
-                            <button ccButton variant="quiet" type="button" [disabled]="busy() === dish.id" (click)="confirming.set(dish.id)" [attr.aria-label]="labels.deleteNamed(dish.name)" i18n="@@action.delete">Delete</button>
+                            <button ccButton variant="quiet" type="button" [disabled]="busy() === dish.id" (click)="askDelete(dish)" [attr.aria-label]="labels.deleteNamed(dish.name)" data-delete i18n="@@action.delete">Delete</button>
                           </div>
                         }
                       </td>
@@ -232,6 +233,8 @@ export class DishesPageComponent {
   readonly busy = signal('');
   /** The dish whose delete waits for a second click. */
   readonly confirming = signal('');
+  /** A row's buttons swap (the editor, the delete's second click): the focus goes to what replaced the one pressed. */
+  private readonly focus = focusWhenRendered();
 
   constructor() { this.load(); }
 
@@ -289,6 +292,25 @@ export class DishesPageComponent {
     this.editDescription.set(dish.description);
     this.editAllergens.set(dish.allergens);
     this.editing.set(dish.id);
+    this.focus(`[data-dish="${dish.id}"] input`);
+  }
+
+  /** *Cancel* closes the editor; the focus goes back to the row's *Edit*. */
+  closeEditor(dish: Product): void {
+    this.editing.set('');
+    this.focus(`[data-dish="${dish.id}"] [data-edit]`);
+  }
+
+  /** *Delete* asks for a second click, and the focus goes to *Keep*: the safe answer, never the delete itself. */
+  askDelete(dish: Product): void {
+    this.confirming.set(dish.id);
+    this.focus(`[data-dish="${dish.id}"] [data-keep]`);
+  }
+
+  /** *Keep* brings the row's buttons back, with the focus on its *Delete*. */
+  keep(dish: Product): void {
+    this.confirming.set('');
+    this.focus(`[data-dish="${dish.id}"] [data-delete]`);
   }
 
   save(dish: Product): void {
@@ -317,11 +339,13 @@ export class DishesPageComponent {
         this.dishes.update(list => list.filter(item => item.id !== dish.id));
         const name = dish.name;
         this.notify($localize`:@@dishes.deleted:${name}:name: deleted.`);
+        this.focus('.cc-table-frame', { ifLost: true });
       },
       error: (error: unknown) => {
         this.busy.set('');
         this.confirming.set('');
         this.notify('', problemMessage(error, $localize`:@@dishes.deleteFailed:The dish could not be deleted. Try again.`));
+        this.focus(`[data-dish="${dish.id}"] [data-delete]`, { ifLost: true });
         if (problemCode(error) === 'MenuItem.NotFound') this.load();
       }
     });
@@ -337,6 +361,7 @@ export class DishesPageComponent {
         this.editing.set('');
         this.dishes.update(list => list.map(item => (item.id === updated.id ? updated : item)));
         this.notify(done(updated));
+        this.focus(`[data-dish="${dish.id}"] [data-edit]`, { ifLost: true });
       },
       error: (error: unknown) => {
         this.busy.set('');

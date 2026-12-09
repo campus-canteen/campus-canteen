@@ -26,8 +26,10 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
         </div>
         <a ccButton variant="secondary" routerLink="/" class="no-underline" i18n="@@order.backToMenu">Back to menu</a>
       </div>
-      @if (message()) { <div class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</div> }
-      @if (error()) { <div class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
+      <div aria-live="polite">
+        @if (message()) { <div role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</div> }
+        @if (error()) { <div role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
+      </div>
       @if (orders().length) {
         <cc-table-frame class="mt-8" label="My orders" i18n-label="@@nav.myOrders">
           <table ccTable [stickyFirst]="true" data-orders>
@@ -44,7 +46,7 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
               @for (order of orders(); track order.id) {
                 <tr [attr.data-order-date]="order.menuDate">
                   <td class="min-w-[8.5rem]">
-                    <a [routerLink]="['/orders', order.id]" class="font-display text-base font-bold text-fg">{{ dateLabel(order.menuDate) }}</a>
+                    <a [routerLink]="['/orders', order.id]" class="-my-3.5 inline-block py-3.5 font-display text-base font-bold text-fg">{{ dateLabel(order.menuDate) }}</a>
                     <span class="block text-fg-muted" i18n="@@orders.number">Order <span class="font-display font-semibold">#{{ order.id.slice(-6).toUpperCase() }}</span></span>
                   </td>
                   <td class="whitespace-nowrap font-display"><span class="text-base font-bold">{{ order.pickupStart.slice(0, 5) }}</span>&ngsp;<span class="text-fg-muted" i18n="@@orders.to">to {{ order.pickupEnd.slice(0, 5) }}</span></td>

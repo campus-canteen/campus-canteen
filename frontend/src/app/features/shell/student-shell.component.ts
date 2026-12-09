@@ -7,6 +7,7 @@ import { plural } from '../../core/state/plural';
 import { IconComponent } from '../../shared/icon.component';
 import { BrandComponent } from './brand.component';
 import { NavItem, STUDENT_NAV } from './areas';
+import { SkipLinkComponent } from './skip-link.component';
 
 /**
  * The student's area (README §8.5): a top bar with the canteen's day and the countdown to today's cutoff, the places as
@@ -15,9 +16,9 @@ import { NavItem, STUDENT_NAV } from './areas';
  */
 @Component({
   selector: 'cc-student-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, BrandComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, BrandComponent, SkipLinkComponent],
   template: `
-    <a href="#content" class="sr-only rounded bg-action px-4 py-3 text-on-action focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50" i18n="@@shell.skipToContent">Skip to content</a>
+    <cc-skip-link />
     <header class="sticky top-0 z-30 border-b border-rim bg-surface">
       <div class="mx-auto flex h-14 max-w-[1560px] items-center gap-4 px-4 md:h-16 md:px-8 xl:gap-6 xl:px-12">
         <cc-brand />
@@ -50,6 +51,8 @@ import { NavItem, STUDENT_NAV } from './areas';
         }
       </div>
     </header>
+    <!-- What Add to cart, + or − just did, read out: here and not in the ticket, which is not shown beside the menu on a phone. -->
+    <p class="sr-only" aria-live="polite" aria-atomic="true" data-cart-said>{{ cart.said() }}</p>
 
     <div id="content" tabindex="-1" class="pb-[calc(4rem+env(safe-area-inset-bottom))] outline-none md:pb-0"><router-outlet /></div>
 

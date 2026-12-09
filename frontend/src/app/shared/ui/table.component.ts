@@ -1,5 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { IconComponent } from '../icon.component';
+import { revealFocused } from './focus';
 
 /**
  * The table pattern (D51): every list of records is a semantic table, at every width. Three small pieces, no grid
@@ -16,7 +17,7 @@ import { IconComponent } from '../icon.component';
   selector: 'cc-table-frame',
   template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3 empty:hidden"><ng-content select="[ccTableToolbar]" /></div>
-    <div class="cc-table-frame" role="region" tabindex="0" [attr.aria-label]="label()" [style.max-height]="maxHeight()">
+    <div class="cc-table-frame" role="region" tabindex="0" [attr.aria-label]="label()" [style.max-height]="maxHeight()" (focusin)="reveal($event)">
       <ng-content />
     </div>
   `,
@@ -27,6 +28,19 @@ export class TableFrameComponent {
   readonly label = input.required<string>();
   /** A long table's frame height, so its header stays in view (it sticks inside the frame). */
   readonly maxHeight = input<string | null>(null);
+
+  /**
+   * A control the keyboard reaches inside a frame scrolled sideways is brought clear of the frame's edges, so its focus
+   * ring is whole, and out from under the sticky first column (`revealFocused`).
+   */
+  reveal(event: FocusEvent): void {
+    const target = event.target as HTMLElement;
+    revealFocused(event.currentTarget as HTMLElement, target, () => {
+      const cell = target.closest('td, th');
+      const first = cell?.parentElement?.firstElementChild;
+      return cell && first && first !== cell && target.closest('.cc-table-sticky-first') ? first.getBoundingClientRect().right : null;
+    });
+  }
 }
 
 @Component({

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectNoA11yViolations } from './support/a11y';
 import { createDish, runId, settings, signInAsManager, staff, todaysMenu } from './support/api';
 import { signInThroughPage } from './support/auth';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
@@ -27,5 +28,25 @@ test.describe('counter', () => {
 
     await expect(page.getByRole('button', { name: 'Refresh' })).toBeEnabled();
     await expect(page.getByText('No orders for today yet.')).toBeVisible();
+  });
+
+  // Below 1024 px the rail is a drawer over the page (WCAG 2.4.3, 2.1.2): while it is open nothing behind it takes the
+  // focus, and closing it puts the focus back where it came from.
+  test('the rail as a drawer → the page behind it is out of reach, Escape closes it and Menu has the focus again', async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 1600) >= 1024, 'From 1024 px up the rail is always beside the page.');
+    await signInThroughPage(page, 'staff', staff.counter);
+    const menu = page.getByRole('button', { name: 'Menu', exact: true });
+    const content = page.locator('#content');
+
+    await menu.click();
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await expect(content).toHaveAttribute('inert', '');
+    await expectNoA11yViolations(page, 'the staff rail open as a drawer');
+    await page.getByRole('navigation', { name: 'Counter staff' }).getByRole('link').first().focus();
+    await page.keyboard.press('Escape');
+
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu).toBeFocused();
+    await expect(content).not.toHaveAttribute('inert');
   });
 });

@@ -8,7 +8,7 @@ import { StaffShellComponent } from './staff-shell.component';
 import { SessionStore } from '../../core/state/session.store';
 import { account } from '../../../testing/api-fakes';
 import { RAIL_KEY } from '../../core/state/rail.store';
-import { REDUCED_MOTION } from '../../shared/ui/motion';
+import { REDUCED_MOTION, WIDE_SCREEN } from '../../shared/ui/motion';
 
 @Component({ selector: 'cc-page-stub', template: 'page' })
 class PageStub {}
@@ -23,13 +23,16 @@ describe('StaffShellComponent', () => {
   const linkNames = () => railLinks().map(a => a.querySelector('span')!.textContent!.trim());
   const tips = () => Array.from(rail().querySelectorAll('[aria-hidden="true"].absolute')).map(tip => tip.textContent!.trim());
   const column = () => rail().parentElement!;
+  const content = () => element().querySelector('#content') as HTMLElement;
   const motionOff = signal(true);
+  const wide = signal(false);
 
   beforeEach(async () => {
     localStorage.clear();
     motionOff.set(true);
+    wide.set(false);
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: REDUCED_MOTION, useValue: motionOff }, provideRouter([
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: REDUCED_MOTION, useValue: motionOff }, { provide: WIDE_SCREEN, useValue: wide }, provideRouter([
         { path: 'manage', component: StaffShellComponent, data: { area: 'manage' }, children: [{ path: '', component: PageStub }, { path: 'menus', component: PageStub }] },
         { path: 'counter', component: StaffShellComponent, data: { area: 'counter' }, children: [{ path: '', component: PageStub }] }
       ], withComponentInputBinding())]
@@ -108,6 +111,64 @@ describe('StaffShellComponent', () => {
     expect(rail().classList).toContain('invisible');
   });
 
+  it('given the rail open on a narrow screen, when shown, then the page behind it is inert, and no longer once it closes', async () => {
+    await harness.navigateByUrl('/manage');
+    harness.detectChanges();
+    expect(content().hasAttribute('inert')).toBe(false);
+
+    menuButton().click();
+    harness.detectChanges();
+    expect(content().hasAttribute('inert')).toBe(true);
+
+    menuButton().click();
+    harness.detectChanges();
+    expect(content().hasAttribute('inert')).toBe(false);
+  });
+
+  it('given the focus in the open rail, when Escape closes it, then the focus is back on Menu', async () => {
+    await harness.navigateByUrl('/manage');
+    menuButton().click();
+    harness.detectChanges();
+    railLinks()[1].focus();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    harness.detectChanges();
+
+    expect(rail().classList).toContain('invisible');
+    expect(document.activeElement).toBe(menuButton());
+  });
+
+  it('given the rail open, when Escape is pressed inside a dialog, then the rail stays open: that Escape is the dialog’s', async () => {
+    await harness.navigateByUrl('/manage');
+    menuButton().click();
+    harness.detectChanges();
+    const dialog = rail().querySelector('dialog') as HTMLElement;
+
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    harness.detectChanges();
+
+    expect(rail().classList).not.toContain('invisible');
+  });
+
+  it('given the rail open, when the screen turns wide, then the drawer is closed and the page takes the focus again', async () => {
+    await harness.navigateByUrl('/manage');
+    menuButton().click();
+    harness.detectChanges();
+
+    wide.set(true);
+    harness.detectChanges();
+
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+    expect(content().hasAttribute('inert')).toBe(false);
+  });
+
+  it('given the shell, when shown, then Skip to content is its first link', async () => {
+    await harness.navigateByUrl('/manage');
+    harness.detectChanges();
+
+    expect(element().querySelector('a')!.textContent).toBe('Skip to content');
+  });
+
   it('given nothing stored, when a wide rail shows, then it is whole with Hide menu at its foot', async () => {
     await harness.navigateByUrl('/manage');
     harness.detectChanges();
@@ -140,6 +201,42 @@ describe('StaffShellComponent', () => {
     expect(railLinks().every(a => a.querySelector('span')!.classList.contains('lg:sr-only'))).toBe(true);
     expect(tips()).toEqual(['Today', 'Menus', 'Dishes', 'Forecast', 'Reports', 'Show menu']);
     expect(railLinks().filter(a => a.getAttribute('aria-current') === 'page').map(a => a.querySelector('span')!.textContent!.trim())).toEqual(['Menus']);
+  });
+
+  it('given the strip, when shown, then a tip starts at its icon’s edge and can take the pointer, so moving onto it does not lose it', async () => {
+    localStorage.setItem(RAIL_KEY, 'hidden');
+    await harness.navigateByUrl('/manage');
+    harness.detectChanges();
+
+    const tip = railLinks()[0].querySelector('[aria-hidden="true"].absolute')!;
+    expect(tip.classList).toContain('left-full');
+    expect(tip.classList).toContain('pl-3');
+    expect(tip.classList).not.toContain('pointer-events-none');
+    expect(tip.classList).toContain('invisible');
+    expect(tip.classList).toContain('group-hover:visible');
+    expect(tip.classList).toContain('group-focus-visible:visible');
+  });
+
+  it('given the strip’s tips, when Escape is pressed, then they are put away until the focus or the pointer reaches an icon again', async () => {
+    localStorage.setItem(RAIL_KEY, 'hidden');
+    await harness.navigateByUrl('/manage');
+    harness.detectChanges();
+    railLinks()[1].focus();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    harness.detectChanges();
+    const afterEscape = tips();
+    railLinks()[2].focus();
+    harness.detectChanges();
+    const afterFocus = tips().length;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    harness.detectChanges();
+    railToggle().dispatchEvent(new Event('pointerenter'));
+    harness.detectChanges();
+
+    expect(afterEscape).toEqual([]);
+    expect(afterFocus).toBe(6);
+    expect(tips().length).toBe(6);
   });
 
   it('given the rail hidden before, when the shell opens, then it is the strip, and Show menu brings the whole rail back', async () => {

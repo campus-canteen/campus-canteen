@@ -36,7 +36,7 @@ const LABELS = {
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective],
   template: `
     <form (ngSubmit)="save()" [attr.aria-label]="labels.editOf(label())">
-      <h4 class="text-sm font-semibold text-fg-muted" i18n="@@editor.dishes">Dishes, portions cooked</h4>
+      <h3 class="text-sm font-semibold text-fg-muted" i18n="@@editor.dishes">Dishes, portions cooked</h3>
       <ul class="mt-2 grid gap-x-8 gap-y-2 xl:grid-cols-2" aria-label="Dishes on the menu" i18n-aria-label="@@editor.dishesOnMenu">
         @for (dish of dishes(); track dish.menuItemId) {
           <li class="flex flex-wrap items-center gap-x-3 gap-y-1" data-dish-row>
@@ -62,7 +62,7 @@ const LABELS = {
         </div>
       }
 
-      <h4 class="mt-5 text-sm font-semibold text-fg-muted" i18n="@@editor.windows">Pickup windows, places</h4>
+      <h3 class="mt-5 text-sm font-semibold text-fg-muted" i18n="@@editor.windows">Pickup windows, places</h3>
       <ul class="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Pickup windows on the menu" i18n-aria-label="@@editor.windowsOnMenu">
         @for (window of windows(); track window.start) {
           <li class="flex flex-wrap items-center gap-x-3 gap-y-1" data-window-row>

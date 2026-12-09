@@ -97,6 +97,59 @@ describe('CartStore', () => {
     expect(cart.count()).toBe(0);
   });
 
+  describe('what the cart says for a screen reader', () => {
+    const soup = dish({ id: 'soup', name: 'Tomato soup' });
+
+    it('given a dish, when it is added twice, then each time it says the dish and how many are on the ticket', () => {
+      cart.add(soup);
+      const first = cart.said();
+      cart.add(soup);
+
+      expect(first).toBe('Tomato soup: 1 on your ticket.');
+      expect(cart.said()).toBe('Tomato soup: 2 on your ticket.');
+    });
+
+    it('given two of a dish, when one is taken off, then it says the one left', () => {
+      cart.add(soup);
+      cart.add(soup);
+
+      cart.decrement(soup.id);
+
+      expect(cart.said()).toBe('Tomato soup: 1 on your ticket.');
+    });
+
+    it('given one of a dish, when it is taken off, then it says the dish is off the ticket', () => {
+      cart.add(soup);
+
+      cart.decrement(soup.id);
+
+      expect(cart.said()).toBe('Tomato soup: off your ticket.');
+    });
+
+    it('given a dish that is not in the cart, when it is taken off, then nothing is said', () => {
+      cart.decrement(soup.id);
+
+      expect(cart.said()).toBe('');
+    });
+
+    it('given something said, when the cart is cleared, then nothing is left to say', () => {
+      cart.add(soup);
+
+      cart.clear();
+
+      expect(cart.said()).toBe('');
+    });
+
+    it('given something said, when another day opens, then nothing is left to say', () => {
+      cart.add(soup);
+
+      cart.forDate('2026-11-04', [soup]);
+      answerCart(http, '2026-11-04');
+
+      expect(cart.said()).toBe('');
+    });
+  });
+
   describe('the day\'s saved cart (D60)', () => {
     const soup = dish({ id: 'soup', price: 12.5 });
     const pasta = dish({ id: 'pasta', price: 20 });

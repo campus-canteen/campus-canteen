@@ -51,6 +51,7 @@ export class CartStore {
   private readonly pickupState = signal<IsoTime | ''>(this.saved?.pickup ?? '');
   private readonly changeState = signal<OrderChange | null>(this.saved?.change ?? null);
   private readonly syncErrorState = signal('');
+  private readonly saidState = signal('');
   /** The day whose saved cart was asked for since the app started or the student signed out. */
   private fetchedDate: IsoDate = '';
   /** Counts the student's own changes, so a load answering after one does not undo it. */
@@ -73,6 +74,12 @@ export class CartStore {
   readonly changing = this.changeState.asReadonly();
   /** Why the cart could not be loaded from or saved to the API; empty when it could. */
   readonly syncError = this.syncErrorState.asReadonly();
+  /**
+   * The student's last change to the dishes, as a sentence ("Tomato soup: 2 on your ticket."), for the shell's live
+   * region: a screen reader hears what *Add to cart*, + or − did, which the eye reads off the ticket. Empty after
+   * anything else empties or replaces the cart (an order placed, another day, signing out).
+   */
+  readonly said = this.saidState.asReadonly();
   readonly count = computed(() => this.itemsState().reduce((sum, item) => sum + item.quantity, 0));
   readonly total = computed(() => this.itemsState().reduce((sum, item) => sum + item.product.price * item.quantity, 0));
 
@@ -125,14 +132,24 @@ export class CartStore {
         ? items.map(item => item.product.id === dish.id ? { ...item, quantity: item.quantity + 1 } : item)
         : [...items, { product: dish, quantity: 1 }];
     });
+    this.say(dish.name, this.quantityOf(dish.id));
     this.changed();
   }
 
   decrement(dishId: string): void {
+    const name = this.itemsState().find(item => item.product.id === dishId)?.product.name;
     this.itemsState.update(items => items
       .map(item => item.product.id === dishId ? { ...item, quantity: item.quantity - 1 } : item)
       .filter(item => item.quantity > 0));
+    if (name !== undefined) this.say(name, this.quantityOf(dishId));
     this.changed();
+  }
+
+  /** What `add` or `decrement` just did, in words; the count in it makes each message differ from the one before. */
+  private say(name: string, quantity: number): void {
+    this.saidState.set(quantity
+      ? $localize`:@@cart.said.count:${name}:dish:: ${quantity}:count: on your ticket.`
+      : $localize`:@@cart.said.removed:${name}:dish:: off your ticket.`);
   }
 
   /**
@@ -150,6 +167,7 @@ export class CartStore {
     this.pickupState.set('');
     this.changeState.set(null);
     this.syncErrorState.set('');
+    this.saidState.set('');
     this.fetchedDate = date;
     if (!date) return;
 
@@ -265,6 +283,7 @@ export class CartStore {
     this.pickupState.set('');
     this.changeState.set(null);
     this.syncErrorState.set('');
+    this.saidState.set('');
   }
 
   /**

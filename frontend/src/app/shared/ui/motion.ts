@@ -36,6 +36,15 @@ export const PREFERS_DARK = new InjectionToken<Signal<boolean>>('PREFERS_DARK', 
   factory: () => mediaSignal('(prefers-color-scheme: dark)', false)
 });
 
+/**
+ * True from 1024 px (Tailwind's `lg`), where the staff rail is part of the page; below it the rail is a drawer over
+ * the page. False without `matchMedia` (jsdom), so a spec sees the drawer.
+ */
+export const WIDE_SCREEN = new InjectionToken<Signal<boolean>>('WIDE_SCREEN', {
+  providedIn: 'root',
+  factory: () => mediaSignal('(min-width: 1024px)', false)
+});
+
 /** Schedules a callback for the next frame and returns a way to cancel it (requestAnimationFrame in the browser). */
 export type FrameScheduler = (callback: (now: number) => void) => () => void;
 

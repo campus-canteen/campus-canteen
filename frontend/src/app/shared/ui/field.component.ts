@@ -5,6 +5,7 @@ let nextId = 0;
 /**
  * A labelled field: the label, the projected `<input ccInput>`, and a hint or an error under it. The label wraps the
  * input, and the input points at the message with `aria-describedby` and says `aria-invalid` when there is an error.
+ * The error sits in a polite live region, so a screen reader hears it when it appears, wherever the focus is.
  * A secret field's reveal button (`button[ccReveal]`) goes beside the label, not in it, over the input's right edge.
  */
 @Component({
@@ -17,9 +18,11 @@ let nextId = 0;
       </label>
       <ng-content select="[ccReveal]" />
     </div>
-    @if (error()) {
-      <p [id]="messageId" class="mt-1 text-sm font-semibold text-danger">{{ error() }}</p>
-    } @else if (hint()) {
+    <!-- Always in the page, so an error that arrives (after a submit, from the API) is read out; the hint is not news. -->
+    <div aria-live="polite" data-field-error>
+      @if (error()) { <p [id]="messageId" class="mt-1 text-sm font-semibold text-danger">{{ error() }}</p> }
+    </div>
+    @if (!error() && hint()) {
       <p [id]="messageId" class="mt-1 text-sm text-fg-muted">{{ hint() }}</p>
     }
   `,
