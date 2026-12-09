@@ -5,6 +5,7 @@ import { CanteenDay, dayLabel, isClosed, PickupWindow } from '../../core/time/ca
 import { IconComponent } from '../../shared/icon.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
+import { focusWhenRendered } from '../../shared/ui/focus';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { servingLine } from '../menu/serving-line';
@@ -42,7 +43,7 @@ const LABELS = {
   dishesOf: (day: string) => $localize`:@@menus.dishesOf:Dishes of ${day}:day:`,
   windowsOf: (day: string) => $localize`:@@menus.windowsOf:Pickup windows of ${day}:day:`,
   confirmDeleteOf: (day: string) => $localize`:@@menus.confirmDeleteOf:Confirm delete of the menu of ${day}:day:`,
-  copyOf: (day: string) => $localize`:@@menus.copyOf:Copy the menu of ${day}:day: to another day`,
+  copyOf: (day: string) => $localize`:@@menus.copyOf:Copy to another day: the menu of ${day}:day:`,
   editOf: (day: string) => $localize`:@@menus.editOf:Edit the menu of ${day}:day:`,
   deleteOf: (day: string) => $localize`:@@menus.deleteOf:Delete the menu of ${day}:day:`,
   closeOf: (day: string) => $localize`:@@menus.closeOf:Close the menu of ${day}:day:`
@@ -130,7 +131,7 @@ const LABELS = {
                     @if (confirming() === row.menu.id) {
                       <span class="whitespace-nowrap font-semibold text-fg" i18n="@@action.deleteForGood">Delete for good?</span>
                       <button ccButton variant="danger" type="button" [disabled]="busy() === row.menu.id" (click)="confirm(row.menu)" [attr.aria-label]="labels.confirmDeleteOf(row.label)" i18n="@@menus.confirmDelete">Confirm delete</button>
-                      <button ccButton variant="quiet" type="button" (click)="confirming.set('')" i18n="@@action.keep">Keep</button>
+                      <button ccButton variant="quiet" type="button" (click)="keep(row.menu)" data-keep i18n="@@action.keep">Keep</button>
                     } @else {
                       <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === row.menu.id" (click)="toggleCopy(row.menu.id)"
                         [attr.aria-expanded]="copying() === row.menu.id" [attr.aria-label]="labels.copyOf(row.label)" i18n="@@menus.copyTo">Copy to…</button>
@@ -138,7 +139,7 @@ const LABELS = {
                         <button ccButton variant="secondary" type="button" [disabled]="busy() === row.menu.id" (click)="toggleEdit(row.menu.id)"
                           [attr.aria-expanded]="editing() === row.menu.id" [attr.aria-label]="labels.editOf(row.label)" i18n="@@action.edit">Edit</button>
                         @if (editing() !== row.menu.id && copying() !== row.menu.id) {
-                          <button ccButton variant="quiet" type="button" [disabled]="busy() === row.menu.id" (click)="confirming.set(row.menu.id)" [attr.aria-label]="labels.deleteOf(row.label)" i18n="@@action.delete">Delete</button>
+                          <button ccButton variant="quiet" type="button" [disabled]="busy() === row.menu.id" (click)="askDelete(row.menu)" [attr.aria-label]="labels.deleteOf(row.label)" data-delete i18n="@@action.delete">Delete</button>
                         }
                       }
                       @if (row.past) {
@@ -203,6 +204,8 @@ export class PublishedMenusComponent {
 
   /** The menu whose delete waits for a second click. */
   readonly confirming = signal('');
+  /** A row's buttons swap for the delete's second click: the focus goes to what replaced the one pressed. */
+  private readonly focus = focusWhenRendered();
   /** The menu being edited: one at a time. */
   readonly editing = signal('');
   /** The menu whose copy form is open: one expanded row at a time, the editor's or this. */
@@ -263,9 +266,23 @@ export class PublishedMenusComponent {
     this.saved.emit(menu);
   }
 
+  /** *Delete* asks for a second click, and the focus goes to *Keep*: the safe answer, never the delete itself. */
+  askDelete(menu: DailyMenu): void {
+    this.confirming.set(menu.id);
+    this.focus(`[data-menu-date="${menu.date}"] [data-keep]`);
+  }
+
+  /** *Keep* brings the row's buttons back, with the focus on its *Delete*. */
+  keep(menu: DailyMenu): void {
+    this.confirming.set('');
+    this.focus(`[data-menu-date="${menu.date}"] [data-delete]`);
+  }
+
+  /** The second click: the row's buttons are back but busy until the API answers, so the focus waits on the table. */
   confirm(menu: DailyMenu): void {
     this.confirming.set('');
     this.delete.emit(menu);
+    this.focus('.cc-table-frame', { ifLost: true });
   }
 
   private row(menu: DailyMenu, day: CanteenDay | null, past: boolean): PublishedMenuRow {

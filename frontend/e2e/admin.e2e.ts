@@ -3,6 +3,7 @@ import { runId, settings, staff } from './support/api';
 import { fillSignIn, signInThroughPage, signOut } from './support/auth';
 import { exportOf, saveCsv } from './support/download';
 import { totpCode } from './support/totp';
+import { expectNoA11yViolations } from './support/a11y';
 import { addDays } from '../src/app/core/time/canteen-time';
 
 // The administrator's staff accounts (R17, R18, Sprint 5 step B4b), through the real UI and API: sign in with the
@@ -28,8 +29,9 @@ test.describe('admin', () => {
     await expect(page.getByRole('status')).toContainText(`${person.name} can now sign in at Staff sign-in as counter staff.`);
     await expect(row).toContainText('Counter staff');
     await expect(row).toContainText('Active');
+    await expectNoA11yViolations(page, 'staff accounts after adding one');
 
-    await row.getByRole('button', { name: `Make ${person.name} manager` }).click();
+    await row.getByRole('button', { name: `Make manager: ${person.name}` }).click();
     await expect(row).toContainText('Manager');
     await row.getByRole('button', { name: `Deactivate ${person.name}` }).click();
     await expect(page.getByRole('status')).toContainText(`${person.name} is deactivated and signed out.`);
@@ -65,5 +67,6 @@ test.describe('admin', () => {
     await section.getByLabel('From').fill(addDays(today, 1));
     await section.getByRole('button', { name: 'Download CSV' }).click();
     await expect(section.getByRole('alert')).toContainText('from on or before to');
+    await expectNoA11yViolations(page, 'the forecast log refused');
   });
 });

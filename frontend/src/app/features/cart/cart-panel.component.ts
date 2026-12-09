@@ -5,6 +5,7 @@ import { IsoDate, PickupSlot } from '../../core/models/api.models';
 import { formatMenuDate } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { FocusRoomDirective, focusWhenRendered } from '../../shared/ui/focus';
 import { WindowSlotComponent } from '../../shared/ui/window-slot.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
 import { RonPipe } from '../../shared/ui/ron.pipe';
@@ -20,7 +21,7 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
  */
 @Component({
   selector: 'cc-cart-panel',
-  imports: [RonPipe, IconComponent, ButtonComponent, WindowSlotComponent],
+  imports: [RonPipe, IconComponent, ButtonComponent, WindowSlotComponent, FocusRoomDirective],
   template: `
     <section class="rounded-lg border border-rim bg-surface p-4 text-fg shadow-lift md:p-6" aria-labelledby="ticket-title">
       <div class="flex items-start justify-between gap-4">
@@ -57,16 +58,16 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
           }
         </div>
       } @else {
-        <ul class="mt-6 space-y-3" aria-label="Dishes on the ticket" i18n-aria-label="@@ticket.dishes">
+        <ul class="mt-6 space-y-3" aria-label="Dishes on the ticket" i18n-aria-label="@@ticket.dishes" data-lines>
           @for (item of cart.items(); track item.product.id) {
             <li class="flex items-center gap-3">
               <span class="h-8 w-1.5 shrink-0 rounded-sm" [class]="fill(item.product.category)" aria-hidden="true"></span>
               <div class="min-w-0 flex-1"><p class="text-sm font-semibold leading-5">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ item.product.price | ron }}</p>
                 @if (cart.atShare(item.product)) {<p class="text-xs text-fg-muted" data-share-limit i18n="@@ticket.atMostPerOrder">One order takes at most {{ item.product.maxPerOrder }} of this dish.</p>}</div>
               <div class="flex items-center gap-1 rounded border border-rim-strong">
-                <button (click)="cart.decrement(item.product.id)" [attr.aria-label]="oneLess(item.product.name)" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
+                <button (click)="less(item.product.id)" [attr.aria-label]="oneLess(item.product.name)" class="grid h-tap w-11 place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
                 <span class="w-5 text-center font-display font-bold">{{ item.quantity }}</span>
-                <button (click)="cart.add(item.product)" [disabled]="!cart.canAdd(item.product)" [attr.aria-label]="oneMore(item.product.name)" class="grid h-tap w-10 place-items-center rounded hover:bg-sunken disabled:text-rim-strong"><cc-icon name="plus"></cc-icon></button>
+                <button (click)="cart.add(item.product)" [disabled]="!cart.canAdd(item.product)" [attr.aria-label]="oneMore(item.product.name)" class="grid h-tap w-11 place-items-center rounded hover:bg-sunken disabled:text-rim-strong"><cc-icon name="plus"></cc-icon></button>
               </div>
             </li>
           }
@@ -75,7 +76,7 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
         <div class="perforation -mx-4 mb-6 mt-6 md:-mx-6" aria-hidden="true"></div>
 
         <p class="text-sm font-semibold" id="pickup-title" i18n="@@ticket.pickupWindow">Pickup window</p>
-        <div class="mt-3 flex max-h-80 flex-col gap-1.5 overflow-y-auto pr-1" role="group" aria-labelledby="pickup-title">
+        <div ccFocusRoom class="-mx-1 mt-2 flex max-h-80 flex-col gap-1.5 overflow-y-auto p-1" role="group" aria-labelledby="pickup-title">
           @for (slot of shownSlots(); track slot.id) {
             <button ccWindowSlot [start]="slot.start" [end]="slot.end" [capacity]="slot.capacity" [booked]="slot.booked"
               [selected]="slot.start === cart.pickupStart()" (click)="cart.choosePickup(slot.start)"></button>
@@ -138,6 +139,17 @@ export class CartPanelComponent {
   readonly actionText = computed(() => this.cart.changing()
     ? (this.placing() ? $localize`:@@ticket.saving:Saving…` : $localize`:@@ticket.save:Save changes`)
     : (this.placing() ? $localize`:@@ticket.placing:Placing…` : $localize`:@@ticket.place:Place pre-order`));
+
+  private readonly focus = focusWhenRendered();
+
+  /**
+   * One portion less. The last portion takes the line and its buttons away, the pressed one too: the focus then goes to
+   * the first line left, or to the ticket's heading when it is empty, instead of falling out of the ticket.
+   */
+  less(dishId: string): void {
+    this.cart.decrement(dishId);
+    this.focus(this.cart.items().length ? '[data-lines] button' : '#ticket-title', { ifLost: true });
+  }
 
   oneLess(name: string): string {
     return $localize`:@@ticket.oneLess:One less ${name}:dish:`;

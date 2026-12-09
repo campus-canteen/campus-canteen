@@ -97,6 +97,28 @@ describe('base controls', () => {
     expect(fixture.nativeElement.textContent).not.toContain('As students will see it.');
     expect(input.getAttribute('aria-invalid')).toBe('true');
   });
+
+  it('given a field without an error, when one arrives, then it lands in a polite region that was already in the page', () => {
+    fixture.detectChanges();
+    const region = element('[data-field-error]');
+    const before = { live: region.getAttribute('aria-live'), text: region.textContent!.trim() };
+
+    fixture.componentInstance.error.set('Give the dish a name.');
+    fixture.detectChanges();
+
+    expect(before).toEqual({ live: 'polite', text: '' });
+    expect(element('[data-field-error]')).toBe(region);
+    expect(region.textContent!.trim()).toBe('Give the dish a name.');
+  });
+
+  it('given a hint, when shown, then it is outside the live region: a hint is not news', () => {
+    fixture.componentInstance.hint.set('As students will see it.');
+
+    fixture.detectChanges();
+
+    expect(element('[data-field-error]').textContent!.trim()).toBe('');
+    expect(fixture.nativeElement.textContent).toContain('As students will see it.');
+  });
 });
 
 describe('categoryLabel', () => {

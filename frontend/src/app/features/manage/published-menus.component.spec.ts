@@ -120,6 +120,34 @@ describe('PublishedMenusComponent', () => {
     expect(card('2026-11-04').querySelector('button[aria-label="Delete the menu of Wed 4 Nov"]')).not.toBeNull();
   });
 
+  // The row's buttons swap under the focus (Sprint 7 item 5): it follows them instead of falling to the page.
+  it('given Delete clicked, when it asks again, then the focus is on Keep, and Keep gives it back to the row\'s Delete', async () => {
+    await show([today, later]);
+    const remove = () => card('2026-11-04').querySelector('button[aria-label="Delete the menu of Wed 4 Nov"]') as HTMLButtonElement;
+
+    remove().click();
+    fixture.detectChanges();
+    const keep = card('2026-11-04').querySelector('[data-keep]') as HTMLButtonElement;
+    const onKeep = document.activeElement === keep;
+    keep.click();
+    fixture.detectChanges();
+
+    expect(keep.textContent!.trim()).toBe('Keep');
+    expect(onKeep).toBe(true);
+    expect(document.activeElement).toBe(remove());
+  });
+
+  it('given a delete confirmed, when the row waits for the API, then the focus is on the table, not lost', async () => {
+    await show([later]);
+
+    (card('2026-11-04').querySelector('button[aria-label="Delete the menu of Wed 4 Nov"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (card('2026-11-04').querySelector('button[aria-label="Confirm delete of the menu of Wed 4 Nov"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.cc-table-frame'));
+  });
+
   it('given a delete running, when shown, then its Delete is disabled', async () => {
     await show([later]);
     fixture.componentRef.setInput('busy', 'later');
@@ -221,7 +249,7 @@ describe('PublishedMenusComponent', () => {
 
   describe('copying (CP1)', () => {
     const past = { ...menu('2026-10-28', [entry(SOUP, { portionsTotal: 12, portionsLeft: 2 })]), id: 'past' };
-    const copyButton = (date: string, label: string) => card(date).querySelector(`button[aria-label="Copy the menu of ${label} to another day"]`) as HTMLButtonElement;
+    const copyButton = (date: string, label: string) => card(date).querySelector(`button[aria-label="Copy to another day: the menu of ${label}"]`) as HTMLButtonElement;
     const buttonsOf = (date: string) => Array.from(card(date).querySelectorAll('tr:first-child button')).map(b => b.textContent!.trim());
     const withSource = async (source: DailyMenu, menus: DailyMenu[] = [later]) => {
       await show(menus);

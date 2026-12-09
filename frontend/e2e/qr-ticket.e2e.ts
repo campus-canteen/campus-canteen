@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectNoA11yViolations } from './support/a11y';
 import { createDish, deleteMenu, freeMenuDates, publishMenu, runId, signInAsManager, staff } from './support/api';
 import { registerNewStudent, signInThroughPage, signOut } from './support/auth';
 import { goTo, openTicket } from './support/nav';
@@ -60,6 +61,7 @@ test.describe('QR ticket', () => {
     const qr = page.getByRole('img', { name: /^QR code of order #[0-9A-F]{6}$/ });
     await expect(qr).toBeVisible();
     await expect(page.getByText('Show this code at the counter: staff scan it to find your order.')).toBeVisible();
+    await expectNoA11yViolations(page, 'the order page with its QR code');
     // The code as a picture of its own: the page colours it by class, so its colours are written into the copy.
     const svg = await qr.evaluate(element => {
       const copy = element.cloneNode(true) as SVGElement;
@@ -82,5 +84,6 @@ test.describe('QR ticket', () => {
 
     await expect(page.getByRole('alert').filter({ hasText: 'This ticket is not one of today’s orders.' })).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'Scan a ticket' })).toBeHidden();
+    await expectNoA11yViolations(page, 'the counter after a scan refused');
   });
 });

@@ -101,6 +101,64 @@ describe('CounterPageComponent', () => {
     expect(text()).toContain('2 to collect, 1 picked up, 1 no-show.');
   });
 
+  it('given the totals, when shown, then they are a polite region read whole, so a refresh that changes a number is heard', async () => {
+    await answer([ana, bob]);
+
+    const counts = page().querySelector('[data-counts]')!;
+    expect(counts.getAttribute('aria-live')).toBe('polite');
+    expect(counts.getAttribute('aria-atomic')).toBe('true');
+    expect(words(counts)).toBe('1 to collect, 1 picked up, 0 no-show.');
+    expect(page().querySelector('[data-updated]')!.closest('[aria-live]')).toBeNull();
+  });
+
+  it('given an order marked, when the day is read again, then the focus is on the row’s new button, not lost with the old one', async () => {
+    await answer([stefan]);
+    const mark = button(card('Ștefan'), 'Mark picked up')!;
+    mark.focus();
+
+    mark.click();
+    http.expectOne(`/api/v1/orders/${stefan.id}/pickup`).flush(null);
+    await answer([{ ...stefan, status: 'PickedUp' }]);
+
+    expect(document.activeElement).toBe(button(card('Ștefan'), 'Undo'));
+  });
+
+  it('given the focus moved elsewhere while an order was saved, when the day is read again, then it is not pulled back', async () => {
+    await answer([stefan]);
+    const input = page().querySelector<HTMLInputElement>('input[type=search]')!;
+
+    button(card('Ștefan'), 'Mark picked up')!.click();
+    input.focus();
+    http.expectOne(`/api/v1/orders/${stefan.id}/pickup`).flush(null);
+    await answer([{ ...stefan, status: 'PickedUp' }]);
+
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('given an Undo being saved, when shown, then its name is the Saving it shows, not Undo for the student', async () => {
+    await answer([bob]);
+
+    card('Bob').querySelector('button')!.click();
+    await fixture.whenStable();
+
+    const saving = card('Bob').querySelector('button')!;
+    expect(saving.textContent?.trim()).toBe('Saving');
+    expect(saving.hasAttribute('aria-label')).toBe(false);
+    http.expectOne(`/api/v1/orders/${bob.id}/undo-mark`).flush(null);
+    await answer([{ ...bob, status: 'Placed' }]);
+  });
+
+  it('given an action answered, when its message shows, then it is a status inside a polite region already in the page', async () => {
+    await answer([stefan]);
+    const region = page().querySelector('[aria-live="polite"]:not([data-counts])')!;
+
+    button(card('Ștefan'), 'Mark picked up')!.click();
+    http.expectOne(`/api/v1/orders/${stefan.id}/pickup`).flush(null);
+    await answer([{ ...stefan, status: 'PickedUp' }]);
+
+    expect(region.querySelector('[role="status"]')!.textContent).toContain('picked up.');
+  });
+
   it('given an order, when shown, then it has the student, the dishes with quantities and its status in words', async () => {
     await answer([stefan, bob]);
 
@@ -524,6 +582,12 @@ describe('CounterPageComponent', () => {
     };
     const found = () => page().querySelector<HTMLElement>('[data-found]');
     const success = () => page().querySelector('[role=status].bg-ok-soft');
+
+    it('given the page open, when shown, then Scan ticket says it opens a dialog', async () => {
+      await answer([ana, bob]);
+
+      expect(scanButton().getAttribute('aria-haspopup')).toBe('dialog');
+    });
 
     it('given the page open, when nothing is clicked, then the camera is not asked for; Scan ticket asks once', async () => {
       await answer([ana, bob]);

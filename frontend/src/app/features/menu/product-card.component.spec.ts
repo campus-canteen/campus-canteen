@@ -26,6 +26,15 @@ describe('ProductCardComponent', () => {
     expect(button().disabled).toBe(false);
   });
 
+  // Every pan's button reads Add to cart: a screen reader hears which dish from the pan's name (Sprint 7 item 5).
+  it('given a dish, when shown, then its button is described by the dish\'s name', () => {
+    fixture.detectChanges();
+
+    const described = document.getElementById(button().getAttribute('aria-describedby')!);
+    expect(described?.tagName).toBe('H3');
+    expect(described?.textContent).toBe('Tomato soup');
+  });
+
   it('given a dish with a description and allergens, when shown, then the pan shows both', () => {
     fixture.componentRef.setInput('product', product({ name: 'Tomato soup', description: 'With basil (SYNTHETIC)', allergens: ['Celery', 'Milk'] }));
 

@@ -123,6 +123,62 @@ describe('CartPanelComponent', () => {
     expect(cart.count()).toBe(1);
   });
 
+  describe('the focus after One less', () => {
+    const one = (name: string, more = false) =>
+      fixture.nativeElement.querySelector(`[aria-label="One ${more ? 'more' : 'less'} ${name}"]`) as HTMLButtonElement;
+
+    it('given two of a dish, when one is taken off, then the focus stays on the button', () => {
+      const soup = dish({ id: 'soup', name: 'Tomato soup' });
+      cart.add(soup);
+      cart.add(soup);
+      fixture.detectChanges();
+      one('Tomato soup').focus();
+
+      one('Tomato soup').click();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(one('Tomato soup'));
+    });
+
+    it('given two dishes, when the only portion of one is taken off, then the focus goes to the list’s first button, not to the page', () => {
+      cart.add(dish({ id: 'soup', name: 'Tomato soup' }));
+      cart.add(dish({ id: 'pasta', name: 'Pasta' }));
+      fixture.detectChanges();
+      one('Pasta').focus();
+
+      one('Pasta').click();
+      fixture.detectChanges();
+
+      expect(one('Pasta')).toBeNull();
+      expect(document.activeElement).toBe(one('Tomato soup'));
+    });
+
+    it('given one dish, when its only portion is taken off, then the ticket’s heading takes the focus', () => {
+      cart.add(dish({ id: 'soup', name: 'Tomato soup' }));
+      fixture.detectChanges();
+      one('Tomato soup').focus();
+
+      one('Tomato soup').click();
+      fixture.detectChanges();
+
+      const heading = fixture.nativeElement.querySelector('#ticket-title') as HTMLElement;
+      expect(document.activeElement).toBe(heading);
+      expect(heading.getAttribute('tabindex')).toBe('-1');
+    });
+  });
+
+  it('given a line of the ticket, when shown, then One less and One more are 44 px wide as well as high', () => {
+    cart.add(dish({ name: 'Tomato soup' }));
+
+    fixture.detectChanges();
+
+    for (const label of ['One less Tomato soup', 'One more Tomato soup']) {
+      const classes = fixture.nativeElement.querySelector(`[aria-label="${label}"]`).classList;
+      expect(classes).toContain('w-11');
+      expect(classes).toContain('h-tap');
+    }
+  });
+
   it('given the share of one order in the cart, when shown, then one more is disabled and a line says why (R29)', () => {
     const soup = dish({ name: 'Tomato soup', portionsLeft: 10, maxPerOrder: 2 });
     cart.add(soup);

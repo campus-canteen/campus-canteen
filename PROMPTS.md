@@ -1045,6 +1045,16 @@ Template for the next entries:
 - **Bad output, found by the e2e run, not the specs:** (1) `qrcode` drew nothing in the browser: its CommonJS exports reach the app's bundle as `default`, while in Vitest the named `create` exists, so every spec passed. (2) The camera started when the counter page opened: content projected into `cc-dialog` is created with the page even while the dialog is closed, so the scanner read the code at once and the dialog then opened on a dead scanner; the specs' camera never resolved, so none saw it. Fixed with `module.default ?? module` and `@if (scanning())` around the scanner, with a spec that counts camera requests. (3) The shots: an outline on the found `tr` hid under the sticky first cell and the row's tint under its cells' ground; the row is now marked on its cells (`.cc-table tr[data-found] > td`, inset shadows), and its status label, whose `sunken` ground the row now had, takes `surface` there (M1 asked for it after the shots).
 - **Skill change:** `angular-frontend` rule 14 (a package one page needs is a dynamic import in a token's factory; CommonJS in `allowedCommonJsDependencies`, `module.default ?? module`; improvement 23) and *Context* (`cc-dialog` creates its content with the parent, the QR helpers and component, the counter's scan); `frontend-testing` *Context* (settling a promise no zone tracks, the scanner's specs, the stand-in camera in e2e, the counts, `qr-ticket` on the tablet; improvement 24).
 
+### 102 · 2026-12-09 · The accessibility pass (Sprint 7 item 5, WCAG 2.2 AA)
+
+- **Asked:** "Analyze the repo and the codebase and plan the work for item 5 so we can complete it today. After you finish with item 5 I want you to create a PR." (M4)
+- **Skills:** `angular-frontend`, `frontend-testing`; the checklist of what to look at by hand read from the vendor skill `ux-designer` (`references/03-accessibility.md`, not edited).
+- **Check first:** `@axe-core/playwright` 4.14.1 (MPL-2.0, a development dependency, pinned; `npm audit` 0). No CI change: the scans run inside `npm run e2e`.
+- **Result:** frontend only, no route or rule changed, no new decision (it carries out D43's quality floor). **The automated check:** `expectNoA11yViolations` (`e2e/support/a11y.ts`: the WCAG 2.0 to 2.2 A and AA tags plus `label-content-name-mismatch`, nothing disabled or excluded), `accessibility.e2e.ts` (all 18 routes in en, ro, fr and the dark theme on the desktop project, in English on the phone) and 36 scans of opened states in the existing flows. **By hand** (throwaway Playwright instruments and the browser pane, then deleted): keyboard walks of every area at 360 and 1280 px, reflow at 320 px in the three languages with and without WCAG's text spacing, 640 × 400 (200 %), target sizes, reduced motion, forced colours, hover and focus content, names and roles; M4 then listened with a screen reader, from a list of 20 steps, before the PR opened: nothing heard wrong. **Fixed:** the skip link (it left every page but the menu), the focus after a navigation and after a control is replaced (`shared/ui/focus.ts`: `focusContent`, `followNavigation`, `focusWhenRendered`, `revealFocused` and `ccFocusRoom`; `cc-skip-link`), what is said (the cart's `said`, the counter's counts, a field's error, My orders' banners), six accessible names, the staff drawer (`inert`, the focus back to *Menu*, Escape inside a dialog), the focus ring cut in four places, four small targets, the rail's tips and the charts' tooltip (1.4.13), forced colours, and three smaller ones (*Add to cart* described by its dish, the menu editor's heading level, *Scan ticket*'s `aria-haspopup`). 2 new texts in ro and fr (756 each). 1360 specs in 74 files (60 new); e2e 33 tests, 67 runs and 2 skipped, twice on one fresh database. The record is `DESIGN.md` (*Accessibility*): what was checked, how, by whom, the conventions, the findings and the known limits.
+- **Bad output, and where it came from:** the skills said nothing of accessibility beyond the focus ring, 44 px and `aria-current`, so seven sprints of pages built from them had the faults above, and no test looked: axe, added first, found only the names; the rest needed a keyboard and a list of what to look at. During the run: (1) the *Change password* scan ran before the dialog's fields were in the page and failed on an empty dialog: a scan now follows an assertion that the state shows. (2) My first fix for the cut ring on the menu's days was padding and `scroll-padding`; measured in the browser, the last day still stood 1 px from the scroller's edge (Chrome scrolls a focused control just into view and ignores `scroll-padding` there), so the fix became `ccFocusRoom`. (3) The instruments' first keyboard walk measured inside `requestAnimationFrame` and reported every stop as hidden; measured in the `focusin` handler it was right. (4) I wrote in `DESIGN.md` that *Add to cart* already named its dish; the code did not, so the button got `aria-describedby` and the sentence went.
+- **A second run found what the first could not:** the first full end-to-end run was green; the second on the same database failed two flows with `target-size` on the menu's days. Not a page fault: with more dishes on the menu the last click had scrolled the page, the sticky bar lay over half of the chips' row, and axe measured what was left (12.5 px). The helper now scrolls to the top before it scans; both runs were then repeated on a fresh database.
+- **Skill change:** `angular-frontend` rule 18 (accessibility: no bare `href="#…"`, one `h1`, the focus after a swap, what is said, names, inert, hover content, 44 px, room for the ring, forced colours, the scans; improvements 25 to 27), *Context* (the focus helpers, the skip link, `CartStore.said`, the drawer, the table frame) and a *Done when* line (walk it once with the keyboard); `frontend-testing` rule 16 (a new page goes into `accessibility.e2e.ts`, a new state gets a scan after an assertion that it shows, fix the page and never the scan), *Context* (the helper, the flow, the focus in specs, the counts) and a *Done when* line.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1527,3 +1537,39 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "a counter (`cameraAsked`) proves the camera starts only when *Scan ticket* opens the dialog, since **projected content is created with the parent even while `cc-dialog` is closed**" (and in `angular-frontend`'s *Context*: such a child goes inside the page's own `@if (open)`)
 
 **Re-run:** the counter page's specs (59) and the QR e2e test, green.
+
+### 25 · `angular-frontend`: an accessible name starts with the words in view
+
+**Before** (rule 17, *Languages*): "an accessible name that holds a dish, a day or a time is a function in a `LABELS` object per file"; nothing about its words.
+
+**Bad output it produced.** A button reading *Reset password* was named *Reset the password of Ana*, *Make manager* was *Make Ana manager*, *Copy to…* was *Copy the menu of Wed 4 Nov to another day*, and the two *Make…* names in French the same way: someone who speaks to their computer says the words they see, and no such button exists (WCAG 2.5.3). The counter's *Undo* kept its name while it read *Saving*. axe's `label-content-name-mismatch` found them once it ran.
+
+**After:**
+
+> "**An accessible name starts with the words in view** (2.5.3): an `aria-label` that adds whose button it is puts the visible text first (*Reset password for Ana*), in every language; a button that reads *Saving* for a moment drops its `aria-label` for that moment"
+
+**Re-run:** the names reworded in en, ro and fr with their specs and three e2e locators; `accessibility.e2e.ts` and the 36 state scans, green.
+
+### 26 · `angular-frontend`: a bare `href="#…"` under `<base href="/">`
+
+**Before** (*Context*): "`index.html` needs `<base href="/">` or a two-level URL loads a blank page"; README §8.5 said "a skip link leads to the content".
+
+**Bad output it produced.** Both shells had `<a href="#content">`. With the base it is `/#content`: on `/week`, `/orders` or `/manage/dishes` *Skip to content* loaded the home page instead (WCAG 2.4.1). No spec pressed it and axe cannot tell. The end-to-end test written first (Tab, Enter on `/week`) failed with the page on `/`.
+
+**After:**
+
+> "**Never a bare `href="#…"`:** with `<base href="/">` it is `/#…` and leaves the page (the skip link did, on every page but the menu). Move the focus in script (`focusContent`, `focusWhenRendered`)."
+
+**Re-run:** `cc-skip-link` with its spec; `navigation.e2e.ts`'s skip-link test, green on the desktop and the phone.
+
+### 27 · `angular-frontend`: the focus after a control is replaced, and room for its ring
+
+**Before** (rule 13): "a 2 px focus ring in the text colour on every control; touch targets at least 44 px"; nothing about where the focus goes or what cuts the ring.
+
+**Bad output it produced.** Pressing *Delete* swapped the button for *Delete for good?* and *Keep* and the focus fell to the page; the same after the counter's *Mark picked up*, the cart's last *One less*, a dish's *Edit* and a form's next step. And the ring was cut where a frame scrolls or clips: *Show as* (`overflow-hidden` for its corners), the menu's days, the pickup windows, a scrolled table's last column. My first fix for the days, padding and `scroll-padding`, did not hold: the browser left the last day 1 px from the edge.
+
+**After:**
+
+> "**The focus is never left on nothing.** A control that is replaced when pressed (…) moves the focus to what replaced it with `focusWhenRendered`; after an answer from the API, with `{ ifLost: true }` (…). A delete's second click puts the focus on *Keep*, never on the delete." and "**Room for the focus ring** (2 px, 2 px away): a row or column of controls that scrolls gets padding on every side and `ccFocusRoom` (`scroll-padding` does not do it …), and a frame that holds controls does not use `overflow-hidden` to round its corners."
+
+**Re-run:** specs of each swap (`document.activeElement`) and of `ccFocusRoom` and the table frame; the keyboard walks of every area at 360 and 1280 px report every stop's ring whole.

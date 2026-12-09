@@ -61,4 +61,4 @@ A campus canteen's own pre-order service, not a delivery marketplace: one cantee
 
 ## Accessibility & Inclusion
 
-WCAG 2.2 AA: visible keyboard focus, text contrast of at least 4.5:1, reduced motion respected, touch targets of at least 44 px on phones, every state readable without colour alone. Romanian and English speakers use it; the UI is in English today.
+WCAG 2.2 AA: visible keyboard focus, text contrast of at least 4.5:1, reduced motion respected, touch targets of at least 44 px on phones, every state readable without colour alone. Romanian, English and French speakers use it, each in their own language (D57). What was checked, how and by whom is in `DESIGN.md` (*Accessibility*, Sprint 7 item 5).

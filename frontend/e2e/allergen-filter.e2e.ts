@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { createDish, deleteMenu, freeMenuDates, publishMenu, runId, signInAsManager } from './support/api';
 import { registerNewStudent } from './support/auth';
+import { expectNoA11yViolations } from './support/a11y';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
 // Students hide dishes by allergen on the day's menu (D49, Sprint 7 item 4): a dish listing a chosen allergen is
@@ -38,6 +39,7 @@ test.describe('allergen filter', () => {
     await expect(dishCard(page, soup.name)).toBeVisible();
     await expect(dishCard(page, soup.name)).toContainText('No allergens listed');
     await expect(page.getByText('1 dish hidden', { exact: true })).toBeVisible();
+    await expectNoA11yViolations(page, 'the menu with the allergen filter open');
 
     await page.reload();
     await page.getByRole('button', { name: formatMenuDate(date) }).click();

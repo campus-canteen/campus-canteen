@@ -24,6 +24,11 @@ class FakeChart implements ChartHandle {
   dispose(): void {
     this.disposed = true;
   }
+  /** The actions it was sent (`hideTip`). */
+  readonly actions: string[] = [];
+  dispatchAction(action: { type: string }): void {
+    this.actions.push(action.type);
+  }
   /** Who listens for `finished` now. */
   readonly listeners = new Set<() => void>();
   on(_event: 'finished', handler: () => void): void {
@@ -72,6 +77,15 @@ describe('ChartComponent', () => {
     await fixture.whenStable();
 
     expect(charts[0].element.getAttribute('aria-label')).toBe('Portions: Ciorbă 12.');
+  });
+
+  it('given a drawn chart, when Escape is pressed, then its tooltip is put away', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(charts[0].chart.actions).toEqual(['hideTip']);
   });
 
   it('given reduced motion, when drawn, then ECharts does not animate', async () => {

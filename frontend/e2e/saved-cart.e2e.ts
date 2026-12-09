@@ -2,6 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 import { createDish, deleteMenu, freeMenuDates, publishMenu, runId, signInAsManager } from './support/api';
 import { registerNewStudent, signInThroughPage, signOut } from './support/auth';
 import { openTicket } from './support/nav';
+import { expectNoA11yViolations } from './support/a11y';
 import { formatMenuDate } from '../src/app/core/time/canteen-time';
 
 // The cart is the API's (D60, R28): a student fills a cart for a day and chooses a window, signs out at once (a change
@@ -36,9 +37,11 @@ test.describe('saved cart', () => {
     // 10 portions cooked: one order takes at most 2 (R29, the API's maxPerOrder), though 8 are left.
     await expect(dishCard(page, soup.name).getByRole('button')).toHaveText(/At most 2 per order/);
     await expect(dishCard(page, soup.name).getByRole('button')).toBeDisabled();
+    await expectNoA11yViolations(page, 'the menu with a dish at its share');
     await dishCard(page, pasta.name).getByRole('button', { name: 'Add to cart' }).click();
     await openTicket(page);
     await ticket(page).getByRole('button', { name: /^12:15/ }).click();
+    await expectNoA11yViolations(page, 'the ticket with dishes and a window');
     await signOut(page, 'student');
 
     await signInThroughPage(page, 'student', student);

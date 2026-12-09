@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { expectNoA11yViolations } from './support/a11y';
 import { createDish, deleteMenu, freeMenuDates, publishMenu, runId, signInAsManager } from './support/api';
 import { registerNewStudent } from './support/auth';
 import { goTo, openTicket } from './support/nav';
@@ -44,6 +45,7 @@ test.describe('change order', () => {
     await openTicket(page);
     await expect(ticket(page).getByText(/^Changing order #/)).toBeVisible();
     await expect(ticket(page).getByRole('button', { name: /^12:00/ })).toBeEnabled();
+    await expectNoA11yViolations(page, 'the ticket while an order is changed');
     await ticket(page).getByRole('button', { name: /^12:15/ }).click();
     await page.getByRole('button', { name: 'Save changes' }).click();
 
@@ -52,6 +54,7 @@ test.describe('change order', () => {
     await expect(page.getByText('12:15', { exact: true })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Dishes' })).toContainText(`2 × ${soup.name}`);
     await expect(page.getByRole('list', { name: 'Dishes' })).toContainText(`1 × ${pasta.name}`);
+    await expectNoA11yViolations(page, 'the order page after a change');
 
     await goTo(page, 'My orders');
     const order = page.getByRole('row').filter({ hasText: formatMenuDate(date) });

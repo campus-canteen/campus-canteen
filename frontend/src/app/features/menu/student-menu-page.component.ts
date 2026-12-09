@@ -7,6 +7,7 @@ import { CartPanelComponent } from '../cart/cart-panel.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { ChipComponent } from '../../shared/ui/chip.component';
 import { IconComponent } from '../../shared/icon.component';
+import { FocusRoomDirective } from '../../shared/ui/focus';
 import { FOOD_FILL, categoryLabel, foodTone } from '../../shared/ui/food';
 import { RonPipe } from '../../shared/ui/ron.pipe';
 import { plural } from '../../core/state/plural';
@@ -40,7 +41,7 @@ export const ALLERGEN_NOTE = $localize`:@@menu.allergenNote:Allergens are entere
  */
 @Component({
   selector: 'cc-student-menu-page',
-  imports: [RonPipe, FormsModule, RouterLink, ProductCardComponent, MenuHeroComponent, CartPanelComponent, ButtonComponent, ChipComponent, IconComponent, AllergenFilterComponent],
+  imports: [RonPipe, FormsModule, RouterLink, ProductCardComponent, MenuHeroComponent, CartPanelComponent, ButtonComponent, ChipComponent, IconComponent, AllergenFilterComponent, FocusRoomDirective],
   template: `
     <main class="mx-auto grid max-w-[1560px] grid-cols-1 gap-8 px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-12 xl:px-12">
       <section aria-labelledby="menu-title">
@@ -61,7 +62,8 @@ export const ALLERGEN_NOTE = $localize`:@@menu.allergenNote:Allergens are entere
             }
           </div>
         } @else {
-          <div class="mt-6 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap" role="group" aria-label="Menu days" i18n-aria-label="@@menu.days">
+          <!-- The row scrolls sideways on a phone: padding for the focus ring, and the day the keyboard reaches scrolled clear of the edge. -->
+          <div ccFocusRoom class="-mx-1.5 mt-5 flex gap-2 overflow-x-auto px-1.5 py-1 sm:flex-wrap" role="group" aria-label="Menu days" i18n-aria-label="@@menu.days">
             @for (menu of menus(); track menu.id) {
               <button ccChip class="shrink-0" (click)="selectDate(menu.date)" [pressed]="menu.date === menuDate()">
                 {{ label(menu.date) }}@if (closed(menu.date)) {<span class="font-normal" i18n="@@menu.dayClosed">closed</span>}

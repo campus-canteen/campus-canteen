@@ -64,6 +64,21 @@ test.describe('navigation', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  // WCAG 2.4.1: with <base href="/">, a bare href="#content" left every page but the menu (Sprint 7 item 5).
+  test('the skip link on a page other than the menu → the focus is in the page, which stays', async ({ page }) => {
+    await registerNewStudent(page);
+    await page.goto('/week');
+    await expect(heading(page)).toHaveText('This week');
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('#content')).toBeFocused();
+    await expect(page).toHaveURL(/\/week$/);
+    await expect(heading(page)).toHaveText('This week');
+  });
+
   test('every manager place opens by URL; the rail, back and forward', async ({ page }) => {
     await signInThroughPage(page, 'staff', staff.manager);
     await expect(page).toHaveURL(/\/manage$/);

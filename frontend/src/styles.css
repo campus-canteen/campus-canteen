@@ -133,6 +133,10 @@ p { text-wrap: pretty; }
   outline-offset: 2px;
 }
 
+/* A page's heading takes the focus when the page opens (`followNavigation`): a place to continue from, not a control,
+   so it shows no ring, as the content the skip link leads to shows none. */
+h1[tabindex="-1"]:focus-visible { outline: none; }
+
 /* The ticket's tear-off line: a dashed rule with two notches cut out of the edges in the page colour. The ticket sets
    the horizontal margin to its own padding. */
 .perforation { position: relative; border-top: 1px dashed rgb(var(--rim-strong)); }
@@ -195,4 +199,25 @@ p { text-wrap: pretty; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/*
+ * Forced colours (Windows' contrast themes): the system repaints every ground, so what is said by a fill alone would
+ * be lost. The chosen chip, window, chart form and the current page keep a fill, in the system's own selection
+ * colours; and the marks that are data (a pan's level, a bar's parts, a legend's key, a food square, a progress bar)
+ * keep their own colours, as a chart's drawing does.
+ */
+@media (forced-colors: active) {
+  [aria-pressed='true'], [role='radio'][aria-checked='true'], [aria-current='page'] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+  :is([aria-pressed='true'], [role='radio'][aria-checked='true'], [aria-current='page']) * { color: inherit; }
+  [role='meter'], [role='meter'] *, [data-progress] [aria-hidden='true'], [data-progress] [aria-hidden='true'] *,
+  [data-legend] [aria-hidden='true'], [data-legend] [aria-hidden='true'] *,
+  .bg-soup, .bg-main, .bg-side, .bg-dessert, .bg-chart-1, .bg-chart-2 {
+    forced-color-adjust: none;
+  }
 }

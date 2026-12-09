@@ -42,7 +42,7 @@ export function panState(left: number, total: number): PanState {
       </div>
       <div class="flex flex-1 flex-col gap-4 p-4">
         <div>
-          <h3 class="font-display text-lg font-bold leading-snug text-fg">{{ name() }}</h3>
+          <h3 [id]="nameId" class="font-display text-lg font-bold leading-snug text-fg">{{ name() }}</h3>
           <p class="mt-1 font-display text-base text-fg">{{ price() | ron }}</p>
           @if (description()) {
             <p [id]="descriptionId" class="mt-2 text-sm text-fg-muted" [class.line-clamp-1]="long() && !expanded()" data-pan-description>{{ description() }}</p>
@@ -88,6 +88,8 @@ export class PanComponent {
 
   private static next = 0;
   readonly descriptionId = `cc-pan-description-${PanComponent.next++}`;
+  /** The name's id, for the control a page puts in the pan (*Add to cart*): `aria-describedby` says which dish it is for. */
+  readonly nameId = `cc-pan-name-${PanComponent.next++}`;
   /** Whether the whole description shows (only a long one is ever cut). */
   readonly expanded = signal(false);
   readonly long = computed(() => this.description().length > DESCRIPTION_PREVIEW);

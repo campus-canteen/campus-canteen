@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { expectNoA11yViolations } from './support/a11y';
 import { createDish, deleteMenu, freeMenuDates, publishMenu, runId, settings, signInAsManager, staff } from './support/api';
 import { fillSignIn, registerNewStudent, signInThroughPage, signOut } from './support/auth';
 import { exportOf, saveCsv } from './support/download';
@@ -61,6 +62,7 @@ test.describe('publisher', () => {
     await addDish(page, soup.toUpperCase(), 'Soup', '10');
     await expect(page.getByText('A dish with this name already exists.')).toBeVisible();
     await expect(page.getByText(`${soup.toUpperCase()} added`)).toHaveCount(0);
+    await expectNoA11yViolations(page, 'Dishes with a name refused');
 
     await goToStaffPage(page, 'Manager', 'Menus');
     await expect(heading(page)).toHaveText('Menus');
@@ -74,6 +76,7 @@ test.describe('publisher', () => {
     published = date;
     await page.getByRole('button', { name: 'Publish daily menu' }).click();
     await expect(page.getByText('A menu is already published for this date.')).toBeVisible();
+    await expectNoA11yViolations(page, 'Menus with dishes chosen and a date refused');
 
     await goToStaffPage(page, 'Manager', 'Reports');
     await page.getByLabel('Report date').fill(date);
@@ -82,6 +85,7 @@ test.describe('publisher', () => {
     const row = page.locator('table[data-dishes] tbody tr', { hasText: soup });
     // Dish, then cooked, left, ordered, to collect, picked up, no-show and turned away (UI3: a table at every width).
     await expect(row.locator('td')).toHaveText([soup, '3', '3', '0', '0', '0', '0', '0']);
+    await expectNoA11yViolations(page, 'Reports, a day');
     const dishes = await saveCsv(page, exportOf(page, 'Portions per dish'));
     expect(dishes.name).toBe(`campuscanteen-report-dishes-${date}.csv`);
     expect(dishes.lines[0]).toBe('﻿Dish,Cooked,Left,Ordered,To collect,Picked up,No-show,Turned away');
@@ -100,6 +104,7 @@ test.describe('publisher', () => {
     await expect(dishForm('share')).toHaveAttribute('aria-checked', 'true');
     const drawing = dishChart.locator('cc-chart [role="img"]');
     await expect(drawing).toHaveAttribute('aria-label', /^Share of the portions cooked, 6 cooked: /);
+    await expectNoA11yViolations(page, 'Reports, the dishes as Share');
     const said = await drawing.getAttribute('aria-label');
     expect(said).toContain(`${soup} 3 (50 %)`);
     expect(said).toContain(`${side} 3 (50 %)`);
@@ -123,6 +128,7 @@ test.describe('publisher', () => {
     await expect(day.locator('td').first()).toHaveText(formatMenuDate(date));
     const periodDish = page.locator('table[data-period-dishes] tbody tr', { hasText: soup });
     await expect(periodDish.locator('td')).toHaveText([soup, 'Soup', '1', '3', '0', '0', '0', '0']);
+    await expectNoA11yViolations(page, 'Reports, a period');
     const periodDishes = await saveCsv(page, exportOf(page, 'Portions per dish over the period'));
     expect(periodDishes.name).toBe(`campuscanteen-period-dishes-${from}-${date}.csv`);
     expect(periodDishes.lines[0]).toBe('﻿Dish,Category,Days on menu,Cooked,Ordered,Picked up,No-show,Turned away');
@@ -155,6 +161,7 @@ test.describe('publisher', () => {
     const accuracy = page.getByRole('region', { name: 'How accurate it has been' });
     await expect(accuracy.getByText('Not enough days with orders to check it yet.', { exact: true })
       .or(accuracy.getByText(/^One working day ahead, the forecast was off by/))).toBeVisible();
+    await expectNoA11yViolations(page, 'Forecast as the API answered');
 
     await goToStaffPage(page, 'Manager', 'Dishes');
     await addDish(page, stew, 'Main', '19');
@@ -168,6 +175,8 @@ test.describe('publisher', () => {
     await page.getByRole('button', { name: `Reactivate ${stew}` }).click();
     await expect(page.getByText(`${stew} is active again`)).toBeVisible();
     await page.getByRole('button', { name: `Delete ${stew}`, exact: true }).click();
+    await expect(page.getByRole('button', { name: `Delete ${stew} for good` })).toBeVisible();
+    await expectNoA11yViolations(page, 'Dishes, a delete waiting for its second click');
     await page.getByRole('button', { name: `Delete ${stew} for good` }).click();
     await expect(page.getByText(`${stew} deleted.`)).toBeVisible();
     await expect(page.getByRole('button', { name: `Edit ${stew}` })).toHaveCount(0);
@@ -198,6 +207,7 @@ test.describe('publisher', () => {
     const windowsOf = card.getByRole('list', { name: `Pickup windows of ${label}` });
     await card.getByRole('button', { name: `Edit the menu of ${label}` }).click();
     await card.getByLabel(`Portions of ${salad}`).fill('7');
+    await expectNoA11yViolations(page, 'Menus, a menu’s editor open');
     await card.getByRole('button', { name: 'Remove the window at 14:45' }).click();
     await card.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText(`The menu of ${label} is saved.`)).toBeVisible();
@@ -248,9 +258,10 @@ test.describe('publisher', () => {
     await expect(page.getByText('There is no menu published for this day.')).toBeVisible();
 
     const from = page.locator(`tbody[data-menu-date="${source}"]`);
-    await from.getByRole('button', { name: `Copy the menu of ${formatMenuDate(source)} to another day` }).click();
+    await from.getByRole('button', { name: `Copy to another day: the menu of ${formatMenuDate(source)}` }).click();
     await expect(from.locator('[data-copy-left-out]')).toHaveText(/1 deactivated dish is left out/);
     await expect(from.locator('[data-copy-summary]')).toContainText('Dishes with their portions: 1. Pickup windows with their places: 3.');
+    await expectNoA11yViolations(page, 'Menus, the copy form open');
     await from.getByLabel('Copy to', { exact: true }).fill(target);
     await from.getByRole('button', { name: 'Publish copy' }).click();
     await expect(page.getByText(`The menu is copied to ${formatMenuDate(target)}.`)).toBeVisible();

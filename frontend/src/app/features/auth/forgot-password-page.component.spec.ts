@@ -112,6 +112,16 @@ describe('ForgotPasswordPageComponent', () => {
     expect(submit().disabled).toBe(true);
   });
 
+  it('given the email sent, when the code step replaces it, then the step’s heading takes the focus', async () => {
+    const atStart = doc().activeElement;
+
+    await toCodeStep();
+
+    expect(atStart).toBe(doc().body);
+    expect(heading()).toBe('Check your email');
+    expect(doc().activeElement).toBe(doc().querySelector('h1'));
+  });
+
   it('given an email of the wrong shape, when refused, then the message shows under Email', async () => {
     await sendEmail('ana');
 

@@ -109,9 +109,9 @@ describe('StaffAccountsPageComponent', () => {
   it('given an active manager and a deactivated counter, when loaded, then each row offers the other role and the opposite of its status', async () => {
     await answerLoad([manager, counter]);
 
-    expect(button('Make Maria Manager (SYNTHETIC) counter staff')).toBeTruthy();
+    expect(button('Make counter staff: Maria Manager (SYNTHETIC)')).toBeTruthy();
     expect(button('Deactivate Maria Manager (SYNTHETIC)')).toBeTruthy();
-    expect(button('Make Ion Counter (SYNTHETIC) manager')).toBeTruthy();
+    expect(button('Make manager: Ion Counter (SYNTHETIC)')).toBeTruthy();
     expect(button('Reactivate Ion Counter (SYNTHETIC)')).toBeTruthy();
     expect(button('Deactivate Ion Counter (SYNTHETIC)')).toBeUndefined();
   });
@@ -230,7 +230,7 @@ describe('StaffAccountsPageComponent', () => {
   it('given a manager, when switching the role, then the API gets the new role only, the row shows it and a message says they sign in again', async () => {
     await answerLoad([manager, counter]);
 
-    button('Make Maria Manager (SYNTHETIC) counter staff').click();
+    button('Make counter staff: Maria Manager (SYNTHETIC)').click();
     const request = http.expectOne(`${STAFF}/${manager.id}`);
     request.flush({ ...manager, role: 'CounterStaff' });
     await fixture.whenStable();
@@ -244,7 +244,7 @@ describe('StaffAccountsPageComponent', () => {
   it('given counter staff, when switching the role, then the API gets Manager and a message says they are now manager', async () => {
     await answerLoad([counter]);
 
-    button('Make Ion Counter (SYNTHETIC) manager').click();
+    button('Make manager: Ion Counter (SYNTHETIC)').click();
     const request = http.expectOne(`${STAFF}/${counter.id}`);
     request.flush({ ...counter, role: 'Manager' });
     await fixture.whenStable();
@@ -288,7 +288,7 @@ describe('StaffAccountsPageComponent', () => {
     button('Deactivate Maria Manager (SYNTHETIC)').click();
     fixture.detectChanges();
 
-    expect(button('Make Maria Manager (SYNTHETIC) counter staff').disabled).toBe(true);
+    expect(button('Make counter staff: Maria Manager (SYNTHETIC)').disabled).toBe(true);
     expect(button('Deactivate Maria Manager (SYNTHETIC)').disabled).toBe(true);
     expect(button('Reactivate Ion Counter (SYNTHETIC)').disabled).toBe(false);
     http.expectOne(`${STAFF}/${manager.id}`).flush({ ...manager, isActive: false });
@@ -310,7 +310,7 @@ describe('StaffAccountsPageComponent', () => {
     const RESET = `${STAFF}/${manager.id}/password`;
     const openReset = async () => {
       await answerLoad([manager, counter]);
-      button('Reset the password of Maria Manager (SYNTHETIC)').click();
+      button('Reset password for Maria Manager (SYNTHETIC)').click();
       fixture.detectChanges();
     };
     const setPassword = async (password = 'second-password', confirm = password) => {

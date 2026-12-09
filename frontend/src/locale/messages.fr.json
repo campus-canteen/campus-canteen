@@ -337,11 +337,11 @@
     "staff.active": "Actif",
     "staff.deactivated": "Désactivé",
     "staff.make.manager": "Passer en gérant",
-    "staff.makeNamed.manager": "Passer {$name} en gérant",
+    "staff.makeNamed.manager": "Passer en gérant : {$name}",
     "staff.created.manager": "{$name} peut maintenant se connecter via Connexion du personnel, avec le rôle de gérant.",
     "staff.switched.manager": "{$name} a désormais le rôle de gérant. Une nouvelle connexion est nécessaire pour continuer.",
     "staff.make.counterStaff": "Passer au comptoir",
-    "staff.makeNamed.counterStaff": "Passer {$name} au comptoir",
+    "staff.makeNamed.counterStaff": "Passer au comptoir : {$name}",
     "staff.created.counterStaff": "{$name} peut maintenant se connecter via Connexion du personnel, avec le rôle de personnel du comptoir.",
     "staff.switched.counterStaff": "{$name} a désormais le rôle de personnel du comptoir. Une nouvelle connexion est nécessaire pour continuer.",
     "staff.roleColumn": "Rôle",
@@ -754,6 +754,8 @@
     "counter.scan.alreadyNoShow": "{$name} : cette commande est marquée non retirée.",
     "counter.scan.cancelled": "{$name} : cette commande est annulée.",
     "order.qrHint": "Montrez ce code au comptoir : le personnel le scanne pour trouver votre commande.",
-    "order.qrLabel": "Code QR de la commande {$number}"
+    "order.qrLabel": "Code QR de la commande {$number}",
+    "cart.said.count": "{$dish} : {$count} sur votre ticket.",
+    "cart.said.removed": "{$dish} : retiré de votre ticket."
   }
 }

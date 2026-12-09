@@ -127,6 +127,24 @@ describe('RegisterPageComponent', () => {
     expect(TestBed.inject(Router).url).toBe('/register');
   });
 
+  it('given the page just opened, when shown, then its heading has not taken the focus', () => {
+    expect(doc().activeElement).toBe(doc().body);
+  });
+
+  it('given the code sent, when the code step replaces the details, then its heading takes the focus, and the details’ heading on Change details', async () => {
+    await toCodeStep();
+    const atCode = [heading(), doc().activeElement === doc().querySelector('h1')];
+    button('Change details').focus();
+
+    button('Change details').click();
+    await settle();
+
+    expect(atCode).toEqual(['Check your email', true]);
+    expect(heading()).toBe('Create an account');
+    expect(doc().activeElement).toBe(doc().querySelector('h1'));
+    expect(doc().querySelector('h1')!.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('given a code request running, when shown, then the button is disabled and says so', async () => {
     await fillAndSubmit();
     harness.detectChanges();
