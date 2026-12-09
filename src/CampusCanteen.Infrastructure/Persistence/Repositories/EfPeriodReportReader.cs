@@ -8,7 +8,8 @@ namespace CampusCanteen.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// <see cref="IPeriodReportReader"/> as read-only grouped projections in SQLite (<see cref="DemandQueries"/>):
-/// cooked portions per day and dish, demand per day/dish and status, and sold-out refusals turned away (R19).
+/// cooked portions per day and dish, demand per day/dish and status, sold-out refusals turned away (R19), and the
+/// students' ratings per dish on orders of the period's days (R31).
 /// No aggregate is tracked or materialised, and there is no loop over the days.
 /// </summary>
 public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeriodReportReader
@@ -112,6 +113,8 @@ public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeri
             .Select(group => new { MenuItemId = group.Key, Portions = group.Sum(refusal => refusal.Portions) })
             .ToDictionaryAsync(row => row.MenuItemId, row => row.Portions, cancellationToken);
 
+        var dishRatings = await LoadDishRatingsAsync(from, to, cancellationToken);
+
         return dishCooked
             .Select(dish => new PeriodReportDish(
                 dish.MenuItemId,
@@ -122,8 +125,32 @@ public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeri
                 dishDemand.Where(row => row.MenuItemId == dish.MenuItemId).Sum(row => row.Portions),
                 dishDemand.Where(row => row.MenuItemId == dish.MenuItemId && row.Status == OrderStatus.PickedUp).Sum(row => row.Portions),
                 dishDemand.Where(row => row.MenuItemId == dish.MenuItemId && row.Status == OrderStatus.NoShow).Sum(row => row.Portions),
-                dishTurnedAway.GetValueOrDefault(dish.MenuItemId)))
+                dishTurnedAway.GetValueOrDefault(dish.MenuItemId),
+                dishRatings.GetValueOrDefault(dish.MenuItemId).ThumbsUp,
+                dishRatings.GetValueOrDefault(dish.MenuItemId).Ratings))
             .OrderBy(dish => dish.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>R31: per dish, the thumbs up and all ratings on orders whose menu date is in the period; a dish with none is left out.</summary>
+    private async Task<Dictionary<Guid, (int ThumbsUp, int Ratings)>> LoadDishRatingsAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        var rows = await context.DishRatings
+            .AsNoTracking()
+            .Join(context.Orders, rating => rating.OrderId, order => order.Id, (rating, order) => new { rating.MenuItemId, rating.Liked, order.MenuDate })
+            .Where(row => row.MenuDate >= from && row.MenuDate <= to)
+            .GroupBy(row => row.MenuItemId)
+            .Select(group => new
+            {
+                MenuItemId = group.Key,
+                ThumbsUp = group.Count(row => row.Liked),
+                Ratings = group.Count(),
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows.ToDictionary(row => row.MenuItemId, row => (row.ThumbsUp, row.Ratings));
     }
 }

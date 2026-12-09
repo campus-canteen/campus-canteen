@@ -1055,6 +1055,14 @@ Template for the next entries:
 - **A second run found what the first could not:** the first full end-to-end run was green; the second on the same database failed two flows with `target-size` on the menu's days. Not a page fault: with more dishes on the menu the last click had scrolled the page, the sticky bar lay over half of the chips' row, and axe measured what was left (12.5 px). The helper now scrolls to the top before it scans; both runs were then repeated on a fresh database.
 - **Skill change:** `angular-frontend` rule 18 (accessibility: no bare `href="#…"`, one `h1`, the focus after a swap, what is said, names, inert, hover content, 44 px, room for the ring, forced colours, the scans; improvements 25 to 27), *Context* (the focus helpers, the skip link, `CartStore.said`, the drawer, the table frame) and a *Done when* line (walk it once with the keyboard); `frontend-testing` rule 16 (a new page goes into `accessibility.e2e.ts`, a new state gets a scan after an assertion that it shows, fix the page and never the scan), *Context* (the helper, the flow, the focus in specs, the counts) and a *Done when* line.
 
+### 103 · 2026-12-09 · Dish ratings: the API (Sprint 7 item 13, step RT1, D65, R31)
+
+- **Asked:** "start RT1" (M1), from the local step plan: the domain `DishRating`, route 42, route 16 lines' `liked`, route 30 dishes' ratings; the model change described for M1's migration.
+- **Skills:** `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`.
+- **Result:** `Domain/Ratings` (`DishRating`, its own aggregate beside `Order`: `IsOpen`, `CanRate`, `Rate`; `NewDishRating`, `DishRatingErrors`, `IDishRatingRepository`); route 42 `RateOrderDishes` (`PUT /orders/{id}/ratings`, Student, 204, a lost race on the (order, dish) index retried once); route 16 gives each line `liked` and each order `canRate`; route 30 each dish `thumbsUp`, `ratings` and `likedShare` (`null` with none). M1's migration `AddDishRatings`. Three details ADR 065 left open, settled and recorded there (*As built*): `canRate`, `likedShare`, a missing `liked` refused. 1495 tests (979 unit, 516 integration; route matrix 177 cases), 100 %: 2786/2786 lines, 908/908 branches, 40 handlers; Newman twice on one fresh database, 419 requests, 963 assertions, and `Orders` and `Reports` alone.
+- **Bad output, and where it came from:** (1) route 16's reader looked up a line's rating by `order.Id` inside the lines' projection: EF Core needs SQL `APPLY` for that, SQLite has none, and every `GET /me/orders` was a 500, even for a student with no orders. The build and the unit tests (a fake reader) could not see it; the integration tests did, once the migration was in. The subquery now correlates on the line's own `OrderId`, and `efcore-sqlite-repositories` says so (improvement 28). (2) The period reader's extra lookups pushed `LoadDishesAsync` to complexity 11 (CA1502): the ratings moved to their own method returning a tuple, whose default needs no `??`. (3) My own script put the period report's new Postman check in the request's pre-request script instead of its test script; caught in the diff before any run, so no skill change.
+- **Skill change:** `efcore-sqlite-repositories` (*Read interfaces*: a nested projection's subquery refers only to its own row; *Context*: `DishRatings`, `EfDishRatingRepository`, the two readers), and every skill's *Context* for the new slice, fake, helpers, load test, folder and counts.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1573,3 +1581,15 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "**The focus is never left on nothing.** A control that is replaced when pressed (…) moves the focus to what replaced it with `focusWhenRendered`; after an answer from the API, with `{ ifLost: true }` (…). A delete's second click puts the focus on *Keep*, never on the delete." and "**Room for the focus ring** (2 px, 2 px away): a row or column of controls that scrolls gets padding on every side and `ccFocusRoom` (`scroll-padding` does not do it …), and a frame that holds controls does not use `overflow-hidden` to round its corners."
 
 **Re-run:** specs of each swap (`document.activeElement`) and of `ccFocusRoom` and the table frame; the keyboard walks of every area at 360 and 1280 px report every stop's ring whole.
+
+### 28 · `efcore-sqlite-repositories`: a nested projection's subquery on SQLite
+
+**Before** (*Read interfaces*): "Every read is `AsNoTracking()` and `Select`s straight into the interface's records"; nothing about what a subquery inside a nested collection may refer to.
+
+**Bad output it produced.** `EfStudentOrdersReader` read each line's rating with `context.DishRatings.Where(rating => rating.OrderId == order.Id && …)` inside `order.Lines.Select(...)`. SQLite cannot run the SQL `APPLY` this needs, so `GET /api/v1/me/orders` answered 500 for every student, even one with no orders. It built and passed the unit tests; five integration tests failed.
+
+**After:**
+
+> "**A subquery inside a nested projection refers only to the row it is in** (the line, through its own key, `EF.Property<Guid>(line, "OrderId")`), never to the outer row (`order.Id`): that needs SQL `APPLY`, which SQLite does not have …"
+
+**Re-run:** `GetMyOrdersEndpointTests`, 7 of 7, then the whole suite.

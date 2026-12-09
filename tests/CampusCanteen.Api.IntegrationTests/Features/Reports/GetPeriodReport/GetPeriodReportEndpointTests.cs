@@ -58,13 +58,47 @@ public sealed class GetPeriodReportEndpointTests : IAsyncLifetime, IDisposable
             mondayDaily.TurnedAway + tuesdayDaily.TurnedAway,
             0.5));
         body.Dishes.Should().Equal(
-            new GetPeriodReportDishResponse(pasta.Id, "Pasta", "Soup", 1, 10, 1, 0, 1, 0),
-            new GetPeriodReportDishResponse(soup.Id, "Tomato soup", "Soup", 2, 20, 3, 1, 0, 10));
+            new GetPeriodReportDishResponse(pasta.Id, "Pasta", "Soup", 1, 10, 1, 0, 1, 0, 0, 0, null),
+            new GetPeriodReportDishResponse(soup.Id, "Tomato soup", "Soup", 2, 20, 3, 1, 0, 10, 0, 0, null));
         var counted = await _factory.InDatabaseAsync(db => db.Orders
             .Where(order => order.MenuDate >= Monday && order.MenuDate <= Tuesday && order.Status != OrderStatus.Cancelled)
             .SelectMany(order => order.Lines)
             .SumAsync(line => line.Quantity));
         counted.Should().Be(body.Totals.Ordered);
+    }
+
+    [Fact]
+    [Trait("Rule", "R31")]
+    public async Task Given_RatingsInAndOutOfThePeriod_When_ReportingPeriod_Then_CountsOnlyThePeriodsWithTheShareOfThumbsUp()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup");
+        await _manager.PublishMenuAsync(Monday, soup.Id);
+        await _manager.PublishMenuAsync(Tuesday, soup.Id);
+        var counter = await _factory.CreateClientAsAsync(AccountRole.CounterStaff);
+        var students = new[] { await _factory.CreateStudentAsync(), await _factory.CreateStudentAsync(), await _factory.CreateStudentAsync() };
+        var monday = new[]
+        {
+            await students[0].PlaceOrderAsync(Monday, soup.Id),
+            await students[1].PlaceOrderAsync(Monday, soup.Id),
+            await students[2].PlaceOrderAsync(Monday, soup.Id),
+        };
+        var tuesday = await students[0].PlaceOrderAsync(Tuesday, soup.Id);
+        await counter.MarkPickedUpAsync(monday[0].Id);
+        await counter.MarkPickedUpAsync(monday[1].Id);
+        await counter.MarkPickedUpAsync(monday[2].Id);
+        await students[0].RateAsync(monday[0].Id, (soup.Id, true));
+        await students[1].RateAsync(monday[1].Id, (soup.Id, true));
+        await students[2].RateAsync(monday[2].Id, (soup.Id, false));
+        _factory.Clock.Advance(TimeSpan.FromDays(1));
+        await counter.MarkPickedUpAsync(tuesday.Id);
+        await students[0].RateAsync(tuesday.Id, (soup.Id, false));
+
+        var response = await _manager.GetAsync(ApiClientExtensions.PeriodReport(Monday, Monday));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var dish = (await response.Content.ReadFromJsonAsync<GetPeriodReportResponse>())!.Dishes.Should().ContainSingle().Subject;
+        (dish.ThumbsUp, dish.Ratings, dish.LikedShare).Should().Be((2, 3, 0.6667));
+        (await _factory.InDatabaseAsync(db => db.DishRatings.CountAsync())).Should().Be(4);
     }
 
     [Fact]

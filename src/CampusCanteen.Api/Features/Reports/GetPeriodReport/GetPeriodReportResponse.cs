@@ -4,7 +4,9 @@ namespace CampusCanteen.Api.Features.Reports.GetPeriodReport;
 
 /// <summary>
 /// The kitchen's view over an inclusive canteen-local period. <c>Ordered</c> counts portions in orders that are not
-/// cancelled (D6); <c>TurnedAway</c> counts portions sold-out dishes turned away (R19).
+/// cancelled (D6); <c>TurnedAway</c> counts portions sold-out dishes turned away (R19). Each dish's <c>Ratings</c> and
+/// <c>ThumbsUp</c> count the students' ratings (R31) on orders of the period; <c>LikedShare</c> is <c>null</c> with none,
+/// never 0 (D65).
 /// </summary>
 public sealed record GetPeriodReportResponse(
     DateOnly From,
@@ -30,7 +32,10 @@ public sealed record GetPeriodReportResponse(
                 dish.Ordered,
                 dish.PickedUp,
                 dish.NoShow,
-                dish.TurnedAway))
+                dish.TurnedAway,
+                dish.ThumbsUp,
+                dish.Ratings,
+                dish.Ratings == 0 ? null : Math.Round((double)dish.ThumbsUp / dish.Ratings, 4)))
             .ToArray();
 
         var pickedUp = days.Sum(day => day.PickedUp);
@@ -77,4 +82,7 @@ public sealed record GetPeriodReportDishResponse(
     int Ordered,
     int PickedUp,
     int NoShow,
-    int TurnedAway);
+    int TurnedAway,
+    int ThumbsUp,
+    int Ratings,
+    double? LikedShare);

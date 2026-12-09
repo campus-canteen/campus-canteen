@@ -3,6 +3,7 @@ using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
+using CampusCanteen.Domain.Ratings;
 using CampusCanteen.Forecasting;
 
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +40,9 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
 
     /// <summary>The students' carts, one per student and menu date (D60).</summary>
     public DbSet<Cart> Carts => Set<Cart>();
+
+    /// <summary>The students' dish ratings, one per order and dish (R31, D65).</summary>
+    public DbSet<DishRating> DishRatings => Set<DishRating>();
 
     /// <summary>The forecast log (README §10.8, D37): telemetry, written by <c>EfForecastLog</c> only.</summary>
     public DbSet<ForecastLogEntry> ForecastLogs => Set<ForecastLogEntry>();

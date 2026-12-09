@@ -16,7 +16,7 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206112239_AddPasswordChange";
+    public override string LastMigrationId => "20261209161035_AddDishRatings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -389,6 +389,36 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("OrderLines");
             });
 
+        modelBuilder.Entity("CampusCanteen.Domain.Ratings.DishRating", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Liked")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("MenuItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("RatedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MenuItemId");
+
+                b.HasIndex("OrderId", "MenuItemId")
+                    .IsUnique();
+
+                b.ToTable("DishRatings");
+            });
+
         modelBuilder.Entity("CampusCanteen.Forecasting.ForecastLogEntry", b =>
             {
                 b.Property<Guid>("Id")
@@ -514,6 +544,15 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("CampusCanteen.Domain.Orders.Order", null)
                     .WithMany("Lines")
+                    .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Ratings.DishRating", b =>
+            {
+                b.HasOne("CampusCanteen.Domain.Orders.Order", null)
+                    .WithMany()
                     .HasForeignKey("OrderId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
