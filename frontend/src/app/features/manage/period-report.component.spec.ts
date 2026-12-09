@@ -112,10 +112,34 @@ describe('PeriodReportComponent', () => {
     show({ ...report, dishes: [...report.dishes, { ...report.dishes[0], menuItemId: 'x', name: null, category: null }] });
 
     expect(rows('data-period-dishes')).toEqual([
-      'Apple pie Dessert 1 15 9 7 1 0',
-      'Tomato soup Soup 2 30 21 17 1 3',
-      'Unnamed dish 2 30 21 17 1 3'
+      'Apple pie Dessert 1 15 9 7 1 0 – Not rated',
+      'Tomato soup Soup 2 30 21 17 1 3 67\u00a0% of 3\u00a0ratings',
+      'Unnamed dish 2 30 21 17 1 3 67\u00a0% of 3\u00a0ratings'
     ]);
+  });
+
+  it('given a dish nobody rated, when shown, then Liked is a dash a screen reader hears as Not rated, never 0 %', () => {
+    show();
+
+    const cell = all('table[data-period-dishes] tbody tr')[0].querySelector('[data-liked]')!;
+
+    expect(cell.querySelector('[aria-hidden="true"]')!.textContent).toBe('–');
+    expect(cell.querySelector('.sr-only')!.textContent).toBe('Not rated');
+    expect(cell.textContent).not.toContain('%');
+  });
+
+  it('given one rating, a thumbs up, when shown, then Liked says 100 % of 1 rating, so it reads as one', () => {
+    const report = periodReport();
+
+    show({ ...report, dishes: [{ ...report.dishes[0], thumbsUp: 1, ratings: 1, likedShare: 1 }] });
+
+    expect(all('[data-liked]')[0].textContent!.trim()).toBe('100\u00a0% of 1\u00a0rating');
+  });
+
+  it('given the Liked header, when shown, then it ends the dishes table', () => {
+    show();
+
+    expect(all('table[data-period-dishes] thead th').map(th => th.textContent!.trim()).at(-1)).toBe('Liked');
   });
 
   it('given the days, when their Export CSV is pressed, then the file is named after the period and holds the table', async () => {
@@ -139,9 +163,9 @@ describe('PeriodReportComponent', () => {
 
     expect(saved[0].fileName).toBe('campuscanteen-period-dishes-2026-10-27-2026-11-02.csv');
     expect(await csvLines(saved[0])).toEqual([
-      'Dish,Category,Days on menu,Cooked,Ordered,Picked up,No-show,Turned away',
-      'Apple pie,Dessert,1,15,9,7,1,0',
-      'Tomato soup,Soup,2,30,21,17,1,3',
+      'Dish,Category,Days on menu,Cooked,Ordered,Picked up,No-show,Turned away,Thumbs up,Ratings',
+      'Apple pie,Dessert,1,15,9,7,1,0,0,0',
+      'Tomato soup,Soup,2,30,21,17,1,3,2,3',
       ''
     ]);
   });

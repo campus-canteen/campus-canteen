@@ -29,6 +29,11 @@ const messages: Record<string, string> = {
   'DailyMenu.DuplicateSlot': $localize`:@@error.DailyMenu.DuplicateSlot:Two pickup windows cannot start at the same time.`,
   'DailyMenu.UnknownMenuItem': $localize`:@@error.DailyMenu.UnknownMenuItem:One of the dishes no longer exists. Cancel and edit the menu again.`,
   'DailyMenu.InvalidPortions': $localize`:@@error.DailyMenu.InvalidPortions:Portions per dish must be at least 1.`,
+  // R31 (D65). The request's own codes (EmptyRatings, MenuItemRequired, LikedRequired, DuplicateDish) never come from the
+  // order page, which sends one dish with true or false; their detail is the fallback.
+  'DishRating.OrderNotPickedUp': $localize`:@@error.DishRating.OrderNotPickedUp:Only an order you picked up can be rated. Rate it after lunch.`,
+  'DishRating.RatingClosed': $localize`:@@error.DishRating.RatingClosed:This order can no longer be rated: rating closes a week after its day.`,
+  'DishRating.DishNotOnOrder': $localize`:@@error.DishRating.DishNotOnOrder:This dish is not on this order any more. Reload the page and try again.`,
   'Cart.MenuDateRequired': $localize`:@@error.Cart.MenuDateRequired:Choose a day for your ticket first.`,
   'Cart.MenuItemRequired': $localize`:@@error.Cart.MenuItemRequired:One of the dishes on your ticket is not known. Take it off and add it again from the menu.`,
   'Cart.InvalidQuantity': $localize`:@@error.Cart.InvalidQuantity:Each dish on your ticket needs at least one portion.`,

@@ -174,4 +174,132 @@ describe('OrderPageComponent', () => {
       expect(printed()).toBe(prints);
     });
   }
+  describe('rating the dishes (R31, route 42)', () => {
+    const soup = '0195d000-0000-7000-8000-000000000001';
+    const pie = '0195d000-0000-7000-8000-000000000002';
+    const rateable = () => studentOrder({
+      status: 'PickedUp', canRate: true,
+      lines: [{ menuItemId: soup, name: 'Tomato soup', quantity: 1, liked: null }, { menuItemId: pie, name: 'Apple pie', quantity: 1, liked: false }]
+    });
+    const root = () => fixture.nativeElement as HTMLElement;
+    const thumb = (dish: string, which: 'up' | 'down') =>
+      root().querySelector<HTMLButtonElement>(`[data-rate-dish="${dish}"] [data-thumb="${which}"]`)!;
+
+    it('given a picked-up order the API says can be rated, when shown, then each dish has a thumbs up and down, pressed as rated', () => {
+      const order = rateable();
+
+      show(order.id, settings(), [order]);
+
+      expect(text()).toContain('How was it?');
+      expect(root().querySelector(`[data-rate-dish="${soup}"] [role="group"]`)!.getAttribute('aria-label')).toBe('Rate Tomato soup');
+      expect(thumb(soup, 'up').getAttribute('aria-label')).toBe('Thumbs up');
+      expect(thumb(soup, 'up').getAttribute('aria-pressed')).toBe('false');
+      expect(thumb(soup, 'down').getAttribute('aria-pressed')).toBe('false');
+      expect(thumb(pie, 'down').getAttribute('aria-pressed')).toBe('true');
+      expect(thumb(pie, 'up').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('given a picked-up order the API says can no longer be rated, when shown, then there is nothing to rate', () => {
+      const order = studentOrder({ status: 'PickedUp', canRate: false });
+
+      show(order.id, settings(), [order]);
+
+      expect(root().querySelector('[data-rating]')).toBeNull();
+    });
+
+    it('given a dish not rated, when its thumbs up is pressed, then that one rating is PUT, shows pressed and is said', () => {
+      const order = rateable();
+      show(order.id, settings(), [order]);
+
+      thumb(soup, 'up').click();
+      const request = http.expectOne(`/api/v1/orders/${order.id}/ratings`);
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ ratings: [{ menuItemId: soup, liked: true }] });
+      expect(thumb(soup, 'up').getAttribute('aria-pressed')).toBe('true');
+      const said = root().querySelector('[data-rate-message]')!;
+      expect(said.getAttribute('aria-live')).toBe('polite');
+      expect(said.querySelector('[role="status"]')!.textContent).toContain('Saved: thumbs up for Tomato soup.');
+    });
+
+    it('given a dish rated down, when its thumbs up is pressed, then the rating changes to up', () => {
+      const order = rateable();
+      show(order.id, settings(), [order]);
+
+      thumb(pie, 'up').click();
+      const request = http.expectOne(`/api/v1/orders/${order.id}/ratings`);
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+
+      expect(request.request.body).toEqual({ ratings: [{ menuItemId: pie, liked: true }] });
+      expect(thumb(pie, 'up').getAttribute('aria-pressed')).toBe('true');
+      expect(thumb(pie, 'down').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('given a dish rated down, when its thumbs down is pressed again, then nothing is sent', () => {
+      const order = rateable();
+      show(order.id, settings(), [order]);
+
+      thumb(pie, 'down').click();
+
+      http.expectNone(`/api/v1/orders/${order.id}/ratings`);
+      expect(thumb(pie, 'down').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('given a rating on its way, when another thumb is pressed, then the buttons say they are busy and nothing more is sent', () => {
+      const order = rateable();
+      show(order.id, settings(), [order]);
+      thumb(soup, 'down').click();
+      fixture.detectChanges();
+
+      thumb(pie, 'up').click();
+
+      expect(thumb(pie, 'up').getAttribute('aria-disabled')).toBe('true');
+      expect(thumb(pie, 'up').disabled).toBe(false);
+      http.expectOne(`/api/v1/orders/${order.id}/ratings`).flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(thumb(soup, 'down').getAttribute('aria-pressed')).toBe('true');
+      expect(thumb(pie, 'up').getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('given the rating closed meanwhile, when a thumb is pressed, then the API\'s refusal is the alert and nothing shows pressed', () => {
+      const order = rateable();
+      show(order.id, settings(), [order]);
+      const refusal = problem('DishRating.RatingClosed', 422);
+
+      thumb(soup, 'up').click();
+      http.expectOne(`/api/v1/orders/${order.id}/ratings`).flush(refusal.body, refusal.init);
+      fixture.detectChanges();
+
+      expect(root().querySelector('[data-rate-message] [role="alert"]')!.textContent)
+        .toContain('This order can no longer be rated: rating closes a week after its day.');
+      expect(thumb(soup, 'up').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('given a refusal, when the next rating is saved, then the alert gives way to what was saved', () => {
+      const order = rateable();
+      show(order.id, settings(), [order]);
+      thumb(soup, 'up').click();
+      http.expectOne(`/api/v1/orders/${order.id}/ratings`).flush('boom', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(text()).toContain('Your rating could not be saved. Please try again.');
+
+      thumb(soup, 'down').click();
+      http.expectOne(`/api/v1/orders/${order.id}/ratings`).flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+
+      expect(root().querySelector('[data-rate-message] [role="alert"]')).toBeNull();
+      expect(text()).toContain('Saved: thumbs down for Tomato soup.');
+    });
+
+    it('given a dish the API no longer names, when shown, then its rating group names it Menu item', () => {
+      const order = studentOrder({ status: 'PickedUp', canRate: true, lines: [{ menuItemId: soup, name: null, quantity: 1, liked: null }] });
+
+      show(order.id, settings(), [order]);
+
+      expect(root().querySelector('[data-rating] [role="group"]')!.getAttribute('aria-label')).toBe('Rate Menu item');
+    });
+  });
 });

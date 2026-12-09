@@ -283,7 +283,7 @@ describe('CartPanelComponent', () => {
 
   describe('changing a placed order (R20)', () => {
     const soup = dish({ id: 'soup', name: 'Tomato soup' });
-    const order = studentOrder({ id: '0195b000-0000-7000-8000-00000000abcd', menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: 'soup', name: 'Tomato soup', quantity: 1 }] });
+    const order = studentOrder({ id: '0195b000-0000-7000-8000-00000000abcd', menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: 'soup', name: 'Tomato soup', quantity: 1, liked: null }] });
 
     beforeEach(() => cart.startChange(order, [soup]));
 

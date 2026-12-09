@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  DayOrdersResponse, Guid, IsoDate, PlaceOrderRequest, PlaceOrderResponse, StudentOrdersResponse, UpdateOrderRequest,
+  DayOrdersResponse, DishRatingRequest, Guid, IsoDate, PlaceOrderRequest, PlaceOrderResponse, StudentOrdersResponse, UpdateOrderRequest,
   UpdateOrderResponse
 } from '../models/api.models';
 
@@ -24,6 +24,11 @@ export class OrdersApiService {
     return this.http.get<StudentOrdersResponse>('/api/v1/me/orders', {
       params: { page }
     });
+  }
+
+  /** The student rates dishes of their own picked-up order, thumbs up or down (route 42, R31); a dish rated again is replaced. */
+  rateDishes(orderId: Guid, ratings: DishRatingRequest[]): Observable<void> {
+    return this.http.put<void>(`/api/v1/orders/${orderId}/ratings`, { ratings });
   }
 
   cancelOrder(orderId: string): Observable<void> {
