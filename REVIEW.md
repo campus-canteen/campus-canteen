@@ -1,6 +1,6 @@
 # REVIEW.md: code reviews
 
-The [`code-review`](.claude/skills/code-review/SKILL.md) skill's review of `main` at the end of every sprint, newest last (README §13, D26). Each entry is the skill's summary and table, unchanged, then a **Resolution** table that says, per finding, whether it was fixed (and in which PR) or kept (and why).
+The [`code-review`](.claude/skills/code-review/SKILL.md) skill's review of `main` at the end of every sprint, newest last (README §13, D26), and the teacher's review of 10 Dec 2026 (D69). Each entry is the skill's summary and table, unchanged, then a **Resolution** table that says, per finding, whether it was fixed (and in which PR) or kept (and why).
 
 ## Sprint 2 · 2026-10-28 · `main` at `0406613`
 
@@ -169,3 +169,45 @@ Reviewed: `src/`, `tests/`, `postman/` and `frontend/` (`src/app`, `e2e`), judge
 | 2 | **Fixed as proposed.** `LoadDishRatingsAsync` keeps only ratings whose order is `PickedUp`; an undone order's ratings stay stored and count again once it is picked up again. An integration test (rate, undo, mark no-show) gives the dish 0 ratings and `likedShare` `null` with the rating still stored (1 rating without the fix). R31 in README §5 and ADR 065 (*As built*) say so | #162 |
 | 3 | **Fixed as proposed.** `checkout` takes the queued save with the waiting one, so nothing is saved after the order; a refused order still saves the cart again. Two specs: placed, no further `PUT /carts` (one without the fix); refused, the whole cart saved once the save on its way answers | #162 |
 | 4 | **Fixed as proposed.** The scanner keeps the stream as soon as the camera gives it, and a failed load stops it before the message. Two specs, with the decoder failing after and before the camera starts: the track is stopped and the scanner *could not start* (left running without the fix) | #162 |
+
+## Teacher's review · 2026-12-10 · `main` at `d78c26d`
+
+Reviewed by the course's teacher with the teacher's own tooling: static analysis (a TypeScript AST and a C# token engine), duplication, secrets, git hotspots and blame, and a manual reading of every Major finding and every false positive. The build, the tests and the coverage were not run (no .NET SDK in the teacher's sandbox). Grade **9.0 / 10** (88 / 100, A): naming 9, best practices 9, complexity 9, testing 9, architecture 9, security 8, error handling 9, performance 8, dependencies and CI 9, documentation 8. The findings below are the teacher's, translated and shortened; the original report is kept by the team outside the repository. M1 decided on 11 Dec 2026 to fix every one in Sprint 8 (README §12 item 9, D69).
+
+### Findings
+
+**Summary:** 0 Critical · 3 Major · 8 Minor (11 findings), plus Info notes.
+
+| # | File:Line | Severity | Category | Problem | Proposed fix |
+| --- | --- | --- | --- | --- | --- |
+| MAJ-01 | src/CampusCanteen.Api/Program.cs; Common/Auth/AuthSetup.cs:30 | Major | security | HTTPS is not enforced: no `UseHttpsRedirection` or `UseHsts`, the cookie's `SecurePolicy` is `SameAsRequest`, `Urls` is `http://localhost`. Served without a TLS proxy, the session cookie travels in clear text | Outside Development: `UseHsts`, `UseHttpsRedirection`, `CookieSecurePolicy.Always`; `UseForwardedHeaders` configured explicitly behind a proxy |
+| MAJ-02 | frontend/; .github/ | Major | dependencies / CI | No ESLint on the frontend, and nothing scans the packages for vulnerabilities (no Dependabot, `npm audit`, `dotnet list package --vulnerable`) | `angular-eslint` with a CI step; `.github/dependabot.yml` for npm and NuGet; an audit step failing on high |
+| MAJ-03 | (git history) | Major | team process | 95.9 % of the commits, 93.4 % of the surviving logic and 94.7 % of the tests are M1's; M2 has no commit: bus factor 1 | Each member implements and presents their own features |
+| MIN-01 | Common/Email/GmailApiEmailSender.cs, PickupFolderMailbox.cs; Persistence/Repositories/EfPeriodReportReader.cs, EfDailyMenuRepository.cs; tools/CampusCanteen.Seed/Seeder.cs | Minor | testing | Complex code without dedicated tests | A fake `HttpMessageHandler` for Gmail; tests of the readers on SQLite |
+| MIN-02 | frontend/src/app/shared/ui/charts/chart-options.ts:219 | Minor | complexity | `columnChart`: cognitive 17, cyclomatic 15; the file is hotspot number 1 | Extract the series and axes into small functions |
+| MIN-03 | frontend/src/app/features/menu/student-menu-page.component.ts:291 | Minor | complexity | `StudentMenuPageComponent.load`: cognitive 12 | Move the choice of the day into the store |
+| MIN-04 | 20 Angular components | Minor | best practices | `.subscribe()` with no explicit teardown (mostly HTTP, which completes) | `takeUntilDestroyed()` or `toSignal`, uniformly |
+| MIN-05 | Features/Orders/PlaceOrder/OrderConfirmationEmail.cs:80; Domain/Accounts/PendingRegistration.cs:10; Domain/MenuItems/MenuItem.cs:9 | Minor | complexity | Constructors and factories with 7–8 parameters | A parameter record |
+| MIN-06 | Persistence/Repositories/EfDailyReportReader.cs:16, EfPeriodReportReader.cs:77 | Minor | performance / readability | EF queries of 57 lines each | Split into named projections |
+| MIN-07 | README.md, PROMPTS.md | Minor | documentation | README 330 KB, PROMPTS 249 KB: too large to use | A short README, chapters in `docs/`, the sprints in separate files |
+| MIN-08 | src/CampusCanteen.Api/appsettings.Development.json | Minor | security | Development passwords and the TOTP secret in the repository (SYNTHETIC) | Acceptable for synthetic values; cleaner with `dotnet user-secrets` and a generated seed |
+| Info | (various) | Info | naming / smells | 28 very short names (`to`, `me`); `SetStatus` without `Async`; two files with a second type; Angular selectors without a dash prefix; 7 non-null assertions; console output in tools; no Dockerfile. Verified false positives: service locators in DI factories, filtered `catch (Exception) when`, test credentials | – |
+
+The teacher's action plan: HTTPS (1 h), Dependabot and audits (1 h), ESLint (2–3 h), the coverage report as a CI artifact (1 h; CI already uploads `coverage-report`, but the teacher did not find it), tests for the Gmail sender and the EF readers (4–6 h), the two refactors (2 h), the docs split (2 h), and each member implementing and presenting their own features.
+
+### Resolution
+
+| # | Decision | Where |
+| --- | --- | --- |
+| MAJ-01 | **Planned:** F1, HTTPS outside Development (D69) | |
+| MAJ-02 | **Planned:** F2, ESLint in CI; F3, Dependabot, audits and the coverage summaries on every run (D69) | |
+| MAJ-03 | **Planned:** items 3–5 and F1–F9 are picked and authored by the teammates; the README's ownership tables stay as they are | |
+| MIN-01 | **Planned:** F4 (the readers), F7 (the email adapters and the repositories), Sprint 8 item 3 (the Seeder's tests) | |
+| MIN-02 | **Planned:** F6 | |
+| MIN-03 | **Planned:** F6 | |
+| MIN-04 | **Planned:** F2 | |
+| MIN-05 | **Planned:** F5, with a test that the model still matches the migrations | |
+| MIN-06 | **Planned:** F4, tests first | |
+| MIN-07 | **Planned:** F9, last, section numbers and IDs kept (D69) | |
+| MIN-08 | **Planned:** F8, generated per machine and per CI run (D69) | |
+| Info | **Planned:** short names, `SetStatusAsync`, one type per file (F5); non-null assertions, the frontend's short names and predicates (F2). **Kept:** the service-locator and catch-all signals (false positives, the teacher's own check); console output in Seed, Evaluate and `check-i18n.mjs` (command-line tools); `button[ccButton]`-style attribute selectors (consistent on purpose); `DishRating.Liked` (the API's `liked` and a column); no Dockerfile (no hosted deployment) | ADR 069 |
