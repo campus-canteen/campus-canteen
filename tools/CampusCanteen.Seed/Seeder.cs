@@ -2,6 +2,7 @@ using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
+using CampusCanteen.Domain.Ratings;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,7 +14,16 @@ namespace CampusCanteen.Seed;
 /// that day's instants. Every rule the API enforces (stock never negative, slot capacity, one order per student and day)
 /// therefore holds in the seeded data too. One <c>DbContext</c> scope and one save per day.
 /// </summary>
-internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, Random random, IReadOnlyList<int>? examWeeks)
+/// <remarks>
+/// SYNTHETIC ratings (R31, D65) are drawn by <paramref name="ratings"/>, from a second <see cref="Random"/>, so a seed's
+/// menus and orders are the same with or without them.
+/// </remarks>
+internal sealed class Seeder(
+    IServiceProvider services,
+    SeedCalendar calendar,
+    Random random,
+    IReadOnlyList<int>? examWeeks,
+    SyntheticRatings ratings)
 {
     private const double CancelledShare = 0.03;
     private const double NoShowShare = 0.05;
@@ -24,13 +34,16 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
     /// <summary>The SYNTHETIC dishes, with SYNTHETIC descriptions and allergens (D49): made up, never a real recipe.</summary>
     private static readonly SeedDish[] Dishes =
     [
-        new("Tomato soup (SYNTHETIC)", "Soup", 8.5m, 0.30, "SYNTHETIC: tomatoes, onion and celery, with croutons.", Allergens.Gluten | Allergens.Celery),
-        new("Chicken schnitzel (SYNTHETIC)", "Main", 22m, 0.30, "SYNTHETIC: breaded chicken breast with mashed potatoes.", Allergens.Gluten | Allergens.Eggs | Allergens.Milk),
-        new("Vegetable risotto (SYNTHETIC)", "Main", 19m, 0.25, "SYNTHETIC: rice with seasonal vegetables and parmesan.", Allergens.Milk | Allergens.Celery),
-        new("Apple pie (SYNTHETIC)", "Dessert", 7m, 0.15, "SYNTHETIC: apples and cinnamon in a butter crust.", Allergens.Gluten | Allergens.Eggs | Allergens.Milk),
+        new("Tomato soup (SYNTHETIC)", "Soup", 8.5m, 0.30, "SYNTHETIC: tomatoes, onion and celery, with croutons.", Allergens.Gluten | Allergens.Celery, 0.62),
+        new("Chicken schnitzel (SYNTHETIC)", "Main", 22m, 0.30, "SYNTHETIC: breaded chicken breast with mashed potatoes.", Allergens.Gluten | Allergens.Eggs | Allergens.Milk, 0.84),
+        new("Vegetable risotto (SYNTHETIC)", "Main", 19m, 0.25, "SYNTHETIC: rice with seasonal vegetables and parmesan.", Allergens.Milk | Allergens.Celery, 0.71),
+        new("Apple pie (SYNTHETIC)", "Dessert", 7m, 0.15, "SYNTHETIC: apples and cinnamon in a butter crust.", Allergens.Gluten | Allergens.Eggs | Allergens.Milk, 0.88),
     ];
 
     private readonly SyntheticDemand _demand = new(random, examWeeks);
+
+    /// <summary>The dishes' liked shares by name, for a test that checks the seeded ratings against them.</summary>
+    internal static IReadOnlyDictionary<string, double> LikedShares { get; } = Dishes.ToDictionary(dish => dish.Name, dish => dish.LikedShare);
 
     public async Task<SeedSummary> RunAsync(IReadOnlyList<DateOnly> days, CancellationToken cancellationToken)
     {
@@ -82,6 +95,7 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
         var menu = DailyMenu.Publish(day, Entries(plan, dishIds), Slots(plan), today: day).Value;
         var orders = plan.Select(planned => PlaceOrder(menu, day, planned)).ToList();
         var cancelled = orders.Count(order => order.Status == OrderStatus.Cancelled);
+        var dayRatings = RateOrders(orders, day, dishIds);
 
         using var scope = services.CreateScope();
         var provider = scope.ServiceProvider;
@@ -92,9 +106,35 @@ internal sealed class Seeder(IServiceProvider services, SeedCalendar calendar, R
             Ensure(await orderRepository.AddAsync(order, cancellationToken), $"add an order on {day}");
         }
 
+        await provider.GetRequiredService<IDishRatingRepository>().AddAsync(dayRatings, cancellationToken);
         Ensure(await provider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken), $"save {day}");
         var counted = orders.Where(order => order.Status != OrderStatus.Cancelled).Sum(order => order.Lines.Sum(line => line.Quantity));
-        return new DaySummary(orders.Count, cancelled, counted);
+        return new DaySummary(orders.Count, cancelled, counted, dayRatings.Count, dayRatings.Count(rating => rating.Liked));
+    }
+
+    /// <summary>
+    /// SYNTHETIC ratings of the day's picked-up orders, through <see cref="DishRating.Rate"/> (R31): a rated order gets a
+    /// thumbs up or down for every dish on it, an hour after its pickup window ends, on its own menu day.
+    /// </summary>
+    private List<DishRating> RateOrders(List<Order> orders, DateOnly day, Guid[] dishIds)
+    {
+        var dayRatings = new List<DishRating>();
+        foreach (var order in orders.Where(order => order.Status == OrderStatus.PickedUp))
+        {
+            if (!ratings.Rates())
+            {
+                continue;
+            }
+
+            NewDishRating[] rated = [.. order.Lines.Select(line =>
+                new NewDishRating(line.MenuItemId, ratings.Likes(Dishes[Array.IndexOf(dishIds, line.MenuItemId)].LikedShare)))];
+            var nowUtc = calendar.ToUtc(day, order.Pickup.End.AddHours(1));
+            var result = DishRating.Rate(order, [], rated, todayLocal: day, nowUtc);
+            Ensure(result, $"rate an order on {day}");
+            dayRatings.AddRange(result.Value);
+        }
+
+        return dayRatings;
     }
 
     /// <summary>

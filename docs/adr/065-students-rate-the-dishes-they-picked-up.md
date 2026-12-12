@@ -39,3 +39,7 @@ Three details the decision left open, settled when the API was built:
 - The order page shows *How was it?* with a thumbs up and a thumbs down per dish while route 16 says `canRate`; each press saves that one dish at once and is said in a live region. Pressing the thumb already pressed sends nothing, since a rating can be changed but not taken back. While a rating is on its way the buttons are `aria-disabled` and ignore presses instead of being `disabled`, which would drop the focus from the button just pressed.
 - The period report's dish table ends with *Liked*: the share as a whole percent and of how many ratings (*67 % of 3 ratings*), or a dash heard as *Not rated*. Its CSV adds *Thumbs up* and *Ratings* as counts.
 - **No end-to-end test rates a dish.** The e2e API runs with a 00:00 cutoff, so today is always closed and no order can be picked up there, just as the counter's handing out (C2). The integration tests rate real picked-up orders through the API, and the order page's specs cover the buttons. The publisher's end-to-end flow reads the unrated dash and the CSV's two new columns.
+
+## As built (Sprint 8, S1)
+
+- The Seed tool now writes SYNTHETIC ratings: about 40 % of the picked-up orders get a thumbs up or down for every dish, through `DishRating.Rate`, each dish with its own liked share, from a second random stream so a seed's orders are unchanged (README §10.3). The *Not done* item above about the seed is done; the rest of that list stands.
