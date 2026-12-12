@@ -114,6 +114,10 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
 
         builder.UseEnvironment("Testing");
 
+        // The test server speaks plain http://localhost: no redirect, no HSTS, a cookie it sends back (D69). The HTTPS
+        // tests put the deployed default back with CanteenApiFactory.HttpsAsDeployed.
+        builder.UseSetting("Security:RequireHttps", "false");
+
         // appsettings.json asks for SMTP, which a test host has no server for (D53).
         builder.UseSetting("Email:Mode", nameof(EmailMode.PickupFolder));
         builder.UseSetting("Email:PickupDirectory", MailDirectory);

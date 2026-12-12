@@ -39,8 +39,12 @@ builder.Services.AddSingleton<CanteenClock>();
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Sign-in with an HTTP-only cookie and the password hasher (D42, ADR-042).
-builder.Services.AddCanteenAuth();
+// HTTPS outside Development (D69): the redirect, HSTS, forwarded headers only from configured proxies.
+var requireHttps = HttpsSetup.RequiresHttps(builder.Configuration, builder.Environment);
+builder.Services.AddCanteenHttps(builder.Configuration);
+
+// Sign-in with an HTTP-only cookie and the password hasher (D42, ADR-042); a Secure cookie where HTTPS is required.
+builder.Services.AddCanteenAuth(requireHttps);
 
 // Email (D53): SMTP, or the pickup folder in Development (Email:Mode).
 builder.Services.AddCanteenEmail();
@@ -63,6 +67,9 @@ app.Services.MigrateDatabase();
 
 // The staff accounts of Accounts:Seed that are missing (D42; only appsettings.Development.json has any, SYNTHETIC).
 await app.Services.SeedAccountsAsync();
+
+// Before anything answers: the client's scheme behind a proxy, then HTTPS where it is required.
+app.UseCanteenHttps(requireHttps);
 
 // A request that cannot be bound (malformed JSON, "2026-13-45" as a date) is the client's fault: keep its 400
 // instead of turning it into a 500.
