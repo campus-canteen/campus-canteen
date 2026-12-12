@@ -169,7 +169,7 @@ jobs:
       - name: End to end (Playwright starts the API on a fresh database and the dev server)
         run: npm run e2e
 
-      - name: End to end, late run (an API with a 23:59 cutoff: today's order picked up and rated, Sprint 8 item 5)
+      - name: "End to end, late run (an API with a 23:59 cutoff: today's order picked up and rated, Sprint 8 item 5)"
         run: npm run e2e:late
 
       - name: Upload the Playwright report (failures only)
