@@ -11,7 +11,7 @@ public class PendingRegistrationTests
     [Trait("Rule", "R24")]
     public void Given_ADetailsAndAHashedCode_When_Starting_Then_KeepsThemNormalisedWithTheCodesTimes()
     {
-        var registration = PendingRegistration.Start(" Ana@Info.UAIC.ro ", " Ana Pop ", "hashed:pw", "hashed:123456", Now, Policy);
+        var registration = PendingRegistration.Start(new NewRegistration(" Ana@Info.UAIC.ro ", " Ana Pop ", "hashed:pw", "hashed:123456"), Now, Policy);
 
         registration.Id.Should().NotBe(Guid.Empty);
         registration.Email.Should().Be("ana@info.uaic.ro");
@@ -29,7 +29,7 @@ public class PendingRegistrationTests
     {
         var local = DateTime.SpecifyKind(Now, DateTimeKind.Local);
 
-        var start = () => PendingRegistration.Start("ana@info.uaic.ro", "Ana", "h", "c", local, Policy);
+        var start = () => PendingRegistration.Start(new NewRegistration("ana@info.uaic.ro", "Ana", "h", "c"), local, Policy);
 
         start.Should().Throw<ArgumentException>();
     }
@@ -157,7 +157,7 @@ public class PendingRegistrationTests
     }
 
     private static PendingRegistration Started() =>
-        PendingRegistration.Start("ana@info.uaic.ro", "Ana", "hashed:pw", "hashed:123456", Now, Policy);
+        PendingRegistration.Start(new NewRegistration("ana@info.uaic.ro", "Ana", "hashed:pw", "hashed:123456"), Now, Policy);
 
     private static PendingRegistration WithWrongAttempts(int attempts)
     {

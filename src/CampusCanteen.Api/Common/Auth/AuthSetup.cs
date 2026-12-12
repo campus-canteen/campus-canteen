@@ -35,8 +35,8 @@ public static class AuthSetup
 
                 // An API answers 401 and 403; it never redirects to a sign-in page. Status code pages then write the
                 // ProblemDetails with its code (RequestErrors).
-                options.Events.OnRedirectToLogin = context => SetStatus(context.Response, StatusCodes.Status401Unauthorized);
-                options.Events.OnRedirectToAccessDenied = context => SetStatus(context.Response, StatusCodes.Status403Forbidden);
+                options.Events.OnRedirectToLogin = context => SetStatusAsync(context.Response, StatusCodes.Status401Unauthorized);
+                options.Events.OnRedirectToAccessDenied = context => SetStatusAsync(context.Response, StatusCodes.Status403Forbidden);
 
                 // R18: a deactivated account, or one whose role changed, is signed out at its next request.
                 options.Events.OnValidatePrincipal = SessionCheck.ValidateAsync;
@@ -46,7 +46,7 @@ public static class AuthSetup
         return services;
     }
 
-    private static Task SetStatus(HttpResponse response, int statusCode)
+    private static Task SetStatusAsync(HttpResponse response, int statusCode)
     {
         response.StatusCode = statusCode;
         return Task.CompletedTask;

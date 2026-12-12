@@ -6,7 +6,7 @@ namespace CampusCanteen.Api.Tests.Features.MenuItems.GetMenuItems;
 public class GetMenuItemsHandlerTests
 {
     private readonly MenuItem _soup = MenuItem.Create("Tomato soup", "Soup", Price.Create(10m).Value).Value;
-    private readonly MenuItem _oldSoup = MenuItem.Create("Lentil soup", "Soup", Price.Create(9m).Value, isActive: false).Value;
+    private readonly MenuItem _oldSoup = MenuItemBuilder.Inactive("Lentil soup");
     private readonly MenuItem _pasta = MenuItem.Create("Pasta", "Main", Price.Create(20m).Value).Value;
 
     [Theory]

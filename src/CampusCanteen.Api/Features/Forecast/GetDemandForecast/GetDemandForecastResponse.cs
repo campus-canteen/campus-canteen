@@ -20,24 +20,18 @@ public sealed record GetDemandForecastResponse(
 {
     public const string SuggestionNote = "Suggestion only. Stock is never changed automatically.";
 
-    /// <param name="steps">The forecaster's steps after the history; the last <c>plan.Targets.Count</c> are the targets.</param>
+    /// <param name="days">The target days, from <see cref="GetDemandForecastDayResponse.ForTargets"/>.</param>
     public static GetDemandForecastResponse From(
         IDemandForecaster forecaster,
         DateTime generatedAtUtc,
-        ForecastPlan plan,
         DemandSeries series,
-        IReadOnlyList<StepForecast> steps,
+        IReadOnlyList<GetDemandForecastDayResponse> days,
         ForecastDishes dishes)
     {
         ArgumentNullException.ThrowIfNull(forecaster);
-        ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(series);
-        ArgumentNullException.ThrowIfNull(steps);
         ArgumentNullException.ThrowIfNull(dishes);
 
-        var days = steps.Skip(steps.Count - plan.Targets.Count)
-            .Zip(plan.Targets, (step, date) => GetDemandForecastDayResponse.From(date, step, dishes))
-            .ToArray();
         return new(
             forecaster.Mode, forecaster.Name, generatedAtUtc, series.From!.Value, series.To!.Value, series.Values.Length, days, dishes.Weights(), SuggestionNote);
     }
@@ -47,6 +41,18 @@ public sealed record GetDemandForecastResponse(
 public sealed record GetDemandForecastDayResponse(
     DateOnly Date, int Portions, int Lower, int Upper, IReadOnlyList<GetDemandForecastDishResponse> Dishes)
 {
+    /// <summary>One row per target day of the plan.</summary>
+    /// <param name="steps">The forecaster's steps after the history; the last <c>plan.Targets.Count</c> are the targets.</param>
+    public static GetDemandForecastDayResponse[] ForTargets(ForecastPlan plan, IReadOnlyList<StepForecast> steps, ForecastDishes dishes)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(steps);
+
+        return steps.Skip(steps.Count - plan.Targets.Count)
+            .Zip(plan.Targets, (step, date) => From(date, step, dishes))
+            .ToArray();
+    }
+
     public static GetDemandForecastDayResponse From(DateOnly date, StepForecast step, ForecastDishes dishes)
     {
         ArgumentNullException.ThrowIfNull(step);

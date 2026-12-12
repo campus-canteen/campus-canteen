@@ -32,6 +32,6 @@ public static class PasswordResetCodeEmail
         minutes => $"Saisissez-le sur la page de réinitialisation du mot de passe dans un délai de {CodeEmail.FrenchMinutes(minutes)}.",
         "Si vous n’avez pas demandé à réinitialiser votre mot de passe, ignorez cet e-mail : votre mot de passe ne change pas sans le code.");
 
-    public static EmailMessage Create(string to, string code, int minutes, string? language) =>
-        CodeEmail.Create(to, code, minutes, CodeEmail.Pick(language, English, Romanian, French));
+    public static EmailMessage Create(string recipient, string code, int minutes, string? language) =>
+        CodeEmail.Create(recipient, code, minutes, CodeEmail.Pick(language, English, Romanian, French));
 }

@@ -7,5 +7,10 @@ public static class MenuItemBuilder
 {
     public static MenuItem Active(string name) => MenuItem.Create(name, "Soup", Price.Create(10m).Value).Value;
 
-    public static MenuItem Inactive(string name) => MenuItem.Create(name, "Soup", Price.Create(10m).Value, isActive: false).Value;
+    public static MenuItem Inactive(string name)
+    {
+        var item = Active(name);
+        item.SetActive(false);
+        return item;
+    }
 }

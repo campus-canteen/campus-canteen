@@ -20,7 +20,7 @@ public sealed class GetDemandForecastHandler(
     SeasonalNaiveForecaster baseline,
     WorkingDayCalendar calendar,
     CanteenClock clock,
-    IOptions<AiOptions> ai,
+    IOptions<AiOptions> aiOptions,
     HostInfo host,
     IForecastLog log) : IQueryHandler<GetDemandForecastQuery, GetDemandForecastResponse>
 {
@@ -39,7 +39,7 @@ public sealed class GetDemandForecastHandler(
 
     private async Task<ForecastRun> ForecastAsync(int days, CancellationToken cancellationToken)
     {
-        var plan = ForecastPlan.For(clock.Today, clock.IsPastCutoff(clock.Today), days, ai.Value.HistoryWorkingDays, calendar);
+        var plan = ForecastPlan.For(clock.Today, clock.IsPastCutoff(clock.Today), days, aiOptions.Value.HistoryWorkingDays, calendar);
         var totals = await seriesSource.GetDailyTotalsAsync(plan.HistoryFrom, plan.HistoryTo, cancellationToken);
         var series = plan.Series(totals, calendar);
         if (series.From is null)
@@ -58,7 +58,8 @@ public sealed class GetDemandForecastHandler(
         }
 
         var dishes = await ReadDishesAsync(plan, cancellationToken);
-        var response = GetDemandForecastResponse.From(used, clock.UtcNow, plan, series, steps.Value, dishes);
+        var targetDays = GetDemandForecastDayResponse.ForTargets(plan, steps.Value, dishes);
+        var response = GetDemandForecastResponse.From(used, clock.UtcNow, series, targetDays, dishes);
         return new ForecastRun(response, series, used, fallbackReason, modelTime);
     }
 
@@ -90,7 +91,7 @@ public sealed class GetDemandForecastHandler(
         run.Series?.From,
         run.Series?.To,
         run.Series?.Values.Length ?? 0,
-        ai.Value.Provider.ToString(),
+        aiOptions.Value.Provider.ToString(),
         run.Used?.Name,
         run.Used?.Mode,
         run.FallbackReason,

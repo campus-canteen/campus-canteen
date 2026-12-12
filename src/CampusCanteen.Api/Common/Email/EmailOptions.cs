@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Options;
-
 using MimeKit;
 
 namespace CampusCanteen.Api.Common.Email;
@@ -173,15 +171,5 @@ public sealed class GmailSettings
         {
             yield return "Email:Gmail:TokenUri and SendUri must be absolute addresses.";
         }
-    }
-}
-
-/// <summary>Refuses to start with <see cref="EmailOptions"/> that cannot send, naming every problem.</summary>
-internal sealed class EmailOptionsCheck : IValidateOptions<EmailOptions>
-{
-    public ValidateOptionsResult Validate(string? name, EmailOptions options)
-    {
-        var problems = options.Problems();
-        return problems.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(problems);
     }
 }

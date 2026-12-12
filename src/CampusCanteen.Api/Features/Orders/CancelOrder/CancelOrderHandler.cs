@@ -17,17 +17,10 @@ public sealed class CancelOrderHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var order = await orders.GetByIdAsync(command.Id, cancellationToken);
+        var order = await LoadOwnOrderAsync(command, cancellationToken);
         if (order.IsFailure)
         {
             return order.Error;
-        }
-
-        // D42: a student cancels only their own order. Another student's order answers as if it did not exist, so the
-        // answer does not tell anyone which order ids are real.
-        if (order.Value.StudentId != command.StudentId)
-        {
-            return OrderErrors.NotFound(command.Id);
         }
 
         var menu = await dailyMenus.GetByDateAsync(order.Value.MenuDate, cancellationToken);
@@ -42,23 +35,43 @@ public sealed class CancelOrderHandler(
             return cancelled.Error;
         }
 
-        // R8: the portions and the slot place go back to the menu.
-        foreach (var line in order.Value.Lines)
+        var released = ReleaseToMenu(menu.Value, order.Value);
+        return released.IsFailure ? released : await SaveAsync(order.Value, cancellationToken);
+    }
+
+    /// <summary>
+    /// D42: a student cancels only their own order. Another student's order answers as if it did not exist, so the answer
+    /// does not tell anyone which order ids are real.
+    /// </summary>
+    private async Task<Result<Order>> LoadOwnOrderAsync(CancelOrderCommand command, CancellationToken cancellationToken)
+    {
+        var order = await orders.GetByIdAsync(command.Id, cancellationToken);
+        if (order.IsFailure)
         {
-            var released = menu.Value.ReleasePortions(line.MenuItemId, line.Quantity);
+            return order.Error;
+        }
+
+        return order.Value.StudentId == command.StudentId ? order.Value : OrderErrors.NotFound(command.Id);
+    }
+
+    /// <summary>R8: the portions and the slot place go back to the menu.</summary>
+    private static Result ReleaseToMenu(DailyMenu menu, Order order)
+    {
+        foreach (var line in order.Lines)
+        {
+            var released = menu.ReleasePortions(line.MenuItemId, line.Quantity);
             if (released.IsFailure)
             {
                 return released.Error;
             }
         }
 
-        var releasedSlot = menu.Value.ReleaseSlot(order.Value.Pickup.Start);
-        if (releasedSlot.IsFailure)
-        {
-            return releasedSlot.Error;
-        }
+        return menu.ReleaseSlot(order.Pickup.Start);
+    }
 
-        var updated = await orders.UpdateAsync(order.Value, cancellationToken);
+    private async Task<Result> SaveAsync(Order order, CancellationToken cancellationToken)
+    {
+        var updated = await orders.UpdateAsync(order, cancellationToken);
         if (updated.IsFailure)
         {
             return updated.Error;

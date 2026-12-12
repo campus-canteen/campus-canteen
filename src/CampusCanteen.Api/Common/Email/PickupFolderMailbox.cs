@@ -35,10 +35,10 @@ public sealed partial class PickupFolderMailbox(string directory, string from, T
         return Result.Success();
     }
 
-    /// <summary>The last code sent to <paramref name="to"/> (any case) and when, or <c>null</c> when none was.</summary>
-    public LatestCode? LatestCodeFor(string to)
+    /// <summary>The last code sent to <paramref name="recipient"/> (any case) and when, or <c>null</c> when none was.</summary>
+    public LatestCode? LatestCodeFor(string recipient)
     {
-        ArgumentNullException.ThrowIfNull(to);
+        ArgumentNullException.ThrowIfNull(recipient);
         if (!System.IO.Directory.Exists(Directory))
         {
             return null;
@@ -48,7 +48,7 @@ public sealed partial class PickupFolderMailbox(string directory, string from, T
         foreach (var file in files)
         {
             var headers = ReadHeaders(file);
-            if (string.Equals(headers.GetValueOrDefault("To")?.Trim(), to.Trim(), StringComparison.OrdinalIgnoreCase)
+            if (string.Equals(headers.GetValueOrDefault("To")?.Trim(), recipient.Trim(), StringComparison.OrdinalIgnoreCase)
                 && CodePattern().Match(headers.GetValueOrDefault("Subject") ?? "") is { Success: true } match)
             {
                 var sentAt = DateTimeOffset.Parse(headers["Date"], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);

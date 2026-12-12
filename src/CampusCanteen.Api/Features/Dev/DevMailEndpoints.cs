@@ -3,6 +3,7 @@ using CampusCanteen.Api.Common.Email;
 using CampusCanteen.Domain.Common;
 
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 
 namespace CampusCanteen.Api.Features.Dev;
 
@@ -26,13 +27,13 @@ public static class DevMailEndpoints
         return app;
     }
 
-    private static Results<Ok<LatestCode>, ProblemHttpResult> Handle(string? to, PickupFolderMailbox mailbox)
+    private static Results<Ok<LatestCode>, ProblemHttpResult> Handle([FromQuery(Name = "to")] string? recipient, PickupFolderMailbox mailbox)
     {
-        if (string.IsNullOrWhiteSpace(to))
+        if (string.IsNullOrWhiteSpace(recipient))
         {
             return ToRequired.ToProblem();
         }
 
-        return mailbox.LatestCodeFor(to) is { } latest ? TypedResults.Ok(latest) : NoMail.ToProblem();
+        return mailbox.LatestCodeFor(recipient) is { } latest ? TypedResults.Ok(latest) : NoMail.ToProblem();
     }
 }

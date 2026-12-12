@@ -57,8 +57,8 @@ public class OrderConfirmationEmailTests
     public void Given_AnyDay_When_CreatingTheEmail_Then_TheSubjectHasNoSixDigitWordThePickupFolderWouldTakeForACode(
         int year, int month, int day)
     {
-        var mail = OrderConfirmationEmail.Create(
-            To, "Ana Pop", new DateOnly(year, month, day), new TimeOnly(12, 0), new TimeOnly(12, 15), Dishes, new TimeOnly(10, 0), "en");
+        var mail = OrderConfirmationEmail.Create(new OrderConfirmationEmail.Confirmation(
+            To, "Ana Pop", new DateOnly(year, month, day), new TimeOnly(12, 0), new TimeOnly(12, 15), Dishes, new TimeOnly(10, 0), "en"));
 
         CodeWord.IsMatch(mail.Subject).Should().BeFalse();
     }
@@ -85,5 +85,6 @@ public class OrderConfirmationEmailTests
     }
 
     private static EmailMessage Create(string name, IReadOnlyList<OrderConfirmationEmail.Dish> dishes, string? language) =>
-        OrderConfirmationEmail.Create(To, name, Day, new TimeOnly(12, 0), new TimeOnly(12, 15), dishes, new TimeOnly(10, 0), language);
+        OrderConfirmationEmail.Create(new OrderConfirmationEmail.Confirmation(
+            To, name, Day, new TimeOnly(12, 0), new TimeOnly(12, 15), dishes, new TimeOnly(10, 0), language));
 }

@@ -14,7 +14,7 @@ public sealed class GetForecastAccuracyHandler(
     SeasonalNaiveForecaster baseline,
     WorkingDayCalendar calendar,
     CanteenClock clock,
-    IOptions<AiOptions> ai) : IQueryHandler<GetForecastAccuracyQuery, GetForecastAccuracyResponse>
+    IOptions<AiOptions> aiOptions) : IQueryHandler<GetForecastAccuracyQuery, GetForecastAccuracyResponse>
 {
     public async Task<Result<GetForecastAccuracyResponse>> HandleAsync(
         GetForecastAccuracyQuery query,
@@ -27,7 +27,7 @@ public sealed class GetForecastAccuracyHandler(
             return ForecastErrors.InvalidAccuracyDays;
         }
 
-        var plan = ForecastPlan.For(clock.Today, clock.IsPastCutoff(clock.Today), 1, ai.Value.HistoryWorkingDays, calendar);
+        var plan = ForecastPlan.For(clock.Today, clock.IsPastCutoff(clock.Today), 1, aiOptions.Value.HistoryWorkingDays, calendar);
         var totals = await seriesSource.GetDailyTotalsAsync(plan.HistoryFrom, plan.HistoryTo, cancellationToken);
         var series = plan.Series(totals, calendar);
         if (series.From is null)

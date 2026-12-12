@@ -23,14 +23,15 @@ public sealed class Account
 
     private const string Base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-    private Account(Guid id, string email, string name, string passwordHash, AccountRole role, string? totpSecret)
+    // EF Core binds this constructor too and sets the other columns through their private setters (step F5: at most five
+    // parameters; ModelMatchesMigrationsTests checks the model did not change).
+    private Account(Guid id, string email, string name, string passwordHash, AccountRole role)
     {
         Id = id;
         Email = email;
         Name = name;
         PasswordHash = passwordHash;
         Role = role;
-        TotpSecret = totpSecret;
         SecurityStamp = NewSecurityStamp();
     }
 
@@ -58,7 +59,7 @@ public sealed class Account
     /// The administrator's TOTP secret in base32, upper case without padding (R17); <c>null</c> for every other role.
     /// It must be readable to check a code, so unlike the password it is not hashed.
     /// </summary>
-    public string? TotpSecret { get; }
+    public string? TotpSecret { get; private init; }
 
     /// <summary>Whether <paramref name="role"/> is canteen staff, the accounts the administrator manages (R18).</summary>
     public static bool IsStaffRole(AccountRole role) => role is AccountRole.Manager or AccountRole.CounterStaff;
@@ -150,7 +151,7 @@ public sealed class Account
             return secretCheck.Error;
         }
 
-        return new Account(Guid.CreateVersion7(), NormalizeEmail(email!), name!.Trim(), passwordHash, role, secret);
+        return new Account(Guid.CreateVersion7(), NormalizeEmail(email!), name!.Trim(), passwordHash, role) { TotpSecret = secret };
     }
 
     /// <summary>

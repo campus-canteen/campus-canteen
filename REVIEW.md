@@ -206,7 +206,7 @@ The teacher's action plan: HTTPS (1 h), Dependabot and audits (1 h), ESLint (2â€
 | MIN-02 | **Planned:** F6 | |
 | MIN-03 | **Planned:** F6 | |
 | MIN-04 | **Fixed (F2):** every component subscription ends with its component (`takeUntilDestroyed`, 47 calls in 22 components, two specs prove the cancel); the naming findings fixed | #169 |
-| MIN-05 | **Planned:** F5, with a test that the model still matches the migrations | |
+| MIN-05 | **Fixed (F5):** at most five constructor parameters (factories set the rest), parameter records, `CancelOrderHandler` and two more handlers split into named steps, `SetStatusAsync`, one type per file, longer names; a model-drift test, committed first, proves the EF model unchanged | #172 |
 | MIN-06 | **Fixed (F4):** the three long reader methods split into named projections (`ReportQueries`, no method over 30 lines, every sum still in SQL), after their tests were green on the old code; the period report reads in 4 round trips instead of 7 | #171 |
 | MIN-07 | **Planned:** F9, last, section numbers and IDs kept (D69) | |
 | MIN-08 | **Planned:** F8, generated per machine and per CI run (D69) | |

@@ -14,8 +14,8 @@ public static class GetMyOrdersEndpoint
     public const string Name = "GetMyOrders";
 
     /// <summary>Maps onto the <c>/me</c> group: what belongs to the signed-in account.</summary>
-    public static void Map(RouteGroupBuilder me) =>
-        me.MapGet("/orders", HandleAsync).WithName(Name).RequireAuthorization(Policies.Student);
+    public static void Map(RouteGroupBuilder meGroup) =>
+        meGroup.MapGet("/orders", HandleAsync).WithName(Name).RequireAuthorization(Policies.Student);
 
     private static async Task<Results<Ok<GetMyOrdersResponse>, ProblemHttpResult>> HandleAsync(
         [AsParameters] GetMyOrdersRequest request,

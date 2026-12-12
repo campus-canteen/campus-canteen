@@ -23,7 +23,7 @@ public static class CodeEmail
     public static Words Pick(string? language, Words english, Words romanian, Words french) =>
         EmailText.Pick(language, english, romanian, french);
 
-    public static EmailMessage Create(string to, string code, int minutes, Words words)
+    public static EmailMessage Create(string recipient, string code, int minutes, Words words)
     {
         ArgumentNullException.ThrowIfNull(words);
 
@@ -49,7 +49,7 @@ public static class CodeEmail
             </body>
             </html>
             """;
-        return new EmailMessage(to, words.Subject(code), body, html);
+        return new EmailMessage(recipient, words.Subject(code), body, html);
     }
 
     /// <summary>English counts 1 minute, then minutes.</summary>
