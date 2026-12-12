@@ -18,7 +18,9 @@ namespace CampusCanteen.Api.IntegrationTests.Infrastructure;
 /// A real SMTP server on a free localhost port, in the test's own process (D55), so the API's MailKit adapter is tested
 /// end to end with no network: no TLS (<c>Email:Smtp:Security</c> <c>None</c>), sign-in required and checked against
 /// <see cref="UserName"/> and <see cref="Password"/>, and every accepted message kept in <see cref="Messages"/>.
-/// <see cref="Silent"/> instead accepts connections and never answers, as a stuck server does.
+/// <see cref="Silent"/> instead accepts connections and never answers, as a stuck server does;
+/// <see cref="RefusingMessages"/> refuses every message after sign-in; <see cref="DroppingTheLineAtQuit"/> is a
+/// hand-scripted server with no sign-in that takes the message, then closes the line instead of answering QUIT.
 /// </summary>
 public sealed class TestSmtpServer : IDisposable
 {
@@ -30,14 +32,14 @@ public sealed class TestSmtpServer : IDisposable
     private readonly TcpListener? _silent;
     private readonly Task _running;
 
-    private TestSmtpServer(bool acceptsSignIn, bool silent)
+    private TestSmtpServer(bool acceptsSignIn, bool silent, bool acceptsMessages = true, bool dropsAtQuit = false)
     {
         Port = FreePort();
-        if (silent)
+        if (silent || dropsAtQuit)
         {
             _silent = new TcpListener(IPAddress.Loopback, Port);
             _silent.Start();
-            _running = HoldConnectionsAsync(_silent, _stop.Token);
+            _running = dropsAtQuit ? AnswerUntilQuitAsync(_silent, _stop.Token) : HoldConnectionsAsync(_silent, _stop.Token);
             return;
         }
 
@@ -49,7 +51,7 @@ public sealed class TestSmtpServer : IDisposable
                 .AuthenticationRequired(true))
             .Build();
         var services = new SmtpServices();
-        services.Add(new Store(_messages));
+        services.Add(new Store(_messages, acceptsMessages));
         services.Add(new Authenticator(acceptsSignIn));
         _running = new SmtpHost(options, services).StartAsync(_stop.Token);
         WaitUntilListening(Port);
@@ -68,6 +70,12 @@ public sealed class TestSmtpServer : IDisposable
 
     /// <summary>Accepts the connection and never says a word.</summary>
     public static TestSmtpServer Silent() => new(acceptsSignIn: false, silent: true);
+
+    /// <summary>Accepts sign-in, then refuses every message with 554, as a server does a recipient it will not take.</summary>
+    public static TestSmtpServer RefusingMessages() => new(acceptsSignIn: true, silent: false, acceptsMessages: false);
+
+    /// <summary>Asks for no sign-in, takes the message, then closes the line without answering QUIT.</summary>
+    public static TestSmtpServer DroppingTheLineAtQuit() => new(acceptsSignIn: false, silent: false, dropsAtQuit: true);
 
     /// <summary>The API's settings that send through this server, with a timeout of <paramref name="timeoutSeconds"/>.</summary>
     public (string, string)[] Settings(int timeoutSeconds = 15) =>
@@ -135,11 +143,48 @@ public sealed class TestSmtpServer : IDisposable
         }
     }
 
-    private sealed class Store(ConcurrentQueue<MimeMessage> messages) : IMessageStore
+    // One connection, answered line by line: just enough SMTP for MailKit to send one message without signing in.
+    private static async Task AnswerUntilQuitAsync(TcpListener listener, CancellationToken stop)
+    {
+        using var client = await listener.AcceptTcpClientAsync(stop);
+        using var stream = client.GetStream();
+        using var reader = new StreamReader(stream);
+        using var writer = new StreamWriter(stream) { AutoFlush = true, NewLine = "\r\n" };
+        await writer.WriteLineAsync("220 localhost ready");
+        var inData = false;
+        while (await reader.ReadLineAsync(stop) is { } line)
+        {
+            if (inData)
+            {
+                inData = line != ".";
+                if (!inData)
+                {
+                    await writer.WriteLineAsync("250 queued");
+                }
+
+                continue;
+            }
+
+            if (line.StartsWith("QUIT", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            inData = line.StartsWith("DATA", StringComparison.OrdinalIgnoreCase);
+            await writer.WriteLineAsync(inData ? "354 go ahead" : line.StartsWith("EHLO", StringComparison.OrdinalIgnoreCase) ? "250 localhost" : "250 ok");
+        }
+    }
+
+    private sealed class Store(ConcurrentQueue<MimeMessage> messages, bool accepts) : IMessageStore
     {
         public Task<SmtpResponse> SaveAsync(
             ISessionContext context, IMessageTransaction transaction, ReadOnlySequence<byte> buffer, CancellationToken cancellationToken)
         {
+            if (!accepts)
+            {
+                return Task.FromResult(new SmtpResponse(SmtpReplyCode.TransactionFailed, "Message refused (SYNTHETIC)"));
+            }
+
             using var stream = new MemoryStream(buffer.ToArray());
             messages.Enqueue(MimeMessage.Load(stream, cancellationToken));
             return Task.FromResult(SmtpResponse.Ok);
