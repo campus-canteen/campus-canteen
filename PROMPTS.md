@@ -1119,6 +1119,14 @@ Template for the next entries:
 - **Bad output, and where it came from:** the skill had no lint and no teardown rule, so 22 components subscribed in four styles, 7 non-null assertions hid values that could be missing before a load, and nothing checked templates for accessibility rules beyond axe in the end-to-end run. Two configurations I tried first did not work: a per-file override of the selector rule (two files hold element and attribute components side by side), and `ng-content` as a label's control (the rule looks only at elements); each attribute selector and `cc-field`'s label now say why on their own line. `@eslint/js` is no longer a dependency of ESLint 10 and had to be added.
 - **Skill change:** `angular-frontend` (rule 9: every subscription ends with its component, the pattern and the stores' exception; *Context*: the lint setup and its conventions; *Done when*: `npm run lint`), `frontend-testing` (*Context*: testing teardown with `request.cancelled`; the count).
 
+### 111 · 2026-12-12 · Dependency scanning and the coverage on every run (Sprint 8 item 9, step F3, D69)
+
+- **Asked:** "do F3 in similar manner" (M5), the teacher's review's MAJ-02 (no dependency scanning) and action 4 (coverage visible from outside).
+- **Skills:** none covers CI or Dependabot: done directly (D26, a small one-off task).
+- **Result:** `.github/dependabot.yml` (NuGet, npm, GitHub Actions; weekly, grouped, a 14-day cooldown; never `@playwright/test` alone, a major Angular version or FluentAssertions 8); CI fails on a high or critical vulnerability in either ecosystem (NuGet's output grepped, `npm audit --omit=dev`); both coverage summaries on every run's summary page and the frontend's HTML report uploaded as `frontend-coverage-report`. Locally on 12 Dec: no vulnerable NuGet package, no high or critical npm one; the one moderate `css-what` finding (a build tool) fixed in the lock by `npm audit fix`. `npm run build` and `npm test` (1377 specs) pass on the new lock; the backend's 1497 tests at 100 %, the summary built by ReportGenerator 5.6.1.
+- **Bad output:** none.
+- **Skill change:** `frontend-testing` (*Context*: coverage also as `json-summary`, shown on the run's page and uploaded; CI's audit step).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
