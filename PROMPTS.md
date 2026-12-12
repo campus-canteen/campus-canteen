@@ -1127,6 +1127,14 @@ Template for the next entries:
 - **Bad output:** none.
 - **Skill change:** `frontend-testing` (*Context*: coverage also as `json-summary`, shown on the run's page and uploaded; CI's audit step).
 
+### 112 · 2026-12-12 · The report readers: their own tests, then named projections (Sprint 8 item 9, step F4)
+
+- **Asked:** "lets move onto F4" (M5), the teacher's review's MIN-01 (`EfPeriodReportReader` without tests of its own) and MIN-06 (three reader methods of 52 to 57 lines).
+- **Skills:** `integration-testing` (the tests), `efcore-sqlite-repositories` (the projections).
+- **Result:** first, a commit of tests alone, green on the old code: `EfDailyReportReaderTests`, `EfPeriodReportReaderTests`, `EfStudentOrdersReaderTests` (11), each pinning every figure and the SQL commands sent (`CountedReads`). Then the readers split into named projections (`MenuOn`, `ServedDishes`, `RatingsPerDish`, `Matching`, `NewestFirst`, `AsRows`) and two counts the day and period reports share (`ReportQueries.Demand`, `TurnedAway`); no method over 30 lines. Every figure unchanged; the only test change is the period report's round trips, 7 → 4, since its days and dishes are now built from one read of each count. 1508 tests, 100 % (2786/2786 lines, 908/908 branches); Newman twice on one fresh database, 419 requests, 963 assertions, 0 failures.
+- **Bad output, and where it came from:** the long methods grew one figure at a time (turned away in Sprint 5, ratings in Sprint 7), each added as one more query in the same method, and the period report read the demand twice, once for its days and once for its dishes. The `efcore-sqlite-repositories` skill said what a reader reads, never how long a method may be or how its queries are named.
+- **Skill change:** `efcore-sqlite-repositories` (*Read interfaces*: a reader method over ~30 lines is split into named projections, counts read once, round trips pinned by the reader's test; *Context*: `ReportQueries` and the readers' round trips); `integration-testing` (*Context*: the readers' tests, `CountedReads`, 528 tests).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*

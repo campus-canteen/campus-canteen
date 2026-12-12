@@ -85,7 +85,8 @@ public sealed class EfPeriodReportReaderTests : IAsyncLifetime, IDisposable
         report.Dishes.Should().Equal(
             new PeriodReportDish(pasta.Id, "Pasta", "Soup", DaysOnMenu: 1, Cooked: 10, Ordered: 1, PickedUp: 0, NoShow: 1, TurnedAway: 0, ThumbsUp: 0, Ratings: 0),
             new PeriodReportDish(soup.Id, "Tomato soup", "Soup", DaysOnMenu: 2, Cooked: 20, Ordered: 4, PickedUp: 3, NoShow: 0, TurnedAway: 10, ThumbsUp: 2, Ratings: 3));
-        commands.Should().Be(7);
+        // Served dishes, demand, turned away, ratings: four (seven before step F4 read the days and the dishes apart).
+        commands.Should().Be(4);
     }
 
     [Fact]

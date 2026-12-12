@@ -207,7 +207,7 @@ The teacher's action plan: HTTPS (1 h), Dependabot and audits (1 h), ESLint (2â€
 | MIN-03 | **Planned:** F6 | |
 | MIN-04 | **Fixed (F2):** every component subscription ends with its component (`takeUntilDestroyed`, 47 calls in 22 components, two specs prove the cancel); the naming findings fixed | #169 |
 | MIN-05 | **Planned:** F5, with a test that the model still matches the migrations | |
-| MIN-06 | **Planned:** F4, tests first | |
+| MIN-06 | **Fixed (F4):** the three long reader methods split into named projections (`ReportQueries`, no method over 30 lines, every sum still in SQL), after their tests were green on the old code; the period report reads in 4 round trips instead of 7 | #171 |
 | MIN-07 | **Planned:** F9, last, section numbers and IDs kept (D69) | |
 | MIN-08 | **Planned:** F8, generated per machine and per CI run (D69) | |
 | Info | **Planned:** short names, `SetStatusAsync`, one type per file (F5); non-null assertions, the frontend's short names and predicates (F2). **Kept:** the service-locator and catch-all signals (false positives, the teacher's own check); console output in Seed, Evaluate and `check-i18n.mjs` (command-line tools); `button[ccButton]`-style attribute selectors (consistent on purpose); `DishRating.Liked` (the API's `liked` and a column); no Dockerfile (no hosted deployment) | ADR 069 |
