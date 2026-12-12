@@ -775,6 +775,7 @@
     "period.notRated": "Non noté",
     "period.likedOf.one": "{$percent} % sur {$ratings} note",
     "period.likedOf.few": "{$percent} % sur {$ratings} notes",
-    "period.likedOf.other": "{$percent} % sur {$ratings} notes"
+    "period.likedOf.other": "{$percent} % sur {$ratings} notes",
+    "manage.liked30": "Aimé (30 jours)"
   }
 }

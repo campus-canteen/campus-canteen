@@ -775,6 +775,7 @@
     "period.notRated": "Neevaluat",
     "period.likedOf.one": "{$percent} % din {$ratings} evaluare",
     "period.likedOf.few": "{$percent} % din {$ratings} evaluări",
-    "period.likedOf.other": "{$percent} % din {$ratings} de evaluări"
+    "period.likedOf.other": "{$percent} % din {$ratings} de evaluări",
+    "manage.liked30": "Le-a plăcut (30 de zile)"
   }
 }

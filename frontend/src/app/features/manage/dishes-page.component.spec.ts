@@ -4,8 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { DishesPageComponent, dishFieldOf } from './dishes-page.component';
 import { Product } from '../../core/models/api.models';
 import { SAVE_FILE } from '../../core/export/csv';
-import { problem, product } from '../../../testing/api-fakes';
+import { problem, product, settings } from '../../../testing/api-fakes';
 import { SavedFile, cellWords, csvLines, recordSaves, words } from '../../../testing/dom';
+import { answerRecentLikes, drainRecentLikes, ratedDish } from '../../../testing/recent-likes';
 
 const SOUP = '0195d000-0000-7000-8000-000000000001';
 const PASTA = '0195d000-0000-7000-8000-000000000002';
@@ -49,7 +50,10 @@ describe('DishesPageComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    drainRecentLikes(http);
+    http.verify();
+  });
 
   it('given nothing loaded yet, when opened, then it says the dishes are loading', async () => {
     expect(text()).toContain('Loading the dishes.');
@@ -60,17 +64,49 @@ describe('DishesPageComponent', () => {
     await load();
 
     expect(rows()).toEqual([
-      'Pasta Penne in tomato sauce (SYNTHETIC) Main Gluten, Milk 22.00\u00a0RON Active Edit Deactivate Delete',
-      'Tomato soup Soup No allergens listed 12.50\u00a0RON Active Edit Deactivate Delete',
-      'Apple cake Dessert No allergens listed 9.00\u00a0RON Deactivated Edit Reactivate Delete'
+      'Pasta Penne in tomato sauce (SYNTHETIC) Main Gluten, Milk 22.00\u00a0RON – Not rated Active Edit Deactivate Delete',
+      'Tomato soup Soup No allergens listed 12.50\u00a0RON – Not rated Active Edit Deactivate Delete',
+      'Apple cake Dessert No allergens listed 9.00\u00a0RON – Not rated Deactivated Edit Reactivate Delete'
     ]);
     expect(text()).toContain('(2 active of 3)');
+  });
+
+  describe('the last 30 days\' liked share (Sprint 8 item 4)', () => {
+    const liked = (id: string) => page().querySelector(`tr[data-dish="${id}"] [data-liked]`)!;
+
+    it('given the canteen\'s today, when opened, then route 30 is asked for the 30 days ending today', async () => {
+      const request = answerRecentLikes(http, [], { today: '2026-11-16' });
+      await load();
+
+      expect(request.params.get('from')).toBe('2026-10-18');
+      expect(request.params.get('to')).toBe('2026-11-16');
+    });
+
+    it('given a rated dish and one on no menu lately, when loaded, then the first shows its share and count, the second the dash', async () => {
+      answerRecentLikes(http, [ratedDish(SOUP, 0.84, 25)]);
+      await load();
+
+      expect(liked(SOUP).textContent!.trim()).toBe('84\u00a0% of 25\u00a0ratings');
+      expect(words(liked(PASTA))).toBe('– Not rated');
+    });
+
+    it('given route 30 fails, when it answers, then the table shows every dish with dashes and no message', async () => {
+      await load();
+
+      http.expectOne('/api/v1/canteen/settings').flush(settings());
+      http.expectOne(request => request.url === '/api/v1/reports/period').flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(rows()).toHaveLength(3);
+      expect(words(liked(SOUP))).toBe('– Not rated');
+      expect(alert()).toBe('');
+    });
   });
 
   it('given dishes, when loaded, then the table names its columns, the actions for a screen reader only', async () => {
     await load();
 
-    expect(cellWords(page().querySelector('table[data-dishes] thead tr')!, 'th')).toEqual(['Dish', 'Category', 'Allergens', 'Price', 'Status', 'Actions']);
+    expect(cellWords(page().querySelector('table[data-dishes] thead tr')!, 'th')).toEqual(['Dish', 'Category', 'Allergens', 'Price', 'Liked (30 days)', 'Status', 'Actions']);
   });
 
   it('given a dish with allergens and one without, when loaded, then the first lists them in words and the second says none are listed, muted', async () => {
@@ -233,7 +269,7 @@ describe('DishesPageComponent', () => {
       button('Edit Pasta').click();
       fixture.detectChanges();
       const expanded = page().querySelector('tr[data-dish-editor] td') as HTMLTableCellElement;
-      expect(expanded.colSpan).toBe(6);
+      expect(expanded.colSpan).toBe(7);
       expect(expanded.querySelector('form')!.getAttribute('aria-label')).toBe('Edit Pasta');
       fixture.componentInstance.editPrice.set(23.5);
       fixture.detectChanges();
@@ -331,7 +367,7 @@ describe('DishesPageComponent', () => {
 
       expect(request.request.body).toEqual({ name: 'Pasta', category: 'Main', price: 22, isActive: false });
       expect(status()).toContain('Pasta is deactivated');
-      expect(rows()[2]).toContain('Pasta Penne in tomato sauce (SYNTHETIC) Main Gluten, Milk 22.00\u00a0RON Deactivated');
+      expect(rows()[2]).toContain('Pasta Penne in tomato sauce (SYNTHETIC) Main Gluten, Milk 22.00\u00a0RON – Not rated Deactivated');
     });
 
     it('given an inactive dish, when reactivated, then it sends isActive true', async () => {

@@ -13,6 +13,8 @@ import { FOOD_FILL, categoryLabel, foodTone } from '../../shared/ui/food';
 import { ALLERGEN_NAMES, NO_ALLERGENS, allergenWords } from '../../shared/ui/allergens';
 import { RonPipe } from '../../shared/ui/ron.pipe';
 import { AllergenPickerComponent } from './allergen-picker.component';
+import { LikedComponent } from './liked.component';
+import { NOT_RATED, RecentLike, recentLikes } from './recent-likes';
 
 type Field = 'name' | 'category' | 'price' | 'description';
 
@@ -58,11 +60,13 @@ const LABELS = {
  * A dish has a description and the EU's 14 allergens as toggle chips (D49, R21, R22), in both forms; the table shows
  * the description's first line under the name and the allergens in words. The description takes the column's width
  * (`w-0 min-w-full`), never sets it: on a phone a wider sticky *Dish* column covered the row's *Edit* (AL2's shots).
+ * *Liked (30 days)* after *Price* (Sprint 8 item 4): each dish's liked share over the last 30 days from route 30
+ * (`recentLikes`), or the dash when it has no rating; a side read that never blocks the page, and not in the export.
  */
 @Component({
   selector: 'cc-dishes-page',
   imports: [FormsModule, RonPipe, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent,
-    AllergenPickerComponent],
+    AllergenPickerComponent, LikedComponent],
   template: `
     <main class="mx-auto max-w-[1200px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.dishes">Dishes</h1>
@@ -119,6 +123,7 @@ const LABELS = {
                   <th scope="col" i18n="@@dishes.category">Category</th>
                   <th scope="col" i18n="@@dishes.allergens">Allergens</th>
                   <th scope="col" class="text-right" i18n="@@dishes.price">Price</th>
+                  <th scope="col" class="whitespace-nowrap text-right" i18n="@@manage.liked30">Liked (30 days)</th>
                   <th scope="col" i18n="@@orders.status">Status</th>
                   <th scope="col"><span class="sr-only" i18n="@@orders.actions">Actions</span></th>
                 </tr>
@@ -127,7 +132,7 @@ const LABELS = {
                 @for (dish of shown(); track dish.id) {
                   @if (editing() === dish.id) {
                     <tr data-dish-editor [attr.data-dish]="dish.id">
-                      <td colspan="6" class="cc-expanded">
+                      <td colspan="7" class="cc-expanded">
                         <form (ngSubmit)="save(dish)" novalidate [attr.aria-label]="labels.editNamed(dish.name)" class="cc-expanded-body grid grid-cols-1 gap-4">
                           <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem]">
                             <cc-field label="Name" i18n-label="@@field.name" [error]="editError().name ?? ''"><input ccInput name="editName" autocomplete="off" [(ngModel)]="editName"></cc-field>
@@ -156,6 +161,8 @@ const LABELS = {
                       </td>
                       <td class="min-w-[10rem]" [class.text-fg-muted]="!dish.allergens.length" data-dish-allergens>{{ words(dish.allergens) }}</td>
                       <td class="cc-num">{{ dish.price | ron }}</td>
+                      @let liked = like(dish.id);
+                      <td class="cc-num whitespace-nowrap" data-liked><cc-liked [share]="liked.likedShare" [ratings]="liked.ratings" /></td>
                       <td class="whitespace-nowrap">
                         @if (dish.isActive) { <span class="rounded bg-ok-soft px-2 py-0.5 font-semibold text-ok" i18n="@@dishes.active">Active</span> }
                         @else { <span class="rounded bg-sunken px-2 py-0.5 font-semibold text-fg-muted" i18n="@@dishes.deactivated">Deactivated</span> }
@@ -195,6 +202,8 @@ export class DishesPageComponent {
   private readonly api = inject(MenuItemsApiService);
 
   readonly dishes = signal<Product[]>([]);
+  /** The last 30 days' ratings per dish (route 30); empty until it answers or when it fails. */
+  readonly likes = recentLikes();
   readonly loading = signal(false);
   readonly message = signal('');
   readonly error = signal('');
@@ -242,6 +251,11 @@ export class DishesPageComponent {
 
   fill(category: string): string {
     return FOOD_FILL[foodTone(category)];
+  }
+
+  /** A dish's last 30 days' ratings, or none (the dash). */
+  like(id: string): RecentLike {
+    return this.likes().get(id) ?? NOT_RATED;
   }
 
   words(allergens: readonly Allergen[]): string {

@@ -19,6 +19,8 @@ export const FORECAST_DAY_FORMS: readonly ChartForm[] = ['columns', 'line'];
 import { ForecastAccuracyComponent } from './forecast-accuracy.component';
 import { MODE_LABELS } from './forecast-labels';
 import { MANAGE_WORDS, dateSpan, rangeText } from './manage-words';
+import { LikedComponent } from './liked.component';
+import { NOT_RATED, RecentLike, recentLikes } from './recent-likes';
 
 /** A dish of the published menus with its forecast on each day it is served (by date). */
 export interface DishRow {
@@ -53,10 +55,12 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
  * published menus' dishes by day (D45), with which forecaster answered and the history it read; then *How accurate it
  * has been* (route 31, D52, step FA2), loaded on its own so either answer shows without the other. Every table exports
  * as CSV. A suggestion only: it never fills in a form or changes stock (R10); the manager sets the portions in Menus.
+ * *Per dish* shows each dish's liked share over the last 30 days beside its name (Sprint 8 item 4, `recentLikes`, route
+ * 30): a display only, the forecast's numbers never use it (R10, README §10); not in the export.
  */
 @Component({
   selector: 'cc-forecast-page',
-  imports: [RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent],
+  imports: [RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent, LikedComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.forecast">Forecast</h1>
@@ -102,6 +106,7 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
                 <thead>
                   <tr>
                     <th scope="col" i18n="@@dishes.dish">Dish</th>
+                    <th scope="col" class="whitespace-nowrap text-right" i18n="@@manage.liked30">Liked (30 days)</th>
                     @for (day of result.days; track day.date) {
                       <th scope="col" class="whitespace-nowrap text-right">{{ format(day.date) }}@if (!day.dishes.length) {<span class="block font-normal" i18n="@@forecast.noMenuYet">No menu yet</span>}</th>
                     }
@@ -111,6 +116,8 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
                   @for (row of dishRows(); track row.menuItemId) {
                     <tr>
                       <td class="min-w-[9rem]">{{ row.name }}</td>
+                      @let liked = like(row.menuItemId);
+                      <td class="cc-num whitespace-nowrap" data-liked><cc-liked [share]="liked.likedShare" [ratings]="liked.ratings" /></td>
                       @for (day of result.days; track day.date) {
                         <td class="cc-num">
                           @if (row.byDate.get(day.date); as dish) {
@@ -167,6 +174,8 @@ export class ForecastPageComponent {
   protected readonly dayForms = FORECAST_DAY_FORMS;
   protected readonly accuracyForms = ACCURACY_FORMS;
   readonly forecast = signal<DemandForecast | null>(null);
+  /** The last 30 days' ratings per dish (route 30); empty until it answers or when it fails. */
+  readonly likes = recentLikes();
   readonly error = signal('');
   readonly accuracy = signal<ForecastAccuracy | null>(null);
   readonly accuracyError = signal('');
@@ -250,6 +259,11 @@ export class ForecastPageComponent {
   historySpan(): string {
     const result = this.forecast();
     return result ? dateSpan(formatMenuDate(result.historyFrom), formatMenuDate(result.historyTo)) : '';
+  }
+
+  /** A dish's last 30 days' ratings, or none (the dash). */
+  like(id: Guid): RecentLike {
+    return this.likes().get(id) ?? NOT_RATED;
   }
 
   range(value: { lower: number; upper: number }): string {
