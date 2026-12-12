@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ReportsApiService } from '../../core/api/reports-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
@@ -63,6 +64,7 @@ export const PERIOD_DEFAULT_DAYS = 7;
   `
 })
 export class ReportsPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly reports = inject(ReportsApiService);
   protected readonly format = formatMenuDate;
 
@@ -84,7 +86,7 @@ export class ReportsPageComponent {
   private readonly today = signal('');
 
   constructor() {
-    inject(CanteenClockStore).load().subscribe({
+    inject(CanteenClockStore).load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: settings => {
         this.today.set(settings.today);
         // A date the manager picked before the API answered stays (it overwrote one in CI, and the wrong day's report showed).
@@ -109,7 +111,7 @@ export class ReportsPageComponent {
     this.loading.set(true);
     this.error.set('');
     this.noMenu.set('');
-    this.reports.getDaily(date).subscribe({
+    this.reports.getDaily(date).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: report => { this.report.set(report); this.loading.set(false); },
       error: (error: unknown) => {
         this.loading.set(false);
@@ -126,7 +128,7 @@ export class ReportsPageComponent {
     if (!from || !to || this.periodLoading()) return;
     this.periodLoading.set(true);
     this.periodError.set('');
-    this.reports.getPeriod(from, to).subscribe({
+    this.reports.getPeriod(from, to).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: report => { this.period.set(report); this.periodLoading.set(false); },
       error: (error: unknown) => {
         this.periodLoading.set(false);

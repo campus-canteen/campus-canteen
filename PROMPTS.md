@@ -1111,6 +1111,14 @@ Template for the next entries:
 - **Bad output, and where it came from:** the first run's redirect test got 200: `UseHttpsRedirection` does not read `HttpsRedirection:HttpsPort` from configuration (only `HTTPS_PORT(S)` and the server's addresses), so with the port in `appsettings.json` alone it logs a warning and redirects nothing. The port is now bound into `HttpsRedirectionOptions`, and a test proves the redirect, as the plan asked.
 - **Skill change:** `integration-testing` (*Context*: the base factory's `Security:RequireHttps=false`, the Production host with `HttpsAsDeployed`, how to send a request from a given address; the count).
 
+### 110 · 2026-12-12 · ESLint on the frontend, every subscription torn down (Sprint 8 item 9, step F2, the teacher's review MAJ-02, MIN-04, D69)
+
+- **Asked:** "do F2" (M5): ESLint with angular-eslint in CI, passing with no error or warning; every component subscription torn down with one pattern; the review's naming findings. Numbered 110 because 106 to 109 are in open PRs (#165 to #168).
+- **Skills:** `angular-frontend`, `frontend-testing`.
+- **Result:** `eslint.config.mjs` and `npm run lint` (`--max-warnings 0`), a CI step after the install; the first run's 56 problems fixed in the code (ADR 069, *As built*, F2, lists them), no recommended rule off; 47 subscriptions in 22 components with `takeUntilDestroyed(this.destroyRef)`; the names and the two five-parameter functions fixed. 1379 specs (2 new: leaving Dishes and Today cancels their open requests); the build, the translations and the end-to-end tests unchanged.
+- **Bad output, and where it came from:** the skill had no lint and no teardown rule, so 22 components subscribed in four styles, 7 non-null assertions hid values that could be missing before a load, and nothing checked templates for accessibility rules beyond axe in the end-to-end run. Two configurations I tried first did not work: a per-file override of the selector rule (two files hold element and attribute components side by side), and `ng-content` as a label's control (the rule looks only at elements); each attribute selector and `cc-field`'s label now say why on their own line. `@eslint/js` is no longer a dependency of ESLint 10 and had to be added.
+- **Skill change:** `angular-frontend` (rule 9: every subscription ends with its component, the pattern and the stores' exception; *Context*: the lint setup and its conventions; *Done when*: `npm run lint`), `frontend-testing` (*Context*: testing teardown with `request.cancelled`; the count).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*

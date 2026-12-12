@@ -11,7 +11,7 @@ import { RAIL_KEY } from '../../core/state/rail.store';
 import { REDUCED_MOTION, WIDE_SCREEN } from '../../shared/ui/motion';
 
 @Component({ selector: 'cc-page-stub', template: 'page' })
-class PageStub {}
+class PageStubComponent {}
 
 describe('StaffShellComponent', () => {
   let harness: RouterTestingHarness;
@@ -33,8 +33,8 @@ describe('StaffShellComponent', () => {
     wide.set(false);
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), { provide: REDUCED_MOTION, useValue: motionOff }, { provide: WIDE_SCREEN, useValue: wide }, provideRouter([
-        { path: 'manage', component: StaffShellComponent, data: { area: 'manage' }, children: [{ path: '', component: PageStub }, { path: 'menus', component: PageStub }] },
-        { path: 'counter', component: StaffShellComponent, data: { area: 'counter' }, children: [{ path: '', component: PageStub }] }
+        { path: 'manage', component: StaffShellComponent, data: { area: 'manage' }, children: [{ path: '', component: PageStubComponent }, { path: 'menus', component: PageStubComponent }] },
+        { path: 'counter', component: StaffShellComponent, data: { area: 'counter' }, children: [{ path: '', component: PageStubComponent }] }
       ], withComponentInputBinding())]
     });
     TestBed.inject(SessionStore).signedIn(account({ name: 'Mara Ionescu (SYNTHETIC)', role: 'Manager' }));

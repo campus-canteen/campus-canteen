@@ -18,6 +18,7 @@ const SIZES: Record<ButtonSize, string> = { md: 'px-4 text-sm', lg: 'h-14 px-6 t
  * browser's. Primary is the action fill (graphite, or warm white in dark); the rest are steel.
  */
 @Component({
+  // eslint-disable-next-line @angular-eslint/component-selector -- an attribute on the native element it keeps (D43)
   selector: 'button[ccButton], a[ccButton]',
   template: '<ng-content />',
   host: { '[class]': 'classes()' }

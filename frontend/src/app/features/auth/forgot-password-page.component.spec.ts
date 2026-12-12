@@ -10,7 +10,7 @@ import { REMEMBER_PASSWORD } from '../../shared/ui/passwords';
 import { problem } from '../../../testing/api-fakes';
 
 @Component({ selector: 'cc-page-stub', template: 'sign in' })
-class PageStub {}
+class PageStubComponent {}
 
 const SEND = '/api/v1/accounts/password/reset/code';
 const RESET = '/api/v1/accounts/password/reset';
@@ -64,7 +64,7 @@ describe('ForgotPasswordPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), { provide: REMEMBER_PASSWORD, useValue: (email: string, password: string) => remembered.push([email, password]) }, provideRouter([
         { path: 'forgot-password', component: ForgotPasswordPageComponent },
-        { path: 'sign-in', component: PageStub }
+        { path: 'sign-in', component: PageStubComponent }
       ])]
     });
     http = TestBed.inject(HttpTestingController);

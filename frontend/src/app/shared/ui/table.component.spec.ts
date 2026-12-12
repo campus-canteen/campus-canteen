@@ -88,14 +88,14 @@ describe('TableFrameComponent and TableComponent', () => {
     </cc-table-frame>
   `
 })
-class WideTableHost {}
+class WideTableHostComponent {}
 
 // A frame scrolled sideways (a phone, a zoomed desktop): the browser brings a focused control to the frame's edge,
 // where its ring is cut, or under the sticky first column, which it does not know about.
 describe('TableFrameComponent, the focus inside a scrolled frame', () => {
   const box = (left: number, right: number) => ({ left, right, top: 0, bottom: 44, width: right - left, height: 44, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
   const place = (lefts: { frame: [number, number]; first: [number, number]; link: [number, number] }) => {
-    const fixture = TestBed.createComponent(WideTableHost);
+    const fixture = TestBed.createComponent(WideTableHostComponent);
     fixture.detectChanges();
     const frame: HTMLElement = fixture.nativeElement.querySelector('[role="region"]');
     const link: HTMLElement = fixture.nativeElement.querySelector('[data-link]');

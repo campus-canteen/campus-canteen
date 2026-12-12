@@ -11,8 +11,6 @@ describe('MyOrdersPageComponent', () => {
   let fixture: ComponentFixture<MyOrdersPageComponent>;
   let http: HttpTestingController;
   const text = () => fixture.nativeElement.textContent as string;
-  /** A cell's words, its text nodes joined with spaces (Angular drops the whitespace between elements). */
-  const cellText = (cell: HTMLElement) => words(cell);
   const cancelButtons = () =>
     (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).filter(b => b.textContent!.includes('Cancel order'));
 

@@ -63,7 +63,7 @@ export function csvCell(value: CsvCell): string {
 /** The file's text: the byte-order mark, the header, each row, every line ended by CRLF. */
 export function toCsv(table: Pick<CsvTable, 'header' | 'rows'>): string {
   const lines = [table.header, ...table.rows].map(cells => cells.map(csvCell).join(','));
-  return `﻿${lines.map(line => `${line}\r\n`).join('')}`;
+  return `\uFEFF${lines.map(line => `${line}\r\n`).join('')}`;
 }
 
 export function csvBlob(table: CsvTable): Blob {

@@ -7,14 +7,14 @@ import { SkipLinkComponent } from './skip-link.component';
   imports: [SkipLinkComponent],
   template: '<cc-skip-link /><a href="/elsewhere">A link of the bar</a><div id="content" tabindex="-1">The page</div>'
 })
-class SkipHost {}
+class SkipHostComponent {}
 
 describe('SkipLinkComponent', () => {
-  let fixture: ComponentFixture<SkipHost>;
+  let fixture: ComponentFixture<SkipHostComponent>;
   const link = () => fixture.nativeElement.querySelector('cc-skip-link a') as HTMLAnchorElement;
 
   beforeEach(() => {
-    fixture = TestBed.createComponent(SkipHost);
+    fixture = TestBed.createComponent(SkipHostComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
   });

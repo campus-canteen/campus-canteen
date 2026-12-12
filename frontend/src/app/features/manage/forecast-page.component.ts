@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ForecastApiService } from '../../core/api/forecast-api.service';
 import { historyShortfall, problemCode, problemMessage } from '../../core/api/api-error';
@@ -169,6 +170,7 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
   `
 })
 export class ForecastPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly themes = inject(ChartThemeStore);
   private readonly choices = inject(ChartChoiceStore);
   protected readonly dayForms = FORECAST_DAY_FORMS;
@@ -241,13 +243,13 @@ export class ForecastPageComponent {
 
   constructor() {
     const api = inject(ForecastApiService);
-    api.getForecast().subscribe({
+    api.getForecast().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: forecast => this.forecast.set(forecast),
       error: (error: unknown) => this.error.set(problemMessage(error, $localize`:@@forecast.loadFailed:The forecast could not be loaded.`))
     });
     // The app-wide message for Forecast.NotEnoughHistory is the forecast's; the accuracy needs other days, which the
     // API's detail counts, so the empty state says how many under its own heading.
-    api.getAccuracy().subscribe({
+    api.getAccuracy().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: accuracy => this.accuracy.set(accuracy),
       error: (error: unknown) => (problemCode(error) === 'Forecast.NotEnoughHistory'
         ? this.accuracyShort.set(historyShortfall(error))

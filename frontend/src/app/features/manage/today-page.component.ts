@@ -1,4 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
@@ -168,6 +169,7 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
   `
 })
 export class TodayPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly reports = inject(ReportsApiService);
   private readonly menuItems = inject(MenuItemsApiService);
   private readonly themes = inject(ChartThemeStore);
@@ -231,12 +233,13 @@ export class TodayPageComponent {
    * portions cooked in its hole, or a pie, the parts in that fixed order.
    */
   readonly splitSpec = computed<ChartSpec>(() => {
-    const today = this.report()!;
+    // Read only while the report shows; before it, every part is 0.
+    const today = this.report();
     const parts = [
-      { name: MANAGE_WORDS.pickedUp, value: today.pickedUp, tone: 'ok' as const },
-      { name: MANAGE_WORDS.toCollect, value: today.toCollect, tone: 'series-1' as const },
-      { name: MANAGE_WORDS.noShow, value: today.noShow, tone: 'danger' as const },
-      { name: MANAGE_WORDS.left, value: Math.max(0, today.portionsTotal - today.portionsOrdered), tone: 'series-2' as const }
+      { name: MANAGE_WORDS.pickedUp, value: today?.pickedUp ?? 0, tone: 'ok' as const },
+      { name: MANAGE_WORDS.toCollect, value: today?.toCollect ?? 0, tone: 'series-1' as const },
+      { name: MANAGE_WORDS.noShow, value: today?.noShow ?? 0, tone: 'danger' as const },
+      { name: MANAGE_WORDS.left, value: Math.max(0, (today?.portionsTotal ?? 0) - (today?.portionsOrdered ?? 0)), tone: 'series-2' as const }
     ];
     const theme = this.themes.theme();
     const form = this.splitForm();
@@ -299,8 +302,8 @@ export class TodayPageComponent {
     this.asking = true;
     if (shown) this.loading.set(true);
     const done = () => { this.asking = false; this.loading.set(false); };
-    this.clock.load().subscribe({
-      next: settings => forkJoin([this.reports.getDaily(settings.today), this.menuItems.getAll()]).subscribe({
+    this.clock.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: settings => forkJoin([this.reports.getDaily(settings.today), this.menuItems.getAll()]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: ([report, products]) => {
           done();
           this.report.set(report);

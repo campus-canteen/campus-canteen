@@ -1,4 +1,5 @@
-import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { problemMessage } from '../../core/api/api-error';
@@ -51,6 +52,7 @@ const LABELS = {
   `
 })
 export class MenuCopyComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly labels = LABELS;
   private readonly api = inject(DailyMenusApiService);
   protected readonly format = formatMenuDate;
@@ -99,7 +101,7 @@ export class MenuCopyComponent implements OnInit {
     if (!this.canPublish()) return;
     this.saving.set(true);
     this.error.set('');
-    this.api.publish(this.request()).subscribe({
+    this.api.publish(this.request()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: menu => { this.saving.set(false); this.copied.emit(menu); },
       error: (error: unknown) => { this.saving.set(false); this.error.set(problemMessage(error, $localize`:@@copy.failed:The menu could not be copied. Try again.`)); }
     });

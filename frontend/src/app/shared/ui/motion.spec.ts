@@ -41,7 +41,7 @@ describe('countUp', () => {
     const clock = manualFrames();
     const values: number[] = [];
 
-    countUp(0, 100, 800, value => values.push(value), clock.frames);
+    countUp({ from: 0, to: 100, duration: 800, onValue: value => values.push(value), frames: clock.frames });
     clock.run(1000);
     clock.run(1400);
     clock.run(1800);
@@ -58,7 +58,7 @@ describe('countUp', () => {
     const clock = manualFrames();
     const values: number[] = [];
 
-    countUp(10, 4, 100, value => values.push(value), clock.frames);
+    countUp({ from: 10, to: 4, duration: 100, onValue: value => values.push(value), frames: clock.frames });
     clock.run(0);
     clock.run(100);
 
@@ -67,7 +67,7 @@ describe('countUp', () => {
 
   it('given a running count, when stopped, then its next frame is cancelled', () => {
     const clock = manualFrames();
-    const stop = countUp(0, 100, 800, () => {}, clock.frames);
+    const stop = countUp({ from: 0, to: 100, duration: 800, onValue: () => {}, frames: clock.frames });
 
     stop();
 
@@ -79,7 +79,7 @@ describe('countUp', () => {
     const clock = manualFrames();
     const values: number[] = [];
 
-    countUp(0, 7, 0, value => values.push(value), clock.frames);
+    countUp({ from: 0, to: 7, duration: 0, onValue: value => values.push(value), frames: clock.frames });
     clock.run(5);
 
     expect(values).toEqual([7]);
@@ -154,7 +154,7 @@ describe('counted and arrived', () => {
   let arrivals: ReturnType<typeof manualFrames>;
 
   @Component({ selector: 'cc-motion-host', template: '{{ shown() }} {{ here() }}' })
-  class MotionHost {
+  class MotionHostComponent {
     readonly value = signal(40);
     readonly shown = counted(() => this.value(), counts.frames);
     readonly content = signal(true);
@@ -163,7 +163,7 @@ describe('counted and arrived', () => {
 
   function create() {
     TestBed.configureTestingModule({ providers: [{ provide: REDUCED_MOTION, useValue: reduced }] });
-    const fixture = TestBed.createComponent(MotionHost);
+    const fixture = TestBed.createComponent(MotionHostComponent);
     fixture.detectChanges();
     return fixture;
   }
@@ -196,7 +196,7 @@ describe('counted and arrived', () => {
   it('given motion and content that is not there yet, when it comes, then the thing arrives on the frame after it renders', () => {
     reduced.set(false);
     TestBed.configureTestingModule({ providers: [{ provide: REDUCED_MOTION, useValue: reduced }] });
-    const fixture = TestBed.createComponent(MotionHost);
+    const fixture = TestBed.createComponent(MotionHostComponent);
     fixture.componentInstance.content.set(false);
     fixture.detectChanges();
     const waiting = arrivals.pending();

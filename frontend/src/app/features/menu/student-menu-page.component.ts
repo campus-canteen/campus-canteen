@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of, switchMap } from 'rxjs';
@@ -155,6 +156,7 @@ export const ALLERGEN_NOTE = $localize`:@@menu.allergenNote:Allergens are entere
   `
 })
 export class StudentMenuPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly productsApi = inject(MenuItemsApiService);
   private readonly menusApi = inject(DailyMenusApiService);
   private readonly ordersApi = inject(OrdersApiService);
@@ -269,7 +271,7 @@ export class StudentMenuPageComponent {
     if (!menu || !this.cart.items().length || !this.cart.pickupStart()) return;
     this.checkoutError.set('');
     this.placing.set(true);
-    this.cart.checkout().subscribe({
+    this.cart.checkout().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ orderId, changed }) => {
         this.placing.set(false);
         void this.router.navigate(['/orders', orderId], { queryParams: changed ? { changed: 1 } : { placed: 1 } });
@@ -300,7 +302,8 @@ export class StudentMenuPageComponent {
       catchError((error: unknown) => {
         this.error.set(problemMessage(error, $localize`:@@menus.loadFailed:The menus could not be loaded. Please try again.`));
         return of({ menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] }, orders: noOrders });
-      })
+      }),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe(({ menus, products, orders }) => {
       this.loading.set(false);
       this.menus.set(menus.items);

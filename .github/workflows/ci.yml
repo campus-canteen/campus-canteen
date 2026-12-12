@@ -153,6 +153,9 @@ jobs:
       - name: Install (package-lock.json)
         run: npm ci
 
+      - name: Lint (ESLint, angular-eslint; no error, no warning)
+        run: npm run lint
+
       - name: Build
         run: npm run build
 

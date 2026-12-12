@@ -30,7 +30,6 @@ const NUMBER_COLUMNS = [
 const nameOf = (dish: PeriodReportDish) => dish.name || MANAGE_WORDS.unnamedDish;
 
 const DAYS_ON_MENU = $localize`:@@period.daysOnMenu:Days on menu`;
-const LIKED = $localize`:@@period.liked:Liked`;
 const THUMBS_UP = $localize`:@@period.thumbsUp:Thumbs up`;
 const RATINGS = $localize`:@@period.ratings:Ratings`;
 const PORTIONS_PER_DAY = $localize`:@@period.portionsPerDay:Portions per day`;

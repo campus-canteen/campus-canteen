@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ForecastApiService } from '../../core/api/forecast-api.service';
 import { problemMessage } from '../../core/api/api-error';
@@ -41,6 +42,7 @@ export const FORECAST_LOG_DEFAULT_DAYS = 30;
   host: { class: 'block' }
 })
 export class ForecastLogComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly forecast = inject(ForecastApiService);
   private readonly save = inject(SAVE_FILE);
 
@@ -52,7 +54,7 @@ export class ForecastLogComponent {
   readonly complete = computed(() => this.from() !== '' && this.to() !== '');
 
   constructor() {
-    inject(CanteenClockStore).load().subscribe({
+    inject(CanteenClockStore).load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       // Dates the administrator typed before the API answered stay (rule 8).
       next: settings => {
         if (!this.to()) this.to.set(settings.today);
@@ -66,7 +68,7 @@ export class ForecastLogComponent {
     if (this.downloading() || !this.complete()) return;
     this.downloading.set(true);
     this.notify('');
-    this.forecast.getLog(this.from(), this.to()).subscribe({
+    this.forecast.getLog(this.from(), this.to()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: file => {
         this.downloading.set(false);
         this.save(file.fileName, file.blob);

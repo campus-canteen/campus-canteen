@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { CartStore } from '../../core/state/cart.store';
@@ -51,6 +52,7 @@ import { dishesOf } from '../menu/serving-line';
   `
 })
 export class TicketPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly menusApi = inject(DailyMenusApiService);
   private readonly productsApi = inject(MenuItemsApiService);
   private readonly router = inject(Router);
@@ -81,7 +83,7 @@ export class TicketPageComponent {
     if (!this.menu() || !this.cart.pickupStart()) return;
     this.error.set('');
     this.placing.set(true);
-    this.cart.checkout().subscribe({
+    this.cart.checkout().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ orderId, changed }) => {
         this.placing.set(false);
         void this.router.navigate(['/orders', orderId], { queryParams: changed ? { changed: 1 } : { placed: 1 } });
@@ -108,7 +110,8 @@ export class TicketPageComponent {
       catchError((error: unknown) => {
         this.error.set(problemMessage(error, $localize`:@@ticket.loadFailed:The pickup windows could not be loaded. Please try again.`));
         return of({ menu: null, dishes: [] });
-      })
+      }),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe(({ menu, dishes }) => {
       this.menu.set(menu);
       this.loading.set(false);

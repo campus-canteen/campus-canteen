@@ -11,7 +11,7 @@ import { account, problem } from '../../../testing/api-fakes';
 import { RegistrationCodeSent } from '../../core/models/api.models';
 
 @Component({ selector: 'cc-page-stub', template: 'menu' })
-class PageStub {}
+class PageStubComponent {}
 
 const SEND = '/api/v1/accounts/register/code';
 const VERIFY = '/api/v1/accounts/register/verify';
@@ -66,8 +66,8 @@ describe('RegisterPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([
         { path: 'register', component: RegisterPageComponent },
-        { path: 'sign-in', component: PageStub },
-        { path: '', pathMatch: 'full', component: PageStub }
+        { path: 'sign-in', component: PageStubComponent },
+        { path: '', pathMatch: 'full', component: PageStubComponent }
       ])]
     });
     http = TestBed.inject(HttpTestingController);

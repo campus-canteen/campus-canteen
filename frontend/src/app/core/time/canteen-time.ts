@@ -62,9 +62,9 @@ export function dayLabel(date: IsoDate, today: IsoDate | undefined): string {
 
 /** A pickup window in words ("12:00 to 12:15"): the counter, the menu editor and the day report (D57). */
 export function windowText(start: IsoTime | string, end: IsoTime | string): string {
-  const from = start.slice(0, 5);
-  const to = end.slice(0, 5);
-  return $localize`:@@window.range:${from}:start: to ${to}:end:`;
+  const startTime = start.slice(0, 5);
+  const endTime = end.slice(0, 5);
+  return $localize`:@@window.range:${startTime}:start: to ${endTime}:end:`;
 }
 
 /** Seconds since midnight of an API time (`"09:41:12"`, or `"10:00"`). */

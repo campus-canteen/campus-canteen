@@ -44,6 +44,7 @@ export class TableFrameComponent {
 }
 
 @Component({
+  // eslint-disable-next-line @angular-eslint/component-selector -- an attribute on the native element it keeps (D43)
   selector: 'table[ccTable]',
   template: '<ng-content />',
   host: { '[class]': 'classes()' }
@@ -88,6 +89,7 @@ export function sortRows<T>(rows: readonly T[], value: (row: T) => string | numb
 
 /** A column header that sorts: the header's words, and a chevron that shows the direction (none while unsorted). */
 @Component({
+  // eslint-disable-next-line @angular-eslint/component-selector -- an attribute on the native element it keeps (D43)
   selector: 'button[ccSortHeader]',
   imports: [IconComponent],
   template: `

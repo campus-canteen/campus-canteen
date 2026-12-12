@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
@@ -94,6 +95,7 @@ function fieldOf(code: string): Field | null {
   `
 })
 export class ForgotPasswordPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly accounts = inject(AccountsApiService);
   private readonly router = inject(Router);
   private readonly rememberPassword = inject(REMEMBER_PASSWORD);
@@ -135,7 +137,7 @@ export class ForgotPasswordPageComponent {
       return;
     }
     this.start();
-    this.accounts.resetPassword({ email: this.sentTo(), code: this.code().trim(), newPassword: this.password() }).subscribe({
+    this.accounts.resetPassword({ email: this.sentTo(), code: this.code().trim(), newPassword: this.password() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.rememberPassword(this.sentTo(), this.password());
         void this.router.navigate([this.signInPath], { queryParams: { reason: 'reset' } });
@@ -160,7 +162,7 @@ export class ForgotPasswordPageComponent {
 
   private send(email: string, notice: string): void {
     this.start();
-    this.accounts.sendPasswordResetCode({ email, language: activeLanguage() }).subscribe({
+    this.accounts.sendPasswordResetCode({ email, language: activeLanguage() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set(false);
         this.sentTo.set(email);

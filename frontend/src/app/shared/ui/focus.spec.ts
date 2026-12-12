@@ -5,19 +5,19 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { FocusRoomDirective, focusContent, focusWhenRendered, followNavigation } from './focus';
 
 @Component({ selector: 'cc-first-stub', template: '<main id="content" tabindex="-1"><h1>First</h1><a href="/second">Second</a></main>' })
-class FirstStub {}
+class FirstStubComponent {}
 
 @Component({ selector: 'cc-second-stub', template: '<main id="content" tabindex="-1"><h1>Second</h1></main>' })
-class SecondStub {}
+class SecondStubComponent {}
 
 @Component({ selector: 'cc-bare-stub', template: '<main id="content" tabindex="-1"><p>No heading here</p></main>' })
-class BareStub {}
+class BareStubComponent {}
 
 @Component({
   selector: 'cc-swap-stub',
   template: '<button data-first>First</button><button data-second>Second</button><h2 data-title>Title</h2>'
 })
-class SwapStub {
+class SwapStubComponent {
   readonly focus = focusWhenRendered();
 }
 
@@ -27,7 +27,7 @@ describe('followNavigation', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([{ path: 'first', component: FirstStub }, { path: 'second', component: SecondStub }, { path: 'bare', component: BareStub }])]
+      providers: [provideRouter([{ path: 'first', component: FirstStubComponent }, { path: 'second', component: SecondStubComponent }, { path: 'bare', component: BareStubComponent }])]
     });
     TestBed.runInInjectionContext(() => followNavigation());
     harness = await RouterTestingHarness.create();
@@ -72,7 +72,7 @@ describe('followNavigation', () => {
 
 describe('focusContent', () => {
   it('given a page with content, when called, then the content has the focus', () => {
-    const fixture = TestBed.createComponent(FirstStub);
+    const fixture = TestBed.createComponent(FirstStubComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
 
@@ -87,13 +87,13 @@ describe('focusContent', () => {
   imports: [FocusRoomDirective],
   template: '<div ccFocusRoom tabindex="0" data-row><button data-a>Mon</button><button data-b>Tue</button></div>'
 })
-class ScrollingRowHost {}
+class ScrollingRowHostComponent {}
 
 // jsdom lays nothing out, so the boxes are given: a row 300 px wide and 44 px high at the page's corner.
 describe('FocusRoomDirective', () => {
   const box = (left: number, right: number, top = 0, bottom = 44) => ({ left, right, top, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
   const place = (button: [number, number, number?, number?]) => {
-    const fixture = TestBed.createComponent(ScrollingRowHost);
+    const fixture = TestBed.createComponent(ScrollingRowHostComponent);
     fixture.detectChanges();
     const row: HTMLElement = fixture.nativeElement.querySelector('[data-row]');
     const target: HTMLElement = fixture.nativeElement.querySelector('[data-b]');
@@ -150,7 +150,7 @@ describe('FocusRoomDirective', () => {
 
 describe('focusWhenRendered', () => {
   const create = () => {
-    const fixture = TestBed.createComponent(SwapStub);
+    const fixture = TestBed.createComponent(SwapStubComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
     return fixture;

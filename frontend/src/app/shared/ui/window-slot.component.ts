@@ -12,6 +12,7 @@ export const MAX_MARKS = 24;
  * `aria-pressed`.
  */
 @Component({
+  // eslint-disable-next-line @angular-eslint/component-selector -- an attribute on the native element it keeps (D43)
   selector: 'button[ccWindowSlot]',
   template: `
     <span class="shrink-0 font-display text-base font-bold leading-none" i18n="@@slot.window">{{ start().slice(0, 5) }}<span class="font-normal"> to {{ end().slice(0, 5) }}</span></span>
