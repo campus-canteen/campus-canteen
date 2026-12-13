@@ -7,7 +7,9 @@ public sealed record PlaceOrderResponse(
     Guid StudentId,
     DateOnly MenuDate,
     TimeOnly PickupStart,
-    IReadOnlyList<PlaceOrderLineResponse> Lines)
+    IReadOnlyList<PlaceOrderLineResponse> Lines,
+    string Payment,
+    decimal Total)
 {
     public static PlaceOrderResponse From(Order order)
     {
@@ -17,8 +19,10 @@ public sealed record PlaceOrderResponse(
             order.StudentId,
             order.MenuDate,
             order.Pickup.Start,
-            order.Lines.Select(line => new PlaceOrderLineResponse(line.MenuItemId, line.Quantity)).ToArray());
+            order.Lines.Select(line => new PlaceOrderLineResponse(line.MenuItemId, line.Quantity, line.UnitPrice)).ToArray(),
+            order.Payment.ToString(),
+            order.Total);
     }
 }
 
-public sealed record PlaceOrderLineResponse(Guid MenuItemId, int Quantity);
+public sealed record PlaceOrderLineResponse(Guid MenuItemId, int Quantity, decimal UnitPrice);

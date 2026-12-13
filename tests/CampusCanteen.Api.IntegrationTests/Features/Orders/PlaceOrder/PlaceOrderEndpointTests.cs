@@ -29,7 +29,7 @@ public sealed class PlaceOrderEndpointTests : IAsyncLifetime, IDisposable
         response.Headers.Location.Should().BeNull();
         var body = await response.Content.ReadFromJsonAsync<PlaceOrderResponse>();
         body!.StudentId.Should().Be(studentId);
-        body.Lines.Should().Equal(new PlaceOrderLineResponse(dish.Id, 1));
+        body.Lines.Should().Equal(new PlaceOrderLineResponse(dish.Id, 1, 10m));
         var stored = await _factory.InDatabaseAsync(db => db.Orders.AsNoTracking().Include(order => order.Lines).SingleAsync());
         stored.Id.Should().Be(body.Id);
         stored.Status.Should().Be(OrderStatus.Placed);

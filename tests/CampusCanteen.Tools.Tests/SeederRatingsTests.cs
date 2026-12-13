@@ -40,6 +40,21 @@ public sealed class SeederRatingsTests : IDisposable
     }
 
     [Fact]
+    [Trait("Decision", "D66")]
+    public async Task Given_ASeededWeek_When_ReadingTheOrderLines_Then_EachKeepsItsDishsPrice()
+    {
+        var database = NewDatabase();
+
+        await SeedAsync(database, SyntheticRatings.StreamFor(42));
+
+        await using var context = Context(database);
+        var lines = await context.Set<OrderLine>()
+            .Join(context.MenuItems, line => line.MenuItemId, dish => dish.Id, (line, dish) => new { line.UnitPrice, dish.Price })
+            .ToListAsync();
+        lines.Should().NotBeEmpty().And.OnlyContain(line => line.UnitPrice == line.Price.Amount && line.UnitPrice > 0);
+    }
+
+    [Fact]
     public async Task Given_TheSameSeed_When_SeedingWithAnotherRatingsStream_Then_TheOrdersAreTheSame()
     {
         var first = NewDatabase();

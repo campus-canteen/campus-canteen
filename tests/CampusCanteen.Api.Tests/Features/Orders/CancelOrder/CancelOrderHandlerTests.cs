@@ -12,6 +12,7 @@ public sealed class CancelOrderHandlerTests
     private readonly TestClock _clock = TestClock.MondayMorning();
     private readonly MenuItem _soup = MenuItemBuilder.Active("Soup");
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeWalletRepository _wallets = new();
 
     [Fact]
     [Trait("Rule", "R8")]
@@ -159,5 +160,5 @@ public sealed class CancelOrderHandlerTests
     }
 
     private CancelOrderHandler CreateHandler(FakeOrderRepository orders, params DailyMenu[] menus) =>
-        new(orders, new FakeDailyMenuRepository(menus), _unitOfWork, _clock.ToCanteenClock());
+        new(orders, new FakeDailyMenuRepository(menus), _wallets, _unitOfWork, _clock.ToCanteenClock());
 }

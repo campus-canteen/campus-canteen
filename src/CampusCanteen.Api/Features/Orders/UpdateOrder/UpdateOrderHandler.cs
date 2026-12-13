@@ -5,6 +5,7 @@ using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
+using CampusCanteen.Domain.Wallets;
 
 using Microsoft.Extensions.Options;
 
@@ -14,12 +15,15 @@ namespace CampusCanteen.Api.Features.Orders.UpdateOrder;
 /// UC-20: the signed-in student changes their own placed order before the cutoff (R20): its dishes, quantities and
 /// pickup window, never its date. The full new list keeps each dish's share (R29). Only what changes is checked and moved: the menu reserves what grows (R4) and
 /// releases what shrinks, and the booking moves to the new window (R3). One save; a lost race is retried once (R5, D1).
-/// The extra portions of a sold-out dish are recorded as demand turned away (R19).
+/// The extra portions of a sold-out dish are recorded as demand turned away (R19). A kept dish keeps its price and a new
+/// one takes its price now (D66); a <c>Wallet</c> order is charged or refunded the difference in the same save, and a
+/// change the balance cannot pay for is refused before anything moves.
 /// </summary>
 public sealed class UpdateOrderHandler(
     IOrderRepository orders,
     IDailyMenuRepository dailyMenus,
     IMenuItemRepository menuItems,
+    IWalletRepository wallets,
     IUnitOfWork unitOfWork,
     ISoldOutLog soldOutLog,
     CanteenClock clock,
@@ -70,30 +74,60 @@ public sealed class UpdateOrderHandler(
             return menu.Error;
         }
 
-        var allowed = await CheckChangeAsync(menu.Value, command, changes, cancellationToken);
-        if (allowed.IsFailure)
+        var lines = await CheckChangeAsync(menu.Value, command, changes, cancellationToken);
+        if (lines.IsFailure)
         {
-            return allowed.Error;
+            return lines.Error;
         }
 
-        return await ApplyAndCommitAsync(new PlannedChange(order.Value, menu.Value, changes), command, now, cancellationToken);
+        var money = await CheckMoneyAsync(order.Value, lines.Value, cancellationToken);
+        return money.IsFailure
+            ? money.Error
+            : await ApplyAndCommitAsync(new PlannedChange(order.Value, menu.Value, changes, lines.Value, money.Value), command, now, cancellationToken);
     }
 
     /// <summary>
     /// The dishes that grow exist and are active, and the full new list keeps R29: an order above the share from before
-    /// the rule fits it once it changes (D61).
+    /// the rule fits it once it changes (D61). Returns the new lines priced (D66): a new dish always grows, so its price
+    /// is among the dishes read; a kept dish keeps the price on the order, so its line's own is never used.
     /// </summary>
-    private async Task<Result> CheckChangeAsync(
+    private async Task<Result<List<NewOrderLine>>> CheckChangeAsync(
         DailyMenu menu, UpdateOrderCommand command, IReadOnlyList<DishChange> changes, CancellationToken cancellationToken)
     {
         List<Guid> grown = [.. changes.Where(change => change.Delta > 0).Select(change => change.MenuItemId)];
-        var dishes = OrderedDishes.Check(grown, await menuItems.GetByIdsAsync(grown, cancellationToken));
+        var items = await menuItems.GetByIdsAsync(grown, cancellationToken);
+        var dishes = OrderedDishes.Check(grown, items);
         if (dishes.IsFailure)
         {
             return dishes.Error;
         }
 
-        return menu.CheckShare(command.Lines.Select(line => (line.MenuItemId, line.Quantity)), options.Value.MaxShareOfDishPercent);
+        var share = menu.CheckShare(command.Lines.Select(line => (line.MenuItemId, line.Quantity)), options.Value.MaxShareOfDishPercent);
+        return share.IsFailure
+            ? share.Error
+            : command.Lines.Select(line => line with { UnitPrice = items.FirstOrDefault(item => item.Id == line.MenuItemId)?.Price.Amount ?? 0m }).ToList();
+    }
+
+    /// <summary>
+    /// D66: what the change costs a <c>Wallet</c> order. More is checked against the balance now, before the menu
+    /// changes; less is refunded. An <c>AtCounter</c> order, or a change that costs the same, touches no wallet.
+    /// </summary>
+    private async Task<Result<MoneyChange>> CheckMoneyAsync(Order order, IReadOnlyList<NewOrderLine> lines, CancellationToken cancellationToken)
+    {
+        var delta = order.TotalAfter(lines) - order.Total;
+        if (order.Payment != OrderPayment.Wallet || delta == 0)
+        {
+            return new MoneyChange(null, 0m);
+        }
+
+        var wallet = await wallets.GetByStudentIdAsync(order.StudentId, cancellationToken);
+        if (wallet.IsFailure)
+        {
+            return wallet.Error;
+        }
+
+        var funded = delta > 0 ? wallet.Value.CanCharge(delta) : Result.Success();
+        return funded.IsFailure ? funded.Error : new MoneyChange(wallet.Value, delta);
     }
 
     /// <summary>The student's own order (another student's answers as if it did not exist, D42), still changeable (R20).</summary>
@@ -120,7 +154,7 @@ public sealed class UpdateOrderHandler(
         DateTime now,
         CancellationToken cancellationToken)
     {
-        var (order, menu, changes) = planned;
+        var (order, menu, changes, lines, money) = planned;
         var moved = await MovePortionsAsync(menu, order, changes, cancellationToken);
         if (moved.IsFailure)
         {
@@ -135,12 +169,11 @@ public sealed class UpdateOrderHandler(
 
         // CanChange accepted the lines and LoadChangeableOrderAsync the order at this same instant, so Change cannot fail
         // here. A second read of the clock could: past the cutoff, the menu would be saved changed and the order not.
-        _ = order.Change(command.Lines, window.Value, now, clock.CutoffUtc(order.MenuDate));
-
-        var updated = await orders.UpdateAsync(order, cancellationToken);
-        if (updated.IsFailure)
+        _ = order.Change(lines, window.Value, now, clock.CutoffUtc(order.MenuDate));
+        var settled = await SettleAsync(order, money, now, cancellationToken);
+        if (settled.IsFailure)
         {
-            return updated.Error;
+            return settled.Error;
         }
 
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -172,6 +205,22 @@ public sealed class UpdateOrderHandler(
         }
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// The order and its wallet marked to be saved together. CheckMoneyAsync checked the charge against this same
+    /// difference, and a refund is part of what the order was charged, so neither can fail here.
+    /// </summary>
+    private async Task<Result> SettleAsync(Order order, MoneyChange money, DateTime now, CancellationToken cancellationToken)
+    {
+        var updated = await orders.UpdateAsync(order, cancellationToken);
+        if (updated.IsFailure || money.Wallet is not { } wallet)
+        {
+            return updated;
+        }
+
+        _ = money.Delta > 0 ? wallet.Charge(order.Id, money.Delta, now) : wallet.Refund(order.Id, -money.Delta, now);
+        return await wallets.UpdateAsync(wallet, cancellationToken);
     }
 
     /// <summary>The same window keeps its booking; a new one is booked first (R3), then the old one is released.</summary>
@@ -208,6 +257,13 @@ public sealed class UpdateOrderHandler(
         }
     }
 
-    /// <summary>What one change of an order moves: the order, its day's menu and each dish whose quantity changes.</summary>
-    private sealed record PlannedChange(Order Order, DailyMenu Menu, IReadOnlyList<DishChange> Changes);
+    /// <summary>
+    /// What one change of an order moves: the order, its day's menu, each dish whose quantity changes, the new lines
+    /// priced and the money.
+    /// </summary>
+    private sealed record PlannedChange(
+        Order Order, DailyMenu Menu, IReadOnlyList<DishChange> Changes, IReadOnlyList<NewOrderLine> Lines, MoneyChange Money);
+
+    /// <summary>The wallet a change charges (a positive delta) or refunds (a negative one); <c>null</c> when none moves.</summary>
+    private sealed record MoneyChange(Wallet? Wallet, decimal Delta);
 }

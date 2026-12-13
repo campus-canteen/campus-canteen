@@ -14,5 +14,9 @@ internal sealed class OrderLineConfiguration : IEntityTypeConfiguration<OrderLin
         builder.Property(line => line.Id).ValueGeneratedNever();
         builder.Property(line => line.MenuItemId);
         builder.Property(line => line.Quantity);
+
+        // D66: the price when the dish was ordered. The order's total is the sum of the lines, never stored.
+        builder.Property(line => line.UnitPrice);
+        builder.Ignore(line => line.Total);
     }
 }

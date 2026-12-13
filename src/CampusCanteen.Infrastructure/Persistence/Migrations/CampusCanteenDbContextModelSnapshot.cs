@@ -16,7 +16,7 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209161035_AddDishRatings";
+    public override string LastMigrationId => "20261213145312_AddWallets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -333,6 +333,9 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("MenuDate")
                     .HasColumnType("TEXT");
 
+                b.Property<int>("Payment")
+                    .HasColumnType("INTEGER");
+
                 b.Property<DateTime>("PlacedAtUtc")
                     .HasColumnType("TEXT");
 
@@ -382,6 +385,9 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Quantity")
                     .HasColumnType("INTEGER");
 
+                b.Property<decimal>("UnitPrice")
+                    .HasColumnType("TEXT");
+
                 b.HasKey("Id");
 
                 b.HasIndex("OrderId");
@@ -417,6 +423,66 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("DishRatings");
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Wallets.Wallet", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StudentId")
+                    .IsUnique();
+
+                b.ToTable("Wallets");
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Wallets.WalletEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal>("Amount")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("ByAccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("OrderId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Reference")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("WalletId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrderId");
+
+                b.HasIndex("Reference")
+                    .IsUnique();
+
+                b.HasIndex("WalletId");
+
+                b.ToTable("WalletEntries");
             });
 
         modelBuilder.Entity("CampusCanteen.Forecasting.ForecastLogEntry", b =>
@@ -558,6 +624,15 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("CampusCanteen.Domain.Wallets.WalletEntry", b =>
+            {
+                b.HasOne("CampusCanteen.Domain.Wallets.Wallet", null)
+                    .WithMany("Entries")
+                    .HasForeignKey("WalletId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("CampusCanteen.Domain.DailyMenus.DailyMenu", b =>
             {
                 b.Navigation("Entries");
@@ -568,6 +643,11 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("CampusCanteen.Domain.Orders.Order", b =>
             {
                 b.Navigation("Lines");
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Wallets.Wallet", b =>
+            {
+                b.Navigation("Entries");
             });
 #pragma warning restore 612, 618
     }

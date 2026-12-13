@@ -3,6 +3,7 @@ using CampusCanteen.Api.Common.Email;
 using CampusCanteen.Api.Features.Accounts.SendRegistrationCode;
 using CampusCanteen.Api.Features.Accounts.VerifyRegistration;
 using CampusCanteen.Domain.Accounts;
+using CampusCanteen.Domain.Wallets;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -95,6 +96,33 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
 
     /// <summary>A client signed in as a new student (<see cref="CreateClientAsAsync"/>).</summary>
     public Task<HttpClient> CreateStudentAsync() => CreateClientAsAsync(AccountRole.Student);
+
+    /// <summary>
+    /// D66: puts <paramref name="amount"/> RON in the student's wallet (opened if needed), straight in the database: the
+    /// counter's top-up route comes with W2.
+    /// </summary>
+    public Task FundWalletAsync(Guid studentId, decimal amount) =>
+        InDatabaseAsync(async db =>
+        {
+            var wallet = await db.Wallets.Include(w => w.Entries).FirstOrDefaultAsync(w => w.StudentId == studentId);
+            if (wallet is null)
+            {
+                wallet = Wallet.Open(studentId);
+                db.Wallets.Add(wallet);
+            }
+            else
+            {
+                db.Entry(wallet).State = EntityState.Modified;
+            }
+
+            wallet.TopUp(amount, $"test:{Guid.CreateVersion7()}", Guid.CreateVersion7(), Clock.GetUtcNow().UtcDateTime);
+            return await db.SaveChangesAsync();
+        });
+
+    /// <summary>D66: the student's balance as stored, from the ledger's rows; 0 with no wallet.</summary>
+    public Task<decimal> BalanceAsync(Guid studentId) =>
+        InDatabaseAsync(async db =>
+            (await db.Wallets.AsNoTracking().Include(w => w.Entries).FirstOrDefaultAsync(w => w.StudentId == studentId))?.Balance ?? 0m);
 
     /// <summary>Runs <paramref name="query"/> on a fresh <see cref="CampusCanteenDbContext"/> to check what the API stored.</summary>
     public async Task<T> InDatabaseAsync<T>(Func<CampusCanteenDbContext, Task<T>> query)

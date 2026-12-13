@@ -17,6 +17,10 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(order => order.Status);
         builder.Property(order => order.PlacedAtUtc);
 
+        // D66: stored as its number; the rows older than payments are AtCounter (0), the migration's default.
+        builder.Property(order => order.Payment);
+        builder.Ignore(order => order.Total);
+
         // Two transitions of one order (cancel, pickup, no-show) cannot both save: the second is a conflict (D14).
         builder.Property<Guid>(CampusCanteenDbContext.VersionProperty).IsConcurrencyToken();
 

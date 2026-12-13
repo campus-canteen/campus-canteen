@@ -3,13 +3,18 @@ using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.Orders;
+using CampusCanteen.Domain.Wallets;
 
 namespace CampusCanteen.Api.Features.Orders.CancelOrder;
 
-/// <summary>UC-05: the signed-in student cancels their own order before the cutoff (R2); the portions and the slot place go back (R8).</summary>
+/// <summary>
+/// UC-05: the signed-in student cancels their own order before the cutoff (R2); the portions and the slot place go back
+/// (R8), and a <c>Wallet</c> order's whole charge goes back to the wallet in the same save (D66).
+/// </summary>
 public sealed class CancelOrderHandler(
     IOrderRepository orders,
     IDailyMenuRepository dailyMenus,
+    IWalletRepository wallets,
     IUnitOfWork unitOfWork,
     CanteenClock clock) : ICommandHandler<CancelOrderCommand>
 {
@@ -29,14 +34,36 @@ public sealed class CancelOrderHandler(
             return menu.Error;
         }
 
-        var cancelled = order.Value.Cancel(clock.UtcNow, clock.CutoffUtc(order.Value.MenuDate));
+        var wallet = await LoadPayingWalletAsync(order.Value, cancellationToken);
+        if (wallet.IsFailure)
+        {
+            return wallet.Error;
+        }
+
+        var now = clock.UtcNow;
+        var cancelled = order.Value.Cancel(now, clock.CutoffUtc(order.Value.MenuDate));
         if (cancelled.IsFailure)
         {
             return cancelled.Error;
         }
 
         var released = ReleaseToMenu(menu.Value, order.Value);
-        return released.IsFailure ? released : await SaveAsync(order.Value, cancellationToken);
+        return released.IsFailure ? released : await SaveAsync(order.Value, wallet.Value.Refunded(order.Value.Id, now), cancellationToken);
+    }
+
+    /// <summary>
+    /// D66: the wallet that paid for the order, read before anything changes; none for an <c>AtCounter</c> order. A
+    /// <c>Wallet</c> order's student always has one (the charge made it hold money), so a missing one is returned as is.
+    /// </summary>
+    private async Task<Result<PayingWallet>> LoadPayingWalletAsync(Order order, CancellationToken cancellationToken)
+    {
+        if (order.Payment != OrderPayment.Wallet)
+        {
+            return new PayingWallet(null);
+        }
+
+        var wallet = await wallets.GetByStudentIdAsync(order.StudentId, cancellationToken);
+        return wallet.IsFailure ? wallet.Error : new PayingWallet(wallet.Value);
     }
 
     /// <summary>
@@ -69,7 +96,7 @@ public sealed class CancelOrderHandler(
         return menu.ReleaseSlot(order.Pickup.Start);
     }
 
-    private async Task<Result> SaveAsync(Order order, CancellationToken cancellationToken)
+    private async Task<Result> SaveAsync(Order order, Wallet? wallet, CancellationToken cancellationToken)
     {
         var updated = await orders.UpdateAsync(order, cancellationToken);
         if (updated.IsFailure)
@@ -77,6 +104,26 @@ public sealed class CancelOrderHandler(
             return updated.Error;
         }
 
+        if (wallet is not null)
+        {
+            var refunded = await wallets.UpdateAsync(wallet, cancellationToken);
+            if (refunded.IsFailure)
+            {
+                return refunded.Error;
+            }
+        }
+
         return await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The wallet that paid for the order, or none at the counter.</summary>
+    private sealed record PayingWallet(Wallet? Wallet)
+    {
+        /// <summary>The wallet with the order's whole charge given back (D66), or <c>null</c> at the counter.</summary>
+        public Wallet? Refunded(Guid orderId, DateTime nowUtc)
+        {
+            Wallet?.RefundAll(orderId, nowUtc);
+            return Wallet;
+        }
     }
 }

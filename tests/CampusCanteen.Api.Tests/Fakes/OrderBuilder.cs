@@ -1,5 +1,6 @@
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.Orders;
+using CampusCanteen.Domain.Wallets;
 
 namespace CampusCanteen.Api.Tests.Fakes;
 
@@ -52,5 +53,28 @@ public static class OrderBuilder
             menu.Slots[0].Window,
             clock.GetUtcNow().UtcDateTime,
             [new NewOrderLine(dishId, 1)]).Value;
+    }
+
+    /// <summary>
+    /// An order of <paramref name="lines"/> (priced as given) paid from <paramref name="wallet"/>: reserved and booked on
+    /// the menu, and charged on the wallet, as <c>PlaceOrder</c> leaves them (D66).
+    /// </summary>
+    public static Order PaidFromWallet(DailyMenu menu, TimeProvider clock, Wallet wallet, params NewOrderLine[] lines)
+    {
+        ArgumentNullException.ThrowIfNull(menu);
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(wallet);
+        ArgumentNullException.ThrowIfNull(lines);
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var order = Order.Place(new NewOrder(wallet.StudentId, menu.Date, menu.Slots[0].Window, now, lines, OrderPayment.Wallet)).Value;
+        foreach (var line in lines)
+        {
+            menu.ReservePortions(line.MenuItemId, line.Quantity);
+        }
+
+        menu.BookSlot(menu.Slots[0].Window.Start);
+        wallet.Charge(order.Id, order.Total, now);
+        return order;
     }
 }
