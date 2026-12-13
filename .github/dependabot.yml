@@ -22,6 +22,9 @@ updates:
       # Sprint 2 (binding): FluentAssertions stays on 7.x (Apache 2.0). Never 8.
       - dependency-name: FluentAssertions
         update-types: [version-update:semver-major]
+      # A major update of the test runner is an upgrade of its own, taken by choice (M1, 13 Dec 2026), not weekly.
+      - dependency-name: xunit.runner.visualstudio
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -49,6 +52,17 @@ updates:
       - dependency-name: '@angular-devkit/*'
         update-types: [version-update:semver-major]
       - dependency-name: angular-eslint
+        update-types: [version-update:semver-major]
+      # Majors that change how the frontend is built or tested are upgrades of their own, taken by choice (M1, 13 Dec
+      # 2026), never as a weekly bump: Tailwind 4 rewrites the configuration, TypeScript must stay in the range
+      # Angular supports, @types/node follows the Node version CI runs (24), jsdom changes what the specs run on.
+      - dependency-name: tailwindcss
+        update-types: [version-update:semver-major]
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      - dependency-name: jsdom
         update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
