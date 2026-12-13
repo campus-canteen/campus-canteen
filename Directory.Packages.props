@@ -33,7 +33,7 @@
     <PackageVersion Include="Microsoft.ML.TimeSeries" Version="6.0.0" />
     <!-- ML.NET's Linux MKL (libMklImports.so) needs Intel's OpenMP runtime, libiomp5.so, which ML.NET ships only for
          Windows (D40). Intel publishes it here (Intel Simplified Software License, THIRD-PARTY-NOTICES.md). -->
-    <PackageVersion Include="intelopenmp.devel.linux" Version="2026.2.0.863" />
+    <PackageVersion Include="intelopenmp.devel.linux" Version="2026.2.1.990" />
     <!-- ML.NET 6.0.0 still asks for these at 9.0.4, the .NET 9 line, out of support since 10 Nov 2026. Pinned to the
          .NET 11 line instead (D50); never referenced directly. -->
     <PackageVersion Include="System.Numerics.Tensors" Version="11.0.0" />
@@ -51,8 +51,8 @@
     <!-- Tests (unit-testing skill): versions checked together on net11.0. No mocking library. -->
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
-    <PackageVersion Include="coverlet.collector" Version="10.1.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.1" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <!-- Integration tests: same patch as EF Core and the installed runtime (11.0.0). -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
     <!-- Integration tests of the SMTP adapter (D55): a real SMTP server in the test process (MIT). -->
