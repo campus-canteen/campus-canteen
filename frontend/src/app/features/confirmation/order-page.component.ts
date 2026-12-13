@@ -11,6 +11,7 @@ import { IconComponent } from '../../shared/icon.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { QrCodeComponent } from '../../shared/ui/qr-code.component';
 import { orderQrText } from '../../shared/ui/qr';
+import { RonPipe } from '../../shared/ui/ron.pipe';
 
 /**
  * One of the student's orders at `/orders/:id`, shown as the ticket's tear-off stub with the pickup time large (README
@@ -30,7 +31,7 @@ function flag(value: unknown): boolean {
 
 @Component({
   selector: 'cc-order-page',
-  imports: [RouterLink, IconComponent, ButtonComponent, QrCodeComponent],
+  imports: [RouterLink, IconComponent, ButtonComponent, QrCodeComponent, RonPipe],
   template: `
     <main class="grid place-items-center px-4 py-10 md:min-h-[calc(100vh-4rem)] md:px-12 md:py-16">
       @if (order(); as placed) {
@@ -61,6 +62,10 @@ function flag(value: unknown): boolean {
           <ul class="mt-6 flex flex-wrap gap-2" aria-label="Dishes" i18n-aria-label="@@order.dishes">
             @for (line of placed.lines; track line.menuItemId) { <li class="rounded border border-rim bg-canvas px-3 py-1 text-sm"><span class="font-display font-bold">{{ line.quantity }}</span> × {{ line.name || menuItem }}</li> }
           </ul>
+          <p class="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm" data-payment>
+            <span class="flex items-center gap-2 text-fg-muted"><cc-icon name="wallet" class="h-5 w-5 shrink-0" />{{ paymentText(placed) }}</span>
+            <span class="font-display text-lg font-bold">{{ placed.total | ron }}</span>
+          </p>
           @if (placed.status === 'Placed') {
             <div class="mt-6 flex items-center gap-4" data-ticket-qr>
               <cc-qr-code [text]="qrText()" [label]="qrLabel()" class="aspect-square w-36 shrink-0 md:w-40" />
@@ -185,6 +190,20 @@ export class OrderPageComponent {
     NoShow: $localize`:@@order.status.noShow:Not collected.`,
     Cancelled: $localize`:@@order.status.cancelled:Cancelled.`
   };
+
+  /** How the order is paid (R32), as its status leaves it: a cancelled wallet order was refunded in full (R33). */
+  paymentText(order: StudentOrder): string {
+    if (order.payment === 'Wallet') {
+      return order.status === 'Cancelled'
+        ? $localize`:@@order.pay.refunded:Refunded to your wallet`
+        : $localize`:@@order.pay.wallet:Paid from your wallet`;
+    }
+    switch (order.status) {
+      case 'Placed': return $localize`:@@order.pay.atCounter:Pay at the counter when you pick it up`;
+      case 'PickedUp': return $localize`:@@order.pay.paidAtCounter:Paid at the counter`;
+      default: return $localize`:@@order.pay.nothing:Nothing to pay`;
+    }
+  }
 
   statusText(status: OrderStatus): string {
     return this.statusTexts[status];

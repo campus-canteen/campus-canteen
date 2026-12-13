@@ -7,7 +7,12 @@ import { CanteenSettings, CartLine, DailyMenu, Product } from '../../core/models
 import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
 import { CART_SAVE_DELAY_MS, CartStore } from '../../core/state/cart.store';
 import { words } from '../../../testing/dom';
-import { entry, menu, placedOrder, problem, product, settings, slot, studentOrder } from '../../../testing/api-fakes';
+import { entry, menu, placedOrder, problem, product, settings, slot, studentOrder, wallet } from '../../../testing/api-fakes';
+import { WalletsApiService } from '../../core/api/wallets-api.service';
+import { of } from 'rxjs';
+
+/** The wallet's balance for the ticket's *Pay with* (D66), answered at once: the specs count every other request. */
+const walletsApi = { getMyWallet: vi.fn(() => of(wallet({ balance: 20 }))) };
 
 describe('StudentMenuPageComponent', () => {
   let fixture: ComponentFixture<StudentMenuPageComponent>;
@@ -46,7 +51,7 @@ describe('StudentMenuPageComponent', () => {
     localStorage.clear();
     // The cart saves CART_SAVE_DELAY_MS after a change (D60): the clock moves only when a spec moves it.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: WalletsApiService, useValue: walletsApi }] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(StudentMenuPageComponent);
     fixture.detectChanges();
@@ -149,7 +154,7 @@ describe('StudentMenuPageComponent', () => {
       menuDate: '2026-11-03',
       pickupStart: '12:15:00',
       lines: [{ menuItemId: soup.id, quantity: 1 }],
-      language: 'en'
+      language: 'en', payment: 'AtCounter'
     });
     const order = placedOrder();
     request.flush(order);
@@ -306,7 +311,7 @@ describe('StudentMenuPageComponent', () => {
   });
 
   describe('?change= (R20)', () => {
-    const order = studentOrder({ menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 2, liked: null }] });
+    const order = studentOrder({ menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 2, liked: null, unitPrice: 12.5 }] });
 
     /** Answers the first load, then opens `?day=` and `?change=` and answers the load they start, with the orders. */
     function openChange(orders: ReturnType<typeof studentOrder>[], products: Product[] = [soup, pasta]): void {

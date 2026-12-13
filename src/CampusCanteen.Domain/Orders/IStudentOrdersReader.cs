@@ -29,10 +29,12 @@ public sealed record StudentOrderRow(
     TimeOnly PickupEnd,
     OrderStatus Status,
     DateTime PlacedAtUtc,
-    IReadOnlyList<StudentOrderLineRow> Lines);
+    IReadOnlyList<StudentOrderLineRow> Lines,
+    OrderPayment Payment);
 
 /// <summary>
 /// One dish of the order; <paramref name="MenuItemName"/> is <c>null</c> when the dish no longer exists.
 /// <paramref name="Liked"/> is the student's rating of it (R31): <c>true</c> thumbs up, <c>false</c> down, <c>null</c> none.
+/// <paramref name="UnitPrice"/> is the line's own price (R32).
 /// </summary>
-public sealed record StudentOrderLineRow(Guid MenuItemId, string? MenuItemName, int Quantity, bool? Liked);
+public sealed record StudentOrderLineRow(Guid MenuItemId, string? MenuItemName, int Quantity, bool? Liked, decimal UnitPrice);

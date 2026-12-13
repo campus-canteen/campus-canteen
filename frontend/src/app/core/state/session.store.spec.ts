@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Account } from '../models/api.models';
 import { AllergenFilterStore, AVOIDED_ALLERGENS_KEY } from './allergen-filter.store';
 import { CartStore } from './cart.store';
+import { WalletStore } from './wallet.store';
 import { SessionStore } from './session.store';
 import { account, dish, problem } from '../../../testing/api-fakes';
 import { loadCart } from '../../../testing/cart';
@@ -127,6 +128,17 @@ describe('SessionStore', () => {
     expect(cart.date()).toBe('');
     expect(filter.avoided()).toEqual([]);
     expect(localStorage.getItem(AVOIDED_ALLERGENS_KEY)).toBeNull();
+  });
+
+  it('given a balance read, when the sign-in ended, then it is forgotten here', () => {
+    const wallet = TestBed.inject(WalletStore);
+    wallet.load();
+    http.expectOne(r => r.url === '/api/v1/me/wallet').flush({ balance: 20, entries: [], page: 1, pageSize: 20, totalCount: 0 });
+    const before = wallet.balance();
+
+    store.ended();
+
+    expect([before, wallet.balance()]).toEqual([20, null]);
   });
 
   it('given signing out fails, when the API is unreachable, then the account stays', () => {

@@ -4587,6 +4587,11 @@
                       "    pm.expect(placed.lines[0].menuItemId).to.eql(pm.collectionVariables.get('orderDishId'));",
                       "    pm.expect(placed.lines[0].name).to.be.a('string').and.not.empty;",
                       "});",
+                      "pm.test('says how it is paid, its total the sum of its lines (R32)', function () {",
+                      "    const placed = body.items.find(function (item) { return item.id === pm.collectionVariables.get('orderId2'); });",
+                      "    pm.expect(placed.payment).to.eql('AtCounter');",
+                      "    pm.expect(placed.total).to.be.above(0).and.eql(placed.lines.reduce(function (sum, line) { return sum + line.quantity * line.unitPrice; }, 0));",
+                      "});",
                       "pm.test('leaves the cancelled order out', function () {",
                       "    pm.expect(body.items.map(function (item) { return item.id; })).to.not.include(pm.collectionVariables.get('orderId'));",
                       "    body.items.forEach(function (item) { pm.expect(item.status).to.not.eql('Cancelled'); });",
@@ -4719,7 +4724,8 @@
                       "pm.test('statuses are Placed, Cancelled', function () { pm.expect(json.items.map(o => o.status)).to.eql(['Placed', 'Cancelled']); });",
                       "pm.test('the line names its dish', function () { pm.expect(json.items[0].lines[0].name).to.eql('Order soup ' + pm.collectionVariables.get('runId')); });",
                       "pm.test('no order can be rated and no line is rated (R31)', function () { pm.expect(json.items.map(o => o.canRate)).to.eql([false, false]); pm.expect(json.items.flatMap(o => o.lines.map(l => l.liked))).to.eql([null, null]); });",
-                      "pm.test('page 1 of 20, totalCount 2', function () { pm.expect([json.page, json.pageSize, json.totalCount]).to.eql([1, 20, 2]); });"
+                      "pm.test('page 1 of 20, totalCount 2', function () { pm.expect([json.page, json.pageSize, json.totalCount]).to.eql([1, 20, 2]); });",
+                      "pm.test('each order says how it is paid, its total the sum of its lines (R32)', function () { json.items.forEach(o => { pm.expect(o.payment).to.eql('AtCounter'); pm.expect(o.total).to.be.above(0).and.eql(o.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0)); }); });"
                     ]
                   }
                 }

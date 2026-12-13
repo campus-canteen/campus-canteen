@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PeriodReportComponent } from './period-report.component';
 import { SAVE_FILE } from '../../core/export/csv';
 import { CHART_FACTORY, ChartHandle } from '../../shared/ui/charts/echarts';
-import { periodReport } from '../../../testing/api-fakes';
+import { periodReport, takings } from '../../../testing/api-fakes';
 import { PERIOD_COLUMNS_MAX_DAYS } from './period-report.component';
 import { CHART_KEY_PREFIX } from '../../core/state/chart-choice.store';
 import { PeriodReportDay } from '../../core/models/api.models';
@@ -27,7 +27,7 @@ describe('PeriodReportComponent', () => {
   const dayChart = () => fixture.nativeElement.querySelector('[aria-labelledby="period-days-heading"] cc-chart [role="img"]').getAttribute('aria-label');
   /** `count` days with a menu from 1 Oct on, every number 1. */
   const daysOf = (count: number): PeriodReportDay[] => Array.from({ length: count }, (_, index) =>
-    ({ date: `2026-10-${String(index + 1).padStart(2, '0')}`, cooked: 1, ordered: 1, pickedUp: 1, noShow: 0, turnedAway: 0 }));
+    ({ date: `2026-10-${String(index + 1).padStart(2, '0')}`, cooked: 1, ordered: 1, pickedUp: 1, noShow: 0, turnedAway: 0, takings: takings() }));
 
   beforeEach(() => {
     saved = [];
@@ -65,7 +65,7 @@ describe('PeriodReportComponent', () => {
     show();
 
     expect(offered()).toEqual(['lines', 'columns']);
-    expect(all('[role="radio"][aria-checked="true"]').map(radio => radio.dataset['form'])).toEqual(['lines']);
+    expect(all('[aria-labelledby="period-days-heading"] [role="radio"][aria-checked="true"]').map(radio => radio.dataset['form'])).toEqual(['lines']);
   });
 
   it('given two days, when Columns is chosen, then the three numbers stand side by side each day, with the same words', async () => {
@@ -75,7 +75,8 @@ describe('PeriodReportComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const series = drawn[drawn.length - 1]['series'] as Record<string, unknown>[];
+    // The days' chart has three series; the takings' bar, drawn beside it, two.
+    const series = drawn.map(options => options['series'] as Record<string, unknown>[]).filter(parts => parts.length === 3).at(-1)!;
     expect(series.map(part => part['type'])).toEqual(['bar', 'bar', 'bar']);
     expect(dayChart()).toBe('Portions per day: Fri 30 Oct: cooked 25, ordered 18, picked up 16; Mon 2 Nov: cooked 20, ordered 12, picked up 8.');
     expect(localStorage.getItem(`${CHART_KEY_PREFIX}period-days`)).toBe('columns');
@@ -101,7 +102,10 @@ describe('PeriodReportComponent', () => {
 
     show({ ...report, days: [...report.days].reverse() });
 
-    expect(rows('data-days')).toEqual(['Fri 30 Oct 25 18 16 2 3', 'Mon 2 Nov 20 12 8 0 0']);
+    expect(rows('data-days')).toEqual([
+      'Fri 30 Oct 25 18 16 2 3 120.00 RON 90.50 RON 12.50 RON 25.00 RON',
+      'Mon 2 Nov 20 12 8 0 0 60.00 RON 40.00 RON 0.00 RON 0.00 RON'
+    ].map(row => row.replaceAll(' RON', '\u00a0RON')));
     expect(fixture.nativeElement.querySelector('[aria-labelledby="period-days-heading"] cc-chart [role="img"]').getAttribute('aria-label')).toBe(
       'Portions per day: Fri 30 Oct: cooked 25, ordered 18, picked up 16; Mon 2 Nov: cooked 20, ordered 12, picked up 8.');
   });
@@ -149,9 +153,9 @@ describe('PeriodReportComponent', () => {
 
     expect(saved[0].fileName).toBe('campuscanteen-period-days-2026-10-27-2026-11-02.csv');
     expect(await csvLines(saved[0])).toEqual([
-      'Date,Cooked,Ordered,Picked up,No-show,Turned away',
-      '2026-10-30,25,18,16,2,3',
-      '2026-11-02,20,12,8,0,0',
+      'Date,Cooked,Ordered,Picked up,No-show,Turned away,From wallets (RON),At the counter (RON),Refunded to wallets (RON),Kept from no-shows (RON)',
+      '2026-10-30,25,18,16,2,3,120,90.5,12.5,25',
+      '2026-11-02,20,12,8,0,0,60,40,0,0',
       ''
     ]);
   });
@@ -172,7 +176,7 @@ describe('PeriodReportComponent', () => {
 
   it('given a period without a menu, when shown, then it says so with no tile, chart or export', () => {
     show(periodReport({
-      days: [], dishes: [], totals: { daysWithMenu: 0, cooked: 0, ordered: 0, pickedUp: 0, noShow: 0, turnedAway: 0, noShowRate: 0 }
+      days: [], dishes: [], totals: { daysWithMenu: 0, cooked: 0, ordered: 0, pickedUp: 0, noShow: 0, turnedAway: 0, noShowRate: 0, takings: takings() }
     }));
 
     expect(fixture.nativeElement.querySelector('[data-empty-period]').textContent).toContain('No menu was published in this period.');

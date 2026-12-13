@@ -20,6 +20,7 @@ import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store
 import { WINDOW_FORMS, windowChart } from './window-chart';
 import { MANAGE_WORDS, soldOutName } from './manage-words';
 import { categoryLabel } from '../../shared/ui/food';
+import { TakingsComponent } from './takings.component';
 
 /** The forms of Today's split of the portions cooked (D54): one whole, so a donut or a pie too. */
 export const SPLIT_FORMS: readonly ChartForm[] = ['bar', 'donut', 'pie'];
@@ -47,7 +48,7 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
  */
 @Component({
   selector: 'cc-today-page',
-  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent, ChartComponent, ChartChoiceComponent, KpiComponent],
+  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent, ChartComponent, ChartChoiceComponent, KpiComponent, TakingsComponent],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
@@ -90,6 +91,10 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
           </div>
           <p class="mt-1 text-sm text-fg-muted" i18n="@@today.splitHint">Each portion cooked today, by where it stands.</p>
           <cc-chart class="mt-4" [spec]="splitSpec()" />
+        </section>
+
+        <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="takings-heading" data-today-takings>
+          <cc-takings [takings]="today.takings" chartId="today-takings" headingId="takings-heading" what="today-takings" [from]="today.date" />
         </section>
 
         <div class="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

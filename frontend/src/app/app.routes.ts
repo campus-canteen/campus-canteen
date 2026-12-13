@@ -54,6 +54,7 @@ export const routes: Routes = [
       { path: 'ticket', title: title($localize`:@@route.ticket:Ticket`), loadComponent: () => import('./features/cart/ticket-page.component').then(m => m.TicketPageComponent) },
       { path: 'orders', title: title($localize`:@@route.myOrders:My orders`), loadComponent: () => import('./features/orders/my-orders-page.component').then(m => m.MyOrdersPageComponent) },
       { path: 'orders/:id', title: title($localize`:@@route.order:Order`), loadComponent: () => import('./features/confirmation/order-page.component').then(m => m.OrderPageComponent) },
+      { path: 'wallet', title: title($localize`:@@route.wallet:Wallet`), loadComponent: () => import('./features/wallet/wallet-page.component').then(m => m.WalletPageComponent) },
       { path: 'me', title: title($localize`:@@route.me:Me`), loadComponent: () => import('./features/me/me-page.component').then(m => m.MePageComponent) }
     ]
   },

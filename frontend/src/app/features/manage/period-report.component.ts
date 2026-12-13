@@ -14,6 +14,8 @@ import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store
 import { categoryLabel } from '../../shared/ui/food';
 import { MANAGE_WORDS, dateSpan } from './manage-words';
 import { LikedComponent } from './liked.component';
+import { TAKINGS_WORDS, TakingsComponent } from './takings.component';
+import { formatRon } from '../../shared/ui/ron.pipe';
 
 /** The most days a period's chart draws as columns (D54): past it, three columns a day are too thin to read. */
 export const PERIOD_COLUMNS_MAX_DAYS = 14;
@@ -34,9 +36,21 @@ const THUMBS_UP = $localize`:@@period.thumbsUp:Thumbs up`;
 const RATINGS = $localize`:@@period.ratings:Ratings`;
 const PORTIONS_PER_DAY = $localize`:@@period.portionsPerDay:Portions per day`;
 
+/** Each day's money (D66), after its portions, in the days' table and export. */
+const MONEY_COLUMNS = [
+  { key: 'takenWallet', label: TAKINGS_WORDS.fromWallets },
+  { key: 'takenCounter', label: TAKINGS_WORDS.atCounter },
+  { key: 'refunded', label: TAKINGS_WORDS.refunded },
+  { key: 'keptFromNoShows', label: TAKINGS_WORDS.keptFromNoShows }
+] as const;
+
+/** A money column's header in the export, with its unit: "From wallets (RON)". */
+const inRon = (label: string) => $localize`:@@takings.inRon:${label}:label: (RON)`;
+
 const DAY_CSV: readonly CsvColumn<PeriodReportDay>[] = [
   { header: MANAGE_WORDS.date, value: day => day.date },
-  ...NUMBER_COLUMNS.map(column => ({ header: column.label, value: (day: PeriodReportDay) => day[column.key] }))
+  ...NUMBER_COLUMNS.map(column => ({ header: column.label, value: (day: PeriodReportDay) => day[column.key] })),
+  ...MONEY_COLUMNS.map(column => ({ header: inRon(column.label), value: (day: PeriodReportDay) => day.takings[column.key] }))
 ];
 
 const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
@@ -56,11 +70,12 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
  * oldest first and dishes by name (the API returns them so; sorted again, angular-frontend rule 6). The days' chart is
  * lines or, up to PERIOD_COLUMNS_MAX_DAYS days, columns, as the viewer picks (D54, *Show as*). The dishes' table ends
  * with *Liked* (R31, D65): the API's share of thumbs up with the number of ratings beside it, so a 100 % from one rating
- * reads as such, and a dash for a dish nobody rated.
+ * reads as such, and a dash for a dish nobody rated. The period's takings (D66) come after the tiles (`cc-takings`),
+ * and each day's money closes its row of the days' table and export.
  */
 @Component({
   selector: 'cc-period-report',
-  imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, LikedComponent],
+  imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, LikedComponent, TakingsComponent],
   template: `
     <h2 class="font-display text-2xl font-bold text-fg">{{ span() }}</h2>
     @if (days().length) {
@@ -73,6 +88,10 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
         <li><cc-kpi label="Turned away" i18n-label="@@manage.turnedAway" [value]="totals().turnedAway" /></li>
       </ul>
       <p class="mt-3 text-sm text-fg-muted" data-no-show-rate>{{ noShowSentence() }}</p>
+
+      <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="period-takings-heading" data-period-takings>
+        <cc-takings [takings]="totals().takings" chartId="period-takings" headingId="period-takings-heading" [level]="3" what="period-takings" [from]="report().from" [to]="report().to" />
+      </section>
 
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="period-days-heading">
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -88,6 +107,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
               <tr>
                 <th scope="col" i18n="@@menus.csv.date">Date</th>
                 @for (column of columns; track column.key) { <th scope="col" class="whitespace-nowrap text-right">{{ column.label }}</th> }
+                @for (column of moneyColumns; track column.key) { <th scope="col" class="whitespace-nowrap text-right">{{ column.label }}</th> }
               </tr>
             </thead>
             <tbody>
@@ -95,6 +115,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
                 <tr>
                   <td class="whitespace-nowrap font-display">{{ format(day.date) }}</td>
                   @for (column of columns; track column.key) { <td class="cc-num">{{ day[column.key] }}</td> }
+                  @for (column of moneyColumns; track column.key) { <td class="cc-num whitespace-nowrap" [attr.data-money]="column.key">{{ ron(day.takings[column.key]) }}</td> }
                 </tr>
               }
             </tbody>
@@ -146,6 +167,7 @@ export class PeriodReportComponent {
   private readonly choices = inject(ChartChoiceStore);
   protected readonly format = formatMenuDate;
   protected readonly columns = NUMBER_COLUMNS;
+  protected readonly moneyColumns = MONEY_COLUMNS;
   protected readonly name = nameOf;
   protected readonly categoryLabel = categoryLabel;
   private readonly locale = inject(LOCALE_ID);
@@ -183,6 +205,10 @@ export class PeriodReportComponent {
       ? groupedBars({ title: PORTIONS_PER_DAY, categories, series, theme })
       : lineChart({ title: PORTIONS_PER_DAY, categories, series, theme });
   });
+
+  ron(amount: number): string {
+    return formatRon(amount, this.locale);
+  }
 
   readonly dayCsv = computed(() => csvTable(csvFileName('period-days', this.report().from, this.report().to), DAY_CSV, this.days()));
   readonly dishCsv = computed(() => csvTable(csvFileName('period-dishes', this.report().from, this.report().to), DISH_CSV, this.dishes()));

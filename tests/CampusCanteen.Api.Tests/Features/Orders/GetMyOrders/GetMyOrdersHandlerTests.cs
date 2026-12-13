@@ -32,7 +32,8 @@ public sealed class GetMyOrdersHandlerTests
             new TimeOnly(12, 15),
             OrderStatus.Cancelled,
             new DateTime(2026, 11, 2, 7, 30, 0, DateTimeKind.Utc),
-            [new StudentOrderLineRow(Guid.CreateVersion7(), "Tomato soup", 2, true)]);
+            [new StudentOrderLineRow(Guid.CreateVersion7(), "Tomato soup", 2, true, 6.5m), new StudentOrderLineRow(Guid.CreateVersion7(), "Pasta", 1, null, 12m)],
+            OrderPayment.Wallet);
         var handler = CreateHandler(new FakeStudentOrdersReader(new StudentOrdersPage([row], 21)), pageSize: 20);
 
         var result = await handler.HandleAsync(new GetMyOrdersQuery(Student, null, null, 1), CancellationToken.None);
@@ -50,8 +51,12 @@ public sealed class GetMyOrdersHandlerTests
             Status = "Cancelled",
             row.PlacedAtUtc,
             CanRate = false,
+            Payment = "Wallet",
+            Total = 25m,
         });
-        item.Lines.Should().Equal(new GetMyOrdersLineResponse(row.Lines[0].MenuItemId, "Tomato soup", 2, true));
+        item.Lines.Should().Equal(
+            new GetMyOrdersLineResponse(row.Lines[0].MenuItemId, "Tomato soup", 2, true, 6.5m),
+            new GetMyOrdersLineResponse(row.Lines[1].MenuItemId, "Pasta", 1, null, 12m));
     }
 
     [Theory]
@@ -74,7 +79,8 @@ public sealed class GetMyOrdersHandlerTests
             new TimeOnly(12, 15),
             status,
             new DateTime(2026, 10, 20, 7, 30, 0, DateTimeKind.Utc),
-            [new StudentOrderLineRow(Guid.CreateVersion7(), "Tomato soup", 1, null)]);
+            [new StudentOrderLineRow(Guid.CreateVersion7(), "Tomato soup", 1, null, 10m)],
+            OrderPayment.AtCounter);
         var handler = CreateHandler(new FakeStudentOrdersReader(new StudentOrdersPage([row], 1)), pageSize: 20);
 
         var result = await handler.HandleAsync(new GetMyOrdersQuery(Student, null, null, 1), CancellationToken.None);

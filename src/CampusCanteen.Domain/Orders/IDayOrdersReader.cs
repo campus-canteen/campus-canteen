@@ -13,14 +13,21 @@ public interface IDayOrdersReader
     Task<IReadOnlyList<DayOrderRow>> GetAsync(DateOnly menuDate, CancellationToken cancellationToken = default);
 }
 
-/// <summary>One order at the counter; <paramref name="StudentName"/> is <c>null</c> only if the account is gone.</summary>
+/// <summary>
+/// One order at the counter; <paramref name="StudentName"/> is <c>null</c> only if the account is gone;
+/// <paramref name="Payment"/> says whether the counter still takes its money (R32).
+/// </summary>
 public sealed record DayOrderRow(
     Guid Id,
     string? StudentName,
     TimeOnly PickupStart,
     TimeOnly PickupEnd,
     OrderStatus Status,
-    IReadOnlyList<DayOrderLine> Lines);
+    IReadOnlyList<DayOrderLine> Lines,
+    OrderPayment Payment);
 
-/// <summary>One dish of the order; <paramref name="MenuItemName"/> is <c>null</c> when the dish no longer exists.</summary>
-public sealed record DayOrderLine(Guid MenuItemId, string? MenuItemName, int Quantity);
+/// <summary>
+/// One dish of the order; <paramref name="MenuItemName"/> is <c>null</c> when the dish no longer exists;
+/// <paramref name="UnitPrice"/> is the line's own price (R32).
+/// </summary>
+public sealed record DayOrderLine(Guid MenuItemId, string? MenuItemName, int Quantity, decimal UnitPrice);

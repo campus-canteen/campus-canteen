@@ -1,3 +1,4 @@
+using CampusCanteen.Api.Features.MenuItems.UpdateMenuItem;
 using CampusCanteen.Api.Features.Orders.GetMyOrders;
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
 using CampusCanteen.Domain.Orders;
@@ -36,7 +37,8 @@ public sealed class GetMyOrdersEndpointTests : IAsyncLifetime, IDisposable
             (monday.Id, Monday, "Cancelled"));
         body.Items[0].PickupStart.Should().Be(new TimeOnly(12, 0));
         body.Items[0].PickupEnd.Should().Be(new TimeOnly(12, 15));
-        body.Items[0].Lines.Should().Equal(new GetMyOrdersLineResponse(soup.Id, "Tomato soup", 1, null));
+        body.Items[0].Lines.Should().Equal(new GetMyOrdersLineResponse(soup.Id, "Tomato soup", 1, null, 10m));
+        body.Items.Should().OnlyContain(item => item.Payment == "AtCounter" && item.Total == 10m);
         body.Items.Should().OnlyContain(item => !item.CanRate);
         body.TotalCount.Should().Be(2);
         (await _factory.InDatabaseAsync(db => db.Orders.CountAsync(order => order.StudentId == _studentId))).Should().Be(body.TotalCount);
@@ -62,9 +64,32 @@ public sealed class GetMyOrdersEndpointTests : IAsyncLifetime, IDisposable
         var item = (await response.Content.ReadFromJsonAsync<GetMyOrdersResponse>())!.Items.Should().ContainSingle().Subject;
         item.CanRate.Should().BeTrue();
         item.Lines.Should().BeEquivalentTo([
-            new GetMyOrdersLineResponse(soup.Id, "Tomato soup", 1, null),
-            new GetMyOrdersLineResponse(pasta.Id, "Pasta", 1, false)]);
+            new GetMyOrdersLineResponse(soup.Id, "Tomato soup", 1, null, 10m),
+            new GetMyOrdersLineResponse(pasta.Id, "Pasta", 1, false, 10m)]);
         (await _factory.InDatabaseAsync(db => db.DishRatings.AsNoTracking().SingleAsync())).Liked.Should().BeFalse();
+    }
+
+    [Fact]
+    [Trait("Rule", "R32")]
+    public async Task Given_AWalletOrderWhoseDishPriceChangedSince_When_Listing_Then_GivesItsPaymentAndTheTotalAtItsOwnPrices()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup", 6.5m);
+        await _manager.PublishMenuAsync(Monday, soup.Id);
+        await _factory.FundWalletAsync(_studentId, 20m);
+        var order = await _student.PostAsJsonAsync(ApiClientExtensions.Orders, new PlaceOrderRequest(
+            Monday, new TimeOnly(12, 0), [new PlaceOrderLineRequest(soup.Id, 2)], Payment: "Wallet"));
+        order.EnsureSuccessStatusCode();
+        (await _manager.PutAsJsonAsync(
+            $"{ApiClientExtensions.MenuItems}/{soup.Id}",
+            new UpdateMenuItemRequest("Tomato soup", soup.Category, 9m, true))).EnsureSuccessStatusCode();
+
+        var response = await _student.GetAsync(ApiClientExtensions.MyOrders);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var item = (await response.Content.ReadFromJsonAsync<GetMyOrdersResponse>())!.Items.Should().ContainSingle().Subject;
+        (item.Payment, item.Total).Should().Be(("Wallet", 13m));
+        item.Lines.Should().Equal(new GetMyOrdersLineResponse(soup.Id, "Tomato soup", 2, null, 6.5m));
+        (await _factory.BalanceAsync(_studentId)).Should().Be(7m);
     }
 
     [Fact]

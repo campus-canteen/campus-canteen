@@ -60,6 +60,25 @@ describe('OrderPageComponent', () => {
     expect(text()).toContain('Show this code at the counter: staff scan it to find your order.');
   });
 
+  const payments: [StudentOrder['payment'], StudentOrder['status'], string][] = [
+    ['Wallet', 'Placed', 'Paid from your wallet'],
+    ['Wallet', 'Cancelled', 'Refunded to your wallet'],
+    ['AtCounter', 'Placed', 'Pay at the counter when you pick it up'],
+    ['AtCounter', 'PickedUp', 'Paid at the counter'],
+    ['AtCounter', 'Cancelled', 'Nothing to pay']
+  ];
+  for (const [payment, status, words] of payments) {
+    it(`given a ${payment} order ${status}, when shown, then it says ${words} with the total (R32)`, () => {
+      const order = studentOrder({ payment, status, total: 25 });
+
+      show(order.id, settings(), [order]);
+
+      const line = fixture.nativeElement.querySelector('[data-payment]').textContent;
+      expect(line).toContain(words);
+      expect(line).toContain('25.00\u00a0RON');
+    });
+  }
+
   for (const status of ['PickedUp', 'NoShow', 'Cancelled'] as const) {
     it(`given an order ${status}, when shown, then it has no QR code`, () => {
       const order = studentOrder({ status });
@@ -179,7 +198,7 @@ describe('OrderPageComponent', () => {
     const pie = '0195d000-0000-7000-8000-000000000002';
     const rateable = () => studentOrder({
       status: 'PickedUp', canRate: true,
-      lines: [{ menuItemId: soup, name: 'Tomato soup', quantity: 1, liked: null }, { menuItemId: pie, name: 'Apple pie', quantity: 1, liked: false }]
+      lines: [{ menuItemId: soup, name: 'Tomato soup', quantity: 1, liked: null, unitPrice: 12.5 }, { menuItemId: pie, name: 'Apple pie', quantity: 1, liked: false, unitPrice: 12.5 }]
     });
     const root = () => fixture.nativeElement as HTMLElement;
     const thumb = (dish: string, which: 'up' | 'down') =>
@@ -295,7 +314,7 @@ describe('OrderPageComponent', () => {
     });
 
     it('given a dish the API no longer names, when shown, then its rating group names it Menu item', () => {
-      const order = studentOrder({ status: 'PickedUp', canRate: true, lines: [{ menuItemId: soup, name: null, quantity: 1, liked: null }] });
+      const order = studentOrder({ status: 'PickedUp', canRate: true, lines: [{ menuItemId: soup, name: null, quantity: 1, liked: null, unitPrice: 12.5 }] });
 
       show(order.id, settings(), [order]);
 

@@ -54,6 +54,18 @@ export function formatMenuDate(date: IsoDate): string {
   return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(localeOf(activeLanguage()), { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+/**
+ * "Sun 13 Dec, 09:30" for an instant the API gave in UTC (a wallet entry's `createdAtUtc`), in the canteen's time zone
+ * (the settings' `timeZone`, D31) and the app's language; never the browser's zone. An instant without a zone is read as
+ * UTC. Formatting only: nothing here reads "now".
+ */
+export function formatInstant(utc: string, timeZone: string): string {
+  const instant = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(utc) ? utc : `${utc}Z`);
+  return instant.toLocaleString(localeOf(activeLanguage()), {
+    timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+}
+
 /** A menu day as a label (a chip, a column's heading): "Today, Tue 24 Nov" for the canteen's today, else "Wed 25 Nov". */
 export function dayLabel(date: IsoDate, today: IsoDate | undefined): string {
   const formatted = formatMenuDate(date);

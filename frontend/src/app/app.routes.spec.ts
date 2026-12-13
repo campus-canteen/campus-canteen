@@ -34,6 +34,7 @@ describe('app routes', () => {
     ['/ticket', 'Student', 'cc-student-shell', 'cc-ticket-page'],
     ['/orders', 'Student', 'cc-student-shell', 'cc-my-orders-page'],
     ['/orders/0195b000-0000-7000-8000-000000000001', 'Student', 'cc-student-shell', 'cc-order-page'],
+    ['/wallet', 'Student', 'cc-student-shell', 'cc-wallet-page'],
     ['/me', 'Student', 'cc-student-shell', 'cc-me-page'],
     ['/manage', 'Manager', 'cc-staff-shell', 'cc-today-page'],
     ['/manage/menus', 'Manager', 'cc-staff-shell', 'cc-menus-page'],

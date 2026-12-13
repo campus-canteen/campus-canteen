@@ -22,7 +22,7 @@ public sealed class GetDayOrdersEndpointTests : IAsyncLifetime, IDisposable
     public async Task Given_OrdersInTwoWindowsAndOnTwoDays_When_ReadingOneDay_Then_Returns200ByWindowThenNameWithoutCancelledOrOtherDays()
     {
         var soup = await _manager.CreateMenuItemAsync("Tomato soup");
-        var pasta = await _manager.CreateMenuItemAsync("Pasta");
+        var pasta = await _manager.CreateMenuItemAsync("Pasta", 12.5m);
         await PublishTwoWindowsAsync(Monday, soup.Id, pasta.Id);
         await PublishTwoWindowsAsync(Tuesday, soup.Id, pasta.Id);
         var zoe = await StudentNamedAsync("Zoe Ilie (SYNTHETIC)");
@@ -31,7 +31,8 @@ public sealed class GetDayOrdersEndpointTests : IAsyncLifetime, IDisposable
         var cid = await StudentNamedAsync("Cid Toma (SYNTHETIC)");
         var bobOrder = await PlaceAsync(bob, Monday, Noon, pasta.Id);
         var zoeOrder = await PlaceAsync(zoe, Monday, QuarterPast, soup.Id);
-        var anaOrder = await PlaceAsync(ana, Monday, QuarterPast, soup.Id, pasta.Id);
+        await _factory.FundWalletAsync(await ana.AccountIdAsync(), 30m);
+        var anaOrder = await PlaceAsync(ana, Monday, QuarterPast, "Wallet", soup.Id, pasta.Id);
         var cancelled = await PlaceAsync(cid, Monday, Noon, soup.Id);
         (await cid.CancelOrderAsync(cancelled.Id)).EnsureSuccessStatusCode();
         await PlaceAsync(zoe, Tuesday, Noon, soup.Id);
@@ -48,8 +49,12 @@ public sealed class GetDayOrdersEndpointTests : IAsyncLifetime, IDisposable
             (zoeOrder.Id, "Zoe Ilie (SYNTHETIC)", QuarterPast, new TimeOnly(12, 30), "Placed"));
         // An order's lines are created in one millisecond, where v7 ids do not keep their order: compare as a set.
         body.Items[1].Lines.Should().BeEquivalentTo([
-            new GetDayOrdersLineResponse(soup.Id, "Tomato soup", 1),
-            new GetDayOrdersLineResponse(pasta.Id, "Pasta", 1)]);
+            new GetDayOrdersLineResponse(soup.Id, "Tomato soup", 1, 10m),
+            new GetDayOrdersLineResponse(pasta.Id, "Pasta", 1, 12.5m)]);
+        body.Items.Select(item => (item.Payment, item.Total)).Should().Equal(
+            ("AtCounter", 12.5m),
+            ("Wallet", 22.5m),
+            ("AtCounter", 10m));
         (await _factory.InDatabaseAsync(db => db.Orders.CountAsync(order => order.MenuDate == Monday && order.Status != OrderStatus.Cancelled)))
             .Should().Be(body.Items.Count);
     }
@@ -111,9 +116,17 @@ public sealed class GetDayOrdersEndpointTests : IAsyncLifetime, IDisposable
         return client;
     }
 
-    private static async Task<PlaceOrderResponse> PlaceAsync(HttpClient student, DateOnly date, TimeOnly pickup, params Guid[] dishIds)
+    private static Task<PlaceOrderResponse> PlaceAsync(HttpClient student, DateOnly date, TimeOnly pickup, params Guid[] dishIds) =>
+        PlaceAsync(student, date, pickup, null, dishIds);
+
+    private static async Task<PlaceOrderResponse> PlaceAsync(
+        HttpClient student,
+        DateOnly date,
+        TimeOnly pickup,
+        string? payment,
+        params Guid[] dishIds)
     {
-        var request = new PlaceOrderRequest(date, pickup, [.. dishIds.Select(id => new PlaceOrderLineRequest(id, 1))]);
+        var request = new PlaceOrderRequest(date, pickup, [.. dishIds.Select(id => new PlaceOrderLineRequest(id, 1))], Payment: payment);
         var response = await student.PostAsJsonAsync(ApiClientExtensions.Orders, request);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<PlaceOrderResponse>())!;

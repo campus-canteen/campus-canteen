@@ -7,7 +7,7 @@ import { ChangePasswordComponent } from '../shell/change-password.component';
 import { ThemeSwitchComponent } from '../shell/theme-switch.component';
 
 /**
- * The student's Me: the account and Sign out, My orders (a phone's bottom bar has no room for it), the password (R26,
+ * The student's Me: the account and Sign out, My orders and Wallet (a phone's bottom bar has no room for them), the password (R26,
  * PW3), the theme and the language (D57).
  */
 @Component({
@@ -22,6 +22,9 @@ import { ThemeSwitchComponent } from '../shell/theme-switch.component';
       </section>
       <a routerLink="/orders" class="mt-8 flex min-h-tap items-center gap-3 rounded-lg border border-rim bg-surface px-4 py-4 text-base font-semibold text-fg no-underline transition-colors duration-quick ease-out hover:bg-sunken">
         <cc-icon name="list" /><span class="flex-1" i18n="@@nav.myOrders">My orders</span><span class="text-sm font-normal text-fg-muted" i18n="@@me.ordersHint">Cancel until the cutoff</span>
+      </a>
+      <a routerLink="/wallet" class="mt-3 flex min-h-tap items-center gap-3 rounded-lg border border-rim bg-surface px-4 py-4 text-base font-semibold text-fg no-underline transition-colors duration-quick ease-out hover:bg-sunken" data-wallet-link>
+        <cc-icon name="wallet" /><span class="flex-1" i18n="@@nav.wallet">Wallet</span><span class="text-sm font-normal text-fg-muted" i18n="@@me.walletHint">Balance and history</span>
       </a>
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="password-title">
         <h2 id="password-title" class="font-display text-xl font-bold text-fg" i18n="@@password.change">Change password</h2>

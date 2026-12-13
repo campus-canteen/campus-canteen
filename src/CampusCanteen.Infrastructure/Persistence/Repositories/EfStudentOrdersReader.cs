@@ -64,6 +64,8 @@ public sealed class EfStudentOrdersReader(CampusCanteenDbContext context) : IStu
                     context.DishRatings
                         .Where(rating => rating.OrderId == EF.Property<Guid>(line, "OrderId") && rating.MenuItemId == line.MenuItemId)
                         .Select(rating => (bool?)rating.Liked)
-                        .FirstOrDefault()))
-                .ToList()));
+                        .FirstOrDefault(),
+                    line.UnitPrice))
+                .ToList(),
+            order.Payment));
 }

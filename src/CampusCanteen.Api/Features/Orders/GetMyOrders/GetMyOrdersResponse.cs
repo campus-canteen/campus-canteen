@@ -17,7 +17,10 @@ public sealed record GetMyOrdersResponse(IReadOnlyList<GetMyOrdersResponseItem> 
     }
 }
 
-/// <summary>One order; <paramref name="CanRate"/> says whether its dishes can be rated today (R31).</summary>
+/// <summary>
+/// One order; <paramref name="CanRate"/> says whether its dishes can be rated today (R31); <paramref name="Payment"/>
+/// (<c>Wallet</c> or <c>AtCounter</c>) and <paramref name="Total"/>, the sum of its lines at their own prices (R32).
+/// </summary>
 public sealed record GetMyOrdersResponseItem(
     Guid Id,
     DateOnly MenuDate,
@@ -26,7 +29,9 @@ public sealed record GetMyOrdersResponseItem(
     string Status,
     DateTime PlacedAtUtc,
     bool CanRate,
-    IReadOnlyList<GetMyOrdersLineResponse> Lines)
+    IReadOnlyList<GetMyOrdersLineResponse> Lines,
+    string Payment,
+    decimal Total)
 {
     public static GetMyOrdersResponseItem From(StudentOrderRow row, DateOnly todayLocal)
     {
@@ -39,9 +44,14 @@ public sealed record GetMyOrdersResponseItem(
             row.Status.ToString(),
             row.PlacedAtUtc,
             DishRating.IsOpen(row.Status, row.MenuDate, todayLocal),
-            row.Lines.Select(line => new GetMyOrdersLineResponse(line.MenuItemId, line.MenuItemName, line.Quantity, line.Liked)).ToArray());
+            row.Lines.Select(line => new GetMyOrdersLineResponse(line.MenuItemId, line.MenuItemName, line.Quantity, line.Liked, line.UnitPrice)).ToArray(),
+            row.Payment.ToString(),
+            row.Lines.Sum(line => line.Quantity * line.UnitPrice));
     }
 }
 
-/// <summary>One dish; <paramref name="Liked"/> is the student's rating (R31): <c>true</c> up, <c>false</c> down, <c>null</c> none.</summary>
-public sealed record GetMyOrdersLineResponse(Guid MenuItemId, string? Name, int Quantity, bool? Liked);
+/// <summary>
+/// One dish; <paramref name="Liked"/> is the student's rating (R31): <c>true</c> up, <c>false</c> down, <c>null</c> none;
+/// <paramref name="UnitPrice"/> the line's own price (R32).
+/// </summary>
+public sealed record GetMyOrdersLineResponse(Guid MenuItemId, string? Name, int Quantity, bool? Liked, decimal UnitPrice);

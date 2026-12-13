@@ -1166,6 +1166,14 @@ Template for the next entries:
 - **Bad output, and where it came from:** two. (1) The first full run failed W1's `EfWalletRepositoryTests` now and then: `GetByStudentIdAsync` included the ledger with no order, and SQLite returned a charge before the top-up it followed, though `Wallet.Entries` promises oldest first; the skill said only "`Include` the children". (2) `EfTakingsReader`'s first draft wrote a query expression over parameters named `from` and `to`; `from` is a keyword there, and the build failed with CS1525.
 - **Skill change:** `efcore-sqlite-repositories` (an ordered `Include` when the domain promises an order; readers with `from` and `to` in method syntax; *Context*: the two readers, decimal sums in SQL, the ordered ledger); `cqrs` *Context* (the `Wallets` resource, the takings, `TopUpRange`, the read interfaces, three rows of rules); `unit-testing` *Context* (the two fakes); `integration-testing` *Context* (699 tests, the W2 classes, 192 route cases, the clock between a wallet's entries); `postman-newman` *Context* (eleven folders, `Wallets`, its variables, 383 / 450 / 1037).
 
+### 116 · 2026-12-13 · The payments UI: the wallet, Pay with, the counter's desk, the takings (Sprint 8 item 1, step W3, D66)
+
+- **Asked:** "start W3" (M1), after choosing to leave top-ups and payouts by day out (Claude's recommendation).
+- **Skills:** `angular-frontend`, then `frontend-testing`. The small backend part (two fields on two read projections) was done directly (D26).
+- **Result:** routes 16 and 27 give each order's `payment` and `total` and each line's `unitPrice`: the plan's order page and counter rows needed them and no route had them; no model change. The *Wallet* page (`/wallet`), *Pay with* on the ticket (`WalletStore`, `CartStore.payment`, `due`), the order page's payment, the counter's *Payment* column, *Top up* and *Pay out* (`cc-wallet-desk`), `cc-takings` on Today and in both reports, the days' four amounts, the CSVs; 81 texts more in Romanian and French (857). 1799 tests, 100 % (3159/3159 lines, 1034/1034 branches); Newman twice on one fresh database, 450 requests, 1039 assertions; 1472 specs in 80 files; the new end-to-end flow `wallet` on the desktop and the phone.
+- **Bad output, and where it came from:** three. (1) *Save changes* was disabled whenever the balance had not been read, even for a change that only gives money back; found reading the code again, before its spec. (2) At 360 px the wallet's history showed *When* and *What* and the amount was off the frame; found in the shots. (3) The new read of the balance failed 165 specs, most in files that had nothing to do with it.
+- **Skill change:** `angular-frontend`: rule 1 (a hint never blocks on what was not read), rule 13 (the column people open the page for is in view on a phone) and *Context*. `frontend-testing`: *Context* (a page's new side read, the fakes, the flow, counts). `integration-testing`, `postman-newman`: counts. Improvements 31 and 32.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1720,3 +1728,27 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "**When the domain promises an order for a child list** ("oldest first", a ledger), the `Include` orders it (`Include(w => w.Entries.OrderBy(e => e.CreatedAtUtc).ThenBy(e => e.Id))`) …"
 
 **Re-run:** the wallet's integration tests three times in a row, then the whole suite, 1798 of 1798.
+
+### 31 · `angular-frontend`: a hint never blocks on what was not read
+
+**Before** (rule 1): "A hint (disabled *Add to cart*, *closed* label, *full* slot) is computed only from data the API returned"; nothing about a hint whose data is missing.
+
+**Bad output it produced.** The ticket's first `payBlocked` was "the wallet pays and the balance is short *or unknown*". When `GET /me/wallet` failed, a student changing a wallet order could not save, even to take a dish off and get money back.
+
+**After:**
+
+> "**A hint never blocks on what was not read:** with the data missing (a balance that failed to load) the button stays enabled and the API decides …"
+
+**Re-run:** `cart-panel.component.spec.ts`: *Save changes* with no balance read, and with a change that costs less on an empty wallet.
+
+### 32 · `angular-frontend`: the column people came for, on a phone
+
+**Before** (rule 13): "a list of records is a semantic `<table>` … at every width, scrolling sideways in its frame with `stickyFirst` on a phone"; nothing about what must be in view before scrolling.
+
+**Bad output it produced.** The wallet's history had *When*, *What* and *Amount*, with *When* sticky: at 360 px the two first columns filled the frame and no amount showed. Every spec and the axe scan passed.
+
+**After:**
+
+> "**On a phone, the column people open the page for is in view without scrolling:** a secondary value (the time, an order's link) goes on a second line of the first cell instead of taking a column …"
+
+**Re-run:** the same shots in Romanian and French at 360 px: each amount in view.

@@ -5,8 +5,13 @@ import { provideRouter, Router } from '@angular/router';
 import { TicketPageComponent } from './ticket-page.component';
 import { CART_KEY, CartStore } from '../../core/state/cart.store';
 import { CanteenSettings, DailyMenu } from '../../core/models/api.models';
-import { dish, entry, menu, placedOrder, problem, settings, slot, studentOrder } from '../../../testing/api-fakes';
+import { dish, entry, menu, placedOrder, problem, settings, slot, studentOrder, wallet } from '../../../testing/api-fakes';
+import { WalletsApiService } from '../../core/api/wallets-api.service';
+import { of } from 'rxjs';
 import { answerCart, loadCart } from '../../../testing/cart';
+
+/** The wallet's balance for the ticket's *Pay with* (D66), answered at once: the specs count every other request. */
+const walletsApi = { getMyWallet: vi.fn(() => of(wallet({ balance: 20 }))) };
 
 describe('TicketPageComponent', () => {
   let fixture: ComponentFixture<TicketPageComponent>;
@@ -35,7 +40,7 @@ describe('TicketPageComponent', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: WalletsApiService, useValue: walletsApi }] });
     http = TestBed.inject(HttpTestingController);
     cart = TestBed.inject(CartStore);
   });
@@ -54,7 +59,7 @@ describe('TicketPageComponent', () => {
   it('given the cart day known but its saved cart not read yet (after a reload), when loaded, then it reads it and shows its dishes', () => {
     sessionStorage.setItem(CART_KEY, JSON.stringify({ items: [], date: '2026-11-03', pickup: '', change: null }));
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: WalletsApiService, useValue: walletsApi }] });
     http = TestBed.inject(HttpTestingController);
     cart = TestBed.inject(CartStore);
     fixture = TestBed.createComponent(TicketPageComponent);
@@ -154,28 +159,30 @@ describe('TicketPageComponent', () => {
     buttonWith('Place pre-order').click();
 
     const request = http.expectOne('/api/v1/orders');
-    expect(request.request.body).toEqual({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, quantity: 1 }], language: 'en' });
+    expect(request.request.body).toEqual({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, quantity: 1 }], language: 'en', payment: 'AtCounter' });
     const order = placedOrder();
     request.flush(order);
     expect(navigate).toHaveBeenCalledWith(['/orders', order.id], { queryParams: { placed: 1 } });
     expect(cart.count()).toBe(0);
   });
 
-  it('given the API refuses the order, when placing it, then its message shows and the windows reload', () => {
+  it('given the API refuses the order, when placing it, then its message shows and the windows and the balance are read again', () => {
     openWithSoup();
     answerLoad(settings(), [tomorrow]);
     const refusal = problem('PickupSlot.Full', 409);
 
+    walletsApi.getMyWallet.mockClear();
     buttonWith('Place pre-order').click();
     http.expectOne('/api/v1/orders').flush(refusal.body, refusal.init);
     answerLoad(settings(), [tomorrow]);
 
     expect(text()).toContain('That pickup window just filled up. Choose another one.');
     expect(cart.count()).toBe(1);
+    expect(walletsApi.getMyWallet).toHaveBeenCalledTimes(1);
   });
 
   it('given an order being changed, when saving, then it sends PUT and opens the order as changed', () => {
-    cart.startChange(studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 1, liked: null }] }), [soup]);
+    cart.startChange(studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 1, liked: null, unitPrice: 12.5 }] }), [soup]);
     fixture = TestBed.createComponent(TicketPageComponent);
     fixture.detectChanges();
     answerLoad(settings(), [tomorrow]);
@@ -190,7 +197,7 @@ describe('TicketPageComponent', () => {
   });
 
   it('given every dish taken off an order being changed, when shown, then the ticket stays to add one or discard', () => {
-    cart.startChange(studentOrder({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 1, liked: null }] }), [soup]);
+    cart.startChange(studentOrder({ menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: soup.id, name: 'Tomato soup', quantity: 1, liked: null, unitPrice: 12.5 }] }), [soup]);
     cart.decrement(soup.id);
     fixture = TestBed.createComponent(TicketPageComponent);
     fixture.detectChanges();

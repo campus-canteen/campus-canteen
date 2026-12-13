@@ -75,10 +75,10 @@ public sealed class EfStudentOrdersReaderTests : IAsyncLifetime, IDisposable
 
     [Fact]
     [Trait("Rule", "R31")]
-    public async Task Given_APickedUpOrderWithThreeDishesTwoRated_When_Reading_Then_EachLineHasItsNameQuantityAndRating()
+    public async Task Given_APickedUpOrderWithThreeDishesTwoRated_When_Reading_Then_EachLineHasItsNameQuantityRatingAndPrice()
     {
         var soup = await _manager.CreateMenuItemAsync("Tomato soup");
-        var pasta = await _manager.CreateMenuItemAsync("Pasta");
+        var pasta = await _manager.CreateMenuItemAsync("Pasta", 12.5m);
         var cake = await _manager.CreateMenuItemAsync("Cake");
         await _manager.PublishMenuAsync(Monday, soup.Id, pasta.Id, cake.Id);
         var student = await _factory.CreateStudentAsync();
@@ -94,13 +94,13 @@ public sealed class EfStudentOrdersReaderTests : IAsyncLifetime, IDisposable
         var (page, _) = await _factory.ReadAsync(db => new EfStudentOrdersReader(db).GetAsync(studentId, null, null, 0, 10));
 
         var row = page.Orders.Should().ContainSingle().Subject;
-        (row.Id, row.MenuDate, row.PickupStart, row.PickupEnd, row.Status)
-            .Should().Be((order.Id, Monday, new TimeOnly(12, 0), new TimeOnly(12, 15), OrderStatus.PickedUp));
+        (row.Id, row.MenuDate, row.PickupStart, row.PickupEnd, row.Status, row.Payment)
+            .Should().Be((order.Id, Monday, new TimeOnly(12, 0), new TimeOnly(12, 15), OrderStatus.PickedUp, OrderPayment.AtCounter));
         row.Lines.Should().BeEquivalentTo(
         [
-            new StudentOrderLineRow(soup.Id, "Tomato soup", 2, true),
-            new StudentOrderLineRow(pasta.Id, "Pasta", 1, false),
-            new StudentOrderLineRow(cake.Id, "Cake", 1, null),
+            new StudentOrderLineRow(soup.Id, "Tomato soup", 2, true, 10m),
+            new StudentOrderLineRow(pasta.Id, "Pasta", 1, false, 12.5m),
+            new StudentOrderLineRow(cake.Id, "Cake", 1, null, 10m),
         ]);
     }
 

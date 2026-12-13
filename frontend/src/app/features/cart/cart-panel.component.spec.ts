@@ -3,7 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CartPanelComponent } from './cart-panel.component';
 import { CART_SAVE_DELAY_MS, CartStore } from '../../core/state/cart.store';
-import { dish, slot, studentOrder } from '../../../testing/api-fakes';
+import { WalletStore } from '../../core/state/wallet.store';
+import { dish, slot, studentOrder, wallet } from '../../../testing/api-fakes';
 import { loadCart } from '../../../testing/cart';
 
 describe('CartPanelComponent', () => {
@@ -281,9 +282,123 @@ describe('CartPanelComponent', () => {
     expect(checkouts).toBe(1);
   });
 
+  describe('Pay with (R32, R33)', () => {
+    const radio = (method: string) => fixture.nativeElement.querySelector(`[data-pay="${method}"] input`) as HTMLInputElement;
+    const hint = () => fixture.nativeElement.querySelector('[data-wallet-hint]').textContent as string;
+    const note = () => fixture.nativeElement.querySelector('[data-payment-note]').textContent as string;
+    const readWallet = () => {
+      TestBed.inject(WalletStore).load();
+      return http.expectOne(r => r.url === '/api/v1/me/wallet');
+    };
+    const balance = (amount: number) => readWallet().flush(wallet({ balance: amount }));
+    const soup = dish({ id: 'soup', price: 12.5 });
+    const pie = dish({ id: 'pie', price: 10 });
+    const soupLine = { menuItemId: 'soup', name: 'Soup', quantity: 2, liked: null, unitPrice: 12.5 };
+    /** A ticket with one soup, 12.50 RON, and a window chosen. */
+    const ticket = () => {
+      loadCart(cart, http, '2026-11-04', [[soup, 1]], '12:15:00');
+      fixture.detectChanges();
+    };
+    const changeWalletOrder = () =>
+      cart.startChange(studentOrder({ payment: 'Wallet', total: 25, lines: [soupLine], pickupStart: '12:15:00' }), [soup, pie]);
+
+    it('given enough in the wallet, when shown, then the counter is chosen and the wallet says what would be left', () => {
+      balance(20);
+
+      ticket();
+
+      expect([radio('AtCounter').checked, radio('Wallet').checked, radio('Wallet').disabled]).toEqual([true, false, false]);
+      expect(hint()).toBe('7.50\u00a0RON left after this order.');
+    });
+
+    it('given exactly enough in the wallet, when My wallet is chosen, then the order is paid from it', () => {
+      balance(12.5);
+      ticket();
+
+      radio('Wallet').click();
+      fixture.detectChanges();
+
+      expect(cart.payment()).toBe('Wallet');
+      expect(buttonWith('Place pre-order').disabled).toBe(false);
+    });
+
+    it('given too little in the wallet, when shown, then it is disabled with the reason and the order can still be placed', () => {
+      balance(12.49);
+
+      ticket();
+
+      expect(radio('Wallet').disabled).toBe(true);
+      expect(hint()).toContain('It holds 12.49\u00a0RON, not enough for this order.');
+      expect(buttonWith('Place pre-order').disabled).toBe(false);
+    });
+
+    it('given the wallet chosen, when a dish makes the order cost more than it holds, then placing waits until the counter is chosen', () => {
+      balance(20);
+      ticket();
+      radio('Wallet').click();
+      cart.add(soup);
+      fixture.detectChanges();
+      const blocked = buttonWith('Place pre-order').disabled;
+
+      radio('AtCounter').click();
+      fixture.detectChanges();
+
+      expect([blocked, buttonWith('Place pre-order').disabled]).toEqual([true, false]);
+    });
+
+    it('given the balance not read yet, then failing, when shown, then the wallet is disabled and says why', () => {
+      const request = readWallet();
+      ticket();
+      const loading = hint();
+
+      request.flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(loading).toBe('Loading your balance…');
+      expect(hint()).toContain('Your balance could not be loaded.');
+      expect(radio('Wallet').disabled).toBe(true);
+    });
+
+    const changes: [string, () => void, number, string, boolean][] = [
+      ['nothing yet', () => undefined, 5, 'The total stays the same.', false],
+      ['a dish more', () => cart.add(pie), 15, 'Saving charges 10.00\u00a0RON more: 5.00\u00a0RON left.', false],
+      ['a portion less', () => cart.decrement('soup'), 0, 'Saving gives 12.50\u00a0RON back: 12.50\u00a0RON in your wallet.', false],
+      ['a dish more than the wallet holds', () => cart.add(pie), 5, 'not enough for the extra 10.00\u00a0RON', true]
+    ];
+    for (const [name, change, held, words, blocked] of changes) {
+      it(`given a wallet order changed by ${name}, when shown, then it offers no choice and says what the wallet does`, () => {
+        balance(held);
+        changeWalletOrder();
+
+        change();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('[data-pay-with]')).toBeNull();
+        expect(note()).toContain(words);
+        expect(buttonWith('Save changes').disabled).toBe(blocked);
+      });
+    }
+
+    it('given a wallet order being changed, when the balance was not read, then Save changes stays: the API decides', () => {
+      changeWalletOrder();
+
+      fixture.detectChanges();
+
+      expect(buttonWith('Save changes').disabled).toBe(false);
+    });
+
+    it('given an order paid at the counter being changed, when shown, then it says so', () => {
+      cart.startChange(studentOrder({ lines: [soupLine] }), [soup]);
+
+      fixture.detectChanges();
+
+      expect(text()).toContain('Paid at the counter when you pick it up');
+    });
+  });
+
   describe('changing a placed order (R20)', () => {
     const soup = dish({ id: 'soup', name: 'Tomato soup' });
-    const order = studentOrder({ id: '0195b000-0000-7000-8000-00000000abcd', menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: 'soup', name: 'Tomato soup', quantity: 1, liked: null }] });
+    const order = studentOrder({ id: '0195b000-0000-7000-8000-00000000abcd', menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [{ menuItemId: 'soup', name: 'Tomato soup', quantity: 1, liked: null, unitPrice: 12.5 }] });
 
     beforeEach(() => cart.startChange(order, [soup]));
 

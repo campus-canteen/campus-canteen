@@ -5,6 +5,7 @@ import { AuthApiService } from '../api/auth-api.service';
 import { Account } from '../models/api.models';
 import { AllergenFilterStore } from './allergen-filter.store';
 import { CartStore } from './cart.store';
+import { WalletStore } from './wallet.store';
 
 /**
  * Who is signed in, as the API last said (`GET /auth/me`, or the sign-in's answer). Held in memory only: the sign-in is
@@ -15,6 +16,7 @@ export class SessionStore {
   private readonly auth = inject(AuthApiService);
   private readonly cart = inject(CartStore);
   private readonly allergenFilter = inject(AllergenFilterStore);
+  private readonly wallet = inject(WalletStore);
   /** `undefined` until the API was asked; `null` when nobody is signed in. */
   private readonly state = signal<Account | null | undefined>(undefined);
   readonly account = this.state.asReadonly();
@@ -43,10 +45,14 @@ export class SessionStore {
     this.state.set(account);
   }
 
-  /** The API said the sign-in ended (a 401 on another route): the cart and allergen filter are forgotten here; the API keeps the cart (D60). */
+  /**
+   * The API said the sign-in ended (a 401 on another route): the cart, the wallet's balance and the allergen filter are
+   * forgotten here; the API keeps the cart (D60).
+   */
   ended(): void {
     this.state.set(null);
     this.cart.reset();
+    this.wallet.reset();
     this.allergenFilter.clear();
   }
 

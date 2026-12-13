@@ -10,10 +10,11 @@ import { ForecastApiService } from './forecast-api.service';
 import { MenuItemsApiService } from './menu-items-api.service';
 import { OrdersApiService } from './orders-api.service';
 import { ReportsApiService } from './reports-api.service';
+import { WalletsApiService } from './wallets-api.service';
 import { firstValueFrom } from 'rxjs';
 import { problemCode } from './api-error';
 
-// One spec for the eight thin HTTP services: each method sends the route and parameters of README §7.
+// One spec for the nine thin HTTP services: each method sends the route and parameters of README §7.
 describe('API services', () => {
   let http: HttpTestingController;
 
@@ -302,5 +303,29 @@ describe('API services', () => {
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('from')).toBe('2026-10-27');
     expect(request.request.params.get('to')).toBe('2026-11-02');
+  });
+
+  it('given WalletsApiService, when getting my wallet, then it asks for the page', () => {
+    TestBed.inject(WalletsApiService).getMyWallet(2).subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/me/wallet').request;
+    expect(request.method).toBe('GET');
+    expect(request.params.get('page')).toBe('2');
+  });
+
+  it('given WalletsApiService, when topping up, then it POSTs the email and amount', () => {
+    TestBed.inject(WalletsApiService).topUp({ email: 'ana.pop@info.uaic.ro', amount: 20 }).subscribe();
+
+    const request = http.expectOne('/api/v1/wallets/top-ups').request;
+    expect(request.method).toBe('POST');
+    expect(request.body).toEqual({ email: 'ana.pop@info.uaic.ro', amount: 20 });
+  });
+
+  it('given WalletsApiService, when paying out, then it POSTs the email', () => {
+    TestBed.inject(WalletsApiService).payOut({ email: 'ana.pop@info.uaic.ro' }).subscribe();
+
+    const request = http.expectOne('/api/v1/wallets/payouts').request;
+    expect(request.method).toBe('POST');
+    expect(request.body).toEqual({ email: 'ana.pop@info.uaic.ro' });
   });
 });
