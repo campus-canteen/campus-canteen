@@ -7,6 +7,7 @@ import { FOOD_FILL, FoodTone } from './food';
  * adds the category's food mark.
  */
 @Component({
+  // eslint-disable-next-line @angular-eslint/component-selector -- an attribute on the native element it keeps (D43)
   selector: 'button[ccChip]',
   template: `
     @if (tone(); as tone) { <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="mark(tone)" aria-hidden="true"></span> }

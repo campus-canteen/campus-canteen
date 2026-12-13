@@ -9,7 +9,7 @@ import { SessionStore } from '../state/session.store';
 import { account, problem } from '../../../testing/api-fakes';
 
 @Component({ selector: 'cc-page-stub', template: 'page' })
-class PageStub {}
+class PageStubComponent {}
 
 // The guards are tested through the real routes in app.routes.spec.ts; here the pure helpers and the 401 interceptor.
 describe('roleOfUrl', () => {
@@ -44,10 +44,10 @@ describe('signInEndedInterceptor', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(withInterceptors([signInEndedInterceptor])), provideHttpClientTesting(), provideRouter([
-        { path: 'orders', component: PageStub },
-        { path: 'manage/menus', component: PageStub },
-        { path: 'sign-in', component: PageStub },
-        { path: 'staff/sign-in', component: PageStub }
+        { path: 'orders', component: PageStubComponent },
+        { path: 'manage/menus', component: PageStubComponent },
+        { path: 'sign-in', component: PageStubComponent },
+        { path: 'staff/sign-in', component: PageStubComponent }
       ])]
     });
     http = TestBed.inject(HttpTestingController);

@@ -10,7 +10,7 @@ import { SessionStore } from '../../core/state/session.store';
 import { account, problem } from '../../../testing/api-fakes';
 
 @Component({ selector: 'cc-page-stub', template: 'area' })
-class PageStub {}
+class PageStubComponent {}
 
 // One page, three uses (route data `page`): students, staff (manager and counter staff), the administrator.
 describe('SignInPageComponent', () => {
@@ -42,13 +42,13 @@ describe('SignInPageComponent', () => {
         { path: 'sign-in', component: SignInPageComponent, data: { page: 'student' } },
         { path: 'staff/sign-in', component: SignInPageComponent, data: { page: 'staff' } },
         { path: 'admin/sign-in', component: SignInPageComponent, data: { page: 'admin' } },
-        { path: 'register', component: PageStub },
-        { path: 'forgot-password', component: PageStub },
-        { path: 'orders', component: PageStub },
-        { path: 'manage', children: [{ path: '', component: PageStub }, { path: 'menus', component: PageStub }] },
-        { path: 'counter', component: PageStub },
-        { path: 'admin', component: PageStub },
-        { path: '', pathMatch: 'full', component: PageStub }
+        { path: 'register', component: PageStubComponent },
+        { path: 'forgot-password', component: PageStubComponent },
+        { path: 'orders', component: PageStubComponent },
+        { path: 'manage', children: [{ path: '', component: PageStubComponent }, { path: 'menus', component: PageStubComponent }] },
+        { path: 'counter', component: PageStubComponent },
+        { path: 'admin', component: PageStubComponent },
+        { path: '', pathMatch: 'full', component: PageStubComponent }
       ], withComponentInputBinding())]
     });
     http = TestBed.inject(HttpTestingController);

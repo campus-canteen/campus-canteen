@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -127,6 +128,7 @@ function publishedText(date: string, count: number): string {
   `
 })
 export class MenusPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly menusApi = inject(DailyMenusApiService);
   private readonly forecastApi = inject(ForecastApiService);
   protected readonly clock = inject(CanteenClockStore);
@@ -171,12 +173,12 @@ export class MenusPageComponent {
     const windows = this.windows();
     if (!windows.length) return '';
     const count = windows.length;
-    const from = windows[0].start.slice(0, 5);
-    const to = windows[count - 1].end.slice(0, 5);
+    const firstStart = windows[0].start.slice(0, 5);
+    const lastEnd = windows[count - 1].end.slice(0, 5);
     return plural(count, {
-      one: $localize`:@@menus.pickupSummary.one:Students pick the one pickup window from ${from}:from: to ${to}:to:.`,
-      few: $localize`:@@menus.pickupSummary.few:Students pick one of ${count}:count: pickup windows from ${from}:from: to ${to}:to:.`,
-      other: $localize`:@@menus.pickupSummary.other:Students pick one of ${count}:count: pickup windows from ${from}:from: to ${to}:to:.`
+      one: $localize`:@@menus.pickupSummary.one:Students pick the one pickup window from ${firstStart}:from: to ${lastEnd}:to:.`,
+      few: $localize`:@@menus.pickupSummary.few:Students pick one of ${count}:count: pickup windows from ${firstStart}:from: to ${lastEnd}:to:.`,
+      other: $localize`:@@menus.pickupSummary.other:Students pick one of ${count}:count: pickup windows from ${firstStart}:from: to ${lastEnd}:to:.`
     });
   });
   /** The forecast's total for the menu date, split over the chosen dishes by the API's dish weights (D45): a guide only, never applied (R10). */
@@ -189,7 +191,7 @@ export class MenusPageComponent {
   });
 
   constructor() {
-    this.clock.load().subscribe({
+    this.clock.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: settings => {
         this.today.set(settings.today);
         this.loadMenus();
@@ -200,7 +202,7 @@ export class MenusPageComponent {
       },
       error: (error: unknown) => { this.menusLoading.set(false); this.notify('', problemMessage(error, $localize`:@@menus.settingsFailed:The canteen settings could not be loaded.`)); }
     });
-    inject(MenuItemsApiService).getProducts().subscribe({
+    inject(MenuItemsApiService).getProducts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => { this.products.set(response.items); this.loading.set(false); },
       error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, $localize`:@@menus.dishesFailed:The dishes could not be loaded.`)); }
     });
@@ -226,7 +228,7 @@ export class MenusPageComponent {
     const date = this.menuDate();
     const entries = this.products().filter(product => this.selected().has(product.id)).map(product => ({ menuItemId: product.id, portionsTotal: Number(this.portions()) }));
     const slots = this.windows().map(window => ({ ...window, capacity: Number(this.capacity()) }));
-    this.menusApi.publish({ date, entries, slots }).subscribe({
+    this.menusApi.publish({ date, entries, slots }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.notify(publishedText(formatMenuDate(date), entries.length)); this.saving.set(false); this.loadMenus(); },
       error: (error: unknown) => { this.notify('', problemMessage(error, $localize`:@@menus.publishFailed:The menu could not be published.`)); this.saving.set(false); }
     });
@@ -236,7 +238,7 @@ export class MenusPageComponent {
   remove(menu: DailyMenu): void {
     this.deleting.set(menu.id);
     this.notify('', '', 'menus');
-    this.menusApi.delete(menu.id).subscribe({
+    this.menusApi.delete(menu.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.deleting.set('');
         const date = formatMenuDate(menu.date);
@@ -278,7 +280,7 @@ export class MenusPageComponent {
     }
     this.pastLoading.set(true);
     this.notify('', '', 'menus');
-    this.menusApi.getByDate(date).subscribe({
+    this.menusApi.getByDate(date).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: menu => { this.pastLoading.set(false); this.pastMenu.set(menu); },
       error: (error: unknown) => {
         this.pastLoading.set(false);
@@ -290,7 +292,7 @@ export class MenusPageComponent {
 
   private loadMenus(): void {
     const today = this.today();
-    this.menusApi.getRange(today, addDays(today, DAYS_AHEAD)).subscribe({
+    this.menusApi.getRange(today, addDays(today, DAYS_AHEAD)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => { this.menus.set(response.items); this.menusLoading.set(false); },
       error: (error: unknown) => { this.menusLoading.set(false); this.notify('', problemMessage(error, $localize`:@@menus.publishedFailed:The published menus could not be loaded.`)); }
     });
@@ -298,7 +300,7 @@ export class MenusPageComponent {
 
   /** Without a forecast the page still publishes: the hint says there is none. */
   private loadForecast(): void {
-    this.forecastApi.getForecast().subscribe({ next: forecast => this.forecast.set(forecast), error: () => this.forecast.set(null) });
+    this.forecastApi.getForecast().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: forecast => this.forecast.set(forecast), error: () => this.forecast.set(null) });
   }
 
   /** One banner at a time: a success clears the last error, and an error clears the last success. */

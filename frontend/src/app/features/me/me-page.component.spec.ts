@@ -10,7 +10,7 @@ import { SessionStore } from '../../core/state/session.store';
 import { account } from '../../../testing/api-fakes';
 
 @Component({ selector: 'cc-page-stub', template: 'page' })
-class PageStub {}
+class PageStubComponent {}
 
 // Me holds the account (its own spec: account-card) and the theme switch, tested through it.
 describe('MePageComponent', () => {
@@ -21,7 +21,7 @@ describe('MePageComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'me', component: MePageComponent }, { path: 'orders', component: PageStub }])]
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'me', component: MePageComponent }, { path: 'orders', component: PageStubComponent }])]
     });
     TestBed.inject(SessionStore).signedIn(account());
     harness = await RouterTestingHarness.create('/me');

@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
@@ -198,6 +199,7 @@ const LABELS = {
   `
 })
 export class DishesPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly labels = LABELS;
   private readonly api = inject(MenuItemsApiService);
 
@@ -264,7 +266,7 @@ export class DishesPageComponent {
 
   load(): void {
     this.loading.set(true);
-    this.api.getAll().subscribe({
+    this.api.getAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => { this.dishes.set(response.items); this.loading.set(false); },
       error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, $localize`:@@dishes.loadFailed:The dishes could not be loaded. Try again.`)); }
     });
@@ -278,7 +280,7 @@ export class DishesPageComponent {
     this.api.create({
       name: this.newName().trim(), category: this.newCategory().trim(), price: Number(this.newPrice()),
       description: this.newDescription().trim(), allergens: this.newAllergens()
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: dish => {
         this.creating.set(false);
         this.dishes.update(list => [...list, dish]);
@@ -346,7 +348,7 @@ export class DishesPageComponent {
   remove(dish: Product): void {
     this.busy.set(dish.id);
     this.notify('');
-    this.api.delete(dish.id).subscribe({
+    this.api.delete(dish.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set('');
         this.confirming.set('');
@@ -369,7 +371,7 @@ export class DishesPageComponent {
     fieldErrors?: (errors: Partial<Record<Field, string>>) => void): void {
     this.busy.set(dish.id);
     this.notify('');
-    this.api.update(dish.id, request).subscribe({
+    this.api.update(dish.id, request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.busy.set('');
         this.editing.set('');

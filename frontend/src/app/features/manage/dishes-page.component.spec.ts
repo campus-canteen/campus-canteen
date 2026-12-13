@@ -60,6 +60,14 @@ describe('DishesPageComponent', () => {
     await load();
   });
 
+  it('given the dishes still loading, when the page is left, then their request is cancelled (MIN-04)', () => {
+    const request = http.expectOne(ITEMS);
+
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(true);
+  });
+
   it('given every dish, when loaded, then active ones come first by name, each with category, price and status', async () => {
     await load();
 

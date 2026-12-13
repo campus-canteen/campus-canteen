@@ -77,7 +77,7 @@ export function counted(source: () => number, frames: FrameScheduler = animation
       shown.set(target);
       return;
     }
-    stop = countUp(untracked(shown), target, MOTION.count, value => shown.set(value), frames);
+    stop = countUp({ from: untracked(shown), to: target, duration: MOTION.count, onValue: value => shown.set(value), frames });
   });
   return shown.asReadonly();
 }
@@ -95,23 +95,31 @@ export function arrived(ready: () => boolean = () => true, frames: FrameSchedule
   const state = signal(untracked(reduced));
   if (!state()) {
     let cancel = () => {};
-    let scheduled = false;
+    let isScheduled = false;
     inject(DestroyRef).onDestroy(() => cancel());
     effect(() => {
-      if (scheduled || !ready()) return;
-      scheduled = true;
+      if (isScheduled || !ready()) return;
+      isScheduled = true;
       afterNextRender(() => { cancel = frames(() => state.set(true)); }, { injector });
     });
   }
   return state.asReadonly();
 }
 
+/** What `countUp` counts: from `from` to `to` over `duration` ms, each whole number to `onValue`, on `frames`. */
+export interface CountUp {
+  from: number;
+  to: number;
+  duration: number;
+  onValue: (value: number) => void;
+  frames?: FrameScheduler;
+}
+
 /**
  * Counts from `from` to `to` over `duration` ms, reporting whole numbers on each frame and `to` exactly at the end.
  * Returns a function that stops it. The first frame sets the start time, so the count never jumps.
  */
-export function countUp(from: number, to: number, duration: number, onValue: (value: number) => void,
-  frames: FrameScheduler = animationFrames): () => void {
+export function countUp({ from, to, duration, onValue, frames = animationFrames }: CountUp): () => void {
   let start: number | null = null;
   let cancel = () => {};
   const step = (now: number) => {

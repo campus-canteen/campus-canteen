@@ -61,7 +61,7 @@ test.describe('admin', () => {
     await expect(section.getByLabel('To')).toHaveValue(today);
     const log = await saveCsv(page, section.getByRole('button', { name: 'Download CSV' }));
     expect(log.name).toBe(`campuscanteen-forecast-log-${from}-${today}.csv`);
-    expect(log.lines[0]).toMatch(/^﻿Id,AtUtc,Days,/);
+    expect(log.lines[0]).toMatch(/^\uFEFFId,AtUtc,Days,/);
     await expect(section.getByRole('status')).toHaveText(`Saved ${log.name}.`);
 
     await section.getByLabel('From').fill(addDays(today, 1));

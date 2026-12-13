@@ -7,7 +7,7 @@ import { LOCALE_ID, Pipe, PipeTransform, inject } from '@angular/core';
  * for every price the UI shows, instead of the currency pipe, which puts the unit first in English and last elsewhere.
  */
 export function formatRon(amount: number, locale: string): string {
-  return `${formatNumber(amount, locale, '1.2-2')} RON`;
+  return `${formatNumber(amount, locale, '1.2-2')}\u00a0RON`;
 }
 
 /** `{{ price | ron }}`: `formatRon` with the app's `LOCALE_ID`. */

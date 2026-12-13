@@ -1,4 +1,5 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { problemMessage } from '../../core/api/api-error';
 import { SIGN_IN_PAGE_OF, SIGN_IN_PATH } from '../../core/auth/access';
@@ -35,6 +36,7 @@ import { ChangePasswordComponent } from './change-password.component';
   host: { class: 'block' }
 })
 export class AccountCardComponent {
+  private readonly destroyRef = inject(DestroyRef);
   readonly session = inject(SessionStore);
   private readonly router = inject(Router);
   /** The staff rail's card offers *Change password* in a dialog. */
@@ -48,7 +50,7 @@ export class AccountCardComponent {
     if (!account || this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.session.signOut().subscribe({
+    this.session.signOut().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => void this.router.navigateByUrl(SIGN_IN_PATH[SIGN_IN_PAGE_OF[account.role]]),
       error: (error: unknown) => {
         this.busy.set(false);

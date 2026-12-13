@@ -138,7 +138,7 @@ export function problemMessage(error: unknown, fallback: string): string {
  */
 export async function withProblemFromBlob(error: unknown): Promise<unknown> {
   if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) return error;
-  let problem: unknown = null;
+  let problem: unknown;
   try {
     problem = JSON.parse(await error.error.text());
   } catch {

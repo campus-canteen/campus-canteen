@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { OrderStatus, StudentOrder } from '../../core/models/api.models';
@@ -120,6 +121,7 @@ function flag(value: unknown): boolean {
   `
 })
 export class OrderPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly clock = inject(CanteenClockStore);
   private readonly ordersApi = inject(OrdersApiService);
   /** From the URL (`withComponentInputBinding`). */
@@ -137,12 +139,21 @@ export class OrderPageComponent {
   /** A dish the API no longer names. */
   readonly menuItem = $localize`:@@order.menuItem:Menu item`;
   /** The order is for the canteen's today (D31). */
-  readonly isToday = computed(() => !!this.order() && this.order()!.menuDate === this.canteen()?.today);
-  /** The order's day in a sentence ("Wed 25 Nov"); read only while an order shows. */
-  readonly day = computed(() => formatMenuDate(this.order()!.menuDate));
+  readonly isToday = computed(() => {
+    const order = this.order();
+    return !!order && order.menuDate === this.canteen()?.today;
+  });
+  /** The order's day in a sentence ("Wed 25 Nov"); read only while an order shows (empty before). */
+  readonly day = computed(() => {
+    const order = this.order();
+    return order ? formatMenuDate(order.menuDate) : '';
+  });
   readonly number = computed(() => `#${(this.order()?.id ?? '').slice(-6).toUpperCase()}`);
-  /** What the ticket's QR code holds (D64); read only while an order shows. */
-  readonly qrText = computed(() => orderQrText(this.order()!.id));
+  /** What the ticket's QR code holds (D64); read only while an order shows (empty before). */
+  readonly qrText = computed(() => {
+    const order = this.order();
+    return order ? orderQrText(order.id) : '';
+  });
   readonly qrLabel = computed(() => {
     const number = this.number();
     return $localize`:@@order.qrLabel:QR code of order ${number}:number:`;
@@ -193,7 +204,7 @@ export class OrderPageComponent {
     const line = order?.lines.find(candidate => candidate.menuItemId === menuItemId);
     if (!order || !line || this.rating() || line.liked === liked) return;
     this.rating.set(menuItemId);
-    this.ordersApi.rateDishes(order.id, [{ menuItemId, liked }]).subscribe({
+    this.ordersApi.rateDishes(order.id, [{ menuItemId, liked }]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.order.update(current => current && {
           ...current,
@@ -216,7 +227,7 @@ export class OrderPageComponent {
   private load(id: string): void {
     this.loading.set(true);
     this.error.set('');
-    forkJoin({ settings: this.clock.load(), orders: this.ordersApi.getMyOrders() }).subscribe({
+    forkJoin({ settings: this.clock.load(), orders: this.ordersApi.getMyOrders() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ orders }) => {
         this.order.set(orders.items.find(order => order.id === id) ?? null);
         this.loading.set(false);

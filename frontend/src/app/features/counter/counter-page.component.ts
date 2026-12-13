@@ -1,4 +1,5 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, catchError, forkJoin, of, throwError } from 'rxjs';
@@ -31,6 +32,13 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
   { header: $localize`:@@order.dishes:Dishes`, value: order => order.lines.map(line => `${line.quantity} × ${line.name ?? UNKNOWN_DISH}`).join('; ') },
   { header: $localize`:@@orders.status:Status`, value: order => STATUS_LABEL[order.status] }
 ];
+
+/** What the counter says after an action (`act`): `done`, or the error in words. */
+interface ActionMessages {
+  done: string;
+  fallback: string;
+  formatError?: (error: unknown) => string;
+}
 
 /**
  * The counter (README §8.5, UC-06, UC-07, UC-19): today's orders by pickup window, the window being served first, to
@@ -203,6 +211,7 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
   `
 })
 export class CounterPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly ordersApi = inject(OrdersApiService);
   private readonly menus = inject(DailyMenusApiService);
   protected readonly clock = inject(CanteenClockStore);
@@ -361,16 +370,18 @@ export class CounterPageComponent {
 
   pickUp(order: DayOrder): void {
     const name = order.studentName;
-    this.act(order, this.ordersApi.markPickedUp(order.id),
-      name ? $localize`:@@counter.pickedUp:${name}:name:: picked up.` : $localize`:@@counter.pickedUpUnnamed:The order is picked up.`,
-      $localize`:@@counter.pickUpFailed:The order could not be marked picked up.`);
+    this.act(order, this.ordersApi.markPickedUp(order.id), {
+      done: name ? $localize`:@@counter.pickedUp:${name}:name:: picked up.` : $localize`:@@counter.pickedUpUnnamed:The order is picked up.`,
+      fallback: $localize`:@@counter.pickUpFailed:The order could not be marked picked up.`
+    });
   }
 
   noShow(order: DayOrder): void {
     const name = order.studentName;
-    this.act(order, this.ordersApi.markNoShow(order.id),
-      name ? $localize`:@@counter.markedNoShow:${name}:name:: marked a no-show.` : $localize`:@@counter.markedNoShowUnnamed:The order is marked a no-show.`,
-      $localize`:@@counter.noShowFailed:The order could not be marked a no-show.`);
+    this.act(order, this.ordersApi.markNoShow(order.id), {
+      done: name ? $localize`:@@counter.markedNoShow:${name}:name:: marked a no-show.` : $localize`:@@counter.markedNoShowUnnamed:The order is marked a no-show.`,
+      fallback: $localize`:@@counter.noShowFailed:The order could not be marked a no-show.`
+    });
   }
 
   undoLabel(order: DayOrder): string {
@@ -382,10 +393,11 @@ export class CounterPageComponent {
 
   undo(order: DayOrder): void {
     const name = order.studentName;
-    this.act(order, this.ordersApi.undoMark(order.id),
-      name ? $localize`:@@counter.undone:${name}:name:: back to waiting.` : $localize`:@@counter.undoneUnnamed:The order is back to waiting.`,
-      $localize`:@@counter.undoFailed:The mark could not be undone.`,
-      error => this.undoError(error));
+    this.act(order, this.ordersApi.undoMark(order.id), {
+      done: name ? $localize`:@@counter.undone:${name}:name:: back to waiting.` : $localize`:@@counter.undoneUnnamed:The order is back to waiting.`,
+      fallback: $localize`:@@counter.undoFailed:The mark could not be undone.`,
+      formatError: error => this.undoError(error)
+    });
   }
 
   private undoError(error: unknown): string {
@@ -399,18 +411,16 @@ export class CounterPageComponent {
     return problemMessage(error, $localize`:@@counter.undoFailed:The mark could not be undone.`);
   }
 
-  /** Sends one action, shows its result, then reads the list again whatever the answer. */
-  private act(
-    order: DayOrder,
-    request: Observable<void>,
-    done: string,
-    fallback: string,
-    formatError: (error: unknown) => string = error => problemMessage(error, fallback)
-  ): void {
+  /**
+   * Sends one action, shows its result, then reads the list again whatever the answer: `done` on success, otherwise
+   * `formatError`'s message, by default the API's with `fallback`.
+   */
+  private act(order: DayOrder, request: Observable<void>, messages: ActionMessages): void {
+    const { done, fallback, formatError = (error: unknown) => problemMessage(error, fallback) } = messages;
     this.busy.set(order.id);
     // The pressed button is replaced by the row's next one (Mark picked up by Undo, and back): the focus stays in the row.
     const settle = () => { this.busy.set(null); this.focus(`[data-order-id="${order.id}"] button`, { ifLost: true }); };
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.notify(done); this.read(settle); },
       error: (error: unknown) => { this.notify('', formatError(error)); this.read(settle); }
     });
@@ -429,8 +439,8 @@ export class CounterPageComponent {
       if (this.reads === 0) this.loading.set(false);
       after();
     };
-    this.clock.load().subscribe({
-      next: settings => forkJoin([this.menuOf(settings.today), this.ordersApi.getDay(settings.today)]).subscribe({
+    this.clock.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: settings => forkJoin([this.menuOf(settings.today), this.ordersApi.getDay(settings.today)]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: ([menu, day]) => {
           if (id === this.lastRead) {
             this.menu.set(menu);

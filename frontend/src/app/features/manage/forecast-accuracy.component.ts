@@ -111,13 +111,16 @@ export class ForecastAccuracyComponent {
 
   /** Oldest first (the API returns them so; sorted again, angular-frontend rule 6). */
   readonly days = computed(() => [...this.accuracy().days].sort((a, b) => a.date.localeCompare(b.date)));
+  /** The first and last day checked: the API answers with at least one day (otherwise `Forecast.NotEnoughHistory`). */
+  readonly firstDay = computed(() => this.days()[0]);
+  readonly lastDay = computed(() => this.days()[this.days().length - 1]);
   /** The baseline answered (D44), so its forecast is the baseline's on every day. */
   readonly sameAsBaseline = computed(() => this.accuracy().model === BASELINE_MODEL);
   /** Five tiles from lg when the baseline's own errors show too. */
   readonly kpiColumns = computed(() => (this.sameAsBaseline() ? '' : 'lg:grid-cols-5'));
   readonly forecaster = computed(() => forecasterLabel(this.accuracy().model));
   /** The days checked, from the first to the last. */
-  readonly span = computed(() => dateSpan(formatMenuDate(this.days()[0].date), formatMenuDate(this.days().at(-1)!.date)));
+  readonly span = computed(() => dateSpan(formatMenuDate(this.firstDay().date), formatMenuDate(this.lastDay().date)));
   readonly forecastMae = computed(() => oneDecimal(this.accuracy().forecastMae));
   readonly forecastMape = computed(() => oneDecimal(this.accuracy().forecastMape));
   readonly baselineMae = computed(() => oneDecimal(this.accuracy().baselineMae));
@@ -173,6 +176,6 @@ export class ForecastAccuracyComponent {
 
   readonly dayCsv = computed(() => {
     const days = this.days();
-    return csvTable(csvFileName('forecast-accuracy', days[0].date, days.at(-1)!.date), DAY_CSV, days);
+    return csvTable(csvFileName('forecast-accuracy', this.firstDay().date, this.lastDay().date), DAY_CSV, days);
   });
 }

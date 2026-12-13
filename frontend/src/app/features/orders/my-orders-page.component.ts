@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
@@ -79,6 +80,7 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
   `
 })
 export class MyOrdersPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly clock = inject(CanteenClockStore);
   private readonly ordersApi = inject(OrdersApiService);
   readonly orders = signal<StudentOrder[]>([]);
@@ -96,7 +98,7 @@ export class MyOrdersPageComponent {
   loadOrders(clearMessages = true): void {
     this.loading.set(true);
     if (clearMessages) this.error.set('');
-    forkJoin({ settings: this.clock.load(), orders: this.ordersApi.getMyOrders() }).subscribe({
+    forkJoin({ settings: this.clock.load(), orders: this.ordersApi.getMyOrders() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ orders }) => { this.orders.set(orders.items); this.loading.set(false); },
       error: (error: unknown) => { this.error.set(problemMessage(error, $localize`:@@orders.loadFailed:Your orders could not be loaded. Please try again.`)); this.loading.set(false); }
     });
@@ -112,7 +114,7 @@ export class MyOrdersPageComponent {
     this.cancelling.set(order.id);
     this.message.set('');
     this.error.set('');
-    this.ordersApi.cancelOrder(order.id).subscribe({
+    this.ordersApi.cancelOrder(order.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.cancelling.set(''); const number = order.id.slice(-6).toUpperCase(); this.message.set($localize`:@@orders.cancelled:Order #${number}:number: cancelled. Its portions went back to the menu.`); this.loadOrders(false); },
       error: (error: unknown) => { this.cancelling.set(''); this.error.set(problemMessage(error, $localize`:@@orders.cancelFailed:The order could not be cancelled.`)); this.loadOrders(false); }
     });

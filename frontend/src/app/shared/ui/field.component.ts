@@ -12,6 +12,7 @@ let nextId = 0;
   selector: 'cc-field',
   template: `
     <div class="relative">
+      <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -- the input is projected into the label (ng-content), which the rule cannot see -->
       <label class="block">
         <span class="block text-sm font-semibold text-fg">{{ label() }}</span>
         <span class="mt-1 block"><ng-content /></span>

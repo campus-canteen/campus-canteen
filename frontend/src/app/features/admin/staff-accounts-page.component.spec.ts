@@ -13,7 +13,7 @@ const STAFF = '/api/v1/accounts/staff';
 
 /** The forecast log section has its own spec; here it stands in without asking the API anything. */
 @Component({ selector: 'cc-forecast-log', template: '<p>Forecast log section</p>' })
-class ForecastLogStub {}
+class ForecastLogStubComponent {}
 
 // The administrator's page (R18): the staff list, the add form, and per account a role switch and deactivate/reactivate.
 describe('StaffAccountsPageComponent', () => {
@@ -55,7 +55,7 @@ describe('StaffAccountsPageComponent', () => {
   beforeEach(() => {
     saved = [];
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SAVE_FILE, useValue: recordSaves(saved) }] });
-    TestBed.overrideComponent(StaffAccountsPageComponent, { remove: { imports: [ForecastLogComponent] }, add: { imports: [ForecastLogStub] } });
+    TestBed.overrideComponent(StaffAccountsPageComponent, { remove: { imports: [ForecastLogComponent] }, add: { imports: [ForecastLogStubComponent] } });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(StaffAccountsPageComponent);
     fixture.detectChanges();

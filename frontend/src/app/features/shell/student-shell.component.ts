@@ -1,4 +1,5 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, DestroyRef, computed, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { CartStore } from '../../core/state/cart.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
@@ -78,6 +79,7 @@ import { SkipLinkComponent } from './skip-link.component';
   `
 })
 export class StudentShellComponent {
+  private readonly destroyRef = inject(DestroyRef);
   readonly cart = inject(CartStore);
   readonly phoneNav = STUDENT_NAV;
   readonly desktopNav: readonly NavItem[] = [...STUDENT_NAV.slice(0, 3), { path: '/orders', label: $localize`:@@nav.myOrders:My orders`, icon: 'list' }, STUDENT_NAV[3]];
@@ -91,10 +93,13 @@ export class StudentShellComponent {
       other: $localize`:@@shell.student.ticketCount.other:, ${count}:count: dishes`
     });
   });
-  readonly todayLabel = computed(() => this.clock.day() ? $localize`:@@shell.student.todayLabel:Today, ${formatMenuDate(this.clock.day()!.today)}:date:` : '');
+  readonly todayLabel = computed(() => {
+    const day = this.clock.day();
+    return day ? $localize`:@@shell.student.todayLabel:Today, ${formatMenuDate(day.today)}:date:` : '';
+  });
 
   constructor() {
     // Only for the bar: when the settings fail, the pages show the error and the bar shows no day.
-    this.clock.load().subscribe({ error: () => undefined });
+    this.clock.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
   }
 }

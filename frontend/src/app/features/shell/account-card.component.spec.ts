@@ -10,13 +10,13 @@ import { SessionStore } from '../../core/state/session.store';
 import { account } from '../../../testing/api-fakes';
 
 @Component({ selector: 'cc-host', imports: [AccountCardComponent], template: '<cc-account-card />' })
-class HostPage {}
+class HostPageComponent {}
 
 @Component({ selector: 'cc-rail-host', imports: [AccountCardComponent], template: '<cc-account-card [changePassword]="true" />' })
-class RailHostPage {}
+class RailHostPageComponent {}
 
 @Component({ selector: 'cc-page-stub', template: 'signed out' })
-class PageStub {}
+class PageStubComponent {}
 
 describe('AccountCardComponent', () => {
   let harness: RouterTestingHarness;
@@ -27,11 +27,11 @@ describe('AccountCardComponent', () => {
   const open = async (role: AccountRole, url = '/here') => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([
-        { path: 'here', component: HostPage },
-        { path: 'rail', component: RailHostPage },
-        { path: 'sign-in', component: PageStub },
-        { path: 'staff/sign-in', component: PageStub },
-        { path: 'admin/sign-in', component: PageStub }
+        { path: 'here', component: HostPageComponent },
+        { path: 'rail', component: RailHostPageComponent },
+        { path: 'sign-in', component: PageStubComponent },
+        { path: 'staff/sign-in', component: PageStubComponent },
+        { path: 'admin/sign-in', component: PageStubComponent }
       ])]
     });
     http = TestBed.inject(HttpTestingController);

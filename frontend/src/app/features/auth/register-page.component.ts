@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { switchMap, tap } from 'rxjs';
@@ -100,6 +101,7 @@ function fieldOf(code: string): Field | null {
   `
 })
 export class RegisterPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly accounts = inject(AccountsApiService);
   private readonly auth = inject(AuthApiService);
   private readonly session = inject(SessionStore);
@@ -147,17 +149,18 @@ export class RegisterPageComponent {
     this.start();
     const email = this.sentTo();
     const password = this.password();
-    let created = false;
+    let isCreated = false;
     this.accounts.verifyRegistration({ email, code: this.code().trim() }).pipe(
-      tap(() => { created = true; }),
-      switchMap(() => this.auth.signIn({ email, password }))
+      tap(() => { isCreated = true; }),
+      switchMap(() => this.auth.signIn({ email, password })),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: account => {
         this.session.signedIn(account);
         void this.router.navigateByUrl(HOME[account.role]);
       },
       error: (error: unknown) => {
-        if (created) {
+        if (isCreated) {
           void this.router.navigate([this.signInPath], { queryParams: { reason: 'created' } });
           return;
         }
@@ -184,7 +187,7 @@ export class RegisterPageComponent {
 
   private send(notice: string): void {
     this.start();
-    this.accounts.sendRegistrationCode({ email: this.email().trim(), name: this.name().trim(), password: this.password(), language: activeLanguage() }).subscribe({
+    this.accounts.sendRegistrationCode({ email: this.email().trim(), name: this.name().trim(), password: this.password(), language: activeLanguage() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: sent => {
         this.busy.set(false);
         this.sentTo.set(sent.email);

@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CartStore } from '../../core/state/cart.store';
 import { Language, LANGUAGES, LanguageStore } from '../../core/state/language.store';
 
@@ -29,12 +30,13 @@ import { Language, LANGUAGES, LanguageStore } from '../../core/state/language.st
   `
 })
 export class LanguageSwitchComponent {
+  private readonly destroyRef = inject(DestroyRef);
   readonly language = inject(LanguageStore);
   readonly languages = LANGUAGES;
   private readonly cart = inject(CartStore);
 
   choose(code: Language): void {
     if (code === this.language.current()) return;
-    this.cart.saveNow().subscribe(() => this.language.choose(code));
+    this.cart.saveNow().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.language.choose(code));
   }
 }

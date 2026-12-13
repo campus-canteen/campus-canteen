@@ -1,4 +1,5 @@
-import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { problemMessage } from '../../core/api/api-error';
@@ -99,6 +100,7 @@ const LABELS = {
   `
 })
 export class MenuEditorComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly labels = LABELS;
   private readonly api = inject(DailyMenusApiService);
   protected readonly windowText = windowText;
@@ -125,12 +127,12 @@ export class MenuEditorComponent implements OnInit {
   private original = '';
 
   readonly addableDishes = computed(() => {
-    const on = new Set(this.dishes().map(dish => dish.menuItemId));
-    return [...this.products()].filter(product => !on.has(product.id)).sort((a, b) => a.name.localeCompare(b.name));
+    const onMenu = new Set(this.dishes().map(dish => dish.menuItemId));
+    return [...this.products()].filter(product => !onMenu.has(product.id)).sort((a, b) => a.name.localeCompare(b.name));
   });
   readonly addableWindows = computed(() => {
-    const on = new Set(this.windows().map(window => window.start));
-    return this.defaultWindows().filter(window => !on.has(window.start));
+    const offered = new Set(this.windows().map(window => window.start));
+    return this.defaultWindows().filter(window => !offered.has(window.start));
   });
   /** The `PUT` body: every dish and window kept and the new ones, the windows by start. */
   readonly request = computed<UpdateDailyMenuRequest>(() => ({
@@ -195,7 +197,7 @@ export class MenuEditorComponent implements OnInit {
     if (!this.canSave()) return;
     this.saving.set(true);
     this.error.set('');
-    this.api.update(this.menu().id, this.request()).subscribe({
+    this.api.update(this.menu().id, this.request()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: menu => { this.saving.set(false); this.saved.emit(menu); },
       error: (error: unknown) => { this.saving.set(false); this.error.set(problemMessage(error, $localize`:@@editor.saveFailed:The menu could not be saved. Try again.`)); }
     });

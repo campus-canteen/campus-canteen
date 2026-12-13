@@ -1,4 +1,5 @@
-import { Component, computed, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
@@ -52,6 +53,7 @@ type Field = 'current' | 'password' | 'confirm';
   host: { class: 'block' }
 })
 export class ChangePasswordComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly accounts = inject(AccountsApiService);
   private readonly session = inject(SessionStore);
   private readonly rememberPassword = inject(REMEMBER_PASSWORD);
@@ -78,7 +80,7 @@ export class ChangePasswordComponent {
     }
     this.busy.set(true);
     this.fieldError.set({});
-    this.accounts.changePassword({ currentPassword: this.currentPassword(), newPassword: this.newPassword() }).subscribe({
+    this.accounts.changePassword({ currentPassword: this.currentPassword(), newPassword: this.newPassword() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.rememberPassword(this.email(), this.newPassword());
         this.busy.set(false);

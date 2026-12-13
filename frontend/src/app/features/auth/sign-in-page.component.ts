@@ -1,4 +1,5 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { map, of, switchMap } from 'rxjs';
@@ -107,6 +108,7 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
   `
 })
 export class SignInPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthApiService);
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
@@ -143,7 +145,8 @@ export class SignInPageComponent {
     const code = this.page() === 'admin' ? { code: this.code().trim() } : {};
     this.auth.signIn({ email: this.email().trim(), password: this.password(), ...code }).pipe(
       // The cookie is already set: an account of another kind is signed out before it is pointed to its own page.
-      switchMap(account => SIGN_IN_PAGE_OF[account.role] === this.page() ? of(account) : this.auth.signOut().pipe(map(() => account)))
+      switchMap(account => SIGN_IN_PAGE_OF[account.role] === this.page() ? of(account) : this.auth.signOut().pipe(map(() => account))),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: account => {
         const own = SIGN_IN_PAGE_OF[account.role];

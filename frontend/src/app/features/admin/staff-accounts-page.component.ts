@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
@@ -214,6 +215,7 @@ function messageOf(error: unknown, fallback: string): string {
   `
 })
 export class StaffAccountsPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly accounts = inject(AccountsApiService);
   readonly roles: readonly StaffRole[] = ['Manager', 'CounterStaff'];
 
@@ -288,7 +290,7 @@ export class StaffAccountsPageComponent {
     }
     this.resetBusy.set(true);
     this.resetFieldError.set({});
-    this.accounts.resetStaffPassword(account.id, { password: this.newPassword() }).subscribe({
+    this.accounts.resetStaffPassword(account.id, { password: this.newPassword() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.resetBusy.set(false);
         this.resetting.set(null);
@@ -314,7 +316,7 @@ export class StaffAccountsPageComponent {
 
   load(): void {
     this.loading.set(true);
-    this.accounts.getStaff().subscribe({
+    this.accounts.getStaff().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: staff => { this.staff.set(staff); this.loading.set(false); },
       error: (error: unknown) => { this.loading.set(false); this.notify('', problemMessage(error, $localize`:@@staff.loadFailed:The staff accounts could not be loaded. Try again.`)); }
     });
@@ -326,7 +328,7 @@ export class StaffAccountsPageComponent {
     this.creating.set(true);
     this.notify('');
     this.fieldError.set({});
-    this.accounts.createStaff({ name: this.name().trim(), email: this.email().trim(), password: this.password(), role }).subscribe({
+    this.accounts.createStaff({ name: this.name().trim(), email: this.email().trim(), password: this.password(), role }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: account => {
         this.creating.set(false);
         this.name.set('');
@@ -360,7 +362,7 @@ export class StaffAccountsPageComponent {
   private change(account: StaffAccount, request: { role?: StaffRole; isActive?: boolean }, done: string): void {
     this.busy.set(account.id);
     this.notify('');
-    this.accounts.updateStaff(account.id, request).subscribe({
+    this.accounts.updateStaff(account.id, request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.busy.set('');
         this.staff.update(list => list.map(item => (item.id === updated.id ? updated : item)));

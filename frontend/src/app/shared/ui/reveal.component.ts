@@ -50,6 +50,7 @@ export class SecretInputDirective {
  * caret in the input; from the keyboard the focus stays on the button, which says whether the text shows (`aria-pressed`).
  */
 @Component({
+  // eslint-disable-next-line @angular-eslint/component-selector -- an attribute on the native element it keeps (D43)
   selector: 'button[ccReveal]',
   imports: [IconComponent],
   template: `<cc-icon [name]="secret().shown() ? 'eye-off' : 'eye'" />`,

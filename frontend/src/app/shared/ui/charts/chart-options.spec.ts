@@ -13,7 +13,8 @@ const TOKENS: Record<string, string> = {
 };
 const theme: ChartTheme = chartTheme(name => TOKENS[name] ?? '');
 
-// The builders return ECharts' option union; a spec reads it as plain data.
+// The builders return ECharts' option union; a spec reads it as plain data, any depth, so its values are `any`.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a spec's view of ECharts' options as plain data
 type Loose = Record<string, any>;
 const series = (options: object): Loose[] => (options as Loose)['series'];
 

@@ -200,12 +200,12 @@ The teacher's action plan: HTTPS (1 h), Dependabot and audits (1 h), ESLint (2�
 | # | Decision | Where |
 | --- | --- | --- |
 | MAJ-01 | **Fixed (F1):** outside Development the API redirects HTTP to HTTPS, sends HSTS and a `Secure` cookie, and trusts `X-Forwarded-Proto` only from configured proxies; Development unchanged (D69, ADR 069 *As built*) | #168 |
-| MAJ-02 | **Planned:** F2, ESLint in CI; F3, Dependabot, audits and the coverage summaries on every run (D69) | |
+| MAJ-02 | **F2 fixed:** `npm run lint` (ESLint with angular-eslint and typescript-eslint, no error and no warning) runs in CI. **Planned:** F3, Dependabot, audits and the coverage summaries on every run (D69) | #169 |
 | MAJ-03 | **Planned:** items 3–5 and F1–F9 are picked and authored by the teammates; the README's ownership tables stay as they are | |
 | MIN-01 | **Planned:** F4 (the readers), F7 (the email adapters and the repositories), Sprint 8 item 3 (the Seeder's tests) | |
 | MIN-02 | **Planned:** F6 | |
 | MIN-03 | **Planned:** F6 | |
-| MIN-04 | **Planned:** F2 | |
+| MIN-04 | **Fixed (F2):** every component subscription ends with its component (`takeUntilDestroyed`, 47 calls in 22 components, two specs prove the cancel); the naming findings fixed | #169 |
 | MIN-05 | **Planned:** F5, with a test that the model still matches the migrations | |
 | MIN-06 | **Planned:** F4, tests first | |
 | MIN-07 | **Planned:** F9, last, section numbers and IDs kept (D69) | |

@@ -74,6 +74,18 @@ describe('TodayPageComponent', () => {
     vi.useRealTimers();
   });
 
+  it('given the settings answered and the report still loading, when the page is left, then the report\'s request is cancelled (MIN-04)', () => {
+    fixture.detectChanges();
+    http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02' }));
+    const report = http.expectOne(r => r.url === '/api/v1/reports/daily');
+    const dishes = http.expectOne('/api/v1/menu-items');
+
+    fixture.destroy();
+
+    expect(report.cancelled).toBe(true);
+    expect(dishes.cancelled).toBe(true);
+  });
+
   it('given today open, when loaded, then it names the day and the time left to order from the API\'s clock', async () => {
     await answer(today);
 

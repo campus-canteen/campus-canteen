@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
@@ -100,6 +101,7 @@ interface WeekDay { menu: DailyMenu; left: ReadonlyMap<string, number> }
   `
 })
 export class WeekPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly menusApi = inject(DailyMenusApiService);
   private readonly productsApi = inject(MenuItemsApiService);
   readonly clock = inject(CanteenClockStore);
@@ -118,7 +120,8 @@ export class WeekPageComponent {
       catchError((error: unknown) => {
         this.error.set(problemMessage(error, $localize`:@@menus.loadFailed:The menus could not be loaded. Please try again.`));
         return of({ menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] } });
-      })
+      }),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe(({ menus, products }) => {
       const sorted = [...menus.items].sort((a, b) => a.date.localeCompare(b.date));
       const dishes = new Map(sorted.flatMap(menu => dishesOf(menu, products.items)).map(dish => [dish.id, dish]));
