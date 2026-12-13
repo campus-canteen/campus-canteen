@@ -36,7 +36,12 @@ await using var services = new ServiceCollection().AddInfrastructure(database).B
 services.MigrateDatabase();
 
 var days = calendar.WorkingDaysBefore(calendar.Today(TimeProvider.System), options.Weeks);
-var seeder = new Seeder(services, calendar, new Random(options.Seed), options.ExamWeeks);
+var seeder = new Seeder(
+    services,
+    calendar,
+    new Random(options.Seed),
+    options.ExamWeeks,
+    new SyntheticRatings(SyntheticRatings.StreamFor(options.Seed)));
 var existing = await seeder.CountMenusAsync(days[0], days[^1], CancellationToken.None);
 if (existing > 0)
 {
@@ -55,6 +60,7 @@ Console.WriteLine($"""
       working days   {summary.Days} ({summary.From:yyyy-MM-dd} to {summary.To:yyyy-MM-dd}; weekends and Canteen:Holidays skipped)
       orders         {summary.Orders} ({summary.Cancelled} cancelled)
       portions/day   {summary.Smallest} to {summary.Largest} counted (cancelled excluded, D6); {summary.CountedPortions} in all
+      ratings        {summary.Ratings} on picked-up orders ({summary.ThumbsUpPercent} % thumbs up), SYNTHETIC
       dishes         4, named "... (SYNTHETIC)", with SYNTHETIC descriptions and allergens
     """);
 return 0;
