@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { plural } from '../state/plural';
+import { activeLanguage, localeOf } from '../state/language.store';
+import { formatRon } from '../../shared/ui/ron.pipe';
 
 /**
  * Messages for the API's error codes (README §7), in the UI's language (D57); any other code falls back to the API's
@@ -71,8 +73,17 @@ const messages: Record<string, string> = {
   'Auth.Forbidden': $localize`:@@error.Auth.Forbidden:Your account cannot do this. Sign in with an account that can.`,
   'Concurrency.Conflict': $localize`:@@error.Concurrency.Conflict:Someone else changed this at the same moment. Please try again.`,
   'Report.PeriodRequired': $localize`:@@error.Report.PeriodRequired:Enter the first and the last day of the period.`,
-  'Report.InvalidPeriod': $localize`:@@error.Report.InvalidPeriod:The period’s first day must be on or before its last day.`
+  'Report.InvalidPeriod': $localize`:@@error.Report.InvalidPeriod:The period’s first day must be on or before its last day.`,
+  // D66. Wallet.InsufficientFunds and Wallet.InvalidTopUp name amounts the API sets: they are in `numbered`.
+  'Order.PaymentInvalid': $localize`:@@error.Order.PaymentInvalid:Choose how to pay: from your wallet or at the counter.`,
+  'Wallet.NotFound': $localize`:@@error.Wallet.NotFound:Your wallet could not be found. Pay at the counter, or ask the counter staff.`,
+  'Wallet.Empty': $localize`:@@error.Wallet.Empty:This wallet holds nothing, so there is nothing to pay out.`
 };
+
+/** An amount the API gave, in RON in the UI's language (`12,50 RON`). */
+function ron(amount: number): string {
+  return formatRon(amount, localeOf(activeLanguage()));
+}
 
 /**
  * Codes whose message holds a number the API sets (its minimum history, its longest period): the UI words the message
@@ -90,6 +101,12 @@ const numbered: Record<string, (numbers: number[]) => string | null> = {
     few: $localize`:@@error.Account.TooManySignIns.few:Too many wrong sign-ins. Try again in ${minutes}:minutes: minutes.`,
     other: $localize`:@@error.Account.TooManySignIns.other:Too many wrong sign-ins. Try again in ${minutes}:minutes: minutes.`
   })),
+  // R33: what the wallet holds and what the order or change needs, both from the detail.
+  'Wallet.InsufficientFunds': ([balance, needed]) => (balance === undefined || needed === undefined ? null
+    : $localize`:@@error.Wallet.InsufficientFunds:Your wallet holds ${ron(balance)}:balance:, and this needs ${ron(needed)}:needed:. Top it up at the counter, or pay at the counter.`),
+  // R34: the counter's range is the API's.
+  'Wallet.InvalidTopUp': ([min, max]) => (min === undefined || max === undefined ? null
+    : $localize`:@@error.Wallet.InvalidTopUp:Enter an amount from ${ron(min)}:min: to ${ron(max)}:max:, with at most two decimals.`),
   'Report.PeriodTooLong': ([max]) => (max === undefined ? null : plural(max, {
     one: $localize`:@@error.Report.PeriodTooLong.one:A report period covers at most ${max}:max: day. Pick a shorter one.`,
     few: $localize`:@@error.Report.PeriodTooLong.few:A report period covers at most ${max}:max: days. Pick a shorter one.`,
@@ -97,9 +114,12 @@ const numbered: Record<string, (numbers: number[]) => string | null> = {
   }))
 };
 
-/** The whole numbers in the API's detail, in order ("needs at least 10 working days …; there are 3." gives 10, 3). */
+/**
+ * The numbers in the API's detail, in order ("needs at least 10 working days …; there are 3." gives 10, 3; "holds 4.50
+ * RON" gives 4.5). A full stop that ends a sentence is not a decimal point: a decimal needs a digit after it.
+ */
 function detailNumbers(error: unknown): number[] {
-  return (problemDetail(error).match(/\d+/g) ?? []).map(Number);
+  return (problemDetail(error).match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 }
 
 /** How much order history the forecast needs and has, from `Forecast.NotEnoughHistory`'s numbers (need, have). */

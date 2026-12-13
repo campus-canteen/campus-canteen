@@ -1,4 +1,4 @@
-import { addDays, canteenDay, dayLabel, cutoffShare, formatCountdown, formatMenuDate, isClosed, orderDeadline, pickupWindows, secondsOfDay, windowText } from './canteen-time';
+import { addDays, canteenDay, dayLabel, cutoffShare, formatCountdown, formatInstant, formatMenuDate, isClosed, orderDeadline, pickupWindows, secondsOfDay, windowText } from './canteen-time';
 import { settings } from '../../../testing/api-fakes';
 import { useLanguage } from '../state/language.store';
 
@@ -111,6 +111,20 @@ describe('windowText', () => {
   it('given an API start and end with seconds, when worded, then it reads from one time to the other without seconds', () => {
     expect(windowText('12:00:00', '12:15:00')).toBe('12:00 to 12:15');
   });
+});
+
+describe('formatInstant', () => {
+  const cases: [string, string, string][] = [
+    ['winter time', '2026-11-02T07:15:00Z', 'Mon 2 Nov, 09:15'],
+    ['summer time', '2026-07-01T07:15:00Z', 'Wed 1 Jul, 10:15'],
+    ['an instant past the canteen\'s midnight', '2026-11-02T22:30:00Z', 'Tue 3 Nov, 00:30'],
+    ['no zone, read as UTC', '2026-11-02T07:15:00', 'Mon 2 Nov, 09:15']
+  ];
+  for (const [name, utc, expected] of cases) {
+    it(`given ${name}, when shown, then it is ${expected} in the canteen's time zone`, () => {
+      expect(formatInstant(utc, 'Europe/Bucharest').replace(/^(\w{3}),/, '$1')).toBe(expected);
+    });
+  }
 });
 
 describe('cutoffShare', () => {

@@ -27,8 +27,16 @@ public sealed class GetDayOrdersHandlerTests
             new TimeOnly(12, 0),
             new TimeOnly(12, 15),
             OrderStatus.PickedUp,
-            [new DayOrderLine(Guid.CreateVersion7(), "Tomato soup", 2)]);
-        var second = first with { Id = Guid.CreateVersion7(), StudentName = null, Status = OrderStatus.NoShow, Lines = [] };
+            [new DayOrderLine(Guid.CreateVersion7(), "Tomato soup", 2, 6.5m), new DayOrderLine(Guid.CreateVersion7(), "Pasta", 1, 12m)],
+            OrderPayment.Wallet);
+        var second = first with
+        {
+            Id = Guid.CreateVersion7(),
+            StudentName = null,
+            Status = OrderStatus.NoShow,
+            Lines = [],
+            Payment = OrderPayment.AtCounter,
+        };
         var handler = new GetDayOrdersHandler(new FakeDayOrdersReader([first, second]));
 
         var result = await handler.HandleAsync(new GetDayOrdersQuery(Monday), CancellationToken.None);
@@ -39,7 +47,10 @@ public sealed class GetDayOrdersHandlerTests
             (second.Id, (string?)null, "NoShow"));
         result.Value.Items[0].PickupStart.Should().Be(new TimeOnly(12, 0));
         result.Value.Items[0].PickupEnd.Should().Be(new TimeOnly(12, 15));
-        result.Value.Items[0].Lines.Should().Equal(new GetDayOrdersLineResponse(first.Lines[0].MenuItemId, "Tomato soup", 2));
+        result.Value.Items[0].Lines.Should().Equal(
+            new GetDayOrdersLineResponse(first.Lines[0].MenuItemId, "Tomato soup", 2, 6.5m),
+            new GetDayOrdersLineResponse(first.Lines[1].MenuItemId, "Pasta", 1, 12m));
+        result.Value.Items.Select(item => (item.Payment, item.Total)).Should().Equal(("Wallet", 25m), ("AtCounter", 0m));
         result.Value.Items[1].Lines.Should().BeEmpty();
     }
 

@@ -45,4 +45,5 @@ Chosen by M1 on 10 Dec 2026 (all as Claude recommended):
 - **M1's migration:** a `Wallets` table and a `WalletEntries` table (a unique reference per entry, so the same charge, refund or top-up is never written twice); `OrderLines.UnitPrice`; `Orders.Payment`.
 - The hard rule gets a second guard: a load test where two orders of one student race for the last money in the wallet.
 - Tests: the ledger's rules in the domain; each handler's charge, refund and refusal; integration with the database's balance after each case; Postman for every new code; e2e for a wallet order end to end and for a top-up at the counter.
-- Not done: paying for a group, discounts, receipts as PDF, a balance going negative, refunding a no-show.
+- In the UI (W3): routes 16 and 27 also give each order's `payment` and `total`, so the order's page and the counter's rows say what was paid and what cash to take. The student's choice starts on *At the counter* for every new order.
+- Not done: paying for a group, discounts, receipts as PDF, a balance going negative, refunding a no-show, a list of the top-ups and payouts by day (M1, 13 Dec 2026: the counter's answer to each already names the student, the amount and the balance).

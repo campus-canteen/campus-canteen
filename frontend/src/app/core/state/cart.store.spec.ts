@@ -319,7 +319,43 @@ describe('CartStore', () => {
 
     expect(order).toEqual({
       menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', quantity: 2 }, { menuItemId: 'pasta', quantity: 1 }],
-      language: 'ro'
+      language: 'ro', payment: 'AtCounter'
+    });
+  });
+
+  describe('paying (R32, D66)', () => {
+    const line = (quantity: number) => ({ menuItemId: 'soup', name: 'Soup', quantity, liked: null, unitPrice: 12.5 });
+
+    it('given a new cart, when nothing was chosen, then it is paid at the counter', () => {
+      expect(cart.payment()).toBe('AtCounter');
+    });
+
+    it('given the wallet chosen, when making the order, then it is sent, and an emptied cart forgets it', () => {
+      cart.choosePayment('Wallet');
+      const sent = cart.toOrder().payment;
+
+      cart.clear();
+
+      expect([sent, cart.payment()]).toEqual(['Wallet', 'AtCounter']);
+    });
+
+    it('given a wallet order changed after its dish became dearer, when a dish is added, then the kept one keeps its price, only the difference is due and the method stays', () => {
+      const soup = dish({ id: 'soup', price: 15, portionsLeft: 5 });
+      const pie = dish({ id: 'pie', price: 7.1 });
+      cart.startChange(studentOrder({ payment: 'Wallet', total: 12.5, lines: [line(1)] }), [soup, pie]);
+
+      cart.add(pie);
+      cart.choosePayment('AtCounter');
+
+      expect([cart.total(), cart.due(), cart.payment()]).toEqual([19.6, 7.1, 'Wallet']);
+    });
+
+    it('given a wallet order being changed, when a portion is taken off, then the due is negative: money back', () => {
+      cart.startChange(studentOrder({ payment: 'Wallet', total: 25, lines: [line(2)] }), [dish({ id: 'soup', price: 12.5 })]);
+
+      cart.decrement('soup');
+
+      expect(cart.due()).toBe(-12.5);
     });
   });
 
@@ -328,7 +364,7 @@ describe('CartStore', () => {
     const pasta = dish({ id: 'pasta', portionsLeft: 3 });
     const order = studentOrder({
       id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00',
-      lines: [{ menuItemId: 'soup', name: 'Tomato soup', quantity: 2, liked: null }]
+      lines: [{ menuItemId: 'soup', name: 'Tomato soup', quantity: 2, liked: null, unitPrice: 12.5 }]
     });
 
     it('given a placed order, when starting to change it, then the cart holds its day, dishes and window', () => {
@@ -666,7 +702,7 @@ describe('CartStore', () => {
     });
 
     it('given a change of a placed order, when the student changes it, then nothing is saved to the API', () => {
-      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', name: 'Soup', quantity: 1, liked: null }] });
+      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', name: 'Soup', quantity: 1, liked: null, unitPrice: 12.5 }] });
       cart.startChange(order, [soup, pasta]);
 
       cart.add(pasta);
@@ -678,7 +714,7 @@ describe('CartStore', () => {
 
     it('given a new order\'s change waiting, when a change of a placed order starts, then the waiting save is dropped', () => {
       cart.add(soup);
-      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', name: 'Soup', quantity: 1, liked: null }] });
+      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:15:00', lines: [{ menuItemId: 'soup', name: 'Soup', quantity: 1, liked: null, unitPrice: 12.5 }] });
 
       cart.startChange(order, [soup]);
       vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
@@ -800,7 +836,7 @@ describe('CartStore', () => {
 
     it('given a change of a placed order in progress, when the app reloads, then it is still a change of that order', () => {
       const soup = dish();
-      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:30:00', lines: [{ menuItemId: soup.id, name: soup.name, quantity: 1, liked: null }] });
+      const order = studentOrder({ id: 'order-1', menuDate: '2026-11-03', pickupStart: '12:30:00', lines: [{ menuItemId: soup.id, name: soup.name, quantity: 1, liked: null, unitPrice: 12.5 }] });
       cart.startChange(order, [soup]);
       cart.add(soup);
       TestBed.tick();

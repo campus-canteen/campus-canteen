@@ -1,14 +1,14 @@
 // Moving around the shells the way a person does on the viewport the test runs on (README §8.5): a phone has the bottom
-// bar of four (My orders is in Me) and the staff rail behind a Menu button; a desktop shows every link.
+// bar of four (My orders and Wallet are in Me) and the staff rail behind a Menu button; a desktop shows every link.
 import { expect, Page } from '@playwright/test';
 
 export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1600) < 768;
 
 /** A place of the student's area by its link in the visible Student navigation. */
-export async function goTo(page: Page, place: 'Menu' | 'Week' | 'Ticket' | 'Me' | 'My orders'): Promise<void> {
-  if (place === 'My orders' && isPhone(page)) {
+export async function goTo(page: Page, place: 'Menu' | 'Week' | 'Ticket' | 'Me' | 'My orders' | 'Wallet'): Promise<void> {
+  if ((place === 'My orders' || place === 'Wallet') && isPhone(page)) {
     await goTo(page, 'Me');
-    await page.getByRole('main').getByRole('link', { name: 'My orders' }).click();
+    await page.getByRole('main').getByRole('link', { name: place }).click();
     return;
   }
   await page.getByRole('navigation', { name: 'Student' }).getByRole('link', { name: new RegExp(`^${place}\\b`) }).click();

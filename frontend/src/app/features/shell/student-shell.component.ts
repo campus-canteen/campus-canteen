@@ -82,7 +82,12 @@ export class StudentShellComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly cart = inject(CartStore);
   readonly phoneNav = STUDENT_NAV;
-  readonly desktopNav: readonly NavItem[] = [...STUDENT_NAV.slice(0, 3), { path: '/orders', label: $localize`:@@nav.myOrders:My orders`, icon: 'list' }, STUDENT_NAV[3]];
+  readonly desktopNav: readonly NavItem[] = [
+    ...STUDENT_NAV.slice(0, 3),
+    { path: '/orders', label: $localize`:@@nav.myOrders:My orders`, icon: 'list' },
+    { path: '/wallet', label: $localize`:@@nav.wallet:Wallet`, icon: 'wallet' },
+    STUDENT_NAV[3]
+  ];
   readonly clock = inject(CanteenClockStore);
   /** Read after "Ticket" by a screen reader; the badge itself is hidden from it. */
   readonly ticketCount = computed(() => {

@@ -91,6 +91,7 @@ test.describe('accessibility', () => {
       { url: '/ticket', ready: 'cc-cart-panel button[aria-pressed]' },
       { url: '/orders', ready: 'table[data-orders] tbody tr' },
       { url: order, ready: 'cc-qr-code' },
+      { url: '/wallet', ready: '[data-balance]' },
       { url: '/me', ready: 'cc-language-switch' }
     ]);
 

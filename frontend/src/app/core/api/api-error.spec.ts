@@ -16,6 +16,25 @@ describe('problemMessage', () => {
     expect(message).toBe('What the API said.');
   });
 
+  it('given a wallet that holds too little, when making the message, then it names both amounts from the API\'s detail', () => {
+    const error = httpError(422, { code: 'Wallet.InsufficientFunds', detail: 'The wallet holds 4.50 RON; 12.00 RON is needed.' });
+
+    expect(problemMessage(error, 'fallback')).toBe(
+      'Your wallet holds 4.50\u00a0RON, and this needs 12.00\u00a0RON. Top it up at the counter, or pay at the counter.');
+  });
+
+  it('given a top-up outside the range, when making the message, then it names the API\'s range', () => {
+    const error = httpError(400, { code: 'Wallet.InvalidTopUp', detail: 'A top-up is 1.00 to 500.00 RON, with at most 2 decimals.' });
+
+    expect(problemMessage(error, 'fallback')).toBe('Enter an amount from 1.00\u00a0RON to 500.00\u00a0RON, with at most two decimals.');
+  });
+
+  for (const code of ['Wallet.InsufficientFunds', 'Wallet.InvalidTopUp']) {
+    it(`given ${code} without amounts in its detail, when making the message, then it is the API's detail`, () => {
+      expect(problemMessage(httpError(422, { code, detail: 'No amounts here.' }), 'fallback')).toBe('No amounts here.');
+    });
+  }
+
   it('given no answer from the server, when making the message, then it says the API is not reachable', () => {
     const message = problemMessage(httpError(0, null), 'fallback');
 

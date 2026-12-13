@@ -1,4 +1,5 @@
-import { counterWindows, matchesStudent, windowState } from './counter';
+import { counterWindows, matchesStudent, paymentLabel, takesCash, windowState } from './counter';
+import { DayOrder } from '../../core/models/api.models';
 import { dayOrder } from '../../../testing/api-fakes';
 
 const at = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 3600 + m * 60; };
@@ -58,6 +59,23 @@ describe('counterWindows', () => {
 
     expect(windows.map(window => [window.start, window.end])).toEqual([['12:00:00', '12:15:00'], ['13:00:00', '13:15:00']]);
   });
+});
+
+describe('paymentLabel and takesCash (R32)', () => {
+  const cases: [DayOrder['payment'], DayOrder['status'], string, boolean][] = [
+    ['Wallet', 'Placed', 'Paid from wallet', false],
+    ['Wallet', 'NoShow', 'Paid from wallet', false],
+    ['AtCounter', 'Placed', 'Pay at counter', true],
+    ['AtCounter', 'PickedUp', 'Paid in cash', false],
+    ['AtCounter', 'NoShow', 'Not paid', false]
+  ];
+  for (const [payment, status, label, cash] of cases) {
+    it(`given a ${payment} order ${status}, when shown, then it says ${label}`, () => {
+      const order = dayOrder({ payment, status });
+
+      expect([paymentLabel(order), takesCash(order)]).toEqual([label, cash]);
+    });
+  }
 });
 
 describe('matchesStudent', () => {

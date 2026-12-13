@@ -39,8 +39,10 @@ public sealed class EfDayOrdersReader(CampusCanteenDbContext context) : IDayOrde
                     .Select(line => new DayOrderLine(
                         line.MenuItemId,
                         context.MenuItems.Where(item => item.Id == line.MenuItemId).Select(item => item.Name).FirstOrDefault(),
-                        line.Quantity))
-                    .ToList()))
+                        line.Quantity,
+                        line.UnitPrice))
+                    .ToList(),
+                row.Order.Payment))
             .ToListAsync(cancellationToken);
     }
 }

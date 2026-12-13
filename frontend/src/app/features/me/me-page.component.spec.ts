@@ -36,6 +36,10 @@ describe('MePageComponent', () => {
     expect(doc().querySelector('a[href="/orders"]')!.textContent).toContain('My orders');
   });
 
+  it('given Me, when shown, then it links to the wallet', () => {
+    expect(doc().querySelector('a[href="/wallet"]')!.textContent).toContain('Wallet');
+  });
+
   it('given Me, when shown, then it has a Change password section with the form', () => {
     const section = doc().querySelector('[aria-labelledby="password-title"]')!;
 

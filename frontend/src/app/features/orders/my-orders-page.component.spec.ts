@@ -77,6 +77,17 @@ describe('MyOrdersPageComponent', () => {
     expect(text()).toContain('Cancelled');
   });
 
+  it('given an order paid from the wallet, when cancelled, then the message says its money went back', () => {
+    const order = studentOrder({ payment: 'Wallet' });
+    answerLoad(settings(), [order]);
+
+    cancelButtons()[0].click();
+    http.expectOne(`/api/v1/orders/${order.id}/cancel`).flush(null, { status: 204, statusText: 'No Content' });
+    answerLoad(settings(), [{ ...order, status: 'Cancelled' }]);
+
+    expect(text()).toContain('Its portions went back to the menu and its money to your wallet.');
+  });
+
   it('given an order cancelled or a cancel refused, when the message shows, then it is a status or an alert in a polite region already in the page', () => {
     const order = studentOrder();
     answerLoad(settings(), [order]);

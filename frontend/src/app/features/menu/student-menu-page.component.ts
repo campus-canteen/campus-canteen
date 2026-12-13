@@ -18,6 +18,7 @@ import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { CartStore } from '../../core/state/cart.store';
+import { WalletStore } from '../../core/state/wallet.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { addDays, dayLabel, formatMenuDate, isClosed, orderDeadline } from '../../core/time/canteen-time';
 import { DailyMenu, Guid, IsoDate, Product, StudentOrder, StudentOrdersResponse } from '../../core/models/api.models';
@@ -163,6 +164,7 @@ export class StudentMenuPageComponent {
   private readonly router = inject(Router);
   readonly clock = inject(CanteenClockStore);
   readonly cart = inject(CartStore);
+  private readonly wallet = inject(WalletStore);
   readonly allergenFilter = inject(AllergenFilterStore);
   /** `?day=yyyy-MM-dd` (`withComponentInputBinding`): the day the week page asked for. */
   readonly day = input('');
@@ -224,6 +226,8 @@ export class StudentMenuPageComponent {
   });
 
   constructor() {
+    // The ticket's *Pay with* hint (D66): the balance as it is now, after any order or top-up since.
+    this.wallet.load();
     // Loads again when `?day=` or `?change=` changes while the page stays.
     effect(() => {
       const day = this.day();
@@ -280,6 +284,7 @@ export class StudentMenuPageComponent {
         this.placing.set(false);
         this.checkoutError.set(problemMessage(error, $localize`:@@order.saveFailed:This order could not be saved. Please check availability and try again.`));
         this.load(menu.date);
+        this.wallet.load();
       }
     });
   }

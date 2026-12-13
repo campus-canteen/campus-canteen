@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { CartStore } from '../../core/state/cart.store';
+import { WalletStore } from '../../core/state/wallet.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
@@ -58,6 +59,7 @@ export class TicketPageComponent {
   private readonly router = inject(Router);
   private readonly clock = inject(CanteenClockStore);
   readonly cart = inject(CartStore);
+  private readonly wallet = inject(WalletStore);
   readonly menu = signal<DailyMenu | null>(null);
   readonly loading = signal(true);
   readonly placing = signal(false);
@@ -75,6 +77,8 @@ export class TicketPageComponent {
   });
 
   constructor() {
+    // The ticket's *Pay with* hint (D66): the balance as it is now, after any order or top-up since.
+    this.wallet.load();
     if (this.cart.date()) this.load(this.cart.date());
   }
 
@@ -92,6 +96,7 @@ export class TicketPageComponent {
         this.placing.set(false);
         this.error.set(problemMessage(error, $localize`:@@order.saveFailed:This order could not be saved. Please check availability and try again.`));
         this.load(this.cart.date());
+        this.wallet.load();
       }
     });
   }

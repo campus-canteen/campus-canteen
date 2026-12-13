@@ -63,3 +63,21 @@ export const UNKNOWN_STUDENT = $localize`:@@counter.unknownStudent:Unknown stude
 
 /** A dish the API could not name (deleted since the order). */
 export const UNKNOWN_DISH = $localize`:@@counter.unknownDish:A dish no longer on the list`;
+
+/**
+ * How the order's money stands at the counter (R32, D66): a wallet order is paid already; an order paid at the counter
+ * is to be paid while it waits, paid once picked up, and never paid when missed.
+ */
+export function paymentLabel(order: DayOrder): string {
+  if (order.payment === 'Wallet') return $localize`:@@counter.pay.wallet:Paid from wallet`;
+  switch (order.status) {
+    case 'Placed': return $localize`:@@counter.pay.toPay:Pay at counter`;
+    case 'PickedUp': return $localize`:@@counter.pay.paid:Paid in cash`;
+    default: return $localize`:@@counter.pay.notPaid:Not paid`;
+  }
+}
+
+/** True while the counter still takes the order's money in cash: paid at the counter and not yet handed out. */
+export function takesCash(order: DayOrder): boolean {
+  return order.payment === 'AtCounter' && order.status === 'Placed';
+}

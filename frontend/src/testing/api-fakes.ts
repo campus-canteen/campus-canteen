@@ -1,6 +1,7 @@
 // Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
 import {
-  Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product, StaffAccount, StudentOrder
+  Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product, StaffAccount, StudentOrder,
+  Takings, Wallet, WalletEntry, WalletMove
 } from '../app/core/models/api.models';
 
 let next = 0;
@@ -39,22 +40,25 @@ export function menu(date: string, entries: MenuEntry[], slots: PickupSlot[] = [
 }
 
 export function placedOrder(overrides: Partial<PlaceOrderResponse> = {}): PlaceOrderResponse {
-  return { id: id('0195b000'), studentId: id('0195c000'), menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [], ...overrides };
+  return {
+    id: id('0195b000'), studentId: id('0195c000'), menuDate: '2026-11-03', pickupStart: '12:00:00', lines: [], payment: 'AtCounter', total: 0,
+    ...overrides
+  };
 }
 
 /** An order at the counter: Ana Pop's, placed, one soup in the 12:00 window (SYNTHETIC). */
 export function dayOrder(overrides: Partial<DayOrder> = {}): DayOrder {
   return {
     id: id('0195e000'), studentName: 'Ana Pop (SYNTHETIC)', pickupStart: '12:00:00', pickupEnd: '12:15:00', status: 'Placed',
-    lines: [{ menuItemId: id('0195d000'), name: 'Tomato soup', quantity: 1 }], ...overrides
+    lines: [{ menuItemId: id('0195d000'), name: 'Tomato soup', quantity: 1, unitPrice: 12.5 }], payment: 'AtCounter', total: 12.5, ...overrides
   };
 }
 
 export function studentOrder(overrides: Partial<StudentOrder> = {}): StudentOrder {
   return {
     id: id('0195b000'), menuDate: '2026-11-03', pickupStart: '12:15:00', pickupEnd: '12:30:00', status: 'Placed',
-    placedAtUtc: '2026-11-02T07:00:00Z', canRate: false, lines: [{ menuItemId: id('0195d000'), name: 'Tomato soup', quantity: 2, liked: null }],
-    ...overrides
+    placedAtUtc: '2026-11-02T07:00:00Z', canRate: false, lines: [{ menuItemId: id('0195d000'), name: 'Tomato soup', quantity: 2, liked: null, unitPrice: 12.5 }],
+    payment: 'AtCounter', total: 25, ...overrides
   };
 }
 
@@ -62,7 +66,29 @@ export function report(overrides: Partial<DailyReport> = {}): DailyReport {
   return {
     menuId: id('0195a000'), date: '2026-11-02', portionsTotal: 20, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 0,
     dishes: [{ menuItemId: id('0195d000'), name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 0 }],
-    slots: [], ...overrides
+    slots: [], takings: takings(), ...overrides
+  };
+}
+
+/** A day's or a period's money (D66): no money moved unless the test says so. */
+export function takings(overrides: Partial<Takings> = {}): Takings {
+  return { takenWallet: 0, takenCounter: 0, refunded: 0, keptFromNoShows: 0, ...overrides };
+}
+
+/** The student's wallet (route 43): 20 RON after one top-up, unless the test says otherwise. */
+export function wallet(overrides: Partial<Wallet> = {}): Wallet {
+  return { balance: 20, entries: [walletEntry()], page: 1, pageSize: 20, totalCount: 1, ...overrides };
+}
+
+export function walletEntry(overrides: Partial<WalletEntry> = {}): WalletEntry {
+  return { id: id('0196a000'), kind: 'TopUp', amount: 20, createdAtUtc: '2026-11-02T07:15:00Z', orderId: null, menuDate: null, ...overrides };
+}
+
+/** The counter's answer to a top-up or a payout (routes 44, 45): Ana Pop's wallet (SYNTHETIC). */
+export function walletMove(overrides: Partial<WalletMove> = {}): WalletMove {
+  return {
+    entryId: id('0196a000'), studentId: id('0195c000'), email: 'ana.pop@info.uaic.ro', name: 'Ana Pop (SYNTHETIC)', amount: 20, balance: 20,
+    createdAtUtc: '2026-11-02T07:15:00Z', ...overrides
   };
 }
 
@@ -70,10 +96,11 @@ export function report(overrides: Partial<DailyReport> = {}): DailyReport {
 export function periodReport(overrides: Partial<PeriodReport> = {}): PeriodReport {
   return {
     from: '2026-10-27', to: '2026-11-02',
-    totals: { daysWithMenu: 2, cooked: 45, ordered: 30, pickedUp: 24, noShow: 2, turnedAway: 3, noShowRate: 0.0769 },
+    totals: { daysWithMenu: 2, cooked: 45, ordered: 30, pickedUp: 24, noShow: 2, turnedAway: 3, noShowRate: 0.0769,
+      takings: takings({ takenWallet: 180, takenCounter: 130.5, refunded: 12.5, keptFromNoShows: 25 }) },
     days: [
-      { date: '2026-10-30', cooked: 25, ordered: 18, pickedUp: 16, noShow: 2, turnedAway: 3 },
-      { date: '2026-11-02', cooked: 20, ordered: 12, pickedUp: 8, noShow: 0, turnedAway: 0 }
+      { date: '2026-10-30', cooked: 25, ordered: 18, pickedUp: 16, noShow: 2, turnedAway: 3, takings: takings({ takenWallet: 120, takenCounter: 90.5, refunded: 12.5, keptFromNoShows: 25 }) },
+      { date: '2026-11-02', cooked: 20, ordered: 12, pickedUp: 8, noShow: 0, turnedAway: 0, takings: takings({ takenWallet: 60, takenCounter: 40 }) }
     ],
     dishes: [
       { menuItemId: id('0195d000'), name: 'Tomato soup', category: 'Soup', daysOnMenu: 2, cooked: 30, ordered: 21, pickedUp: 17, noShow: 1, turnedAway: 3,

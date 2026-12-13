@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { DailyReport, DailyReportDish, DailyReportSlot } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
+import { TakingsComponent } from './takings.component';
 import { formatMenuDate, windowText } from '../../core/time/canteen-time';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { SortHeaderComponent, SortState, TableComponent, TableFrameComponent, ariaSort, nextSort, sortRows } from '../../shared/ui/table.component';
@@ -51,7 +52,7 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
  */
 @Component({
   selector: 'cc-day-report',
-  imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, SortHeaderComponent, ExportCsvComponent],
+  imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, SortHeaderComponent, ExportCsvComponent, TakingsComponent],
   template: `
     <h2 class="font-display text-2xl font-bold text-fg">{{ format(report().date) }}</h2>
     <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="The day in numbers" i18n-aria-label="@@report.inNumbers">
@@ -61,6 +62,10 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
       <li><cc-kpi label="No-show" i18n-label="@@manage.noShow" [value]="report().noShow" /></li>
       <li><cc-kpi label="Turned away" i18n-label="@@manage.turnedAway" [value]="report().turnedAway" /></li>
     </ul>
+
+    <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-takings-heading" data-report-takings>
+      <cc-takings [takings]="report().takings" chartId="report-takings" headingId="report-takings-heading" [level]="3" what="report-takings" [from]="report().date" />
+    </section>
 
     <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-dishes-heading">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

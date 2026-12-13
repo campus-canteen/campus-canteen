@@ -231,7 +231,7 @@ describe('ReportsPageComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Your account cannot do this.');
   });
 
-  it('given an empty menu, when shown, then the report says it has no dishes and no windows, with no chart or export', async () => {
+  it('given an empty menu, when shown, then the report says it has no dishes and no windows, with no chart and only the takings to export', async () => {
     await showReport('2026-11-04');
     reportRequest('2026-11-04').flush({ ...day, dishes: [], slots: [] });
     await fixture.whenStable();
@@ -239,7 +239,8 @@ describe('ReportsPageComponent', () => {
     expect(text()).toContain('This menu has no dishes.');
     expect(text()).toContain('This menu has no pickup windows.');
     expect(all('cc-chart')).toHaveLength(0);
-    expect(all('cc-export-csv')).toHaveLength(0);
+    expect(all('cc-export-csv')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('[data-report-takings] cc-export-csv')).not.toBeNull();
   });
 
   describe('the period', () => {

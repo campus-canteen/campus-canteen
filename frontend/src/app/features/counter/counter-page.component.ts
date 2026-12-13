@@ -20,7 +20,9 @@ import { focusWhenRendered } from '../../shared/ui/focus';
 import { REDUCED_MOTION } from '../../shared/ui/motion';
 import { orderIdFromQr } from '../../shared/ui/qr';
 import { QrScannerComponent } from './qr-scanner.component';
-import { CounterWindow, STATUS_LABEL, UNKNOWN_DISH, UNKNOWN_STUDENT, counterWindows, matchesStudent } from './counter';
+import { CounterWindow, STATUS_LABEL, UNKNOWN_DISH, UNKNOWN_STUDENT, counterWindows, matchesStudent, paymentLabel, takesCash } from './counter';
+import { WalletDeskComponent, WalletDeskMode } from './wallet-desk.component';
+import { RonPipe } from '../../shared/ui/ron.pipe';
 
 /** How often the counter asks the API again while it is open and seen (D51: a live page refreshes itself, CR1). */
 export const COUNTER_REFRESH_MS = 30_000;
@@ -30,7 +32,9 @@ const ORDER_CSV: readonly CsvColumn<DayOrder>[] = [
   { header: $localize`:@@counter.csv.window:Window`, value: order => windowText(order.pickupStart, order.pickupEnd) },
   { header: $localize`:@@counter.student:Student`, value: order => order.studentName ?? UNKNOWN_STUDENT },
   { header: $localize`:@@order.dishes:Dishes`, value: order => order.lines.map(line => `${line.quantity} × ${line.name ?? UNKNOWN_DISH}`).join('; ') },
-  { header: $localize`:@@orders.status:Status`, value: order => STATUS_LABEL[order.status] }
+  { header: $localize`:@@orders.status:Status`, value: order => STATUS_LABEL[order.status] },
+  { header: $localize`:@@counter.payment:Payment`, value: order => paymentLabel(order) },
+  { header: $localize`:@@counter.csv.total:Total (RON)`, value: order => order.total }
 ];
 
 /** What the counter says after an action (`act`): `done`, or the error in words. */
@@ -53,10 +57,12 @@ interface ActionMessages {
  * dialog; a read ticket's order is shown (its window opened, the search cleared), outlined, scrolled to and its first
  * button focused, *Mark picked up* for an order to collect. A scan never marks anything: staff still press the button.
  * A code that is not ours, or an order not on today's list (read once more first, in case it was placed since), says so.
+ * Each row says how the order is paid (R32): paid from the wallet, or the total to take in cash. *Top up* and *Pay out*
+ * (R34, D66) open the wallet desk in a dialog, a student found by email.
  */
 @Component({
   selector: 'cc-counter-page',
-  imports: [FormsModule, NgTemplateOutlet, ButtonComponent, FieldComponent, InputDirective, IconComponent, TableFrameComponent, TableComponent, ExportCsvComponent, DialogComponent, QrScannerComponent],
+  imports: [FormsModule, NgTemplateOutlet, ButtonComponent, FieldComponent, InputDirective, IconComponent, TableFrameComponent, TableComponent, ExportCsvComponent, DialogComponent, QrScannerComponent, WalletDeskComponent, RonPipe],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
@@ -72,6 +78,10 @@ interface ActionMessages {
           <button ccButton type="button" class="whitespace-nowrap" (click)="scanning.set(true)" aria-haspopup="dialog" data-scan>
             <cc-icon name="scan" /><ng-container i18n="@@counter.scan">Scan ticket</ng-container>
           </button>
+          <button ccButton variant="secondary" type="button" class="whitespace-nowrap" (click)="desk.set('topUp')" aria-haspopup="dialog" data-top-up>
+            <cc-icon name="wallet" /><ng-container i18n="@@desk.topUp">Top up</ng-container>
+          </button>
+          <button ccButton variant="secondary" type="button" class="whitespace-nowrap" (click)="desk.set('payOut')" aria-haspopup="dialog" data-pay-out i18n="@@desk.payOut">Pay out</button>
           <button ccButton variant="secondary" type="button" (click)="load()" [disabled]="loading()">@if (loading()) { <ng-container i18n="@@counter.refreshing">Refreshing</ng-container> } @else { <ng-container i18n="@@counter.refresh">Refresh</ng-container> }</button>
         </div>
       </div>
@@ -157,6 +167,10 @@ interface ActionMessages {
         <!-- Inside @if: projected content is created by this page even while the dialog is closed, which started the camera. -->
         @if (scanning()) { <cc-qr-scanner (scanned)="scanned($event)" /> }
       </cc-dialog>
+
+      <cc-dialog [open]="desk() !== null" [heading]="deskHeading()" (closed)="desk.set(null)">
+        @if (desk(); as mode) { <cc-wallet-desk [mode]="mode" (closed)="desk.set(null)" /> }
+      </cc-dialog>
     </main>
 
     <ng-template #list let-window>
@@ -168,6 +182,7 @@ interface ActionMessages {
                 <th scope="col" i18n="@@counter.student">Student</th>
                 <th scope="col" i18n="@@order.dishes">Dishes</th>
                 <th scope="col" i18n="@@orders.status">Status</th>
+                <th scope="col" i18n="@@counter.payment">Payment</th>
                 <th scope="col"><span class="sr-only" i18n="@@orders.actions">Actions</span></th>
               </tr>
             </thead>
@@ -183,6 +198,10 @@ interface ActionMessages {
                     </ul>
                   </td>
                   <td class="whitespace-nowrap"><span class="rounded px-2 py-0.5 font-semibold" [class]="statusClassOf(order)" data-status>{{ statusLabel[order.status] }}</span></td>
+                  <td class="whitespace-nowrap" [attr.data-payment]="order.payment">
+                    <span class="block font-semibold" [class.text-fg-muted]="!takesCash(order)">{{ paymentLabel(order) }}</span>
+                    <span class="font-display" [class]="takesCash(order) ? 'text-lg font-bold text-fg' : 'text-fg-muted'">{{ order.total | ron }}</span>
+                  </td>
                   <td class="w-px">
                     @if (order.status === 'Placed') {
                       <div class="flex flex-nowrap justify-end gap-2">
@@ -234,6 +253,13 @@ export class CounterPageComponent {
   readonly searching = computed(() => this.search().trim() !== '');
   /** The search box has focus: someone is typing a name, so the 30 s refresh waits. */
   readonly typing = signal(false);
+  /** The wallet desk's dialog (R34): which of its two jobs it is open for, or null when closed. */
+  readonly desk = signal<WalletDeskMode | null>(null);
+  readonly deskHeading = computed(() => this.desk() === 'payOut'
+    ? $localize`:@@desk.payOutHeading:Pay out a wallet`
+    : $localize`:@@desk.topUpHeading:Top up a wallet`);
+  protected readonly paymentLabel = paymentLabel;
+  protected readonly takesCash = takesCash;
   /** The scanner's dialog is open (D64). */
   readonly scanning = signal(false);
   /**

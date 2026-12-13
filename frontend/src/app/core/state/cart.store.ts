@@ -5,7 +5,8 @@ import { OrdersApiService } from '../api/orders-api.service';
 import { problemMessage } from '../api/api-error';
 import { activeLanguage } from './language.store';
 import {
-  CartItem, Guid, IsoDate, IsoTime, MenuDish, PickupSlot, PlaceOrderRequest, SaveCartRequest, StudentOrder, UpdateOrderRequest
+  CartItem, Guid, IsoDate, IsoTime, MenuDish, PaymentMethod, PickupSlot, PlaceOrderRequest, SaveCartRequest, StudentOrder,
+  UpdateOrderRequest
 } from '../models/api.models';
 
 /** Where this tab keeps the cart's day and a change of a placed order in progress (D57, D60): `sessionStorage`. */
@@ -22,11 +23,17 @@ interface SavedCart {
   change: OrderChange | null;
 }
 
-/** The placed order the cart is changing (R20): what it held when the change started. */
+/**
+ * The placed order the cart is changing (R20): what it held when the change started, each line at its own price, how
+ * it is paid and its total (R32). A change kept by a tab from before payments has no price, method or total: the dish's
+ * price, `AtCounter` and the cart's total stand in.
+ */
 export interface OrderChange {
   orderId: Guid;
   pickupStart: IsoTime;
-  lines: { menuItemId: Guid; quantity: number }[];
+  lines: { menuItemId: Guid; quantity: number; unitPrice?: number }[];
+  payment?: PaymentMethod;
+  total?: number;
 }
 
 /**
@@ -50,6 +57,7 @@ export class CartStore {
   private readonly dateState = signal<IsoDate>(this.saved?.date ?? '');
   private readonly pickupState = signal<IsoTime | ''>(this.saved?.pickup ?? '');
   private readonly changeState = signal<OrderChange | null>(this.saved?.change ?? null);
+  private readonly paymentState = signal<PaymentMethod>('AtCounter');
   private readonly syncErrorState = signal('');
   private readonly saidState = signal('');
   /** The day whose saved cart was asked for since the app started or the student signed out. */
@@ -81,7 +89,24 @@ export class CartStore {
    */
   readonly said = this.saidState.asReadonly();
   readonly count = computed(() => this.itemsState().reduce((sum, item) => sum + item.quantity, 0));
-  readonly total = computed(() => this.itemsState().reduce((sum, item) => sum + item.product.price * item.quantity, 0));
+  /** The ticket's total in RON, each line at `priceOf` (R32), rounded to the cent. */
+  readonly total = computed(() => roundCents(this.itemsState().reduce((sum, item) => sum + this.priceOf(item) * item.quantity, 0)));
+  /**
+   * How the order is paid (R32): the student's choice for a new order (`AtCounter` until they choose), the order's own
+   * method while it is changed, since it never changes.
+   */
+  readonly payment = computed<PaymentMethod>(() => {
+    const change = this.changeState();
+    return change ? change.payment ?? 'AtCounter' : this.paymentState();
+  });
+  /**
+   * What saving the ticket takes from the wallet in RON: a new order's total, or a change's difference (negative when it
+   * gives money back, R33). Only a hint: the API charges it.
+   */
+  readonly due = computed(() => {
+    const change = this.changeState();
+    return change ? roundCents(this.total() - (change.total ?? this.total())) : this.total();
+  });
 
   constructor() {
     effect(() => {
@@ -96,6 +121,16 @@ export class CartStore {
       } catch { /* storage unavailable or full: the day and a change last until the page reloads */ }
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
+  /** A line's price: a dish kept from the order being changed keeps the order's price (R32), any other its price now. */
+  priceOf(item: CartItem): number {
+    return this.changeState()?.lines.find(line => line.menuItemId === item.product.id)?.unitPrice ?? item.product.price;
+  }
+
+  /** The student chooses how a new order is paid (R32); a change keeps the order's own method, so it is ignored then. */
+  choosePayment(method: PaymentMethod): void {
+    if (!this.changeState()) this.paymentState.set(method);
   }
 
   quantityOf(dishId: string): number {
@@ -202,7 +237,9 @@ export class CartStore {
     this.changeState.set({
       orderId: order.id,
       pickupStart: order.pickupStart,
-      lines: order.lines.map(line => ({ menuItemId: line.menuItemId, quantity: line.quantity }))
+      lines: order.lines.map(line => ({ menuItemId: line.menuItemId, quantity: line.quantity, unitPrice: line.unitPrice })),
+      payment: order.payment,
+      total: order.total
     });
     const items = order.lines.flatMap(line => {
       const dish = dishes.find(candidate => candidate.id === line.menuItemId);
@@ -239,7 +276,7 @@ export class CartStore {
 
   /** The order this cart makes for its day: what `POST /api/v1/orders` receives (the API takes the student from the sign-in). */
   toOrder(): PlaceOrderRequest {
-    return { menuDate: this.dateState(), ...this.toUpdate(), language: activeLanguage() };
+    return { menuDate: this.dateState(), ...this.toUpdate(), language: activeLanguage(), payment: this.paymentState() };
   }
 
   /** The change this cart makes to the order it is changing: what `PUT /api/v1/orders/{id}` receives. */
@@ -286,6 +323,7 @@ export class CartStore {
     this.itemsState.set([]);
     this.pickupState.set('');
     this.changeState.set(null);
+    this.paymentState.set('AtCounter');
     this.syncErrorState.set('');
     this.saidState.set('');
   }
@@ -365,6 +403,11 @@ export class CartStore {
       }
     });
   }
+}
+
+/** An amount in RON to the cent, so sums of prices such as 0.1 + 0.2 compare as the API's decimals do. */
+export function roundCents(amount: number): number {
+  return Math.round(amount * 100) / 100;
 }
 
 /** The kept day and change, or null when there is none, it cannot be read, or it is not a cart's shape. */

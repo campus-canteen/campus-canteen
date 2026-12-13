@@ -115,7 +115,9 @@ export class MyOrdersPageComponent {
     this.message.set('');
     this.error.set('');
     this.ordersApi.cancelOrder(order.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.cancelling.set(''); const number = order.id.slice(-6).toUpperCase(); this.message.set($localize`:@@orders.cancelled:Order #${number}:number: cancelled. Its portions went back to the menu.`); this.loadOrders(false); },
+      next: () => { this.cancelling.set(''); const number = order.id.slice(-6).toUpperCase(); this.message.set(order.payment === 'Wallet'
+        ? $localize`:@@orders.cancelledRefunded:Order #${number}:number: cancelled. Its portions went back to the menu and its money to your wallet.`
+        : $localize`:@@orders.cancelled:Order #${number}:number: cancelled. Its portions went back to the menu.`); this.loadOrders(false); },
       error: (error: unknown) => { this.cancelling.set(''); this.error.set(problemMessage(error, $localize`:@@orders.cancelFailed:The order could not be cancelled.`)); this.loadOrders(false); }
     });
   }

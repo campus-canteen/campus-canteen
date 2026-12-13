@@ -47,12 +47,12 @@ describe('StudentShellComponent', () => {
     expect(text()).not.toContain('Today');
   });
 
-  it('given a phone and a desktop, when shown, then the bottom bar has four places and the top bar adds My orders', () => {
+  it('given a phone and a desktop, when shown, then the bottom bar has four places and the top bar adds My orders and Wallet', () => {
     http.expectOne('/api/v1/canteen/settings').flush(settings());
     const navs = fixture.nativeElement.querySelectorAll('nav[aria-label="Student"]') as NodeListOf<HTMLElement>;
 
     expect(navs.length).toBe(2);
-    expect(Array.from(navs[0].querySelectorAll('a')).map(a => a.textContent!.trim())).toEqual(['Menu', 'Week', 'Ticket', 'My orders', 'Me']);
+    expect(Array.from(navs[0].querySelectorAll('a')).map(a => a.textContent!.trim())).toEqual(['Menu', 'Week', 'Ticket', 'My orders', 'Wallet', 'Me']);
     expect(Array.from(navs[1].querySelectorAll('a')).map(a => a.textContent!.trim())).toEqual(['Menu', 'Week', 'Ticket', 'Me']);
   });
 

@@ -136,8 +136,12 @@ test.describe('publisher', () => {
     expect(periodDishes.lines).toContain(`${soup},Soup,1,3,0,0,0,0,0,0`);
     const periodDays = await saveCsv(page, exportOf(page, 'Portions per day'));
     expect(periodDays.name).toBe(`campuscanteen-period-days-${from}-${date}.csv`);
-    expect(periodDays.lines[0]).toBe('﻿Date,Cooked,Ordered,Picked up,No-show,Turned away');
+    expect(periodDays.lines[0]).toBe('﻿Date,Cooked,Ordered,Picked up,No-show,Turned away,' +
+      'From wallets (RON),At the counter (RON),Refunded to wallets (RON),Kept from no-shows (RON)');
     expect(periodDays.lines.some(line => line.startsWith(`${date},`))).toBe(true);
+    const takings = await saveCsv(page, exportOf(page, 'Takings'));
+    expect(takings.name).toBe(`campuscanteen-period-takings-${from}-${date}.csv`);
+    expect(takings.lines.some(line => line.startsWith('Taken in all,'))).toBe(true);
 
     await signOut(page, 'staff');
     await registerNewStudent(page);

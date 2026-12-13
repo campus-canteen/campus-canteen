@@ -28,7 +28,7 @@ describe('CounterPageComponent', () => {
   const bob = dayOrder({ studentName: 'Bob Rusu (SYNTHETIC)', pickupStart: '12:15:00', pickupEnd: '12:30:00', status: 'PickedUp' });
   const stefan = dayOrder({
     studentName: 'Ștefan Ionescu (SYNTHETIC)', pickupStart: '12:15:00', pickupEnd: '12:30:00',
-    lines: [{ menuItemId: 'a', name: 'Pasta', quantity: 2 }, { menuItemId: 'b', name: null, quantity: 1 }]
+    lines: [{ menuItemId: 'a', name: 'Pasta', quantity: 2, unitPrice: 10 }, { menuItemId: 'b', name: null, quantity: 1, unitPrice: 5 }], total: 25
   });
 
   /** Answers one load: the clock, then today's menu and orders together. */
@@ -169,7 +169,7 @@ describe('CounterPageComponent', () => {
   it('given a window with orders, when shown, then its table names the columns, the actions for a screen reader only', async () => {
     await answer([stefan, bob]);
 
-    expect(cellWords(windows()[0].querySelector('thead tr')!, 'th')).toEqual(['Student', 'Dishes', 'Status', 'Actions']);
+    expect(cellWords(windows()[0].querySelector('thead tr')!, 'th')).toEqual(['Student', 'Dishes', 'Status', 'Payment', 'Actions']);
   });
 
   it('given a window with one order of two done, when shown, then its progress bar is half full and says so', async () => {
@@ -196,10 +196,10 @@ describe('CounterPageComponent', () => {
     expect(page().textContent).toContain('Holds students’ names: keep it inside the canteen.');
     expect(saved.map(file => file.fileName)).toEqual(['campuscanteen-counter-2026-11-02.csv']);
     expect(await csvLines(saved[0])).toEqual([
-      'Window,Student,Dishes,Status',
-      '12:00 to 12:15,Ana Pop (SYNTHETIC),1 × Tomato soup,To collect',
-      '12:15 to 12:30,Ștefan Ionescu (SYNTHETIC),2 × Pasta; 1 × A dish no longer on the list,To collect',
-      '12:15 to 12:30,Bob Rusu (SYNTHETIC),1 × Tomato soup,Picked up',
+      'Window,Student,Dishes,Status,Payment,Total (RON)',
+      '12:00 to 12:15,Ana Pop (SYNTHETIC),1 × Tomato soup,To collect,Pay at counter,12.5',
+      '12:15 to 12:30,Ștefan Ionescu (SYNTHETIC),2 × Pasta; 1 × A dish no longer on the list,To collect,Pay at counter,25',
+      '12:15 to 12:30,Bob Rusu (SYNTHETIC),1 × Tomato soup,Picked up,Paid in cash,12.5',
       ''
     ]);
   });
@@ -209,8 +209,32 @@ describe('CounterPageComponent', () => {
 
     (Array.from(page().querySelectorAll('button')).find(b => words(b) === 'Export CSV') as HTMLButtonElement).click();
 
-    expect((await csvLines(saved[0]))[1]).toBe('12:00 to 12:15,Unknown student,1 × Tomato soup,To collect');
+    expect((await csvLines(saved[0]))[1]).toBe('12:00 to 12:15,Unknown student,1 × Tomato soup,To collect,Pay at counter,12.5');
   });
+
+  it('given an order to pay at the counter and one paid from the wallet, when shown, then each row says so with its total', async () => {
+    await answer([ana, { ...stefan, payment: 'Wallet' }]);
+
+    const payment = (name: string) => words(card(name).querySelector('[data-payment]')!);
+    expect(payment('Ana Pop')).toBe('Pay at counter 12.50\u00a0RON');
+    expect(payment('Ștefan')).toBe('Paid from wallet 25.00\u00a0RON');
+  });
+
+  for (const [control, heading, mode] of [['data-top-up', 'Top up a wallet', 'topUp'], ['data-pay-out', 'Pay out a wallet', 'payOut']]) {
+    it(`given the counter, when ${heading} is opened and closed, then the desk shows in a dialog and goes`, async () => {
+      await answer([]);
+
+      page().querySelector<HTMLButtonElement>(`[${control}]`)!.click();
+      await fixture.whenStable();
+      const dialog = page().querySelector(`[data-wallet-desk="${mode}"]`)!.closest('dialog')!;
+      const opened = [dialog.hasAttribute('open'), dialog.querySelector('h2')!.textContent!.trim()];
+      button(dialog, 'Close')!.click();
+      await fixture.whenStable();
+
+      expect(opened).toEqual([true, heading]);
+      expect(page().querySelector('[data-wallet-desk]')).toBeNull();
+    });
+  }
 
   it('given a placed order in the window being served, when shown, then it offers Mark picked up but not Mark no-show', async () => {
     await answer([stefan]);

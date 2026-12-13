@@ -2,6 +2,8 @@ export type Guid = string;
 export type IsoDate = string;
 export type IsoTime = string;
 export type OrderStatus = 'Placed' | 'Cancelled' | 'PickedUp' | 'NoShow';
+/** How an order is paid (R32, D66): from the student's prepaid wallet when placed, or in cash at pickup. It never changes. */
+export type PaymentMethod = 'Wallet' | 'AtCounter';
 
 export interface CanteenSettings {
   timeZone: string;
@@ -85,13 +87,18 @@ export interface PlaceOrderRequest {
   pickupStart: IsoTime;
   lines: { menuItemId: Guid; quantity: number }[];
   language?: 'ro' | 'en' | 'fr';
+  /** R32: none is `AtCounter`; a `Wallet` order is charged its total when placed (R33). */
+  payment?: PaymentMethod;
 }
 export interface PlaceOrderResponse {
   id: Guid;
   studentId: Guid;
   menuDate: IsoDate;
   pickupStart: IsoTime;
-  lines: { menuItemId: Guid; quantity: number }[];
+  /** Each line at its own price (R32): the dish's price when it was put on the order. */
+  lines: { menuItemId: Guid; quantity: number; unitPrice: number }[];
+  payment: PaymentMethod;
+  total: number;
 }
 /** `PUT /api/v1/orders/{id}` (R20): the window and the full new list of dishes; the date never changes. */
 export interface UpdateOrderRequest {
@@ -118,8 +125,11 @@ export interface StudentOrder {
   placedAtUtc: string;
   /** Whether its dishes can be rated today (R31: picked up, until 7 days after its day), by the API's clock. */
   canRate: boolean;
-  /** `liked`: the student's rating of the dish (R31), thumbs up `true`, down `false`, none `null`. */
-  lines: { menuItemId: Guid; name: string | null; quantity: number; liked: boolean | null }[];
+  /** `liked`: the student's rating of the dish (R31), thumbs up `true`, down `false`, none `null`; `unitPrice` the line's own (R32). */
+  lines: { menuItemId: Guid; name: string | null; quantity: number; liked: boolean | null; unitPrice: number }[];
+  payment: PaymentMethod;
+  /** The lines at their own prices, in RON (R32). */
+  total: number;
 }
 
 /** One dish's rating for route 42 (R31, D65). */
@@ -134,7 +144,10 @@ export interface DayOrder {
   pickupStart: IsoTime;
   pickupEnd: IsoTime;
   status: OrderStatus;
-  lines: { menuItemId: Guid; name: string | null; quantity: number }[];
+  lines: { menuItemId: Guid; name: string | null; quantity: number; unitPrice: number }[];
+  /** `AtCounter`: the counter takes `total` in cash at pickup; `Wallet`: already paid (R32). */
+  payment: PaymentMethod;
+  total: number;
 }
 /** Every order of the date but the cancelled ones, by pickup start, then the student's name. */
 export interface DayOrdersResponse { date: IsoDate; items: DayOrder[]; }
@@ -157,6 +170,20 @@ export interface DailyReport {
   turnedAway: number;
   dishes: DailyReportDish[];
   slots: DailyReportSlot[];
+  /** The day's money in RON (D66); top-ups and payouts are not takings (R34). */
+  takings: Takings;
+}
+
+/**
+ * A day's money, or a period's summed, in RON (routes 17 and 30, D66): `takenWallet` what wallet orders not cancelled still
+ * hold, `takenCounter` the totals of `AtCounter` orders picked up, `refunded` every refund to a wallet, `keptFromNoShows`
+ * the part of `takenWallet` from no-shows.
+ */
+export interface Takings {
+  takenWallet: number;
+  takenCounter: number;
+  refunded: number;
+  keptFromNoShows: number;
 }
 
 export interface DailyReportDish {
@@ -198,6 +225,8 @@ export interface PeriodReportTotals {
   turnedAway: number;
   /** No-shows of the orders picked up or missed, 0 to 1, rounded to 4 decimals by the API. */
   noShowRate: number;
+  /** The days' takings summed (D66). */
+  takings: Takings;
 }
 
 export interface PeriodReportDay {
@@ -207,6 +236,7 @@ export interface PeriodReportDay {
   pickedUp: number;
   noShow: number;
   turnedAway: number;
+  takings: Takings;
 }
 
 export interface PeriodReportDish {
@@ -224,6 +254,43 @@ export interface PeriodReportDish {
   ratings: number;
   /** The share of thumbs up (0 to 1, 4 decimals), `null` with no rating: shown as a dash, never 0 %. */
   likedShare: number | null;
+}
+
+/** A wallet entry's kind (R33): top-ups and refunds bring money in, charges and payouts take it out. */
+export type WalletEntryKind = 'TopUp' | 'Charge' | 'Refund' | 'Payout';
+/** One move of the student's wallet; `amount` is signed (money in positive); the order and its day only for a charge or refund. */
+export interface WalletEntry {
+  id: Guid;
+  kind: WalletEntryKind;
+  amount: number;
+  createdAtUtc: string;
+  orderId: Guid | null;
+  menuDate: IsoDate | null;
+}
+/** `GET /api/v1/me/wallet?page=` (route 43, UC-32): the balance and one page of entries, newest first; no wallet yet is 0 and none. */
+export interface Wallet {
+  balance: number;
+  entries: WalletEntry[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+/** `POST /api/v1/wallets/top-ups` (route 44, R34): the student by email and 1 to 500 RON in cash. */
+export interface TopUpWalletRequest { email: string; amount: number; }
+/** `POST /api/v1/wallets/payouts` (route 45, R34): the student's whole balance handed over in cash. */
+export interface PayOutWalletRequest { email: string; }
+/**
+ * The answer of a top-up (201) or a payout (200): who the student is, so the counter can say it, `amount` the cash taken
+ * or handed over (positive) and the balance after it (0 after a payout).
+ */
+export interface WalletMove {
+  entryId: Guid;
+  studentId: Guid;
+  email: string;
+  name: string;
+  amount: number;
+  balance: number;
+  createdAtUtc: string;
 }
 
 /** `GET /api/v1/menu/forecast` (UC-10, README §10.5): a suggestion for the next working days, never applied to stock (R10). */

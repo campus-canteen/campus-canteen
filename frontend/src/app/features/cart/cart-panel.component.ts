@@ -1,6 +1,7 @@
-import { Component, computed, inject, input, output } from '@angular/core';
-import { CartStore } from '../../core/state/cart.store';
+import { Component, LOCALE_ID, computed, inject, input, output } from '@angular/core';
+import { CartStore, roundCents } from '../../core/state/cart.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
+import { WalletStore } from '../../core/state/wallet.store';
 import { IsoDate, PickupSlot } from '../../core/models/api.models';
 import { formatMenuDate } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
@@ -8,7 +9,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
 import { FocusRoomDirective, focusWhenRendered } from '../../shared/ui/focus';
 import { WindowSlotComponent } from '../../shared/ui/window-slot.component';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
-import { RonPipe } from '../../shared/ui/ron.pipe';
+import { RonPipe, formatRon } from '../../shared/ui/ron.pipe';
 
 /**
  * The cart as the student's ticket (D43): the dishes for the chosen menu day, the cutoff (a countdown on the day itself),
@@ -17,7 +18,10 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
  * `checkout`. On a desktop it is the menu's side panel; on a phone or tablet it is the ticket page, where `pinned` puts
  * the chosen window, the total and Place pre-order in a bar above the bottom bar. While it changes a placed order (R20),
  * it says which one, offers Discard changes (the order stays as it was) and saves instead of placing. When the cart
- * could not be loaded from or saved to the API (D60), it says so under the cutoff.
+ * could not be loaded from or saved to the API (D60), it says so under the cutoff. *Pay with* (R32, D66) offers the
+ * wallet, with the balance after the order from `WalletStore`, or the counter; the wallet is disabled, with the reason,
+ * while the balance (the API's) cannot pay the total (R33), and Place pre-order too while it is chosen then. A change
+ * keeps the order's method and says what the wallet is charged or refunded.
  */
 @Component({
   selector: 'cc-cart-panel',
@@ -62,7 +66,7 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
           @for (item of cart.items(); track item.product.id) {
             <li class="flex items-center gap-3">
               <span class="h-8 w-1.5 shrink-0 rounded-sm" [class]="fill(item.product.category)" aria-hidden="true"></span>
-              <div class="min-w-0 flex-1"><p class="text-sm font-semibold leading-5">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ item.product.price | ron }}</p>
+              <div class="min-w-0 flex-1"><p class="text-sm font-semibold leading-5">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ cart.priceOf(item) | ron }}</p>
                 @if (cart.atShare(item.product)) {<p class="text-xs text-fg-muted" data-share-limit i18n="@@ticket.atMostPerOrder">One order takes at most {{ item.product.maxPerOrder }} of this dish.</p>}</div>
               <div class="flex items-center gap-1 rounded border border-rim-strong">
                 <button (click)="less(item.product.id)" [attr.aria-label]="oneLess(item.product.name)" class="grid h-tap w-11 place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
@@ -83,6 +87,38 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
           }
         </div>
 
+        @if (cart.changing()) {
+          <div class="mt-6 rounded border border-rim bg-sunken px-3 py-2 text-sm leading-6" data-payment-kept>
+            <p class="font-semibold">
+              @if (cart.payment() === 'Wallet') { <ng-container i18n="@@ticket.pay.keptWallet">Paid from your wallet</ng-container> }
+              @else { <ng-container i18n="@@ticket.pay.keptCounter">Paid at the counter when you pick it up</ng-container> }
+            </p>
+            @if (cart.payment() === 'Wallet') { <p class="text-fg-muted" data-payment-note>{{ changeNote() }}</p> }
+          </div>
+        } @else {
+          <fieldset class="mt-6" data-pay-with>
+            <legend class="text-sm font-semibold" i18n="@@ticket.pay.title">Pay with</legend>
+            <div class="mt-2 grid gap-1.5">
+              <label class="flex min-h-tap cursor-pointer items-start gap-3 rounded border border-rim-strong px-3 py-2 has-[:checked]:border-action has-[:checked]:bg-action has-[:checked]:text-on-action has-[:disabled]:cursor-not-allowed has-[:disabled]:border-rim has-[:disabled]:text-fg-muted" data-pay="Wallet">
+                <input type="radio" name="pay-with" value="Wallet" class="mt-1 accent-current" [checked]="cart.payment() === 'Wallet'"
+                  [disabled]="walletShort() && cart.payment() !== 'Wallet'" (change)="cart.choosePayment('Wallet')" aria-describedby="pay-wallet-hint">
+                <span class="min-w-0">
+                  <span class="block font-semibold" i18n="@@ticket.pay.wallet">My wallet</span>
+                  <span id="pay-wallet-hint" class="block text-sm" data-wallet-hint>{{ walletHint() }}</span>
+                </span>
+              </label>
+              <label class="flex min-h-tap cursor-pointer items-start gap-3 rounded border border-rim-strong px-3 py-2 has-[:checked]:border-action has-[:checked]:bg-action has-[:checked]:text-on-action" data-pay="AtCounter">
+                <input type="radio" name="pay-with" value="AtCounter" class="mt-1 accent-current" [checked]="cart.payment() === 'AtCounter'"
+                  (change)="cart.choosePayment('AtCounter')" aria-describedby="pay-counter-hint">
+                <span class="min-w-0">
+                  <span class="block font-semibold" i18n="@@ticket.pay.counter">At the counter</span>
+                  <span id="pay-counter-hint" class="block text-sm" i18n="@@ticket.pay.counterHint">Pay in cash when you pick it up.</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        }
+
         <div [class]="pinned() ? pinnedBar : ''" [attr.data-ticket-bar]="pinned() ? '' : null">
           <div [class]="pinned() ? 'mx-auto flex max-w-lg items-center gap-4 lg:block' : ''">
             <div [class]="pinned() ? 'flex min-w-0 flex-1 items-end justify-between gap-3 lg:mt-6' : 'mt-6 flex items-end justify-between'">
@@ -94,7 +130,7 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
               }
             </div>
 
-            <button ccButton [size]="pinned() ? 'md' : 'lg'" (click)="checkout.emit()" [disabled]="closed() || placing() || !chosen()"
+            <button ccButton [size]="pinned() ? 'md' : 'lg'" (click)="checkout.emit()" [disabled]="closed() || placing() || !chosen() || payBlocked()"
               [class]="pinned() ? 'shrink-0 sm:h-14 sm:px-6 sm:font-display sm:text-base sm:font-bold lg:mt-6 lg:w-full' : 'mt-6 w-full'">{{ actionText() }}</button>
           </div>
         </div>
@@ -105,6 +141,7 @@ import { RonPipe } from '../../shared/ui/ron.pipe';
 })
 export class CartPanelComponent {
   readonly cart = inject(CartStore);
+  private readonly wallet = inject(WalletStore);
   readonly slots = input<PickupSlot[]>([]);
   /** False on the ticket page, whose own heading already says "Your ticket" (the panel keeps it for screen readers). */
   readonly titled = input(true);
@@ -140,7 +177,53 @@ export class CartPanelComponent {
     ? (this.placing() ? $localize`:@@ticket.saving:Saving…` : $localize`:@@ticket.save:Save changes`)
     : (this.placing() ? $localize`:@@ticket.placing:Placing…` : $localize`:@@ticket.place:Place pre-order`));
 
+  /** True when the wallet, as the API last said, cannot pay what saving the ticket takes (R33), or was not read. */
+  readonly walletShort = computed(() => {
+    const balance = this.wallet.balance();
+    return balance === null || this.cart.due() > balance;
+  });
+  /**
+   * The wallet pays and is known to hold too little: Place pre-order (or Save changes) waits. A balance that was not
+   * read blocks nothing, and neither does a change that costs no more: the API decides (R33).
+   */
+  readonly payBlocked = computed(() => {
+    const balance = this.wallet.balance();
+    const due = this.cart.due();
+    return this.cart.payment() === 'Wallet' && balance !== null && due > 0 && due > balance;
+  });
+  /** Under *My wallet*: the balance after the order, or why the wallet cannot pay. */
+  readonly walletHint = computed(() => {
+    const balance = this.wallet.balance();
+    if (balance === null) {
+      return this.wallet.failed()
+        ? $localize`:@@ticket.pay.walletUnread:Your balance could not be loaded. Reload the page to try again.`
+        : $localize`:@@ticket.pay.walletLoading:Loading your balance…`;
+    }
+    const held = this.ron(balance);
+    if (this.walletShort()) return $localize`:@@ticket.pay.walletShort:It holds ${held}:balance:, not enough for this order. Top it up at the counter.`;
+    const after = this.ron(roundCents(balance - this.cart.due()));
+    return $localize`:@@ticket.pay.walletAfter:${after}:after: left after this order.`;
+  });
+  /** A change of a wallet order: the difference charged or refunded when it is saved (R33), and the balance after. */
+  readonly changeNote = computed(() => {
+    const due = this.cart.due();
+    const balance = this.wallet.balance();
+    if (balance === null) return this.walletHint();
+    if (due > balance) {
+      return $localize`:@@ticket.pay.changeShort:Your wallet holds ${this.ron(balance)}:balance:, not enough for the extra ${this.ron(due)}:due:. Top it up at the counter.`;
+    }
+    const after = this.ron(roundCents(balance - due));
+    if (due > 0) return $localize`:@@ticket.pay.changeCharged:Saving charges ${this.ron(due)}:due: more: ${after}:after: left.`;
+    if (due < 0) return $localize`:@@ticket.pay.changeRefunded:Saving gives ${this.ron(-due)}:due: back: ${after}:after: in your wallet.`;
+    return $localize`:@@ticket.pay.changeSame:The total stays the same.`;
+  });
+
+  private readonly locale = inject(LOCALE_ID);
   private readonly focus = focusWhenRendered();
+
+  private ron(amount: number): string {
+    return formatRon(amount, this.locale);
+  }
 
   /**
    * One portion less. The last portion takes the line and its buttons away, the pressed one too: the focus then goes to
