@@ -54,6 +54,17 @@ public class SendPasswordResetCodeHandlerTests
         _email.Sent.Should().ContainSingle().Which.Subject.Should().Be("Codul tău de resetare a parolei CampusCanteen: 123456");
     }
 
+    [Fact]
+    [Trait("Decision", "D68")]
+    public async Task Given_AStoredLanguage_When_AskingFromAPageInAnother_Then_TheEmailIsInTheStoredOne()
+    {
+        Student().ChangeProfile(new ProfileChange(null, "ro", null));
+
+        await Handler.HandleAsync(new SendPasswordResetCodeCommand(Email, "fr"), CancellationToken.None);
+
+        _email.Sent.Should().ContainSingle().Which.Subject.Should().Be("Codul tău de resetare a parolei CampusCanteen: 123456");
+    }
+
     [Theory]
     [Trait("Rule", "R25")]
     [InlineData(null, "Account.EmailRequired")]

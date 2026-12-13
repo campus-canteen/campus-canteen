@@ -193,7 +193,7 @@ public sealed class PlaceOrderHandler(
     /// <summary>
     /// D63: the order is saved, so whatever happens here the answer is the order. A send that fails is
     /// <c>Email.SendFailed</c>, logged by the sender; it is not returned. The student is the signed-in account (D42), so it
-    /// is found; if it were not, nothing is sent. Called with no cancellation, since the order is already saved.
+    /// is found; if it were not, nothing is sent. Written in the student's stored language, else the request's (D68). Called with no cancellation, since the order is already saved.
     /// </summary>
     private async Task SendConfirmationAsync(
         Order order, IReadOnlyList<MenuItem> items, string? language, CancellationToken cancellationToken)
@@ -215,7 +215,7 @@ public sealed class PlaceOrderHandler(
         ];
         var message = OrderConfirmationEmail.Create(new OrderConfirmationEmail.Confirmation(
             student.Value.Email, student.Value.Name, order.MenuDate, order.Pickup.Start, order.Pickup.End, dishes,
-            clock.OrderCutoffLocal, language));
+            clock.OrderCutoffLocal, student.Value.EmailLanguage(language)));
         _ = await email.SendAsync(message, cancellationToken);
     }
 

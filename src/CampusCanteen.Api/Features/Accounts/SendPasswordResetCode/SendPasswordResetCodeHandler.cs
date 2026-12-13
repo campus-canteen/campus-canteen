@@ -12,7 +12,7 @@ namespace CampusCanteen.Api.Features.Accounts.SendPasswordResetCode;
 /// A student who forgot the password asks for a code (R25, D58). Only the email's shape is refused (400); every other
 /// request succeeds the same way, so nothing says whether the email has an account. Only a <b>student</b> gets a
 /// code, by R24's rules: a new code only once the wait since the last one is over (within it nothing is sent), emailed in
-/// the language asked for (D57) <b>before</b> the reset is saved. A code that could not be sent is not saved and the
+/// the student's stored language, else the one asked for (D57, D68), <b>before</b> the reset is saved. A code that could not be sent is not saved and the
 /// answer is still a success (the email sender has logged why); a save that loses a race to the same student's other
 /// request is a success too, since that request's code is the one kept. The time a real student's request takes longer
 /// (a hash, an email) is accepted (R25).
@@ -52,11 +52,11 @@ public sealed class SendPasswordResetCodeHandler(
         var existing = await resets.GetByAccountIdAsync(account.Id, cancellationToken);
         if (existing.IsSuccess)
         {
-            await RenewAsync(account, existing.Value, command.Language, cancellationToken);
+            await RenewAsync(account, existing.Value, account.EmailLanguage(command.Language), cancellationToken);
         }
         else
         {
-            await StartAsync(account, command.Language, cancellationToken);
+            await StartAsync(account, account.EmailLanguage(command.Language), cancellationToken);
         }
 
         // Whatever happened above, the answer is the same (R25).

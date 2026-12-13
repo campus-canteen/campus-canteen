@@ -26,4 +26,11 @@ public interface IAccountRepository
 
     /// <summary>Marks a changed account to be saved. Fails with <c>Account.NotFound</c> (404) when it no longer exists.</summary>
     Task<Result<Account>> UpdateAsync(Account account, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks an account to be removed (R37, D68); its cart and password reset go with it when the unit of work saves (their
+    /// foreign keys cascade), while orders, ratings and the wallet keep the id of an account that no longer exists.
+    /// Fails with <c>Account.NotFound</c> (404) when it no longer exists.
+    /// </summary>
+    Task<Result> RemoveAsync(Account account, CancellationToken cancellationToken = default);
 }

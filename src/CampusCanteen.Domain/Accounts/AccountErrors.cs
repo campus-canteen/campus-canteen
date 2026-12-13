@@ -72,5 +72,31 @@ public static class AccountErrors
     public static Error CurrentPasswordWrong => Error.BusinessRule(
         "Account.CurrentPasswordWrong", "The current password is wrong.");
 
+    /// <summary>R36 (D68): a profile's language is one the app speaks.</summary>
+    public static Error LanguageInvalid => Error.Validation(
+        "Account.LanguageInvalid", $"Language must be one of {string.Join(", ", Account.Languages)}.");
+
+    /// <summary>R36 (D68): only a student hides allergens on the menu.</summary>
+    public static Error AllergensStudentsOnly => Error.Validation(
+        "Account.AllergensStudentsOnly", "Only a student hides allergens.");
+
+    /// <summary>R36: hidden allergens are flags of the list (R22); any other bit is refused.</summary>
+    public static Error AllergensInvalid => Error.Validation(
+        "Account.AllergensInvalid", "Hidden allergens must be from the list of 14.");
+
+    /// <summary>D68: the administrator's student list starts at page 1.</summary>
+    public static Error InvalidPage => Error.Validation("Account.InvalidPage", "Page must be 1 or more.");
+
+    /// <summary>R18 (D68): deactivating or reactivating a student says which.</summary>
+    public static Error IsActiveRequired => Error.Validation("Account.IsActiveRequired", "isActive is required: true or false.");
+
+    /// <summary>R37 (D68): an order still to collect keeps the account; cancel it first.</summary>
+    public static Error HasOrderToCollect => Error.Conflict(
+        "Account.HasOrderToCollect", "You have an order still to collect. Cancel it before deleting your account.");
+
+    /// <summary>R37 (D68): money left in the wallet keeps the account; the counter pays it out first (R34).</summary>
+    public static Error WalletNotEmpty => Error.Conflict(
+        "Account.WalletNotEmpty", "Your wallet still holds money. Ask the counter to pay it out before deleting your account.");
+
     public static Error TotpSecretNotAllowed => Error.Validation("Account.TotpSecretNotAllowed", "Only an administrator has a TOTP secret.");
 }

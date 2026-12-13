@@ -26,6 +26,9 @@ public sealed class FakeCartRepository(params Cart[] carts) : ICartRepository
         return Task.FromResult(cart is null ? CartErrors.NotFound : Result<Cart>.Success(cart));
     }
 
+    public Task<IReadOnlyList<Cart>> GetForStudentAsync(Guid studentId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Cart>>([.. _carts.Where(c => c.StudentId == studentId).OrderBy(c => c.MenuDate)]);
+
     public Task<Result<Cart>> AddAsync(Cart cart, CancellationToken cancellationToken = default)
     {
         var error = NextAddError;

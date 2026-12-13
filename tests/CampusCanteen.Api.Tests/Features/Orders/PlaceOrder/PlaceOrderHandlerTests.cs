@@ -404,6 +404,18 @@ public sealed class PlaceOrderHandlerTests
     }
 
     [Fact]
+    [Trait("Decision", "D68")]
+    public async Task Given_AStoredLanguage_When_PlacingOrderFromAPageInAnother_Then_TheConfirmationIsInTheStoredOne()
+    {
+        _student.ChangeProfile(new ProfileChange(null, "fr", null));
+        var handler = CreateHandler(DailyMenuBuilder.On(Monday, _soup.Id), _soup);
+
+        await handler.HandleAsync(Command(_soup.Id, studentId: _student.Id, language: "ro"), CancellationToken.None);
+
+        _email.Sent.Should().ContainSingle().Which.Subject.Should().StartWith("Votre commande CampusCanteen");
+    }
+
+    [Fact]
     [Trait("Decision", "D63")]
     public async Task Given_TheSendFails_When_PlacingOrder_Then_TheOrderIsStillPlacedAndSaved()
     {

@@ -16,7 +16,7 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213145312_AddWallets";
+    public override string LastMigrationId => "20261213231201_AddProfile";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -34,6 +34,10 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT")
                     .UseCollation("NOCASE");
 
+                b.Property<int>("HiddenAllergens")
+                    .HasColumnType("INTEGER")
+                    .HasDefaultValue(0);
+
                 b.Property<bool>("IsActive")
                     .HasColumnType("INTEGER")
                     .HasDefaultValue(true);
@@ -45,6 +49,10 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("PasswordHash")
                     .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PreferredLanguage")
+                    .HasMaxLength(8)
                     .HasColumnType("TEXT");
 
                 b.Property<int>("Role")

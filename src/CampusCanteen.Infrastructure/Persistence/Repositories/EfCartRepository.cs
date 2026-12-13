@@ -15,6 +15,9 @@ public sealed class EfCartRepository(CampusCanteenDbContext context) : ICartRepo
         return cart is null ? CartErrors.NotFound : cart;
     }
 
+    public async Task<IReadOnlyList<Cart>> GetForStudentAsync(Guid studentId, CancellationToken cancellationToken = default) =>
+        await context.Carts.AsNoTracking().Where(c => c.StudentId == studentId).OrderBy(c => c.MenuDate).ToListAsync(cancellationToken);
+
     public Task<Result<Cart>> AddAsync(Cart cart, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(cart);
