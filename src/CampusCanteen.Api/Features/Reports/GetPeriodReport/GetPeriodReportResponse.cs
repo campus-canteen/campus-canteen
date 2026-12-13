@@ -1,4 +1,6 @@
+using CampusCanteen.Api.Features.Reports.Shared;
 using CampusCanteen.Domain.DailyMenus;
+using CampusCanteen.Domain.Wallets;
 
 namespace CampusCanteen.Api.Features.Reports.GetPeriodReport;
 
@@ -6,7 +8,7 @@ namespace CampusCanteen.Api.Features.Reports.GetPeriodReport;
 /// The kitchen's view over an inclusive canteen-local period. <c>Ordered</c> counts portions in orders that are not
 /// cancelled (D6); <c>TurnedAway</c> counts portions sold-out dishes turned away (R19). Each dish's <c>Ratings</c> and
 /// <c>ThumbsUp</c> count the students' ratings (R31) on orders of the period; <c>LikedShare</c> is <c>null</c> with none,
-/// never 0 (D65).
+/// never 0 (D65). Each day's <c>Takings</c> is its money (D66), a day with none all zeros; the totals' are their sum.
 /// </summary>
 public sealed record GetPeriodReportResponse(
     DateOnly From,
@@ -15,12 +17,21 @@ public sealed record GetPeriodReportResponse(
     IReadOnlyList<GetPeriodReportDayResponse> Days,
     IReadOnlyList<GetPeriodReportDishResponse> Dishes)
 {
-    public static GetPeriodReportResponse FromReport(DateOnly from, DateOnly to, PeriodReport report)
+    public static GetPeriodReportResponse FromReport(DateOnly from, DateOnly to, PeriodReport report, IReadOnlyList<DayTakings> takings)
     {
         ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(takings);
 
+        var money = takings.ToDictionary(day => day.Date);
         var days = report.Days
-            .Select(day => new GetPeriodReportDayResponse(day.Date, day.Cooked, day.Ordered, day.PickedUp, day.NoShow, day.TurnedAway))
+            .Select(day => new GetPeriodReportDayResponse(
+                day.Date,
+                day.Cooked,
+                day.Ordered,
+                day.PickedUp,
+                day.NoShow,
+                day.TurnedAway,
+                TakingsResponse.From(money.GetValueOrDefault(day.Date) ?? DayTakings.None(day.Date))))
             .ToArray();
         var dishes = report.Dishes
             .Select(dish => new GetPeriodReportDishResponse(
@@ -50,7 +61,8 @@ public sealed record GetPeriodReportResponse(
             pickedUp,
             noShow,
             days.Sum(day => day.TurnedAway),
-            noShowRate);
+            noShowRate,
+            TakingsResponse.Sum(days.Select(day => day.Takings)));
 
         return new(from, to, totals, days, dishes);
     }
@@ -63,7 +75,8 @@ public sealed record GetPeriodReportTotalsResponse(
     int PickedUp,
     int NoShow,
     int TurnedAway,
-    double NoShowRate);
+    double NoShowRate,
+    TakingsResponse Takings);
 
 public sealed record GetPeriodReportDayResponse(
     DateOnly Date,
@@ -71,7 +84,8 @@ public sealed record GetPeriodReportDayResponse(
     int Ordered,
     int PickedUp,
     int NoShow,
-    int TurnedAway);
+    int TurnedAway,
+    TakingsResponse Takings);
 
 public sealed record GetPeriodReportDishResponse(
     Guid MenuItemId,

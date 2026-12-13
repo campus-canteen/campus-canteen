@@ -22,4 +22,11 @@ public static class WalletErrors
     public static Error RefundTooLarge => Error.BusinessRule("Wallet.RefundTooLarge", "A refund cannot be more than the order's charge.");
 
     public static Error Empty => Error.BusinessRule("Wallet.Empty", "The wallet holds nothing to pay out.");
+
+    public static Error InvalidTopUp(decimal min, decimal max) =>
+        Error.Validation(
+            "Wallet.InvalidTopUp",
+            string.Create(CultureInfo.InvariantCulture, $"A top-up is {min:0.00} to {max:0.00} RON, with at most 2 decimals."));
+
+    public static Error InvalidPage => Error.Validation("Wallet.InvalidPage", "'page' must be 1 or more.");
 }

@@ -47,6 +47,15 @@ public static class ApiClientExtensions
     /// <summary><c>GetMyOrders</c>: the signed-in student's orders.</summary>
     public const string MyOrders = "/api/v1/me/orders";
 
+    /// <summary><c>GetMyWallet</c> (route 43, D66): the signed-in student's balance and history.</summary>
+    public const string MyWallet = "/api/v1/me/wallet";
+
+    /// <summary><c>TopUpWallet</c> (route 44, D66): the counter credits cash to a student's wallet.</summary>
+    public const string TopUps = "/api/v1/wallets/top-ups";
+
+    /// <summary><c>PayOutWallet</c> (route 45, D66): the counter pays a student's whole balance out.</summary>
+    public const string Payouts = "/api/v1/wallets/payouts";
+
     /// <summary><c>SaveCart</c> (route 36, D60): the signed-in student's whole cart of one day.</summary>
     public const string Cart = "/api/v1/cart";
 
@@ -83,10 +92,13 @@ public static class ApiClientExtensions
     public static PlaceOrderRequest OrderRequest(DateOnly date, Guid dishId) =>
         new(date, new TimeOnly(12, 0), [new PlaceOrderLineRequest(dishId, 1)]);
 
-    /// <summary>One portion of <paramref name="dishId"/> in the 12:00 slot, for the student <paramref name="client"/> is signed in as.</summary>
-    public static async Task<PlaceOrderResponse> PlaceOrderAsync(this HttpClient client, DateOnly date, Guid dishId)
+    /// <summary>
+    /// One portion of <paramref name="dishId"/> in the 12:00 slot, for the student <paramref name="client"/> is signed in as,
+    /// paid by <paramref name="payment"/> (none is <c>AtCounter</c>, R32).
+    /// </summary>
+    public static async Task<PlaceOrderResponse> PlaceOrderAsync(this HttpClient client, DateOnly date, Guid dishId, string? payment = null)
     {
-        var response = await client.PostAsJsonAsync(Orders, OrderRequest(date, dishId));
+        var response = await client.PostAsJsonAsync(Orders, OrderRequest(date, dishId) with { Payment = payment });
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<PlaceOrderResponse>())!;
     }

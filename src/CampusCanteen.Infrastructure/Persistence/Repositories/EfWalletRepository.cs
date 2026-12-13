@@ -10,8 +10,9 @@ public sealed class EfWalletRepository(CampusCanteenDbContext context) : IWallet
 {
     public async Task<Result<Wallet>> GetByStudentIdAsync(Guid studentId, CancellationToken cancellationToken = default)
     {
+        // Oldest first, as Wallet.Entries promises: without an order SQLite returns the rows in no fixed order.
         var wallet = await context.Wallets
-            .Include(wallet => wallet.Entries)
+            .Include(wallet => wallet.Entries.OrderBy(entry => entry.CreatedAtUtc).ThenBy(entry => entry.Id))
             .FirstOrDefaultAsync(wallet => wallet.StudentId == studentId, cancellationToken);
         return wallet is null ? WalletErrors.NotFound(studentId) : wallet;
     }
