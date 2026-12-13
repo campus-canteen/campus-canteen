@@ -1103,6 +1103,14 @@ Template for the next entries:
 - **Bad output, and where it came from:** the *Liked* cell's text carries the template's spaces around it (" 100 % of 1 rating "), so the first run's anchored pattern failed; the pattern now allows them. Nothing in the skill was wrong.
 - **Skill change:** `frontend-testing` (*Context*: the late run, `e2e-late/`, `support/camera.ts`).
 
+### 109 · 2026-12-12 · HTTPS outside Development (Sprint 8 item 9, step F1, the teacher's review MAJ-01, D69)
+
+- **Asked:** "lets do F1" (M5): outside Development, plain HTTP redirected to HTTPS, HSTS, an always-`Secure` sign-in cookie, and forwarded headers only from configured proxies; Development unchanged. Numbered 109 because 106 to 108 are in open PRs (#165 to #167).
+- **Skills:** `integration-testing` for the tests; the API change (a setup class, two lines in `Program.cs`, the cookie's policy) done directly (D26).
+- **Result:** `Common/HttpsSetup.cs` (`RequiresHttps`: `Security:RequireHttps` or everywhere but Development; `AddCanteenHttps`: HSTS 180 days, the redirect's port, forwarded headers from `KnownProxies` / `KnownNetworks` only; `UseCanteenHttps`, first in the pipeline); `AddCanteenAuth(requireHttps)`; `appsettings.json` (`Security`, `HttpsRedirection:HttpsPort` 443, `ForwardedHeaders` off); the tests' base factory sets `Security:RequireHttps=false`, and `CanteenApiFactory.HttpsAsDeployed` clears it. 6 integration tests in `Common/HttpsTests` (523 in all, 1503 tests); coverage 100 % unchanged; Newman twice on one fresh database (419 requests, 963 assertions); the end-to-end tests unchanged.
+- **Bad output, and where it came from:** the first run's redirect test got 200: `UseHttpsRedirection` does not read `HttpsRedirection:HttpsPort` from configuration (only `HTTPS_PORT(S)` and the server's addresses), so with the port in `appsettings.json` alone it logs a warning and redirects nothing. The port is now bound into `HttpsRedirectionOptions`, and a test proves the redirect, as the plan asked.
+- **Skill change:** `integration-testing` (*Context*: the base factory's `Security:RequireHttps=false`, the Production host with `HttpsAsDeployed`, how to send a request from a given address; the count).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*

@@ -12,7 +12,8 @@ public static class AuthSetup
 {
     public const string CookieName = "CampusCanteen.Auth";
 
-    public static IServiceCollection AddCanteenAuth(this IServiceCollection services)
+    /// <param name="requireHttps">Outside Development (D69): the cookie is sent over HTTPS only (<see cref="HttpsSetup"/>).</param>
+    public static IServiceCollection AddCanteenAuth(this IServiceCollection services, bool requireHttps)
     {
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<TotpCodes>();
@@ -27,7 +28,8 @@ public static class AuthSetup
 
                 // Never sent on a request started by another site: with JSON-only endpoints, that is the CSRF defence.
                 options.Cookie.SameSite = SameSiteMode.Strict;
-                options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                // Secure always where HTTPS is required (D69); Development's plain http://localhost keeps it working.
+                options.Cookie.SecurePolicy = requireHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
                 options.ExpireTimeSpan = TimeSpan.FromDays(14);
                 options.SlidingExpiration = true;
 

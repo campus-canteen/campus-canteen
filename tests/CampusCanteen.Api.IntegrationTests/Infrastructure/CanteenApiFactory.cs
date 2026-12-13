@@ -21,6 +21,12 @@ public sealed class CanteenApiFactory : CanteenApiFactoryBase
     /// </summary>
     public static readonly (string Key, string Value) WholeDishShare = ("Canteen:MaxShareOfDishPercent", "100");
 
+    /// <summary>
+    /// Clears the base's <c>Security:RequireHttps=false</c>, so HTTPS is required as the API decides when deployed: everywhere
+    /// but Development (D69). An empty value binds as unset.
+    /// </summary>
+    public static readonly (string Key, string Value) HttpsAsDeployed = ("Security:RequireHttps", "");
+
     /// <param name="settings">App settings that replace <c>appsettings.json</c> values, e.g. <c>("Canteen:OrdersPageSize", "2")</c>.</param>
     public CanteenApiFactory(params (string Key, string Value)[] settings)
     {

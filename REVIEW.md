@@ -199,7 +199,7 @@ The teacher's action plan: HTTPS (1 h), Dependabot and audits (1 h), ESLint (2�
 
 | # | Decision | Where |
 | --- | --- | --- |
-| MAJ-01 | **Planned:** F1, HTTPS outside Development (D69) | |
+| MAJ-01 | **Fixed (F1):** outside Development the API redirects HTTP to HTTPS, sends HSTS and a `Secure` cookie, and trusts `X-Forwarded-Proto` only from configured proxies; Development unchanged (D69, ADR 069 *As built*) | #168 |
 | MAJ-02 | **Planned:** F2, ESLint in CI; F3, Dependabot, audits and the coverage summaries on every run (D69) | |
 | MAJ-03 | **Planned:** items 3–5 and F1–F9 are picked and authored by the teammates; the README's ownership tables stay as they are | |
 | MIN-01 | **Planned:** F4 (the readers), F7 (the email adapters and the repositories), Sprint 8 item 3 (the Seeder's tests) | |
