@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { WalletsApiService } from '../../core/api/wallets-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
 import { WalletMove } from '../../core/models/api.models';
+import { AMOUNT_UNREADABLE, readAmount } from '../../shared/ui/amount';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { focusWhenRendered } from '../../shared/ui/focus';
@@ -16,7 +17,6 @@ export type WalletDeskMode = 'topUp' | 'payOut';
 const EMAIL_CODES = ['Account.EmailRequired', 'Account.EmailInvalid'];
 /** `Account.NotFound` at the counter: the app-wide message speaks to the person signing in. */
 export const NO_STUDENT = $localize`:@@desk.noStudent:No student account has this email. Check it with the student.`;
-export const AMOUNT_UNREADABLE = $localize`:@@desk.amountUnreadable:Enter the amount as a number, such as 20 or 12.50.`;
 
 /**
  * The counter's cash desk for wallets (UC-33, UC-34, R34, D66), shown in a `cc-dialog`: the student's email and, for a
@@ -122,11 +122,4 @@ export class WalletDeskComponent {
     else if (code === 'Wallet.InvalidTopUp') this.amountError.set(problemMessage(error, fallback));
     else this.error.set(problemMessage(error, fallback));
   }
-}
-
-/** "12,50", "12.50" or " 20 " as a number; null when it is not one. The API checks the range and the decimals (R34). */
-export function readAmount(text: string): number | null {
-  const normalised = text.trim().replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(normalised)) return null;
-  return Number(normalised);
 }

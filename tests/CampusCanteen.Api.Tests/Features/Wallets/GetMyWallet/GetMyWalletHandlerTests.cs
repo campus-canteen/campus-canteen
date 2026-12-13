@@ -16,16 +16,18 @@ public sealed class GetMyWalletHandlerTests
     {
         var orderId = Guid.CreateVersion7();
         var charge = new WalletHistoryRow(
-            Guid.CreateVersion7(), WalletEntryKind.Charge, -12.50m, new DateTime(2026, 11, 2, 7, 0, 0, DateTimeKind.Utc), orderId, new DateOnly(2026, 11, 2));
-        var reader = new FakeWalletHistoryReader(new WalletHistoryPage(37.50m, [charge], 3));
+            Guid.CreateVersion7(), WalletEntryKind.Charge, -12.50m, new DateTime(2026, 11, 2, 7, 0, 0, DateTimeKind.Utc), orderId, new DateOnly(2026, 11, 2), ByCard: false);
+        var card = new WalletHistoryRow(Guid.CreateVersion7(), WalletEntryKind.TopUp, 50m, charge.CreatedAtUtc, null, null, ByCard: true);
+        var reader = new FakeWalletHistoryReader(new WalletHistoryPage(37.50m, [charge, card], 4));
         var handler = CreateHandler(reader, pageSize: 2);
 
         var result = await handler.HandleAsync(new GetMyWalletQuery(_studentId, 2), CancellationToken.None);
 
         reader.LastRequest.Should().Be((_studentId, 2, 2));
-        result.Value.Should().BeEquivalentTo(new { Balance = 37.50m, Page = 2, PageSize = 2, TotalCount = 3 });
+        result.Value.Should().BeEquivalentTo(new { Balance = 37.50m, Page = 2, PageSize = 2, TotalCount = 4 });
         result.Value.Entries.Should().Equal(
-            new GetMyWalletEntryResponse(charge.Id, "Charge", -12.50m, charge.CreatedAtUtc, orderId, new DateOnly(2026, 11, 2)));
+            new GetMyWalletEntryResponse(charge.Id, "Charge", -12.50m, charge.CreatedAtUtc, orderId, new DateOnly(2026, 11, 2), ByCard: false),
+            new GetMyWalletEntryResponse(card.Id, "TopUp", 50m, card.CreatedAtUtc, null, null, ByCard: true));
     }
 
     [Fact]

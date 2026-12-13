@@ -35,7 +35,7 @@ public sealed class WalletEntry
     /// <summary>The order a charge or refund belongs to; <c>null</c> for a top-up or payout.</summary>
     public Guid? OrderId { get; private init; }
 
-    /// <summary>The staff account that took the cash of a top-up or paid out the balance; <c>null</c> otherwise.</summary>
+    /// <summary>The staff account that took the cash of a top-up or paid out the balance; <c>null</c> otherwise, a top-up by card included (D67).</summary>
     public Guid? ByAccountId { get; private init; }
 
     internal static WalletEntry ForOrder(WalletEntryKind kind, decimal amount, Guid orderId, int sequence, DateTime createdAtUtc) =>
@@ -43,4 +43,7 @@ public sealed class WalletEntry
 
     internal static WalletEntry ByStaff(WalletEntryKind kind, decimal amount, string reference, Guid byAccountId, DateTime createdAtUtc) =>
         new(Guid.CreateVersion7(), kind, amount, reference, createdAtUtc) { ByAccountId = byAccountId };
+
+    internal static WalletEntry ByCard(decimal amount, string reference, DateTime createdAtUtc) =>
+        new(Guid.CreateVersion7(), WalletEntryKind.TopUp, amount, reference, createdAtUtc);
 }

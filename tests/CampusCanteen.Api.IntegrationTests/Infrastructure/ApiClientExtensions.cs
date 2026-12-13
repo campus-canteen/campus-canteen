@@ -50,6 +50,12 @@ public static class ApiClientExtensions
     /// <summary><c>GetMyWallet</c> (route 43, D66): the signed-in student's balance and history.</summary>
     public const string MyWallet = "/api/v1/me/wallet";
 
+    /// <summary><c>StartCardTopUp</c> (route 46, D67): the signed-in student gets a checkout page to pay on.</summary>
+    public const string CardTopUps = "/api/v1/me/wallet/card-top-ups";
+
+    /// <summary><c>ConfirmCardTopUp</c> (route 47, D67): Stripe's signed events.</summary>
+    public const string StripeWebhook = "/api/v1/payments/stripe/webhook";
+
     /// <summary><c>TopUpWallet</c> (route 44, D66): the counter credits cash to a student's wallet.</summary>
     public const string TopUps = "/api/v1/wallets/top-ups";
 

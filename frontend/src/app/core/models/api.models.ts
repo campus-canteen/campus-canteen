@@ -266,6 +266,8 @@ export interface WalletEntry {
   createdAtUtc: string;
   orderId: Guid | null;
   menuDate: IsoDate | null;
+  /** A top-up paid by card (R35); false for one at the counter and every other kind. */
+  byCard: boolean;
 }
 /** `GET /api/v1/me/wallet?page=` (route 43, UC-32): the balance and one page of entries, newest first; no wallet yet is 0 and none. */
 export interface Wallet {
@@ -275,6 +277,10 @@ export interface Wallet {
   pageSize: number;
   totalCount: number;
 }
+/** `POST /api/v1/me/wallet/card-top-ups` (route 46, R35): 10 to 500 RON by card. */
+export interface StartCardTopUpRequest { amount: number; }
+/** Where the browser goes to pay: Stripe's page, or a path of the API with its fake provider (Development). */
+export interface CardCheckout { checkoutUrl: string; }
 /** `POST /api/v1/wallets/top-ups` (route 44, R34): the student by email and 1 to 500 RON in cash. */
 export interface TopUpWalletRequest { email: string; amount: number; }
 /** `POST /api/v1/wallets/payouts` (route 45, R34): the student's whole balance handed over in cash. */

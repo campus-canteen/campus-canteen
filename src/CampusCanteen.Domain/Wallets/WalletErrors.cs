@@ -28,5 +28,8 @@ public static class WalletErrors
             "Wallet.InvalidTopUp",
             string.Create(CultureInfo.InvariantCulture, $"A top-up is {min:0.00} to {max:0.00} RON, with at most 2 decimals."));
 
+    public static Error CardTopUpAlreadyCredited =>
+        Error.Conflict("Wallet.CardTopUpAlreadyCredited", "This card payment is already in the wallet.");
+
     public static Error InvalidPage => Error.Validation("Wallet.InvalidPage", "'page' must be 1 or more.");
 }

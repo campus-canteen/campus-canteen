@@ -9,6 +9,8 @@ import { formatMenuDate } from '../src/app/core/time/canteen-time';
 // does not offer it; the counter tops it up with cash; the student pays an order from it, cancels the order and has the
 // money back; the counter pays the rest out. The student and the counter each have their own browser context. The test
 // cancels its order and gives its menu day back (frontend-testing skill). Desktop and phone.
+// The second test tops up by card (D67, UC-35) through the API's fake provider (Stripe:Mode Fake, Development), so it
+// needs no Stripe account: its checkout page pays at once and sends the browser back.
 test.describe('wallet', () => {
   let published = '';
   test.afterEach(async ({ request }) => {
@@ -85,5 +87,26 @@ test.describe('wallet', () => {
     await payOut.getByRole('button', { name: 'Pay out the whole balance' }).click();
     await expect(payOut.getByRole('status')).toContainText(`Hand 20.50 RON to ${student.name}.`);
     await counterContext.close();
+  });
+
+  test('top up by card → the amount is checked, the checkout sends the browser back and the wallet has the money once', async ({ page }) => {
+    await registerNewStudent(page);
+    await goTo(page, 'Wallet');
+    await page.getByLabel('Amount in RON').fill('5');
+    await page.getByRole('button', { name: 'Continue to payment' }).click();
+    await expect(page.getByText(/Enter an amount from 10\.00/)).toBeVisible();
+    await expectNoA11yViolations(page, 'the card top-up with an error');
+
+    await page.getByLabel('Amount in RON').fill('50,50');
+    await page.getByRole('button', { name: 'Continue to payment' }).click();
+
+    await expect(page.locator('[data-returned]')).toContainText('Payment done.');
+    await expect(balance(page)).toContainText('50.50 RON');
+    await expect(page.locator('[data-entries] tbody tr')).toHaveText([/Top-up by card.*\+50\.50/s]);
+    await expect(page).toHaveURL(/\/wallet$/);
+    await expectNoA11yViolations(page, 'the wallet after a card top-up');
+    await page.reload();
+    await expect(balance(page)).toContainText('50.50 RON');
+    await expect(page.getByText('Payment done.')).toHaveCount(0);
   });
 });

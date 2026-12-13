@@ -77,7 +77,8 @@ const messages: Record<string, string> = {
   // D66. Wallet.InsufficientFunds and Wallet.InvalidTopUp name amounts the API sets: they are in `numbered`.
   'Order.PaymentInvalid': $localize`:@@error.Order.PaymentInvalid:Choose how to pay: from your wallet or at the counter.`,
   'Wallet.NotFound': $localize`:@@error.Wallet.NotFound:Your wallet could not be found. Pay at the counter, or ask the counter staff.`,
-  'Wallet.Empty': $localize`:@@error.Wallet.Empty:This wallet holds nothing, so there is nothing to pay out.`
+  'Wallet.Empty': $localize`:@@error.Wallet.Empty:This wallet holds nothing, so there is nothing to pay out.`,
+  'Payment.Unavailable': $localize`:@@error.Payment.Unavailable:Card payments are not available now. Try again in a few minutes, or top up at the counter.`
 };
 
 /** An amount the API gave, in RON in the UI's language (`12,50 RON`). */
@@ -103,8 +104,8 @@ const numbered: Record<string, (numbers: number[]) => string | null> = {
   })),
   // R33: what the wallet holds and what the order or change needs, both from the detail.
   'Wallet.InsufficientFunds': ([balance, needed]) => (balance === undefined || needed === undefined ? null
-    : $localize`:@@error.Wallet.InsufficientFunds:Your wallet holds ${ron(balance)}:balance:, and this needs ${ron(needed)}:needed:. Top it up at the counter, or pay at the counter.`),
-  // R34: the counter's range is the API's.
+    : $localize`:@@error.Wallet.InsufficientFunds:Your wallet holds ${ron(balance)}:balance:, and this needs ${ron(needed)}:needed:. Top it up on the Wallet page, or pay at the counter.`),
+  // R34, R35: the counter's and the card's ranges are the API's.
   'Wallet.InvalidTopUp': ([min, max]) => (min === undefined || max === undefined ? null
     : $localize`:@@error.Wallet.InvalidTopUp:Enter an amount from ${ron(min)}:min: to ${ron(max)}:max:, with at most two decimals.`),
   'Report.PeriodTooLong': ([max]) => (max === undefined ? null : plural(max, {

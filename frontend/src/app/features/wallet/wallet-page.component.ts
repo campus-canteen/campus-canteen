@@ -1,7 +1,8 @@
+import { Location } from '@angular/common';
 import { Component, DestroyRef, LOCALE_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { EMPTY, catchError, forkJoin, switchMap, take, takeWhile, timer } from 'rxjs';
 import { WalletsApiService } from '../../core/api/wallets-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { Wallet, WalletEntry, WalletEntryKind } from '../../core/models/api.models';
@@ -11,6 +12,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
 import { RonPipe, formatRon } from '../../shared/ui/ron.pipe';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { focusWhenRendered } from '../../shared/ui/focus';
+import { CardTopUpComponent } from './card-top-up.component';
 
 /** Each kind of entry in words (R33). */
 export const ENTRY_KIND: Readonly<Record<WalletEntryKind, string>> = {
@@ -19,20 +21,30 @@ export const ENTRY_KIND: Readonly<Record<WalletEntryKind, string>> = {
   Refund: $localize`:@@wallet.kind.refund:Refund`,
   Payout: $localize`:@@wallet.kind.payout:Paid out at the counter`
 };
+const BY_CARD = $localize`:@@wallet.kind.card:Top-up by card`;
+
+/** After a card payment: how often the balance is read again, and how many times, while the credit is on its way. */
+const READ_AGAIN_MS = 2000;
+const READ_AGAIN_TIMES = 5;
 
 /**
  * The student's wallet at `/wallet` (UC-32, D66): the balance from the API and its history as a table, newest first,
  * one page of the API's (route 43) at a time with *Newer* and *Older*. A charge or refund links its order. Money comes in
- * at the counter (R34), so the page says so; a student with no wallet yet sees 0 and no entries, never an error.
+ * at the counter (R34) or by card (R35, `cc-card-top-up`); a student with no wallet yet sees 0 and no entries, never an
+ * error. The checkout page sends the browser back here with `?topUp=done` or `cancelled`: the page says which and takes
+ * it off the address, so a reload does not say it again. The credit comes from the API's webhook, not from this visit, so
+ * after *done* the balance is read again for a few seconds until it moves.
  */
 @Component({
   selector: 'cc-wallet-page',
-  imports: [RouterLink, ButtonComponent, RonPipe, TableFrameComponent, TableComponent],
+  imports: [RouterLink, ButtonComponent, CardTopUpComponent, RonPipe, TableFrameComponent, TableComponent],
   template: `
     <main class="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-10">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@wallet.title">Wallet</h1>
       <div aria-live="polite">
         @if (error()) { <div role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
+        @if (returned() === 'done') { <div role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" data-returned i18n="@@wallet.cardDone">Payment done. Your balance shows it within seconds.</div> }
+        @if (returned() === 'cancelled') { <div role="status" class="mt-8 rounded border border-rim bg-surface p-4 text-sm font-semibold text-fg" data-returned i18n="@@wallet.cardCancelled">Payment cancelled. Nothing was paid.</div> }
       </div>
       @if (wallet(); as current) {
         <section class="mt-8 rounded-lg border border-rim bg-surface p-6" aria-labelledby="balance-title" data-balance>
@@ -40,6 +52,7 @@ export const ENTRY_KIND: Readonly<Record<WalletEntryKind, string>> = {
           <p class="mt-1 font-display text-5xl font-bold leading-none text-fg">{{ current.balance | ron }}</p>
           <p class="mt-4 max-w-prose text-sm leading-6 text-fg-muted" i18n="@@wallet.topUpHint">Top it up with cash at the counter: staff need your email. Choose <span class="font-semibold text-fg">My wallet</span> under <span class="font-semibold text-fg">Pay with</span> on your ticket to pay from it.</p>
         </section>
+        <cc-card-top-up />
 
         <h2 class="mt-10 font-display text-2xl font-bold text-fg" id="history-title" tabindex="-1" i18n="@@wallet.history">History</h2>
         @if (current.entries.length) {
@@ -56,7 +69,7 @@ export const ENTRY_KIND: Readonly<Record<WalletEntryKind, string>> = {
                 @for (entry of current.entries; track entry.id) {
                   <tr [attr.data-entry]="entry.kind">
                     <td>
-                      <span class="block font-semibold text-fg">{{ kind[entry.kind] }}</span>
+                      <span class="block font-semibold text-fg">{{ what(entry) }}</span>
                       <span class="block font-display text-fg-muted">{{ when(entry) }}</span>
                       @if (entry.orderId && entry.menuDate) {
                         <a [routerLink]="['/orders', entry.orderId]" class="inline-flex min-h-tap items-center whitespace-nowrap text-fg underline underline-offset-2" i18n="@@wallet.forOrder">Order for {{ day(entry.menuDate) }}</a>
@@ -97,19 +110,25 @@ export class WalletPageComponent {
   readonly wallet = signal<Wallet | null>(null);
   readonly loading = signal(true);
   readonly error = signal('');
-  readonly kind = ENTRY_KIND;
+  /** How the checkout page sent the browser back, if it did. */
+  readonly returned = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('topUp'));
   readonly pages = computed(() => {
     const wallet = this.wallet();
     return wallet ? Math.max(1, Math.ceil(wallet.totalCount / wallet.pageSize)) : 1;
   });
 
   constructor() {
+    if (this.returned()) inject(Location).replaceState('/wallet');
     this.read(1);
   }
 
   /** Another page of the history; the focus goes to the history's heading, since the pressed button may be disabled now. */
   open(page: number): void {
     this.read(page, true);
+  }
+
+  what(entry: WalletEntry): string {
+    return entry.byCard ? BY_CARD : ENTRY_KIND[entry.kind];
   }
 
   when(entry: WalletEntry): string {
@@ -126,6 +145,18 @@ export class WalletPageComponent {
     return amount > 0 ? `+${ron}` : amount < 0 ? `−${ron}` : ron;
   }
 
+  /** A failed read is left out: the page already shows a wallet. Another page of the history stays as it is. */
+  private readUntilCredited(before: number): void {
+    timer(READ_AGAIN_MS, READ_AGAIN_MS).pipe(
+      take(READ_AGAIN_TIMES),
+      switchMap(() => this.api.getMyWallet().pipe(catchError(() => EMPTY))),
+      takeWhile(wallet => wallet.balance === before, true),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(wallet => {
+      if (this.wallet()?.page === 1 && !this.loading()) this.wallet.set(wallet);
+    });
+  }
+
   private read(page: number, moveFocus = false): void {
     this.loading.set(true);
     this.error.set('');
@@ -134,6 +165,7 @@ export class WalletPageComponent {
         this.wallet.set(wallet);
         this.loading.set(false);
         if (moveFocus) this.focus('#history-title');
+        else if (this.returned() === 'done') this.readUntilCredited(wallet.balance);
       },
       error: (error: unknown) => {
         this.loading.set(false);

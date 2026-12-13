@@ -18,7 +18,8 @@ public sealed record WalletHistoryPage(decimal Balance, IReadOnlyList<WalletHist
 
 /// <summary>
 /// One ledger entry. <paramref name="OrderId"/> and <paramref name="MenuDate"/> name the order a charge or refund belongs
-/// to; both are <c>null</c> for a top-up or payout.
+/// to; both are <c>null</c> for a top-up or payout. <paramref name="ByCard"/> is true only for a top-up paid by card (D67),
+/// false for one at the counter and for every other entry.
 /// </summary>
 public sealed record WalletHistoryRow(
     Guid Id,
@@ -26,4 +27,5 @@ public sealed record WalletHistoryRow(
     decimal Amount,
     DateTime CreatedAtUtc,
     Guid? OrderId,
-    DateOnly? MenuDate);
+    DateOnly? MenuDate,
+    bool ByCard);

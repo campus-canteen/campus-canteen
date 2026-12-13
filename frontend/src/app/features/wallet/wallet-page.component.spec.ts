@@ -46,7 +46,8 @@ describe('WalletPageComponent', () => {
         walletEntry({ kind: 'Payout', amount: -5 }),
         walletEntry({ kind: 'Refund', amount: 12.5, orderId: 'order-1', menuDate: '2026-11-03' }),
         walletEntry({ kind: 'Charge', amount: -12.5, orderId: 'order-1', menuDate: '2026-11-03' }),
-        walletEntry({ kind: 'TopUp', amount: 20 })
+        walletEntry({ kind: 'TopUp', amount: 20 }),
+        walletEntry({ kind: 'TopUp', amount: 50, byCard: true })
       ]
     }));
 
@@ -55,7 +56,8 @@ describe('WalletPageComponent', () => {
       ['Paid out at the counter at 09:15', '−5.00 RON'],
       ['Refund at 09:15 Order for Tue 3 Nov', '+12.50 RON'],
       ['Order paid at 09:15 Order for Tue 3 Nov', '−12.50 RON'],
-      ['Top-up at the counter at 09:15', '+20.00 RON']
+      ['Top-up at the counter at 09:15', '+20.00 RON'],
+      ['Top-up by card at 09:15', '+50.00 RON']
     ]);
     expect(page().querySelectorAll('a[href="/orders/order-1"]').length).toBe(2);
   });

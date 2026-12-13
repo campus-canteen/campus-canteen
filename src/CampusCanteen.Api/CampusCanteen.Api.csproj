@@ -4,7 +4,7 @@
 
   <PropertyGroup>
     <!-- User secrets (D55): the team mail account's user name, app password and sender on a machine that sends real
-         email (README §17). Development only; never a committed file. -->
+         email, and Stripe's test keys on one that takes test cards (D67) (README §17). Development only; never a committed file. -->
     <UserSecretsId>3f247ff0-911d-4cfd-b8e4-6d0c791f6fcb</UserSecretsId>
   </PropertyGroup>
 
@@ -23,6 +23,11 @@
   <ItemGroup>
     <!-- Email through SMTP (D55): MailKit (MIT), with MimeKit.Core for the message. -->
     <PackageReference Include="MailKit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Card top-ups through Stripe Checkout, test mode only (D67). -->
+    <PackageReference Include="Stripe.net" />
   </ItemGroup>
 
 </Project>

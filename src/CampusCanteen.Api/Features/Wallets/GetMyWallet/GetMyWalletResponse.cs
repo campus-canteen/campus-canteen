@@ -27,7 +27,8 @@ public sealed record GetMyWalletResponse(
 
 /// <summary>
 /// One entry: <paramref name="Kind"/> is <c>TopUp</c>, <c>Charge</c>, <c>Refund</c> or <c>Payout</c>; <paramref name="Amount"/>
-/// is signed (money in positive, money out negative); the order and its menu date only for a charge or refund.
+/// is signed (money in positive, money out negative); the order and its menu date only for a charge or refund;
+/// <paramref name="ByCard"/> tells a top-up paid by card (D67) from one at the counter.
 /// </summary>
 public sealed record GetMyWalletEntryResponse(
     Guid Id,
@@ -35,11 +36,12 @@ public sealed record GetMyWalletEntryResponse(
     decimal Amount,
     DateTime CreatedAtUtc,
     Guid? OrderId,
-    DateOnly? MenuDate)
+    DateOnly? MenuDate,
+    bool ByCard)
 {
     public static GetMyWalletEntryResponse From(WalletHistoryRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return new(row.Id, row.Kind.ToString(), row.Amount, row.CreatedAtUtc, row.OrderId, row.MenuDate);
+        return new(row.Id, row.Kind.ToString(), row.Amount, row.CreatedAtUtc, row.OrderId, row.MenuDate, row.ByCard);
     }
 }

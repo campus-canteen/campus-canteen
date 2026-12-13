@@ -50,6 +50,24 @@ public sealed class EfWalletHistoryReaderTests : IAsyncLifetime, IDisposable
         commands.Should().Be(3);
     }
 
+    [Fact]
+    [Trait("Decision", "D67")]
+    public async Task Given_ATopUpByCardAndOneAtTheCounter_When_Reading_Then_OnlyTheCardsIsByCard()
+    {
+        var studentId = await (await _factory.CreateStudentAsync()).AccountIdAsync();
+        await _factory.FundWalletAsync(studentId, 20m);
+        await _factory.InDatabaseAsync(async db =>
+        {
+            var wallet = await db.Wallets.Include(w => w.Entries).SingleAsync(w => w.StudentId == studentId);
+            wallet.TopUpByCard(50m, "cs_test_1", _factory.Clock.GetUtcNow().UtcDateTime.AddMinutes(1));
+            return await db.SaveChangesAsync();
+        });
+
+        var (page, _) = await _factory.ReadAsync(db => new EfWalletHistoryReader(db).GetAsync(studentId, 0, 20));
+
+        page.Entries.Select(entry => (entry.Amount, entry.ByCard)).Should().Equal((50m, true), (20m, false));
+    }
+
     public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
 
     public Task DisposeAsync() => Task.CompletedTask;

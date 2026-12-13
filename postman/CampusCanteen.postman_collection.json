@@ -365,6 +365,10 @@
     {
       "key": "walletOrderId",
       "value": ""
+    },
+    {
+      "key": "walletCheckoutUrl",
+      "value": ""
     }
   ],
   "item": [
@@ -12320,7 +12324,7 @@
     },
     {
       "name": "Wallets",
-      "description": "The students' wallets (D66): the counter's top-ups and payouts, a wallet order, and the student's balance and history. Runs on its own: its own dish, menu and student.",
+      "description": "The students' wallets (D66): the counter's top-ups and payouts, a wallet order, the student's balance and history, and the top-up by card (D67). Runs on its own: its own dish, menu and student.",
       "item": [
         {
           "name": "Setup",
@@ -13222,6 +13226,410 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "StartCardTopUp",
+          "description": "StartCardTopUp (route 46, R35, D67): the student gets a checkout page to pay 10 to 500 RON on. It needs the fake provider of Development (Stripe:Mode Fake), whose page (route 48) pays at once, through the same code as Stripe's webhook. Payment.Unavailable needs Stripe down or payments off: the integration tests.",
+          "item": [
+            {
+              "name": "Setup - sign in as the wallet student to pay by card",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{walletStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Start card top up - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const url = pm.response.json().checkoutUrl;",
+                      "pm.test('the fake provider\\'s checkout page', function () { pm.expect(url).to.match(/^\\/api\\/v1\\/dev\\/checkout\\/cs_fake_[0-9a-f]{32}$/); });",
+                      "pm.collectionVariables.set('walletCheckoutUrl', url);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/wallet/card-top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 50.5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Get - nothing is credited before the payment",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('still empty after the payout', function () { pm.expect(pm.response.json().balance).to.eql(0); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/wallet"
+              }
+            },
+            {
+              "name": "Start card top up - pay on the checkout page -> 302",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 302', function () { pm.response.to.have.status(302); });",
+                      "pm.test('back to the wallet page', function () { pm.expect(pm.response.headers.get('Location')).to.eql('http://localhost:4200/wallet?topUp=done'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}{{walletCheckoutUrl}}"
+              },
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Start card top up - pay the same checkout again -> 302",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 302', function () { pm.response.to.have.status(302); });",
+                      "pm.test('back to the wallet page', function () { pm.expect(pm.response.headers.get('Location')).to.eql('http://localhost:4200/wallet?topUp=done'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}{{walletCheckoutUrl}}",
+                "description": "The same paid checkout twice, as when Stripe sends an event again."
+              },
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Get - credited once, by card",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('the balance has it once', function () { pm.expect(body.balance).to.eql(50.5); });",
+                      "pm.test('the newest entry is the top-up by card', function () { pm.expect([body.entries[0].kind, body.entries[0].amount, body.entries[0].byCard]).to.eql(['TopUp', 50.5, true]); });",
+                      "pm.test('the counter\\'s top-ups are not by card', function () { pm.expect(body.entries.filter(e => e.byCard).length).to.eql(1); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/wallet"
+              }
+            },
+            {
+              "name": "Start card top up - below 10 RON -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Wallet.InvalidTopUp', function () { pm.expect(pm.response.json().code).to.eql('Wallet.InvalidTopUp'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/wallet/card-top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 9.99\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Start card top up - above 500 RON -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Wallet.InvalidTopUp', function () { pm.expect(pm.response.json().code).to.eql('Wallet.InvalidTopUp'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/wallet/card-top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 500.01\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Start card top up - no amount -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Wallet.InvalidTopUp', function () { pm.expect(pm.response.json().code).to.eql('Wallet.InvalidTopUp'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/me/wallet/card-top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Start card top up - unknown checkout page -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Dev.NoCheckout', function () { pm.expect(pm.response.json().code).to.eql('Dev.NoCheckout'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/dev/checkout/cs_fake_unknown"
+              }
+            }
+          ]
+        },
+        {
+          "name": "ConfirmCardTopUp",
+          "description": "ConfirmCardTopUp (route 47, R35, D67): Stripe's signed events, with no account. A signed event cannot be written here, since the fake provider's secret is made when the API starts: the checkout page above goes through this slice, and the integration tests send signed events. Concurrency.Conflict and Payment.Unavailable: the integration and unit tests.",
+          "item": [
+            {
+              "name": "Confirm card top up - no signature -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Payment.InvalidSignature', function () { pm.expect(pm.response.json().code).to.eql('Payment.InvalidSignature'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/payments/stripe/webhook",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"checkout.session.completed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Confirm card top up - a wrong signature -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Payment.InvalidSignature', function () { pm.expect(pm.response.json().code).to.eql('Payment.InvalidSignature'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Stripe-Signature",
+                    "value": "t=1,v1=0000"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/payments/stripe/webhook",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"checkout.session.completed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Confirm card top up - a malformed signature -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Payment.InvalidSignature', function () { pm.expect(pm.response.json().code).to.eql('Payment.InvalidSignature'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Stripe-Signature",
+                    "value": "not-a-signature"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/payments/stripe/webhook",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"checkout.session.completed\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
