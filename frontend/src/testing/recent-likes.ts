@@ -24,8 +24,12 @@ export function answerRecentLikes(http: HttpTestingController, dishes: PeriodRep
   return period.request;
 }
 
-/** Answers any side read still waiting, with no ratings: for `afterEach`, before `http.verify()`. */
+/**
+ * Answers any side read still waiting, with no ratings: for `afterEach`, before `http.verify()`. A request the page
+ * cancelled when it was destroyed (MIN-04, `takeUntilDestroyed`) is left alone: it cannot be answered.
+ */
 export function drainRecentLikes(http: HttpTestingController): void {
-  http.match(SETTINGS_URL).forEach(request => request.flush(settings()));
-  http.match(request => request.url === PERIOD_URL).forEach(request => request.flush(periodReport({ days: [], dishes: [] })));
+  http.match(SETTINGS_URL).filter(request => !request.cancelled).forEach(request => request.flush(settings()));
+  http.match(request => request.url === PERIOD_URL).filter(request => !request.cancelled)
+    .forEach(request => request.flush(periodReport({ days: [], dishes: [] })));
 }
