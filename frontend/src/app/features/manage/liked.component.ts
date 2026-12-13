@@ -11,9 +11,9 @@ export function likedText(share: number, count: number, locale: string): string 
   const percent = formatNumber(Math.round(share * 100), locale, '1.0-0');
   const ratings = formatNumber(count, locale, '1.0-0');
   return plural(count, {
-    one: $localize`:@@period.likedOf.one:${percent}:percent: % of ${ratings}:ratings: rating`,
-    few: $localize`:@@period.likedOf.few:${percent}:percent: % of ${ratings}:ratings: ratings`,
-    other: $localize`:@@period.likedOf.other:${percent}:percent: % of ${ratings}:ratings: ratings`
+    one: $localize`:@@period.likedOf.one:${percent}:percent:\u00a0% of ${ratings}:ratings:\u00a0rating`,
+    few: $localize`:@@period.likedOf.few:${percent}:percent:\u00a0% of ${ratings}:ratings:\u00a0ratings`,
+    other: $localize`:@@period.likedOf.other:${percent}:percent:\u00a0% of ${ratings}:ratings:\u00a0ratings`
   });
 }
 
