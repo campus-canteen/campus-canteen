@@ -43,3 +43,7 @@ Three details the decision left open, settled when the API was built:
 ## As built (Sprint 8, S1)
 
 - The Seed tool now writes SYNTHETIC ratings: about 40 % of the picked-up orders get a thumbs up or down for every dish, through `DishRating.Rate`, each dish with its own liked share, from a second random stream so a seed's orders are unchanged (README §10.3). The *Not done* item above about the seed is done; the rest of that list stands.
+
+## As built (Sprint 8, S3)
+
+The gap above is closed by the late end-to-end run, `npm run e2e:late` (`frontend/playwright.late.config.ts`, flows in `frontend/e2e-late/`), which starts the API with a 23:59 cutoff on a fresh database of its own. Its one flow publishes today's menu, has a student order two dishes for today, lets the counter scan the ticket with the stand-in camera and mark it picked up, has the student rate one dish up and the other down, and reads *Liked* (*100 % of 1 rating*, *0 % of 1 rating*) and the CSV's *Thumbs up* and *Ratings* in the manager's period report. CI runs it after the main run.

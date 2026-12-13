@@ -7,6 +7,7 @@
     "test": "ng test --watch=false --coverage",
     "test:watch": "ng test",
     "e2e": "playwright test",
+    "e2e:late": "playwright test --config playwright.late.config.ts",
     "i18n:check": "node scripts/check-i18n.mjs"
   },
   "dependencies": {

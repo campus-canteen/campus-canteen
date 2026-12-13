@@ -1095,6 +1095,14 @@ Template for the next entries:
 - **Bad output, and where it came from:** (1) A spec of Romanian numbers called `likedText(…, 'ro')` and failed with NG0701: the locale's data is registered only by `main.ts`, so a spec registers it itself (`registerLocaleData(localeRo)`, as `kpi.component.spec.ts` does). (2) I added a spec of the editor's `colspan` that an existing one already checked (it then failed at 6); the old one now says 7 and mine went. (3) The temporary shots script signed in with `fillSignIn` after setting Romanian, whose labels are not *Email* and *Password*; it signs in in English first and then sets the language.
 - **Skill change:** `angular-frontend` (*Context*: `liked.component.ts`, `recent-likes.ts`, Dishes' and Forecast's new column, the period report through `cc-liked`), `frontend-testing` (*Context*: `src/testing/recent-likes.ts` and how a page spec answers the side read, `registerLocaleData` before another locale's numbers, the counts).
 
+### 108 · 2026-12-12 · An end-to-end test that rates a dish (Sprint 8 item 5, step S3)
+
+- **Asked:** "do S3" (M5): a second Playwright run against an API whose cutoff is 23:59, where one flow publishes today's menu, orders, scans, picks up and rates today's order and reads *Liked* in the period report (ADR 065's gap). Numbered 108 because S1 (106) and S2 (107) are in open PRs.
+- **Skills:** `frontend-testing`.
+- **Result:** `playwright.late.config.ts` (its own `webServer` with `Canteen__OrderCutoffLocal=23:59`, `reuseExistingServer: false` for the API, `E2E_LATE_DATABASE` deleted by the shared `e2e/global-teardown.ts`, its own `test-results-late` and `playwright-report-late`), `npm run e2e:late`, a CI step after `npm run e2e`; `e2e/support/camera.ts` (`fakeCamera` and `ticketSvg`, moved out of `qr-ticket.e2e.ts`); `e2e-late/rate-a-dish.e2e.ts` (fails if today is closed, skips after 23:45; adds its dishes to today's menu when a database already has one). Green twice on a fresh database and twice on one kept database (the update path), the main run unchanged.
+- **Bad output, and where it came from:** the *Liked* cell's text carries the template's spaces around it (" 100 % of 1 rating "), so the first run's anchored pattern failed; the pattern now allows them. Nothing in the skill was wrong.
+- **Skill change:** `frontend-testing` (*Context*: the late run, `e2e-late/`, `support/camera.ts`).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
