@@ -9,53 +9,53 @@ namespace CampusCanteen.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// <see cref="IDailyReportReader"/> as read-only projections: the day's menu (stock and slots), the demand summed per
-/// dish and status, and the portions turned away sold out per dish (R19), in SQLite (<see cref="DemandQueries"/>). No aggregate is tracked or materialised.
+/// dish and status, and the portions turned away sold out per dish (R19), in SQLite (<see cref="ReportQueries"/>). No
+/// aggregate is tracked or materialised; three round trips, one when no menu is published.
 /// </summary>
 public sealed class EfDailyReportReader(CampusCanteenDbContext context) : IDailyReportReader
 {
     public async Task<Result<DailyReport>> GetAsync(DateOnly date, CancellationToken cancellationToken = default)
     {
-        var menu = await context.DailyMenus
-            .AsNoTracking()
-            .Where(m => m.Date == date)
-            .Select(m => new
-            {
-                m.Id,
-                Entries = m.Entries.Select(entry => new
-                {
-                    entry.MenuItemId,
-                    Name = context.MenuItems.Where(item => item.Id == entry.MenuItemId).Select(item => item.Name).FirstOrDefault(),
-                    entry.PortionsTotal,
-                    entry.PortionsLeft,
-                }).ToList(),
-                Slots = m.Slots
-                    .OrderBy(slot => slot.Window.Start)
-                    .Select(slot => new DailyReportSlot(slot.Window.Start, slot.Window.End, slot.Capacity, slot.Booked))
-                    .ToList(),
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-
+        var menu = await MenuOn(date).FirstOrDefaultAsync(cancellationToken);
         if (menu is null)
         {
             return DailyMenuErrors.NotFoundForDate(date);
         }
 
-        var demand = await DemandQueries.CountedLines(context)
-            .Where(line => line.MenuDate == date)
-            .GroupBy(line => new { line.MenuItemId, line.Status })
-            .Select(group => new { group.Key.MenuItemId, group.Key.Status, Portions = group.Sum(line => line.Quantity) })
-            .ToListAsync(cancellationToken);
+        var demand = await ReportQueries.Demand(context, date, date).ToListAsync(cancellationToken);
+        var turnedAway = await ReportQueries.TurnedAway(context, date, date).ToListAsync(cancellationToken);
 
-        var turnedAway = await DemandQueries.TurnedAway(context)
-            .Where(refusal => refusal.MenuDate == date)
-            .GroupBy(refusal => refusal.MenuItemId)
-            .Select(group => new { MenuItemId = group.Key, Portions = group.Sum(refusal => refusal.Portions) })
-            .ToDictionaryAsync(row => row.MenuItemId, row => row.Portions, cancellationToken);
+        return new DailyReport(menu.Id, date, Dishes(menu.Entries, demand, turnedAway), menu.Slots);
+    }
 
+    /// <summary>The menu of the date with its dishes' stock and names, and its slots by start time.</summary>
+    private IQueryable<MenuRow> MenuOn(DateOnly date) =>
+        context.DailyMenus
+            .AsNoTracking()
+            .Where(m => m.Date == date)
+            .Select(m => new MenuRow
+            {
+                Id = m.Id,
+                Entries = m.Entries.Select(entry => new EntryRow
+                {
+                    MenuItemId = entry.MenuItemId,
+                    Name = context.MenuItems.Where(item => item.Id == entry.MenuItemId).Select(item => item.Name).FirstOrDefault(),
+                    PortionsTotal = entry.PortionsTotal,
+                    PortionsLeft = entry.PortionsLeft,
+                }).ToList(),
+                Slots = m.Slots
+                    .OrderBy(slot => slot.Window.Start)
+                    .Select(slot => new DailyReportSlot(slot.Window.Start, slot.Window.End, slot.Capacity, slot.Booked))
+                    .ToList(),
+            });
+
+    /// <summary>Each dish of the menu with its portions by order status and turned away, ordered by name.</summary>
+    private static List<DailyReportDish> Dishes(List<EntryRow> entries, List<DemandCount> demand, List<TurnedAwayCount> turnedAway)
+    {
         int Portions(Guid menuItemId, OrderStatus status) =>
             demand.Where(row => row.MenuItemId == menuItemId && row.Status == status).Sum(row => row.Portions);
 
-        var dishes = menu.Entries
+        return entries
             .Select(entry => new DailyReportDish(
                 entry.MenuItemId,
                 entry.Name,
@@ -64,10 +64,28 @@ public sealed class EfDailyReportReader(CampusCanteenDbContext context) : IDaily
                 Portions(entry.MenuItemId, OrderStatus.Placed),
                 Portions(entry.MenuItemId, OrderStatus.PickedUp),
                 Portions(entry.MenuItemId, OrderStatus.NoShow),
-                turnedAway.GetValueOrDefault(entry.MenuItemId)))
+                turnedAway.Where(row => row.MenuItemId == entry.MenuItemId).Sum(row => row.Portions)))
             .OrderBy(dish => dish.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
 
-        return new DailyReport(menu.Id, date, dishes, menu.Slots);
+    private sealed class MenuRow
+    {
+        public Guid Id { get; init; }
+
+        public List<EntryRow> Entries { get; init; } = [];
+
+        public List<DailyReportSlot> Slots { get; init; } = [];
+    }
+
+    private sealed class EntryRow
+    {
+        public Guid MenuItemId { get; init; }
+
+        public string? Name { get; init; }
+
+        public int PortionsTotal { get; init; }
+
+        public int PortionsLeft { get; init; }
     }
 }
