@@ -63,7 +63,8 @@
             ],
             "coverageReporters": [
               "html",
-              "text-summary"
+              "text-summary",
+              "json-summary"
             ],
             "buildTarget": ":build:testing",
             "runner": "vitest",

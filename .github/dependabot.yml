@@ -1,0 +1,64 @@
+# Dependabot (README §13, D69; teacher's review MAJ-02): weekly update PRs for the API's NuGet packages, the frontend's
+# npm packages and the GitHub Actions in ci.yml. Minor and patch updates come grouped, one PR per ecosystem a week;
+# a major update comes alone. M1 merges them like any other PR, after CI. A release must have been out 14 days first
+# (`cooldown`), as the angular-frontend skill asks for a new package. Security updates are not delayed by it.
+
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    # Finds Directory.Packages.props (central package management, D50).
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
+    groups:
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Sprint 2 (binding): FluentAssertions stays on 7.x (Apache 2.0). Never 8.
+      - dependency-name: FluentAssertions
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
+    groups:
+      # The Angular packages move together: one PR for all of them, never one at a time.
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*', 'angular-eslint']
+        update-types: [minor, patch]
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # @playwright/test must match the CI image tag mcr.microsoft.com/playwright:v<version>-resolute in ci.yml (D39):
+      # a bump of the package alone would run the tests against the wrong browser build. Bump both by hand, in one PR.
+      - dependency-name: '@playwright/test'
+      # A major Angular upgrade goes one version at a time with `ng update`, reading every migration
+      # (angular-frontend rule 15), never as a version bump in package.json.
+      - dependency-name: '@angular/*'
+        update-types: [version-update:semver-major]
+      - dependency-name: '@angular-devkit/*'
+        update-types: [version-update:semver-major]
+      - dependency-name: angular-eslint
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns: ['*']

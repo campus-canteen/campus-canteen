@@ -6,7 +6,10 @@
 #   API on a fresh database and the dev server, so they never share data with Newman). It runs inside Microsoft's
 #   Playwright image, which already holds Chromium and every library it needs, so no step installs packages from
 #   Ubuntu's mirrors (D39). The image tag must match @playwright/test in frontend/package.json.
-# Artifacts are kept briefly (README §13, D34): the coverage report 7 days, Playwright's report only when it fails,
+# Both jobs also fail on a package with a known high or critical vulnerability (NuGet and npm audits), and both write
+# their coverage summary to the run's summary page (teacher's review MAJ-02, action 4; D69). Dependabot proposes the
+# updates (.github/dependabot.yml).
+# Artifacts are kept briefly (README §13, D34): both coverage reports 7 days, Playwright's report only when it fails,
 # 5 days; the repository deletes any artifact or log after 14 days.
 
 name: CI
@@ -49,6 +52,15 @@ jobs:
           dotnet restore
           dotnet tool restore
 
+      - name: No vulnerable NuGet package (high or critical)
+        # The command exits 0 whatever it finds, so the step reads its output, which stays in the log.
+        run: |
+          dotnet list package --vulnerable --include-transitive 2>&1 | tee "$RUNNER_TEMP/nuget-audit.txt"
+          if grep -qE '\b(High|Critical)\b' "$RUNNER_TEMP/nuget-audit.txt"; then
+            echo "::error::A NuGet package has a known high or critical vulnerability: update it (README §13)."
+            exit 1
+          fi
+
       - name: Build (warnings are errors, complexity above 10 fails)
         run: dotnet build --no-restore
 
@@ -71,8 +83,9 @@ jobs:
 
       - name: Coverage report
         run: |
-          dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/ci -reporttypes:"Html;TextSummary"
+          dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/ci -reporttypes:"Html;TextSummary;MarkdownSummaryGithub"
           cat coverage/ci/Summary.txt
+          cat coverage/ci/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Coverage gate (100 % of domain and handlers)
         run: |
@@ -153,6 +166,10 @@ jobs:
       - name: Install (package-lock.json)
         run: npm ci
 
+      - name: No vulnerable production package (high or critical)
+        # Production dependencies only: the dev tools (build, tests, lint) never reach the browser.
+        run: npm audit --audit-level=high --omit=dev
+
       - name: Lint (ESLint, angular-eslint; no error, no warning)
         run: npm run lint
 
@@ -164,6 +181,18 @@ jobs:
 
       - name: Specs (Vitest on jsdom, with coverage)
         run: npm test
+
+      - name: Frontend coverage on the run's summary page
+        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the frontend coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage-report
+          path: frontend/coverage
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Build the API for the end-to-end tests
         working-directory: .
