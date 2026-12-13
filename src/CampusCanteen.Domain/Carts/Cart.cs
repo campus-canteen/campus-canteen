@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 namespace CampusCanteen.Domain.Carts;
 
 /// <summary>
@@ -11,21 +9,15 @@ public sealed class Cart
 {
     private List<CartLine> _lines;
 
-    private Cart(Guid id, Guid studentId, DateOnly menuDate, TimeOnly? pickupStart, DateTime updatedAtUtc, List<CartLine> lines)
+    // Create and EF Core both use it; EF fills _lines (a JSON complex collection) afterwards, Create sets them.
+    private Cart(Guid id, Guid studentId, DateOnly menuDate, TimeOnly? pickupStart, DateTime updatedAtUtc)
     {
         Id = id;
         StudentId = studentId;
         MenuDate = menuDate;
         PickupStart = pickupStart;
         UpdatedAtUtc = updatedAtUtc;
-        _lines = lines;
-    }
-
-    // For EF Core materialisation only: EF fills _lines (a JSON complex collection) afterwards.
-    [ExcludeFromCodeCoverage(Justification = "Called only by EF Core; exercised by the integration tests (README §11).")]
-    private Cart(Guid id, Guid studentId, DateOnly menuDate, TimeOnly? pickupStart, DateTime updatedAtUtc)
-        : this(id, studentId, menuDate, pickupStart, updatedAtUtc, [])
-    {
+        _lines = [];
     }
 
     public Guid Id { get; }
@@ -81,9 +73,14 @@ public sealed class Cart
         }
 
         var stamped = CheckUpdatedAt(updatedAtUtc);
-        return stamped.IsFailure
-            ? stamped.Error
-            : new Cart(Guid.CreateVersion7(), studentId, menuDate, pickupStart, updatedAtUtc, newLines);
+        if (stamped.IsFailure)
+        {
+            return stamped.Error;
+        }
+
+        var cart = new Cart(Guid.CreateVersion7(), studentId, menuDate, pickupStart, updatedAtUtc);
+        cart._lines = newLines;
+        return cart;
     }
 
     /// <summary>The whole cart replaced by the student's latest save (the last save wins, D60). All-or-nothing.</summary>

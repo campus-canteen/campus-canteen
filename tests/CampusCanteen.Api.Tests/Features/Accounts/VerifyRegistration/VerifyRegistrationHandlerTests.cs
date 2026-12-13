@@ -21,7 +21,7 @@ public class VerifyRegistrationHandlerTests
     public VerifyRegistrationHandlerTests()
     {
         _pending = PendingRegistration.Start(
-            Email, "Ana Pop", "hashed:correct-horse", "hashed:" + Code, _clock.GetUtcNow().UtcDateTime, VerificationPolicy.Default);
+            new NewRegistration(Email, "Ana Pop", "hashed:correct-horse", "hashed:" + Code), _clock.GetUtcNow().UtcDateTime, VerificationPolicy.Default);
         _ = _registrations.AddAsync(_pending).Result;
     }
 

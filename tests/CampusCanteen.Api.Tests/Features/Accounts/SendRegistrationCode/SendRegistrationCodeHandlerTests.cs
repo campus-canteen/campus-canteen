@@ -204,7 +204,7 @@ public class SendRegistrationCodeHandlerTests
 
     private PendingRegistration Pending()
     {
-        var pending = PendingRegistration.Start(Email, "Ana", "hashed:pw", "hashed:111111", Now, VerificationPolicy.Default);
+        var pending = PendingRegistration.Start(new NewRegistration(Email, "Ana", "hashed:pw", "hashed:111111"), Now, VerificationPolicy.Default);
         _ = _registrations.AddAsync(pending).Result;
         return pending;
     }

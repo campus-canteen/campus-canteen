@@ -109,16 +109,7 @@ public sealed class PlaceOrderHandler(
         var window = menu.Slots.First(slot => slot.Window.Start == command.PickupStart).Window;
         var order = Order.Place(command.StudentId, command.MenuDate, window, clock.UtcNow, command.Lines).Value;
 
-        var added = await orders.AddAsync(order, cancellationToken);
-        if (added.IsFailure)
-        {
-            return added.Error;
-        }
-
-        // D60: the day's cart has become this order.
-        await carts.RemoveAsync(command.StudentId, command.MenuDate, cancellationToken);
-
-        var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
+        var saved = await AddAndSaveAsync(order, cancellationToken);
         if (saved.IsFailure)
         {
             return saved.Error;
@@ -128,6 +119,19 @@ public sealed class PlaceOrderHandler(
         // Each sender's own timeout bounds the send.
         await SendConfirmationAsync(order, items, command.Language, CancellationToken.None);
         return PlaceOrderResponse.From(order);
+    }
+
+    /// <summary>The order added, the day's cart removed (D60: it has become this order), and one save.</summary>
+    private async Task<Result> AddAndSaveAsync(Order order, CancellationToken cancellationToken)
+    {
+        var added = await orders.AddAsync(order, cancellationToken);
+        if (added.IsFailure)
+        {
+            return added.Error;
+        }
+
+        await carts.RemoveAsync(order.StudentId, order.MenuDate, cancellationToken);
+        return await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>
@@ -153,9 +157,9 @@ public sealed class PlaceOrderHandler(
                 return new OrderConfirmationEmail.Dish(item.Name, line.Quantity, item.Price.Amount);
             }),
         ];
-        var message = OrderConfirmationEmail.Create(
+        var message = OrderConfirmationEmail.Create(new OrderConfirmationEmail.Confirmation(
             student.Value.Email, student.Value.Name, order.MenuDate, order.Pickup.Start, order.Pickup.End, dishes,
-            clock.OrderCutoffLocal, language);
+            clock.OrderCutoffLocal, language));
         _ = await email.SendAsync(message, cancellationToken);
     }
 

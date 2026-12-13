@@ -102,9 +102,9 @@ public sealed class SendPasswordResetCodeHandler(
         }
     }
 
-    private Task<Result> SendAsync(string to, string code, string? language, CancellationToken cancellationToken)
+    private Task<Result> SendAsync(string recipient, string code, string? language, CancellationToken cancellationToken)
     {
         var minutes = (int)_policy.CodeLifetime.TotalMinutes;
-        return email.SendAsync(PasswordResetCodeEmail.Create(to, code, minutes, language), cancellationToken);
+        return email.SendAsync(PasswordResetCodeEmail.Create(recipient, code, minutes, language), cancellationToken);
     }
 }

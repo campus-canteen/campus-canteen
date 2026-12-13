@@ -70,6 +70,22 @@ public sealed class UpdateOrderHandler(
             return menu.Error;
         }
 
+        var allowed = await CheckChangeAsync(menu.Value, command, changes, cancellationToken);
+        if (allowed.IsFailure)
+        {
+            return allowed.Error;
+        }
+
+        return await ApplyAndCommitAsync(new PlannedChange(order.Value, menu.Value, changes), command, now, cancellationToken);
+    }
+
+    /// <summary>
+    /// The dishes that grow exist and are active, and the full new list keeps R29: an order above the share from before
+    /// the rule fits it once it changes (D61).
+    /// </summary>
+    private async Task<Result> CheckChangeAsync(
+        DailyMenu menu, UpdateOrderCommand command, IReadOnlyList<DishChange> changes, CancellationToken cancellationToken)
+    {
         List<Guid> grown = [.. changes.Where(change => change.Delta > 0).Select(change => change.MenuItemId)];
         var dishes = OrderedDishes.Check(grown, await menuItems.GetByIdsAsync(grown, cancellationToken));
         if (dishes.IsFailure)
@@ -77,14 +93,7 @@ public sealed class UpdateOrderHandler(
             return dishes.Error;
         }
 
-        // R29 on the full new list: an order above the share from before the rule fits it once it changes (D61).
-        var share = menu.Value.CheckShare(command.Lines.Select(line => (line.MenuItemId, line.Quantity)), options.Value.MaxShareOfDishPercent);
-        if (share.IsFailure)
-        {
-            return share.Error;
-        }
-
-        return await ApplyAndCommitAsync(order.Value, menu.Value, command, changes, now, cancellationToken);
+        return menu.CheckShare(command.Lines.Select(line => (line.MenuItemId, line.Quantity)), options.Value.MaxShareOfDishPercent);
     }
 
     /// <summary>The student's own order (another student's answers as if it did not exist, D42), still changeable (R20).</summary>
@@ -106,13 +115,12 @@ public sealed class UpdateOrderHandler(
     }
 
     private async Task<Result<UpdateOrderResponse>> ApplyAndCommitAsync(
-        Order order,
-        DailyMenu menu,
+        PlannedChange planned,
         UpdateOrderCommand command,
-        IReadOnlyList<DishChange> changes,
         DateTime now,
         CancellationToken cancellationToken)
     {
+        var (order, menu, changes) = planned;
         var moved = await MovePortionsAsync(menu, order, changes, cancellationToken);
         if (moved.IsFailure)
         {
@@ -199,4 +207,7 @@ public sealed class UpdateOrderHandler(
             return [.. deltas.Where(pair => pair.Value != 0).Select(pair => new DishChange(pair.Key, pair.Value))];
         }
     }
+
+    /// <summary>What one change of an order moves: the order, its day's menu and each dish whose quantity changes.</summary>
+    private sealed record PlannedChange(Order Order, DailyMenu Menu, IReadOnlyList<DishChange> Changes);
 }

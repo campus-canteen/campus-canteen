@@ -30,13 +30,13 @@ public class MenuItemTests
     }
 
     [Fact]
-    public void Given_InactiveFlag_When_Creating_Then_ItemIsInactive()
+    public void Given_ANewDish_When_Creating_Then_ItIsActive()
     {
-        var isActive = false;
+        var name = "Tomato soup";
 
-        var item = MenuItem.Create("Tomato soup", "Soup", TenLei, isActive);
+        var item = MenuItem.Create(name, "Soup", TenLei);
 
-        item.Value.IsActive.Should().BeFalse();
+        item.Value.IsActive.Should().BeTrue();
     }
 
     [Fact]
@@ -217,7 +217,8 @@ public class MenuItemTests
     [InlineData(false, null, false)]
     public void Given_ActiveState_When_SettingActive_Then_ChangesOnlyWhenAValueIsGiven(bool initial, bool? requested, bool expected)
     {
-        var item = MenuItem.Create("Tomato soup", "Soup", TenLei, initial).Value;
+        var item = MenuItem.Create("Tomato soup", "Soup", TenLei).Value;
+        item.SetActive(initial);
 
         item.SetActive(requested);
 

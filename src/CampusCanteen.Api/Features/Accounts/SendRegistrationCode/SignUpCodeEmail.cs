@@ -31,6 +31,6 @@ public static class SignUpCodeEmail
         minutes => $"Saisissez-le sur la page d’inscription dans un délai de {CodeEmail.FrenchMinutes(minutes)}.",
         "Si vous n’avez pas demandé ce code, ignorez cet e-mail : aucun compte n’est créé sans le code.");
 
-    public static EmailMessage Create(string to, string code, int minutes, string? language) =>
-        CodeEmail.Create(to, code, minutes, CodeEmail.Pick(language, English, Romanian, French));
+    public static EmailMessage Create(string recipient, string code, int minutes, string? language) =>
+        CodeEmail.Create(recipient, code, minutes, CodeEmail.Pick(language, English, Romanian, French));
 }

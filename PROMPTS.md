@@ -1135,6 +1135,21 @@ Template for the next entries:
 - **Bad output, and where it came from:** the long methods grew one figure at a time (turned away in Sprint 5, ratings in Sprint 7), each added as one more query in the same method, and the period report read the demand twice, once for its days and once for its dishes. The `efcore-sqlite-repositories` skill said what a reader reads, never how long a method may be or how its queries are named.
 - **Skill change:** `efcore-sqlite-repositories` (*Read interfaces*: a reader method over ~30 lines is split into named projections, counts read once, round trips pinned by the reader's test; *Context*: `ReportQueries` and the readers' round trips); `integration-testing` (*Context*: the readers' tests, `CountedReads`, 528 tests).
 
+### 113 · 2026-12-12 · Parameter records, CancelOrder split, Async names, one type per file (Sprint 8 item 9, step F5)
+
+- **Asked:** "now do F5 the same way" (M5), the teacher's review's MIN-05 (methods of 6 to 8 parameters, `CancelOrderHandler.HandleAsync` at 53 lines) and its naming notes (`SetStatus` without `Async`, two files with a second type, very short parameter names).
+- **Skills:** `cqrs` (handlers and domain), `unit-testing` and `integration-testing` (the callers in the tests, the drift guard).
+- **Result:** first, a commit with the model-drift test alone (`ModelMatchesMigrationsTests`), green on `main`. Then:
+  - **The constructors EF Core uses** (`MenuItem` 7, `PendingRegistration` 7, `Account` 6, `DishRating` 6) keep at most 5 bindable parameters, the rest set in an object initialiser. `Order`'s and `Cart`'s domain-only constructors lost their list parameter, the lines added afterwards.
+  - **New records:** `PendingRegistration.Start(NewRegistration, now, policy)`, `OrderConfirmationEmail.Create(Confirmation)` (its HTML part through a private `HtmlParts`), and `UpdateOrderHandler`'s private `PlannedChange`. `GetDemandForecastResponse.From` takes the target days, which `GetDemandForecastDayResponse.ForTargets` builds.
+  - `MenuItem.Create` lost `isActive`: only tests passed `false`, and they now use `SetActive(false)`.
+  - **Handlers split:** `CancelOrderHandler` into `LoadOwnOrderAsync`, `ReleaseToMenu` and `SaveAsync`; also `PlaceOrderHandler.AddAndSaveAsync` and `UpdateOrderHandler.CheckChangeAsync`.
+  - **Naming:** `SetStatusAsync`; `ISoldOutLog`, `IForecastLog`, `ISignInThrottle`, `AllergenList` and `EmailOptionsCheck` each in its own file. `to` → `recipient` for an email address (route 34 keeps `?to=` through `[FromQuery(Name = "to")]`), `me` → `meGroup`, `ai` → `aiOptions`.
+
+  The model is unchanged (the drift test). 1498 tests, 100 % (2829/2829 lines, 910/910 branches). Newman twice on one fresh database, 419 requests, 963 assertions, 0 failures.
+- **Bad output, and where it came from:** the `cqrs` skill capped complexity (D22) but said nothing of a method's parameters, its length, a `Task` method's name or a file's second type. Each factory and email helper grew one parameter per feature (a description, allergens, a language), and nothing stopped it.
+- **Skill change:** `cqrs` rule 12 (*Shape*: at most 5 parameters, with the records to use and the two exceptions; EF's constructors and the drift test; a handler method under ~35 lines; `Async`; one interface or class per file; names that say what they hold, wire names kept); *Context* (`Start(NewRegistration, …)`, `Create(Confirmation)`, `MenuItem.Create`). `integration-testing` *Context* (the drift guard, 518 tests).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*

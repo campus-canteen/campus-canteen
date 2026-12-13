@@ -17,6 +17,23 @@ public static class OrderConfirmationEmail
     /// <summary>One dish of the order: its name, how many, and its price for one.</summary>
     public sealed record Dish(string Name, int Quantity, decimal UnitPrice);
 
+    /// <summary>
+    /// What one confirmation says: to whom (<paramref name="Recipient"/>, the student's email, and their name), the day, the
+    /// pickup window, the dishes, the cutoff of the day (until when it can change) and the language of the student's page.
+    /// </summary>
+    public sealed record Confirmation(
+        string Recipient,
+        string Name,
+        DateOnly Day,
+        TimeOnly PickupStart,
+        TimeOnly PickupEnd,
+        IReadOnlyList<Dish> Dishes,
+        TimeOnly Cutoff,
+        string? Language);
+
+    /// <summary>The texts the HTML part shows, already written in the language.</summary>
+    private sealed record HtmlParts(string Name, string Date, string Window, IReadOnlyList<Dish> Dishes, string Total, string Change);
+
     /// <summary>One language's words. <paramref name="Colon"/> is what follows a label (French puts a no-break space before it).</summary>
     private sealed record Words(
         string Lang,
@@ -77,24 +94,18 @@ public static class OrderConfirmationEmail
         " : ",
         ",");
 
-    public static EmailMessage Create(
-        string to,
-        string name,
-        DateOnly day,
-        TimeOnly pickupStart,
-        TimeOnly pickupEnd,
-        IReadOnlyList<Dish> dishes,
-        TimeOnly cutoff,
-        string? language)
+    public static EmailMessage Create(Confirmation confirmation)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(dishes);
+        ArgumentNullException.ThrowIfNull(confirmation);
+        ArgumentNullException.ThrowIfNull(confirmation.Name);
+        ArgumentNullException.ThrowIfNull(confirmation.Dishes);
 
-        var words = EmailText.Pick(language, English, Romanian, French);
-        var date = words.Date(day);
-        var window = $"{Time(pickupStart)}–{Time(pickupEnd)}";
+        var (name, dishes) = (confirmation.Name, confirmation.Dishes);
+        var words = EmailText.Pick(confirmation.Language, English, Romanian, French);
+        var date = words.Date(confirmation.Day);
+        var window = $"{Time(confirmation.PickupStart)}–{Time(confirmation.PickupEnd)}";
         var total = Money(dishes.Sum(dish => dish.Quantity * dish.UnitPrice), words);
-        var change = words.Change(Time(cutoff));
+        var change = words.Change(Time(confirmation.Cutoff));
 
         // "\n" on every machine; the MIME writer turns line ends into the CRLF email needs.
         string[] lines =
@@ -111,13 +122,14 @@ public static class OrderConfirmationEmail
             change,
         ];
 
-        return new EmailMessage(to, words.Subject(date), string.Join('\n', lines), Html(words, name, date, window, dishes, total, change));
+        var html = Html(words, new HtmlParts(name, date, window, dishes, total, change));
+        return new EmailMessage(confirmation.Recipient, words.Subject(date), string.Join('\n', lines), html);
     }
 
     /// <summary>The same words as HTML (D55): a small table of the dishes, nothing else. Every name a person chose is encoded.</summary>
-    private static string Html(
-        Words words, string name, string date, string window, IReadOnlyList<Dish> dishes, string total, string change)
+    private static string Html(Words words, HtmlParts parts)
     {
+        var (name, date, window, dishes, total, change) = parts;
         var rows = string.Join('\n', dishes.Select(dish =>
             $"""<tr><td style="padding: 2px 8px 2px 0;">{dish.Quantity} ×</td><td style="padding: 2px 16px 2px 0;">{EmailText.Html(dish.Name)}</td><td style="padding: 2px 0; text-align: right;">{Money(dish.Quantity * dish.UnitPrice, words)}</td></tr>"""));
 

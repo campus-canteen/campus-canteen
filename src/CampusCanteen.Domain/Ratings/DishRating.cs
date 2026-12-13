@@ -12,14 +12,14 @@ public sealed class DishRating
     /// <summary>R31: an order can be rated until this many days after its menu date (canteen-local), that day included.</summary>
     public const int RatingDays = 7;
 
-    private DishRating(Guid id, Guid orderId, Guid studentId, Guid menuItemId, bool liked, DateTime ratedAtUtc)
+    // EF Core binds this constructor too and sets the other columns through their private setters (step F5: at most five
+    // parameters; ModelMatchesMigrationsTests checks the model did not change).
+    private DishRating(Guid id, Guid orderId, Guid studentId, Guid menuItemId)
     {
         Id = id;
         OrderId = orderId;
         StudentId = studentId;
         MenuItemId = menuItemId;
-        Liked = liked;
-        RatedAtUtc = ratedAtUtc;
     }
 
     public Guid Id { get; }
@@ -130,7 +130,7 @@ public sealed class DishRating
             var kept = existing.FirstOrDefault(old => old.MenuItemId == rating.MenuItemId);
             if (kept is null)
             {
-                added.Add(new DishRating(Guid.CreateVersion7(), order.Id, order.StudentId, rating.MenuItemId, liked, nowUtc));
+                added.Add(new DishRating(Guid.CreateVersion7(), order.Id, order.StudentId, rating.MenuItemId) { Liked = liked, RatedAtUtc = nowUtc });
             }
             else
             {

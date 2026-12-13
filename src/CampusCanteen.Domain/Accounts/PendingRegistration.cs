@@ -7,16 +7,15 @@ namespace CampusCanteen.Domain.Accounts;
 /// </summary>
 public sealed class PendingRegistration
 {
-    private PendingRegistration(
-        Guid id, string email, string name, string passwordHash, string codeHash, DateTime sentAtUtc, DateTime expiresAtUtc)
+    // EF Core binds this constructor too and sets the other columns through their private setters (step F5: at most five
+    // parameters; ModelMatchesMigrationsTests checks the model did not change).
+    private PendingRegistration(Guid id, string email, string name, string passwordHash, string codeHash)
     {
         Id = id;
         Email = email;
         Name = name;
         PasswordHash = passwordHash;
         CodeHash = codeHash;
-        SentAtUtc = sentAtUtc;
-        ExpiresAtUtc = expiresAtUtc;
     }
 
     public Guid Id { get; }
@@ -43,18 +42,26 @@ public sealed class PendingRegistration
     /// A new sign-up with a new, time-ordered id (D21). The email and the name are the ones <c>Account.CanCreate</c>
     /// accepted (the handler checks them first), so they are only normalised here.
     /// </summary>
-    public static PendingRegistration Start(
-        string email, string name, string passwordHash, string codeHash, DateTime nowUtc, VerificationPolicy policy)
+    public static PendingRegistration Start(NewRegistration registration, DateTime nowUtc, VerificationPolicy policy)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(email);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
-        ArgumentException.ThrowIfNullOrWhiteSpace(codeHash);
+        ArgumentNullException.ThrowIfNull(registration);
+        ArgumentException.ThrowIfNullOrWhiteSpace(registration.Email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(registration.Name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(registration.PasswordHash);
+        ArgumentException.ThrowIfNullOrWhiteSpace(registration.CodeHash);
         ArgumentNullException.ThrowIfNull(policy);
         EmailedCode.EnsureUtc(nowUtc);
 
         return new PendingRegistration(
-            Guid.CreateVersion7(), Account.NormalizeEmail(email), name.Trim(), passwordHash, codeHash, nowUtc, nowUtc + policy.CodeLifetime);
+            Guid.CreateVersion7(),
+            Account.NormalizeEmail(registration.Email),
+            registration.Name.Trim(),
+            registration.PasswordHash,
+            registration.CodeHash)
+        {
+            SentAtUtc = nowUtc,
+            ExpiresAtUtc = nowUtc + policy.CodeLifetime,
+        };
     }
 
     /// <summary>When a new code may be sent.</summary>

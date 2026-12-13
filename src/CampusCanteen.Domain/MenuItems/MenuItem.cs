@@ -6,15 +6,15 @@ public sealed class MenuItem
     /// <summary>The longest description a dish may have, in characters, after trimming (R21).</summary>
     public const int DescriptionMaxLength = 300;
 
-    private MenuItem(Guid id, string name, string category, Price price, bool isActive, string description, Allergens allergens)
+    // EF Core binds this constructor too; it sets the other columns through their private setters (step F5: at most five
+    // parameters, and the model unchanged, which ModelMatchesMigrationsTests checks).
+    private MenuItem(Guid id, string name, string category, Price price)
     {
         Id = id;
         Name = name;
         Category = category;
         Price = price;
-        IsActive = isActive;
-        Description = description;
-        Allergens = allergens;
+        Description = string.Empty;
     }
 
     public Guid Id { get; }
@@ -33,14 +33,16 @@ public sealed class MenuItem
     /// <summary>The allergens the manager entered, only from the EU's 14 (R22); <see cref="Allergens.None"/> means none were entered.</summary>
     public Allergens Allergens { get; private set; }
 
-    /// <summary>Creates a dish with a new, time-ordered id (D21). Name uniqueness (R12) needs all dishes: the handler checks it.</summary>
+    /// <summary>
+    /// Creates an active dish with a new, time-ordered id (D21). Name uniqueness (R12) needs all dishes: the handler checks
+    /// it. <see cref="SetActive"/> deactivates it.
+    /// </summary>
     /// <param name="category">Optional; <c>null</c> or blank is stored as an empty category.</param>
     /// <param name="description">Optional; <c>null</c> or blank is stored as an empty description (R21).</param>
     public static Result<MenuItem> Create(
         string name,
         string? category,
         Price price,
-        bool isActive = true,
         string? description = null,
         Allergens allergens = Allergens.None)
     {
@@ -52,7 +54,12 @@ public sealed class MenuItem
             return valid.Error;
         }
 
-        return new MenuItem(Guid.CreateVersion7(), name.Trim(), Clean(category), price, isActive, Clean(description), allergens);
+        return new MenuItem(Guid.CreateVersion7(), name.Trim(), Clean(category), price)
+        {
+            IsActive = true,
+            Description = Clean(description),
+            Allergens = allergens,
+        };
     }
 
     /// <summary>Replaces every detail but the active state; all or nothing.</summary>

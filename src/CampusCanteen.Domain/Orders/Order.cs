@@ -12,7 +12,7 @@ public sealed class Order
 {
     private readonly List<OrderLine> _lines;
 
-    private Order(Guid id, Guid studentId, DateOnly menuDate, PickupWindow pickup, DateTime placedAtUtc, List<OrderLine> lines)
+    private Order(Guid id, Guid studentId, DateOnly menuDate, PickupWindow pickup, DateTime placedAtUtc)
     {
         Id = id;
         StudentId = studentId;
@@ -20,13 +20,13 @@ public sealed class Order
         Pickup = pickup;
         PlacedAtUtc = placedAtUtc;
         Status = OrderStatus.Placed;
-        _lines = lines;
+        _lines = [];
     }
 
     // For EF Core materialisation only: EF fills Pickup (a complex property) and _lines afterwards.
     [ExcludeFromCodeCoverage(Justification = "Called only by EF Core; exercised by the integration tests (README §11).")]
     private Order(Guid id, Guid studentId, DateOnly menuDate, DateTime placedAtUtc, OrderStatus status)
-        : this(id, studentId, menuDate, null!, placedAtUtc, [])
+        : this(id, studentId, menuDate, null!, placedAtUtc)
     {
         Status = status;
     }
@@ -68,7 +68,9 @@ public sealed class Order
             return newLines.Error;
         }
 
-        return new Order(Guid.CreateVersion7(), studentId, menuDate, pickup, placedAtUtc, [.. newLines.Value]);
+        var order = new Order(Guid.CreateVersion7(), studentId, menuDate, pickup, placedAtUtc);
+        order._lines.AddRange(newLines.Value);
+        return order;
     }
 
     /// <summary>

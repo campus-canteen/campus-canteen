@@ -62,7 +62,7 @@ public sealed class SendRegistrationCodeHandler(
     {
         var code = codes.Next();
         var registration = PendingRegistration.Start(
-            command.Email!, command.Name!, hasher.Hash(command.Password!), hasher.Hash(code), clock.UtcNow, _policy);
+            new NewRegistration(command.Email!, command.Name!, hasher.Hash(command.Password!), hasher.Hash(code)), clock.UtcNow, _policy);
 
         var sent = await SendAsync(registration.Email, code, command.Language, cancellationToken);
         if (sent.IsFailure)
@@ -98,10 +98,10 @@ public sealed class SendRegistrationCodeHandler(
         return updated.IsFailure ? updated.Error : await SaveAsync(registration, cancellationToken);
     }
 
-    private Task<Result> SendAsync(string to, string code, string? language, CancellationToken cancellationToken)
+    private Task<Result> SendAsync(string recipient, string code, string? language, CancellationToken cancellationToken)
     {
         var minutes = (int)_policy.CodeLifetime.TotalMinutes;
-        return email.SendAsync(SignUpCodeEmail.Create(to, code, minutes, language), cancellationToken);
+        return email.SendAsync(SignUpCodeEmail.Create(recipient, code, minutes, language), cancellationToken);
     }
 
     private async Task<Result<SendRegistrationCodeResponse>> SaveAsync(
