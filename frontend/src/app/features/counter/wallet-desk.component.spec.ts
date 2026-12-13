@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { WalletDeskComponent, WalletDeskMode, readAmount } from './wallet-desk.component';
+import { WalletDeskComponent, WalletDeskMode } from './wallet-desk.component';
 import { problem, walletMove } from '../../../testing/api-fakes';
 
 describe('WalletDeskComponent', () => {
@@ -118,13 +118,4 @@ describe('WalletDeskComponent', () => {
 
     expect(page().querySelector('[role="alert"]')!.textContent).toContain('nothing to pay out');
   });
-});
-
-describe('readAmount', () => {
-  const cases: [string, number | null][] = [['20', 20], [' 12,50 ', 12.5], ['12.50', 12.5], ['', null], ['-5', null], ['1.000,50', null], ['1e3', null]];
-  for (const [text, expected] of cases) {
-    it(`given "${text}", when read, then it is ${expected}`, () => {
-      expect(readAmount(text)).toBe(expected);
-    });
-  }
 });

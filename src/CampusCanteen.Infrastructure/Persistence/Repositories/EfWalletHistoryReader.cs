@@ -42,5 +42,6 @@ public sealed class EfWalletHistoryReader(CampusCanteenDbContext context) : IWal
             entry.Amount,
             entry.CreatedAtUtc,
             entry.OrderId,
-            context.Orders.Where(order => order.Id == entry.OrderId).Select(order => (DateOnly?)order.MenuDate).FirstOrDefault()));
+            context.Orders.Where(order => order.Id == entry.OrderId).Select(order => (DateOnly?)order.MenuDate).FirstOrDefault(),
+            entry.Kind == WalletEntryKind.TopUp && entry.ByAccountId == null));
 }

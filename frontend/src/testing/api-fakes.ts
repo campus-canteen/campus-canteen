@@ -81,7 +81,7 @@ export function wallet(overrides: Partial<Wallet> = {}): Wallet {
 }
 
 export function walletEntry(overrides: Partial<WalletEntry> = {}): WalletEntry {
-  return { id: id('0196a000'), kind: 'TopUp', amount: 20, createdAtUtc: '2026-11-02T07:15:00Z', orderId: null, menuDate: null, ...overrides };
+  return { id: id('0196a000'), kind: 'TopUp', amount: 20, createdAtUtc: '2026-11-02T07:15:00Z', orderId: null, menuDate: null, byCard: false, ...overrides };
 }
 
 /** The counter's answer to a top-up or a payout (routes 44, 45): Ana Pop's wallet (SYNTHETIC). */

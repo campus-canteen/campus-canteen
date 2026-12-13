@@ -258,7 +258,9 @@ test.describe('publisher', () => {
     await signInThroughPage(page, 'staff', staff.manager);
 
     await goToStaffPage(page, 'Manager', 'Menus');
-    await page.getByLabel('Copy from a past day', { exact: true }).fill(addDays(today, -1));
+    // Long before any seeded history. Not yesterday: the other flows leave a menu on their own today (`todaysMenu`), so a
+    // run that passes midnight, or a second one the next day on the same database, finds one there.
+    await page.getByLabel('Copy from a past day', { exact: true }).fill(addDays(today, -400));
     await page.getByRole('button', { name: 'Show menu' }).click();
     await expect(page.getByText('There is no menu published for this day.')).toBeVisible();
 

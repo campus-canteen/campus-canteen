@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-10 (Sprint 8, item 1)
-- **README:** §15 D67 · §12 Sprint 8 (item 1, its last step); extends D66 · later §7, §8.2, §8.5, §11 and §17 in the step's PR
+- **README:** §15 D67 · §12 Sprint 8 (item 1, its last step); extends D66 · §5 R35 · §6 UC-35 · §7 routes 46–48 · §8.2 · §8.5 · §11 · §17
 
 ## Context
 
@@ -28,4 +28,10 @@ Chosen by M1 on 10 Dec 2026 (as Claude recommended):
 - Running it for real needs M1's Stripe test account, its keys in user secrets and the Stripe CLI running. README §17 says how; Claude never sees a key.
 - One new route for the student (start a card top-up) and one anonymous route for Stripe (the webhook, accepted only with a valid signature). `RouteAuthorizationTests` covers both.
 - Tests use a fake Stripe client and signed test events: a bad signature, the same event twice, an unknown session, the amount checked against the session's.
+- **As built (step W4, 13 Dec 2026):**
+  - **`Stripe:Mode` picks the provider,** instead of the keys being there or not: `Fake` in Development, `Test` with the `http-stripe` profile, `Off` in `appsettings.json` (a card top-up is then `Payment.Unavailable`, 503). With the keys alone deciding, the end-to-end tests and Newman on a machine that has them would open real Stripe checkouts; it is how `Email:Mode` works too (D56). The fake provider stops the API from starting anywhere but in Development, since its checkout gives money away.
+  - **No table of checkouts and no migration.** The checkout's metadata carries the student's id and the amount, and comes back in the signed event; only a holder of the secret key can write it. The ledger's unique reference, `card:{checkout id}`, is what credits a checkout once. A signed event with nothing of ours in it is answered 200 `Ignored`, since Stripe sends again for days whatever is refused.
+  - **Both providers share the webhook's code:** the fake one writes the event Stripe would send and signs it with a secret made when the API starts.
+  - **Stripe is told the amount and the student's id,** never a name or an email. Cards only, always in RON (Adaptive Pricing off), so a completed checkout is a paid one.
+  - A top-up by card has no staff account in the ledger; route 43 gives it `byCard`.
 - Not done: saved cards, refunds back to a card, any live payment.

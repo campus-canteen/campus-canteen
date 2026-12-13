@@ -31,6 +31,54 @@ public class WalletTests
     }
 
     [Fact]
+    [Trait("Decision", "D67")]
+    public void Given_APaidCheckout_When_ToppingUpByCard_Then_AddsAnEntryKeyedByTheCheckoutAndNoStaffAccount()
+    {
+        var wallet = Wallet.Open(Student);
+
+        var result = wallet.TopUpByCard(50m, " cs_test_1 ", Now);
+
+        result.IsSuccess.Should().BeTrue();
+        wallet.Balance.Should().Be(50m);
+        var entry = wallet.Entries.Single();
+        entry.Kind.Should().Be(WalletEntryKind.TopUp);
+        entry.Reference.Should().Be("card:cs_test_1");
+        entry.ByAccountId.Should().BeNull();
+        entry.OrderId.Should().BeNull();
+        entry.CreatedAtUtc.Should().Be(Now);
+    }
+
+    [Fact]
+    [Trait("Decision", "D67")]
+    public void Given_ACheckoutAlreadyCredited_When_ToppingUpByCardAgain_Then_IsRefusedAndOnlyAnotherCheckoutAdds()
+    {
+        var wallet = Wallet.Open(Student);
+        wallet.TopUpByCard(50m, "cs_test_1", Now);
+
+        var again = wallet.TopUpByCard(50m, "cs_test_1", Now);
+        var another = wallet.TopUpByCard(10m, "cs_test_2", Now);
+
+        again.Error.Code.Should().Be("Wallet.CardTopUpAlreadyCredited");
+        another.IsSuccess.Should().BeTrue();
+        wallet.Balance.Should().Be(60m);
+    }
+
+    [Theory]
+    [Trait("Decision", "D67")]
+    [InlineData(0, "cs_test_1", "Wallet.InvalidAmount")]
+    [InlineData(-5, "cs_test_1", "Wallet.InvalidAmount")]
+    [InlineData(50, " ", "Wallet.ReferenceRequired")]
+    public void Given_NoAmountOrNoCheckout_When_ToppingUpByCard_Then_IsRefusedAndAddsNothing(int amount, string sessionId, string code)
+    {
+        var wallet = Wallet.Open(Student);
+
+        var result = wallet.TopUpByCard(amount, sessionId, Now);
+
+        result.Error.Code.Should().Be(code);
+        wallet.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Given_AnAmount_When_ToppingUp_Then_AddsAPositiveEntryByTheStaffAccount()
     {
         var wallet = Wallet.Open(Student);

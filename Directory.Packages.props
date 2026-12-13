@@ -46,6 +46,12 @@
     <PackageVersion Include="MailKit" Version="5.0.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Card top-ups (D67): Stripe's own library (Apache 2.0), for Checkout in test mode and the webhook's signature. -->
+    <PackageVersion Include="Stripe.net" Version="53.2.0" />
+    <!-- Stripe.net asks for 10.0.0, the .NET 10 line: pinned to the .NET 11 line (D50); never referenced directly. -->
+    <PackageVersion Include="System.Configuration.ConfigurationManager" Version="11.0.0" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Sprint 2: FluentAssertions must stay on 7.x (Apache 2.0). Never upgrade to 8. -->
     <PackageVersion Include="FluentAssertions" Version="7.*" />
     <!-- Tests (unit-testing skill): versions checked together on net11.0. No mocking library. -->

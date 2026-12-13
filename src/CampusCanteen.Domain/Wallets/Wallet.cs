@@ -121,6 +121,35 @@ public sealed class Wallet
         return Result.Success();
     }
 
+    /// <summary>
+    /// Money paid by card on the provider's checkout page <paramref name="sessionId"/> (D67). One checkout is credited once:
+    /// the same one again is <c>Wallet.CardTopUpAlreadyCredited</c> and changes nothing.
+    /// </summary>
+    public Result TopUpByCard(decimal amount, string sessionId, DateTime nowUtc)
+    {
+        EnsureUtc(nowUtc);
+
+        var rounded = Round(amount);
+        if (rounded <= 0)
+        {
+            return WalletErrors.InvalidAmount;
+        }
+
+        if (string.IsNullOrWhiteSpace(sessionId))
+        {
+            return WalletErrors.ReferenceRequired;
+        }
+
+        var reference = $"card:{sessionId.Trim()}";
+        if (_entries.Exists(entry => entry.Reference == reference))
+        {
+            return WalletErrors.CardTopUpAlreadyCredited;
+        }
+
+        _entries.Add(WalletEntry.ByCard(rounded, reference, nowUtc));
+        return Result.Success();
+    }
+
     /// <summary>The whole balance paid out in cash by <paramref name="byAccountId"/>, leaving the wallet at zero (D68).</summary>
     public Result PayOut(Guid byAccountId, DateTime nowUtc)
     {

@@ -9,6 +9,9 @@ public sealed record TopUpRange(decimal Min, decimal Max)
     /// <summary>Cash at the counter: 1 to 500 RON per top-up (D66).</summary>
     public static TopUpRange Counter { get; } = new(1m, 500m);
 
+    /// <summary>By card on the provider's page: 10 to 500 RON per top-up (D67).</summary>
+    public static TopUpRange Card { get; } = new(10m, 500m);
+
     /// <summary>
     /// Whether <paramref name="amount"/> is in the range, both ends included, in RON with at most 2 decimals: a missing
     /// amount or a third decimal is refused rather than rounded, so the wallet never takes other money than was counted.

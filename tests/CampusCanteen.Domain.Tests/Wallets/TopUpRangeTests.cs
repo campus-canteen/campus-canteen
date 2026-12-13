@@ -31,6 +31,19 @@ public class TopUpRangeTests
         result.Error.Message.Should().Contain("1.00 to 500.00 RON");
     }
 
+    [Theory]
+    [Trait("Decision", "D67")]
+    [InlineData("10", true)]
+    [InlineData("500", true)]
+    [InlineData("9.99", false)]
+    [InlineData("500.01", false)]
+    public void Given_AnAmountByCard_When_Checking_Then_OnlyTenToFiveHundredPasses(string amount, bool allowed)
+    {
+        var result = TopUpRange.Card.Check(decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture));
+
+        result.IsSuccess.Should().Be(allowed);
+    }
+
     [Fact]
     public void Given_NoAmount_When_Checking_Then_ReturnsInvalidTopUp()
     {

@@ -1174,6 +1174,14 @@ Template for the next entries:
 - **Bad output, and where it came from:** three. (1) *Save changes* was disabled whenever the balance had not been read, even for a change that only gives money back; found reading the code again, before its spec. (2) At 360 px the wallet's history showed *When* and *What* and the amount was off the frame; found in the shots. (3) The new read of the balance failed 165 specs, most in files that had nothing to do with it.
 - **Skill change:** `angular-frontend`: rule 1 (a hint never blocks on what was not read), rule 13 (the column people open the page for is in view on a phone) and *Context*. `frontend-testing`: *Context* (a page's new side read, the fakes, the flow, counts). `integration-testing`, `postman-newman`: counts. Improvements 31 and 32.
 
+### 117 · 2026-12-13 · The top-up by card: Stripe's test mode and a fake provider (Sprint 8 item 1, step W4, D67)
+
+- **Asked:** "start W4" (M1), with no Stripe keys yet: built on the fake provider; M1 then checked it on Stripe's test page with a test card and the Stripe CLI, and it worked.
+- **Skills:** `cqrs`, `unit-testing`, `integration-testing`, `postman-newman`, `angular-frontend`, `frontend-testing`.
+- **Result:** routes 46 `POST /me/wallet/card-top-ups`, 47 `POST /payments/stripe/webhook` and 48, the fake's checkout page (Development only); R35, UC-35; `IPaymentProvider` with three adapters, all reading events through one `StripeEventReader`; `Stripe.net` 53.2.0; *Top up by card* on the *Wallet* page, in three languages (866 texts). No model change. `Stripe:Mode` picks the provider instead of the keys being there (ADR 067, *As built*): with keys stored, the tests of that machine would have opened real checkouts. 1899 tests, 100 % (3245/3245 lines, 1068/1068 branches, 45 handlers); Newman twice on one fresh database, 463 requests, 1074 assertions; 1484 specs in 83 files; one end-to-end test more, on the desktop and the phone.
+- **Bad output, and where it came from:** two. (1) A body over the webhook's limit answered 413 with no `code`, against README §7; every test passed, since the integration tests' server does not enforce the limit, and only `curl` against the running API showed it. (2) The end-to-end test looked for `getByRole('status')`, which is also the page's *Loading*; it failed on both projects.
+- **Skill change:** `cqrs`: a route that reads the body itself (`BindAsync`, the size limit, the `curl`), and *Context*. The other five: *Context*. Improvement 33.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1752,3 +1760,15 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "**On a phone, the column people open the page for is in view without scrolling:** a secondary value (the time, an order's link) goes on a second line of the first cell instead of taking a column …"
 
 **Re-run:** the same shots in Romanian and French at 360 px: each amount in view.
+
+### 33 · `cqrs`: a route that reads the body itself
+
+**Before** (rule 7): nothing about a request whose exact text matters, or about how much of a body an open route reads.
+
+**Bad output it produced.** The webhook's first version took its size limit from `RequestSizeLimitAttribute`, and a larger body answered 413 without a `code`. No test could see it: the integration tests' server does not enforce the limit.
+
+**After:**
+
+> "**A route that reads the body itself** (a webhook, whose signature covers every byte) binds it in the request's static `BindAsync(HttpContext)` … and, being open to anyone, sets `.WithMetadata(new RequestSizeLimitAttribute(bytes))`; over it is 413 `Request.TooLarge`. Kestrel enforces that, the integration tests' server does not: try it once with `curl`."
+
+**Re-run:** `RequestErrorsTests` for the code, and 300 KB posted to the running API: 413.

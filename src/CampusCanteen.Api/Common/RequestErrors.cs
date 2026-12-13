@@ -22,6 +22,9 @@ public static class RequestErrors
     /// <summary>The route exists but not for this HTTP method (405).</summary>
     public const string MethodNotAllowedCode = "Request.MethodNotAllowed";
 
+    /// <summary>The body is larger than the route takes: the webhook's 256 KB, or the server's own limit (413).</summary>
+    public const string TooLargeCode = "Request.TooLarge";
+
     /// <summary>An unexpected exception: always a bug, never an expected failure (500).</summary>
     public const string UnexpectedCode = "Server.Unexpected";
 
@@ -49,6 +52,7 @@ public static class RequestErrors
             StatusCodes.Status403Forbidden => ForbiddenCode,
             StatusCodes.Status404NotFound => UnknownRouteCode,
             StatusCodes.Status405MethodNotAllowed => MethodNotAllowedCode,
+            StatusCodes.Status413PayloadTooLarge => TooLargeCode,
             >= StatusCodes.Status500InternalServerError => UnexpectedCode,
             _ => null,
         };

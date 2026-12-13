@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Email;
+using CampusCanteen.Api.Common.Payments;
 using CampusCanteen.Api.Features.Accounts;
 using CampusCanteen.Api.Features.Accounts.SeedAccounts;
 using CampusCanteen.Api.Features.Auth;
@@ -49,6 +50,9 @@ builder.Services.AddCanteenAuth(requireHttps);
 
 // Email (D53): SMTP, or the pickup folder in Development (Email:Mode).
 builder.Services.AddCanteenEmail();
+
+// Card top-ups (D67): Stripe's test mode, or a fake provider in Development (Stripe:Mode).
+builder.Services.AddCanteenPayments();
 
 // One hand-written handler per use case, registered explicitly by interface (README §8.1, no mediator).
 builder.Services.AddMenuItemsHandlers();
@@ -107,10 +111,19 @@ v1.MapAuthEndpoints();
 // Where email goes, in one line of the log (D55): the mode, and for SMTP the server and the user.
 EmailSetup.LogEmailSettings(app.Services);
 
+// And who takes card payments (D67), never a key.
+PaymentSetup.LogPaymentSettings(app.Services);
+
 // Development only, and only with email in the pickup folder: the last sign-up code sent to an address (D53).
 if (app.Environment.IsDevelopment() && EmailSetup.UsesPickupFolder(app.Services))
 {
     v1.MapDevMailEndpoints();
+}
+
+// Development only, and only with the fake provider: its checkout page (D67).
+if (app.Environment.IsDevelopment() && PaymentSetup.UsesFakeProvider(app.Services))
+{
+    v1.MapDevCheckoutEndpoints();
 }
 
 // The brief's own forecast route, kept as an alias of /api/v1/menu/forecast (D17), with the same policy.

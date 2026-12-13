@@ -29,6 +29,16 @@
         "ASPNETCORE_ENVIRONMENT": "Development",
         "Email__Mode": "GmailApi"
       }
+    },
+    "http-stripe": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5080",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Stripe__Mode": "Test"
+      }
     }
   }
 }

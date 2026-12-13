@@ -313,6 +313,13 @@ describe('API services', () => {
     expect(request.params.get('page')).toBe('2');
   });
 
+  it('given WalletsApiService, when starting a card top-up, then it POSTs the amount only', () => {
+    TestBed.inject(WalletsApiService).startCardTopUp({ amount: 50 }).subscribe();
+
+    const request = http.expectOne('/api/v1/me/wallet/card-top-ups').request;
+    expect([request.method, request.body]).toEqual(['POST', { amount: 50 }]);
+  });
+
   it('given WalletsApiService, when topping up, then it POSTs the email and amount', () => {
     TestBed.inject(WalletsApiService).topUp({ email: 'ana.pop@info.uaic.ro', amount: 20 }).subscribe();
 

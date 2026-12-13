@@ -20,7 +20,7 @@ describe('problemMessage', () => {
     const error = httpError(422, { code: 'Wallet.InsufficientFunds', detail: 'The wallet holds 4.50 RON; 12.00 RON is needed.' });
 
     expect(problemMessage(error, 'fallback')).toBe(
-      'Your wallet holds 4.50\u00a0RON, and this needs 12.00\u00a0RON. Top it up at the counter, or pay at the counter.');
+      'Your wallet holds 4.50\u00a0RON, and this needs 12.00\u00a0RON. Top it up on the Wallet page, or pay at the counter.');
   });
 
   it('given a top-up outside the range, when making the message, then it names the API\'s range', () => {

@@ -200,7 +200,7 @@ export class CartPanelComponent {
         : $localize`:@@ticket.pay.walletLoading:Loading your balance…`;
     }
     const held = this.ron(balance);
-    if (this.walletShort()) return $localize`:@@ticket.pay.walletShort:It holds ${held}:balance:, not enough for this order. Top it up at the counter.`;
+    if (this.walletShort()) return $localize`:@@ticket.pay.walletShort:It holds ${held}:balance:, not enough for this order. Top it up on the Wallet page or at the counter.`;
     const after = this.ron(roundCents(balance - this.cart.due()));
     return $localize`:@@ticket.pay.walletAfter:${after}:after: left after this order.`;
   });
@@ -210,7 +210,7 @@ export class CartPanelComponent {
     const balance = this.wallet.balance();
     if (balance === null) return this.walletHint();
     if (due > balance) {
-      return $localize`:@@ticket.pay.changeShort:Your wallet holds ${this.ron(balance)}:balance:, not enough for the extra ${this.ron(due)}:due:. Top it up at the counter.`;
+      return $localize`:@@ticket.pay.changeShort:Your wallet holds ${this.ron(balance)}:balance:, not enough for the extra ${this.ron(due)}:due:. Top it up on the Wallet page or at the counter.`;
     }
     const after = this.ron(roundCents(balance - due));
     if (due > 0) return $localize`:@@ticket.pay.changeCharged:Saving charges ${this.ron(due)}:due: more: ${after}:after: left.`;
