@@ -3178,7 +3178,9 @@
                       "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
                       "const json = pm.response.json();",
                       "pm.test('studentId is the student', function () { pm.expect(json.studentId).to.eql(pm.collectionVariables.get('orderStudentId')); });",
-                      "pm.test('one line of 1 portion', function () { pm.expect(json.lines).to.eql([{ menuItemId: pm.collectionVariables.get('orderDishId'), quantity: 1 }]); });",
+                      "pm.test('one line of 1 portion', function () { pm.expect(json.lines.map(line => ({ menuItemId: line.menuItemId, quantity: line.quantity }))).to.eql([{ menuItemId: pm.collectionVariables.get('orderDishId'), quantity: 1 }]); });",
+                      "pm.test('paid at the counter when the body names no method (D66)', function () { pm.expect(json.payment).to.eql('AtCounter'); });",
+                      "pm.test('the line keeps a price and the total is its sum (D66)', function () { pm.expect(json.lines[0].unitPrice).to.be.above(0); pm.expect(json.total).to.eql(json.lines[0].unitPrice); });",
                       "pm.test('no Location header (D24)', function () { pm.expect(pm.response.headers.has('Location')).to.eql(false); });",
                       "pm.collectionVariables.set('orderId', json.id);"
                     ]
@@ -3297,6 +3299,76 @@
                   }
                 }
               }
+            },
+            {
+              "name": "Place - from an empty wallet -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Wallet.InsufficientFunds', function () { pm.expect(pm.response.json().code).to.eql('Wallet.InsufficientFunds'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"payment\": \"Wallet\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "description": "D66: this student has no wallet yet, so nothing to pay with; nothing is reserved or saved."
+            },
+            {
+              "name": "Place - unknown payment method -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Order.PaymentInvalid', function () { pm.expect(pm.response.json().code).to.eql('Order.PaymentInvalid'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{orderDate}}\",\n  \"pickupStart\": \"12:00:00\",\n  \"payment\": \"Card\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{orderDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "description": "D66: only Wallet or AtCounter (none is AtCounter)."
             },
             {
               "name": "Place - more than the share of a dish -> 422",
@@ -4949,7 +5021,7 @@
                       "const body = pm.response.json();",
                       "pm.test('same order', function () { pm.expect(body.id).to.eql(pm.collectionVariables.get('changeOrderId')); });",
                       "pm.test('same date', function () { pm.expect(body.menuDate).to.eql(pm.collectionVariables.get('changeDate')); });",
-                      "pm.test('2 portions of the dish, its share (R29)', function () { pm.expect(body.lines).to.eql([{ menuItemId: pm.collectionVariables.get('orderDishId'), quantity: 2 }]); });"
+                      "pm.test('2 portions of the dish, its share (R29)', function () { pm.expect(body.lines.map(line => ({ menuItemId: line.menuItemId, quantity: line.quantity }))).to.eql([{ menuItemId: pm.collectionVariables.get('orderDishId'), quantity: 2 }]); });"
                     ]
                   }
                 }
@@ -4983,7 +5055,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
-                      "pm.test('only the new dish', function () { pm.expect(pm.response.json().lines).to.eql([{ menuItemId: pm.collectionVariables.get('changeDishId'), quantity: 1 }]); });"
+                      "pm.test('only the new dish', function () { pm.expect(pm.response.json().lines.map(line => ({ menuItemId: line.menuItemId, quantity: line.quantity }))).to.eql([{ menuItemId: pm.collectionVariables.get('changeDishId'), quantity: 1 }]); });"
                     ]
                   }
                 }

@@ -45,32 +45,74 @@ public sealed class Order
 
     public IReadOnlyList<OrderLine> Lines => _lines.AsReadOnly();
 
+    /// <summary>How the order is paid (D66), set when it is placed and never changed.</summary>
+    public OrderPayment Payment { get; private set; }
+
+    /// <summary>The sum of the lines at the prices they were ordered at (D66).</summary>
+    public decimal Total => _lines.Sum(line => line.Total);
+
+    /// <summary>An order paid at the counter (<see cref="OrderPayment.AtCounter"/>).</summary>
     public static Result<Order> Place(
         Guid studentId,
         DateOnly menuDate,
         PickupWindow pickup,
         DateTime placedAtUtc,
-        IEnumerable<NewOrderLine> lines)
-    {
-        ArgumentNullException.ThrowIfNull(pickup);
-        ArgumentNullException.ThrowIfNull(lines);
+        IEnumerable<NewOrderLine> lines) =>
+        Place(new NewOrder(studentId, menuDate, pickup, placedAtUtc, lines));
 
-        if (placedAtUtc == default)
+    public static Result<Order> Place(NewOrder input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(input.Pickup);
+        ArgumentNullException.ThrowIfNull(input.Lines);
+
+        if (input.PlacedAtUtc == default)
         {
             return OrderErrors.PlacedAtRequired;
         }
 
-        EnsureUtc(placedAtUtc, nameof(placedAtUtc));
+        EnsureUtc(input.PlacedAtUtc, "placedAtUtc");
 
-        var newLines = CreateLines(studentId, menuDate, lines);
+        var newLines = CreateLines(input.StudentId, input.MenuDate, input.Lines);
         if (newLines.IsFailure)
         {
             return newLines.Error;
         }
 
-        var order = new Order(Guid.CreateVersion7(), studentId, menuDate, pickup, placedAtUtc);
+        var order = new Order(Guid.CreateVersion7(), input.StudentId, input.MenuDate, input.Pickup, input.PlacedAtUtc)
+        {
+            Payment = input.Payment,
+        };
         order._lines.AddRange(newLines.Value);
         return order;
+    }
+
+    /// <summary>
+    /// D66: the payment method a request names, in any case; none (<c>null</c> or blank) is
+    /// <see cref="OrderPayment.AtCounter"/>, so a client that predates payments keeps working. Anything else, a number
+    /// included, is <c>Order.PaymentInvalid</c>.
+    /// </summary>
+    public static Result<OrderPayment> ParsePayment(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return OrderPayment.AtCounter;
+        }
+
+        var name = Enum.GetNames<OrderPayment>().FirstOrDefault(candidate => string.Equals(candidate, value.Trim(), StringComparison.OrdinalIgnoreCase));
+        return name is null ? OrderErrors.PaymentInvalid : Enum.Parse<OrderPayment>(name);
+    }
+
+    /// <summary>
+    /// What <see cref="Total"/> would be after <see cref="Change"/> with these lines: a dish already on the order keeps its
+    /// price, a new one takes its line's <see cref="NewOrderLine.UnitPrice"/>. Lets a handler check the wallet before
+    /// anything changes.
+    /// </summary>
+    public decimal TotalAfter(IEnumerable<NewOrderLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+
+        return lines.Sum(line => line.Quantity * (_lines.Find(kept => kept.MenuItemId == line.MenuItemId)?.UnitPrice ?? line.UnitPrice));
     }
 
     /// <summary>
@@ -113,7 +155,8 @@ public sealed class Order
 
     /// <summary>
     /// R20: replaces the dishes, their quantities and the pickup window; the menu date never changes. A dish kept keeps
-    /// its line (and its id) with the new quantity, a dish left out loses its line, a new dish gets one. All-or-nothing:
+    /// its line (and its id and price, D66) with the new quantity, a dish left out loses its line, a new dish gets one at
+    /// its line's <see cref="NewOrderLine.UnitPrice"/>. The payment method never changes. All-or-nothing:
     /// on any error the order is left as it was. Stock and the window booking are the menu's, so the handler's job.
     /// </summary>
     public Result Change(IEnumerable<NewOrderLine> lines, PickupWindow pickup, DateTime nowUtc, DateTime cutoffUtc)

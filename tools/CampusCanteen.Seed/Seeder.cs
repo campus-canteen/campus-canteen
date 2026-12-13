@@ -150,14 +150,18 @@ internal sealed class Seeder(
             var first = PickDish(dishIds);
             var second = PickDish(dishIds);
             NewOrderLine[] lines = random.NextDouble() < SecondDishShare && second != first
-                ? [new NewOrderLine(first, 1), new NewOrderLine(second, 1)]
-                : [new NewOrderLine(first, 1)];
+                ? [Line(first, dishIds), Line(second, dishIds)]
+                : [Line(first, dishIds)];
             plan.Add(new PlannedOrder(lines, SeedCalendar.PickupStarts[PickSlot()]));
             planned += lines.Length;
         }
 
         return plan;
     }
+
+    /// <summary>One portion at the dish's seed price (D66: every order line keeps its price).</summary>
+    private static NewOrderLine Line(Guid dishId, Guid[] dishIds) =>
+        new(dishId, 1) { UnitPrice = Dishes[Array.IndexOf(dishIds, dishId)].Price };
 
     private Guid PickDish(Guid[] dishIds)
     {

@@ -16,6 +16,7 @@ public sealed class PlaceOrderHandlerTests
     private readonly FakeOrderRepository _orders = new();
     private readonly FakeCartRepository _carts = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeWalletRepository _wallets = new();
     private readonly FakeSoldOutLog _soldOutLog = new();
     private readonly Account _student = AccountBuilder.With("ana@info.uaic.ro");
     private readonly FakeAccountRepository _accounts;
@@ -35,7 +36,7 @@ public sealed class PlaceOrderHandlerTests
 
         result.Value.StudentId.Should().Be(studentId);
         result.Value.PickupStart.Should().Be(DailyMenuBuilder.Noon);
-        result.Value.Lines.Should().Equal(new PlaceOrderLineResponse(_soup.Id, 1));
+        result.Value.Lines.Should().Equal(new PlaceOrderLineResponse(_soup.Id, 1, 10m));
         _orders.Orders.Should().ContainSingle(order => order.Id == result.Value.Id);
         menu.Entries.Single().PortionsLeft.Should().Be(9);
         menu.Slots.Single().Booked.Should().Be(1);
@@ -52,6 +53,7 @@ public sealed class PlaceOrderHandlerTests
             _carts,
             _accounts,
             _email,
+            _wallets,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(), TestCanteenOptions.Default);
@@ -75,6 +77,7 @@ public sealed class PlaceOrderHandlerTests
             _carts,
             _accounts,
             _email,
+            _wallets,
             _unitOfWork,
             _soldOutLog,
             clock.ToCanteenClock(), TestCanteenOptions.Default);
@@ -95,6 +98,7 @@ public sealed class PlaceOrderHandlerTests
             _carts,
             _accounts,
             _email,
+            _wallets,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(), TestCanteenOptions.Default);
@@ -361,6 +365,7 @@ public sealed class PlaceOrderHandlerTests
             _carts,
             _accounts,
             _email,
+            _wallets,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(),
@@ -487,6 +492,7 @@ public sealed class PlaceOrderHandlerTests
             _carts,
             _accounts,
             _email,
+            _wallets,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(), TestCanteenOptions.Default);

@@ -31,7 +31,7 @@ public sealed class UpdateOrderEndpointTests : IAsyncLifetime, IDisposable
         var body = await response.Content.ReadFromJsonAsync<UpdateOrderResponse>();
         body!.Id.Should().Be(order.Id);
         body.PickupStart.Should().Be(Quarter);
-        body.Lines.Should().BeEquivalentTo([new UpdateOrderLineResponse(soup.Id, 2)]);
+        body.Lines.Should().BeEquivalentTo([new UpdateOrderLineResponse(soup.Id, 2, 10m)]);
         var stored = await StoredOrderAsync(order.Id);
         stored.Pickup.Start.Should().Be(Quarter);
         stored.Lines.Should().ContainSingle(line => line.MenuItemId == soup.Id && line.Quantity == 2);
@@ -52,7 +52,7 @@ public sealed class UpdateOrderEndpointTests : IAsyncLifetime, IDisposable
         var response = await _student.UpdateOrderAsync(order.Id, Noon, (pasta.Id, 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<UpdateOrderResponse>())!.Lines.Should().BeEquivalentTo([new UpdateOrderLineResponse(pasta.Id, 2)]);
+        (await response.Content.ReadFromJsonAsync<UpdateOrderResponse>())!.Lines.Should().BeEquivalentTo([new UpdateOrderLineResponse(pasta.Id, 2, 10m)]);
         (await _factory.InDatabaseAsync(db => db.Set<OrderLine>().AsNoTracking().ToListAsync()))
             .Should().ContainSingle(line => line.MenuItemId == pasta.Id && line.Quantity == 2);
         (await PortionsLeftAsync(soup.Id)).Should().Be(10);
@@ -71,7 +71,7 @@ public sealed class UpdateOrderEndpointTests : IAsyncLifetime, IDisposable
         var response = await _student.UpdateOrderAsync(order.Id, Noon, (soup.Id, 2));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<UpdateOrderResponse>())!.Lines.Should().BeEquivalentTo([new UpdateOrderLineResponse(soup.Id, 2)]);
+        (await response.Content.ReadFromJsonAsync<UpdateOrderResponse>())!.Lines.Should().BeEquivalentTo([new UpdateOrderLineResponse(soup.Id, 2, 10m)]);
         (await VersionAsync(order.Id)).Should().NotBe(before);
     }
 
@@ -87,7 +87,7 @@ public sealed class UpdateOrderEndpointTests : IAsyncLifetime, IDisposable
         var response = await _student.UpdateOrderAsync(order.Id, Noon, (soup.Id, 1));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<UpdateOrderResponse>())!.Lines.Should().BeEquivalentTo([new UpdateOrderLineResponse(soup.Id, 1)]);
+        (await response.Content.ReadFromJsonAsync<UpdateOrderResponse>())!.Lines.Should().BeEquivalentTo([new UpdateOrderLineResponse(soup.Id, 1, 10m)]);
         (await VersionAsync(order.Id)).Should().Be(before);
         (await PortionsLeftAsync(soup.Id)).Should().Be(9);
     }

@@ -7,6 +7,7 @@ using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
+using CampusCanteen.Domain.Wallets;
 
 using Microsoft.Extensions.Options;
 
@@ -18,6 +19,8 @@ namespace CampusCanteen.Api.Features.Orders.PlaceOrder;
 /// dish is recorded as demand turned away (R19, D47). The student's cart for the day goes in the same save (D60), so a
 /// refused order keeps it. Once the order is saved, the student is emailed a confirmation in the page's language (D63);
 /// a send that fails (the sender has logged why) never changes the answer, and a refused order sends nothing.
+/// Each line keeps its dish's price (D66). A <c>Wallet</c> order is checked against the balance before anything is
+/// reserved, and charged in the same save; a lost race on the wallet is retried as any other (D1).
 /// </summary>
 public sealed class PlaceOrderHandler(
     IOrderRepository orders,
@@ -26,6 +29,7 @@ public sealed class PlaceOrderHandler(
     ICartRepository carts,
     IAccountRepository accounts,
     IEmailSender email,
+    IWalletRepository wallets,
     IUnitOfWork unitOfWork,
     ISoldOutLog soldOutLog,
     CanteenClock clock,
@@ -41,18 +45,26 @@ public sealed class PlaceOrderHandler(
             return valid.Error;
         }
 
-        var result = await TryPlaceOrderAsync(command, cancellationToken);
+        var payment = Order.ParsePayment(command.Payment);
+        if (payment.IsFailure)
+        {
+            return payment.Error;
+        }
+
+        var result = await TryPlaceOrderAsync(command, payment.Value, cancellationToken);
         if (result.IsSuccess || result.Error.Code != ConcurrencyErrors.Conflict.Code)
         {
             return result;
         }
 
-        // The tracked menu is stale after a lost race: forget it and run the whole flow once more from the clock check.
+        // The tracked menu and wallet are stale after a lost race: forget them and run the whole flow once more from the
+        // clock check.
         unitOfWork.Reset();
-        return await TryPlaceOrderAsync(command, cancellationToken);
+        return await TryPlaceOrderAsync(command, payment.Value, cancellationToken);
     }
 
-    private async Task<Result<PlaceOrderResponse>> TryPlaceOrderAsync(PlaceOrderCommand command, CancellationToken cancellationToken)
+    private async Task<Result<PlaceOrderResponse>> TryPlaceOrderAsync(
+        PlaceOrderCommand command, OrderPayment payment, CancellationToken cancellationToken)
     {
         if (clock.IsPastCutoff(command.MenuDate))
         {
@@ -84,15 +96,43 @@ public sealed class PlaceOrderHandler(
             return share.Error;
         }
 
-        return await ReserveAndCommitAsync(menu.Value, command, items, cancellationToken);
+        var lines = Priced(command.Lines, items);
+        var payer = await ChoosePayerAsync(command.StudentId, payment, lines, cancellationToken);
+        return payer.IsFailure
+            ? payer.Error
+            : await ReserveAndCommitAsync(new Placement(menu.Value, command, items, lines, payer.Value), cancellationToken);
     }
 
-    private async Task<Result<PlaceOrderResponse>> ReserveAndCommitAsync(
-        DailyMenu menu,
-        PlaceOrderCommand command,
-        IReadOnlyList<MenuItem> items,
-        CancellationToken cancellationToken)
+    /// <summary>D66: each line at its dish's price now. <c>OrderedDishes.Check</c> found every dish among the items.</summary>
+    private static List<NewOrderLine> Priced(IReadOnlyList<NewOrderLine> lines, IReadOnlyList<MenuItem> items) =>
+        [.. lines.Select(line => line with { UnitPrice = items.First(item => item.Id == line.MenuItemId).Price.Amount })];
+
+    /// <summary>
+    /// D66: a <c>Wallet</c> order needs a wallet that holds its total, checked before the menu changes; a student with no
+    /// wallet yet has nothing in it. An <c>AtCounter</c> order needs nothing.
+    /// </summary>
+    private async Task<Result<Payer>> ChoosePayerAsync(
+        Guid studentId, OrderPayment payment, IReadOnlyList<NewOrderLine> lines, CancellationToken cancellationToken)
     {
+        if (payment != OrderPayment.Wallet)
+        {
+            return new Payer(payment, null);
+        }
+
+        var total = lines.Sum(line => line.Quantity * line.UnitPrice);
+        var wallet = await wallets.GetByStudentIdAsync(studentId, cancellationToken);
+        if (wallet.IsFailure)
+        {
+            return WalletErrors.InsufficientFunds(0m, total);
+        }
+
+        var funded = wallet.Value.CanCharge(total);
+        return funded.IsFailure ? funded.Error : new Payer(payment, wallet.Value);
+    }
+
+    private async Task<Result<PlaceOrderResponse>> ReserveAndCommitAsync(Placement placement, CancellationToken cancellationToken)
+    {
+        var (menu, command, items, lines, payer) = placement;
         var reserved = await ReservePortionsAsync(menu, command, cancellationToken);
         if (reserved.IsFailure)
         {
@@ -106,10 +146,14 @@ public sealed class PlaceOrderHandler(
         }
 
         // CanPlace accepted the request and the clock always gives a UTC instant, so Place cannot fail here.
+        var now = clock.UtcNow;
         var window = menu.Slots.First(slot => slot.Window.Start == command.PickupStart).Window;
-        var order = Order.Place(command.StudentId, command.MenuDate, window, clock.UtcNow, command.Lines).Value;
+        var order = Order.Place(new NewOrder(command.StudentId, command.MenuDate, window, now, lines, payer.Method)).Value;
 
-        var saved = await AddAndSaveAsync(order, cancellationToken);
+        // ChoosePayerAsync checked this wallet against this same total (the lines' prices), so the charge cannot fail.
+        _ = payer.Wallet?.Charge(order.Id, order.Total, now);
+
+        var saved = await AddAndSaveAsync(order, payer.Wallet, cancellationToken);
         if (saved.IsFailure)
         {
             return saved.Error;
@@ -121,13 +165,25 @@ public sealed class PlaceOrderHandler(
         return PlaceOrderResponse.From(order);
     }
 
-    /// <summary>The order added, the day's cart removed (D60: it has become this order), and one save.</summary>
-    private async Task<Result> AddAndSaveAsync(Order order, CancellationToken cancellationToken)
+    /// <summary>
+    /// The order added, the wallet's charge with it (D66), the day's cart removed (D60: it has become this order), and one
+    /// save.
+    /// </summary>
+    private async Task<Result> AddAndSaveAsync(Order order, Wallet? wallet, CancellationToken cancellationToken)
     {
         var added = await orders.AddAsync(order, cancellationToken);
         if (added.IsFailure)
         {
             return added.Error;
+        }
+
+        if (wallet is not null)
+        {
+            var charged = await wallets.UpdateAsync(wallet, cancellationToken);
+            if (charged.IsFailure)
+            {
+                return charged.Error;
+            }
         }
 
         await carts.RemoveAsync(order.StudentId, order.MenuDate, cancellationToken);
@@ -154,7 +210,7 @@ public sealed class PlaceOrderHandler(
             .. order.Lines.Select(line =>
             {
                 var item = items.First(candidate => candidate.Id == line.MenuItemId);
-                return new OrderConfirmationEmail.Dish(item.Name, line.Quantity, item.Price.Amount);
+                return new OrderConfirmationEmail.Dish(item.Name, line.Quantity, line.UnitPrice);
             }),
         ];
         var message = OrderConfirmationEmail.Create(new OrderConfirmationEmail.Confirmation(
@@ -187,4 +243,11 @@ public sealed class PlaceOrderHandler(
 
         return Result.Success();
     }
+
+    /// <summary>How the order is paid, and the wallet that pays it (<c>null</c> at the counter).</summary>
+    private sealed record Payer(OrderPayment Method, Wallet? Wallet);
+
+    /// <summary>What one attempt places: the menu, the request, its dishes, its priced lines and who pays.</summary>
+    private sealed record Placement(
+        DailyMenu Menu, PlaceOrderCommand Command, IReadOnlyList<MenuItem> Items, IReadOnlyList<NewOrderLine> Lines, Payer Payer);
 }

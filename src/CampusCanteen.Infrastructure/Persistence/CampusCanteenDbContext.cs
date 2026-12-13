@@ -4,6 +4,7 @@ using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
 using CampusCanteen.Domain.Ratings;
+using CampusCanteen.Domain.Wallets;
 using CampusCanteen.Forecasting;
 
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +45,9 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
     /// <summary>The students' dish ratings, one per order and dish (R31, D65).</summary>
     public DbSet<DishRating> DishRatings => Set<DishRating>();
 
+    /// <summary>The students' wallets and their ledgers (D66).</summary>
+    public DbSet<Wallet> Wallets => Set<Wallet>();
+
     /// <summary>The forecast log (README §10.8, D37): telemetry, written by <c>EfForecastLog</c> only.</summary>
     public DbSet<ForecastLogEntry> ForecastLogs => Set<ForecastLogEntry>();
 
@@ -78,13 +82,13 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
     }
 
     /// <summary>
-    /// A new Version for every added or changed dish entry, pickup slot, order, pending registration and pending password reset. EF Core then updates
+    /// A new Version for every added or changed dish entry, pickup slot, order, wallet, pending registration and pending password reset. EF Core then updates
     /// <c>WHERE Version = @original</c>; 0 rows affected becomes a concurrency conflict (README §9.2).
     /// </summary>
     private void StampVersions()
     {
         var stamped = ChangeTracker.Entries()
-            .Where(entry => entry.Entity is DailyMenuEntry or PickupSlot or Order or PendingRegistration or PendingPasswordReset)
+            .Where(entry => entry.Entity is DailyMenuEntry or PickupSlot or Order or Wallet or PendingRegistration or PendingPasswordReset)
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified);
 
         foreach (var entry in stamped)

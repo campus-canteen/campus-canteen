@@ -8,7 +8,9 @@ public sealed record UpdateOrderResponse(
     Guid StudentId,
     DateOnly MenuDate,
     TimeOnly PickupStart,
-    IReadOnlyList<UpdateOrderLineResponse> Lines)
+    IReadOnlyList<UpdateOrderLineResponse> Lines,
+    string Payment,
+    decimal Total)
 {
     public static UpdateOrderResponse From(Order order)
     {
@@ -18,8 +20,10 @@ public sealed record UpdateOrderResponse(
             order.StudentId,
             order.MenuDate,
             order.Pickup.Start,
-            order.Lines.Select(line => new UpdateOrderLineResponse(line.MenuItemId, line.Quantity)).ToArray());
+            order.Lines.Select(line => new UpdateOrderLineResponse(line.MenuItemId, line.Quantity, line.UnitPrice)).ToArray(),
+            order.Payment.ToString(),
+            order.Total);
     }
 }
 
-public sealed record UpdateOrderLineResponse(Guid MenuItemId, int Quantity);
+public sealed record UpdateOrderLineResponse(Guid MenuItemId, int Quantity, decimal UnitPrice);

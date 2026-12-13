@@ -14,6 +14,7 @@ public sealed class UpdateOrderHandlerTests
     private readonly MenuItem _soup = MenuItemBuilder.Active("Soup");
     private readonly MenuItem _pasta = MenuItemBuilder.Active("Pasta");
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeWalletRepository _wallets = new();
     private readonly FakeSoldOutLog _soldOutLog = new();
 
     [Fact]
@@ -26,7 +27,7 @@ public sealed class UpdateOrderHandlerTests
 
         var result = await handler.HandleAsync(Command(order, (_soup.Id, 2)), CancellationToken.None);
 
-        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 2));
+        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 2, 0m));
         result.Value.Id.Should().Be(order.Id);
         menu.Entries.Single().PortionsLeft.Should().Be(8);
         menu.Slots.Single().Booked.Should().Be(1);
@@ -58,7 +59,7 @@ public sealed class UpdateOrderHandlerTests
         var order = OrderBuilder.Placed(menu, _clock, new NewOrderLine(_soup.Id, 3));
         var dishes = new FakeMenuItemRepository(_soup, _pasta) { WhileReadingByIds = () => _clock.Advance(TimeSpan.FromMinutes(31)) };
         var handler = new UpdateOrderHandler(
-            new FakeOrderRepository(order), new FakeDailyMenuRepository(menu), dishes, _unitOfWork, _soldOutLog, _clock.ToCanteenClock(), TestCanteenOptions.Default);
+            new FakeOrderRepository(order), new FakeDailyMenuRepository(menu), dishes, _wallets, _unitOfWork, _soldOutLog, _clock.ToCanteenClock(), TestCanteenOptions.Default);
 
         var result = await handler.HandleAsync(Command(order, (_soup.Id, 1)), CancellationToken.None);
 
@@ -78,7 +79,7 @@ public sealed class UpdateOrderHandlerTests
 
         var result = await handler.HandleAsync(Command(order, (_pasta.Id, 2)), CancellationToken.None);
 
-        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_pasta.Id, 2));
+        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_pasta.Id, 2, 10m));
         menu.Entries.Single(entry => entry.MenuItemId == _soup.Id).PortionsLeft.Should().Be(10);
         menu.Entries.Single(entry => entry.MenuItemId == _pasta.Id).PortionsLeft.Should().Be(8);
         _unitOfWork.SaveCount.Should().Be(1);
@@ -112,7 +113,7 @@ public sealed class UpdateOrderHandlerTests
 
         var result = await handler.HandleAsync(Command(order, (_soup.Id, 1)), CancellationToken.None);
 
-        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 1));
+        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 1, 0m));
         menu.Entries.Single().PortionsLeft.Should().Be(9);
         _unitOfWork.SaveCount.Should().Be(0);
     }
@@ -438,7 +439,7 @@ public sealed class UpdateOrderHandlerTests
 
         var result = await handler.HandleAsync(Command(order, (_soup.Id, 5)), CancellationToken.None);
 
-        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 5));
+        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 5, 0m));
         _unitOfWork.SaveCount.Should().Be(0);
     }
 
@@ -467,7 +468,7 @@ public sealed class UpdateOrderHandlerTests
 
         var result = await handler.HandleAsync(Command(order, (_soup.Id, 2)), CancellationToken.None);
 
-        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 2));
+        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 2, 0m));
         menu.Entries.Single().PortionsLeft.Should().Be(8);
         _unitOfWork.SaveCount.Should().Be(1);
     }
@@ -483,7 +484,7 @@ public sealed class UpdateOrderHandlerTests
 
         var result = await handler.HandleAsync(Command(order, (_soup.Id, 8)), CancellationToken.None);
 
-        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 8));
+        result.Value.Lines.Should().Equal(new UpdateOrderLineResponse(_soup.Id, 8, 0m));
     }
 
     private UpdateOrderHandler CreateHandler(Order order, DailyMenu menu) =>
@@ -494,6 +495,7 @@ public sealed class UpdateOrderHandlerTests
             new FakeOrderRepository(order),
             new FakeDailyMenuRepository(menu),
             new FakeMenuItemRepository(dishes),
+            _wallets,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(), TestCanteenOptions.Default);
@@ -503,6 +505,7 @@ public sealed class UpdateOrderHandlerTests
             orders,
             new FakeDailyMenuRepository(menus),
             new FakeMenuItemRepository(_soup, _pasta),
+            _wallets,
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(), TestCanteenOptions.Default);
