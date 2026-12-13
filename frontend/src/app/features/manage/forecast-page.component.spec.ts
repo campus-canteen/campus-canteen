@@ -6,7 +6,8 @@ import { ForecastPageComponent } from './forecast-page.component';
 import { DemandForecast, ForecastAccuracy } from '../../core/models/api.models';
 import { SAVE_FILE } from '../../core/export/csv';
 import { CHART_FACTORY, ChartHandle } from '../../shared/ui/charts/echarts';
-import { forecast, forecastAccuracy, problem } from '../../../testing/api-fakes';
+import { forecast, forecastAccuracy, problem, settings } from '../../../testing/api-fakes';
+import { answerRecentLikes, drainRecentLikes, ratedDish } from '../../../testing/recent-likes';
 
 const PIE = { menuItemId: 'pie', name: 'Apple pie', portions: 150, lower: 131, upper: 172 };
 const SOUP = { menuItemId: 'soup', name: 'Tomato soup', portions: 250, lower: 219, upper: 288 };
@@ -53,7 +54,10 @@ describe('ForecastPageComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    drainRecentLikes(http);
+    http.verify();
+  });
 
   const answer = async (body: DemandForecast) => {
     const request = http.expectOne(r => r.url === '/api/v1/menu/forecast');
@@ -95,12 +99,54 @@ describe('ForecastPageComponent', () => {
   it('given published menus, when loaded, then Per dish is one table of dishes by name and days, a dish not served marked', async () => {
     await answer(twoDays);
 
-    expect(headers('data-dish-days')).toEqual(['Dish', 'Tue 3 Nov', 'Wed 4 Nov']);
+    expect(headers('data-dish-days')).toEqual(['Dish', 'Liked (30 days)', 'Tue 3 Nov', 'Wed 4 Nov']);
     expect(rows('data-dish-days')).toEqual([
-      'Apple pie 150 131 to 172 – Not on this menu',
-      'Tomato soup 250 219 to 288 380'
+      'Apple pie – Not rated 150 131 to 172 – Not on this menu',
+      'Tomato soup – Not rated 250 219 to 288 380'
     ]);
     expect(fixture.nativeElement.querySelector('[data-unpublished]')).toBeNull();
+  });
+
+  describe('the last 30 days\' liked share (Sprint 8 item 4)', () => {
+    const liked = (name: string) => all('table[data-dish-days] tbody tr').find(row => row.textContent!.includes(name))!.querySelector('[data-liked]')!;
+
+    it('given the canteen\'s today, when opened, then route 30 is asked for the 30 days ending today', async () => {
+      const request = answerRecentLikes(http, [], { today: '2026-11-02' });
+      await answer(twoDays);
+
+      expect(request.params.get('from')).toBe('2026-10-04');
+      expect(request.params.get('to')).toBe('2026-11-02');
+    });
+
+    it('given a rated dish and an unrated one, when loaded, then Per dish shows the share and count beside the first and the dash beside the second', async () => {
+      answerRecentLikes(http, [ratedDish('soup', 0.62, 899)]);
+      await answer(twoDays);
+
+      expect(liked('Tomato soup').textContent!.trim()).toBe('62\u00a0% of 899\u00a0ratings');
+      expect(words(liked('Apple pie'))).toBe('– Not rated');
+    });
+
+    it('given ratings, when loaded, then the forecast\'s numbers and its export are the same as without them (R10)', async () => {
+      answerRecentLikes(http, [ratedDish('soup', 0.62, 899), ratedDish('pie', 0.88, 120)]);
+      await answer(twoDays);
+
+      exportButton('data-dish-days').click();
+
+      expect(rows('data-days')).toEqual(['Tue 3 Nov 400 350 to 460', 'Wed 4 Nov 380 No range']);
+      expect((await saved[0].blob.text()).split('\r\n')[0]).toBe('Date,Dish,Portions,Likely low,Likely high');
+    });
+
+    it('given route 30 fails, when it answers, then Per dish still shows every dish with the dash and no message', async () => {
+      await answer(twoDays);
+
+      http.expectOne('/api/v1/canteen/settings').flush(settings());
+      http.expectOne(r => r.url === '/api/v1/reports/period').flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(rows('data-dish-days')).toHaveLength(2);
+      expect(words(liked('Tomato soup'))).toBe('– Not rated');
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    });
   });
 
   it('given some days without a menu, when loaded, then their columns say so and a sentence names them with a link to Menus', async () => {
@@ -110,7 +156,7 @@ describe('ForecastPageComponent', () => {
       { date: '2026-11-05', portions: 377, lower: 377, upper: 377, dishes: [] }
     ] }));
 
-    expect(headers('data-dish-days')).toEqual(['Dish', 'Tue 3 Nov', 'Wed 4 Nov No menu yet', 'Thu 5 Nov No menu yet']);
+    expect(headers('data-dish-days')).toEqual(['Dish', 'Liked (30 days)', 'Tue 3 Nov', 'Wed 4 Nov No menu yet', 'Thu 5 Nov No menu yet']);
     const sentence = fixture.nativeElement.querySelector('[data-unpublished]') as HTMLElement;
     expect(words(sentence)).toBe('No menu published yet for Wed 4 Nov, Thu 5 Nov. Menus shares out the total over the dishes you choose.');
     expect(sentence.querySelector('a')!.getAttribute('href')).toBe('/manage/menus');
