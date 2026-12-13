@@ -60,6 +60,10 @@ public sealed class CanteenOptions
     [Range(1, 100)]
     public int OrdersPageSize { get; init; } = 20;
 
+    /// <summary>How many ledger entries one page of <c>GetMyWallet</c> holds (D66).</summary>
+    [Range(1, 100)]
+    public int WalletEntriesPageSize { get; init; } = 20;
+
     /// <summary>Days with no service besides weekends (README §10.3): the forecast's working-day calendar skips them.</summary>
     public IReadOnlyList<DateOnly> Holidays { get; init; } = [];
 }

@@ -48,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<ICartRepository, EfCartRepository>();
         services.AddScoped<IDishRatingRepository, EfDishRatingRepository>();
         services.AddScoped<IWalletRepository, EfWalletRepository>();
+        services.AddScoped<IWalletHistoryReader, EfWalletHistoryReader>();
+        services.AddScoped<ITakingsReader, EfTakingsReader>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         // The demand forecast (README §8.4, D37, D45): the daily series and the menus' dishes over the D6 query, and the

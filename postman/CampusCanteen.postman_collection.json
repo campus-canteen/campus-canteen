@@ -345,6 +345,26 @@
     {
       "key": "resetUnknownEmail",
       "value": ""
+    },
+    {
+      "key": "walletDishId",
+      "value": ""
+    },
+    {
+      "key": "walletDate",
+      "value": ""
+    },
+    {
+      "key": "walletStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "walletStudentId",
+      "value": ""
+    },
+    {
+      "key": "walletOrderId",
+      "value": ""
     }
   ],
   "item": [
@@ -6554,7 +6574,8 @@
                       "pm.test('the cancelled order does not count', function () { pm.expect([dish.portionsTotal, dish.portionsLeft, dish.portionsOrdered, dish.toCollect]).to.eql([1, 0, 1, 1]); });",
                       "pm.test('day totals', function () { pm.expect([json.portionsTotal, json.portionsOrdered, json.pickedUp, json.noShow]).to.eql([1, 1, 0, 0]); });",
                       "pm.test('the sold-out refusal is turned-away demand (R19)', function () { pm.expect([dish.turnedAway, json.turnedAway]).to.eql([1, 1]); });",
-                      "pm.test('the slot has one booking', function () { pm.expect([json.slots.length, json.slots[0].booked]).to.eql([1, 1]); });"
+                      "pm.test('the slot has one booking', function () { pm.expect([json.slots.length, json.slots[0].booked]).to.eql([1, 1]); });",
+                      "pm.test('no money taken: the orders are paid at the counter and not collected (D66)', function () { pm.expect(json.takings).to.eql({ takenWallet: 0, takenCounter: 0, refunded: 0, keptFromNoShows: 0 }); });"
                     ]
                   }
                 }
@@ -6675,7 +6696,8 @@
                       "  pm.expect(dish.cooked).to.eql(1);",
                       "  pm.expect(dish.ordered).to.eql(1);",
                       "});",
-                      "pm.test('no dish has a rating, so no share (R31)', function () { pm.response.json().dishes.forEach(d => { pm.expect([d.thumbsUp, d.ratings, d.likedShare]).to.eql([0, 0, null]); }); });"
+                      "pm.test('no dish has a rating, so no share (R31)', function () { pm.response.json().dishes.forEach(d => { pm.expect([d.thumbsUp, d.ratings, d.likedShare]).to.eql([0, 0, null]); }); });",
+                      "pm.test('takings per day and in the totals, none taken (D66)', function () { const none = { takenWallet: 0, takenCounter: 0, refunded: 0, keptFromNoShows: 0 }; pm.expect([body.days[0].takings, body.totals.takings]).to.eql([none, none]); });"
                     ]
                   }
                 }
@@ -6697,7 +6719,7 @@
                       "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
                       "const body = pm.response.json();",
                       "pm.test('empty period returns empty lists and zero totals', function () {",
-                      "  pm.expect(body.totals).to.eql({ daysWithMenu: 0, cooked: 0, ordered: 0, pickedUp: 0, noShow: 0, turnedAway: 0, noShowRate: 0 });",
+                      "  pm.expect(body.totals).to.eql({ daysWithMenu: 0, cooked: 0, ordered: 0, pickedUp: 0, noShow: 0, turnedAway: 0, noShowRate: 0, takings: { takenWallet: 0, takenCounter: 0, refunded: 0, keptFromNoShows: 0 } });",
                       "  pm.expect(body.days).to.be.an('array').that.is.empty;",
                       "  pm.expect(body.dishes).to.be.an('array').that.is.empty;",
                       "});"
@@ -12284,6 +12306,922 @@
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/cart?date={{cartDate}}",
                 "description": "D60: PlaceOrder deletes the day's cart in the same save."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Wallets",
+      "description": "The students' wallets (D66): the counter's top-ups and payouts, a wallet order, and the student's balance and history. Runs on its own: its own dish, menu and student.",
+      "item": [
+        {
+          "name": "Setup",
+          "description": "Creates this folder's own data: a dish at 12.50 RON, a menu on the first free day 30+ days ahead, and a new student with no wallet.",
+          "item": [
+            {
+              "name": "Setup - sign in as the manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - create the wallet dish",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get('runId')) { pm.collectionVariables.set('runId', Date.now().toString(36)); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('walletDishId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/menu-items",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Wallet soup {{runId}}\",\n  \"category\": \"Soup\",\n  \"price\": 12.5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - publish the wallet menu",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// The first free day 30+ days ahead, as Orders picks it.",
+                      "const baseUrl = pm.variables.replaceIn('{{baseUrl}}');",
+                      "const day = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };",
+                      "const today = new Date().toISOString().slice(0, 10);",
+                      "pm.sendRequest(baseUrl + '/api/v1/daily-menus?from=' + day(today, 30), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    const latest = res.json().items.map(m => m.date).sort().pop();",
+                      "    pm.collectionVariables.set('walletDate', latest ? day(latest, 1) : day(today, 30));",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/daily-menus",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{walletDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{walletDishId}}\",\n      \"portionsTotal\": 10\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "10 portions of one dish at 12.50 RON and a 12:00 slot for 20."
+              }
+            },
+            {
+              "name": "Setup - sign in as the wallet student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
+                      "pm.collectionVariables.set('walletStudentEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });",
+                      "pm.collectionVariables.set('walletStudentId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{walletStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetMyWallet",
+          "description": "GetMyWallet (route 43, D66): the signed-in student's balance and history. Its happy path, with entries, is in PlaceOrder below, after the top-ups and a wallet order.",
+          "item": [
+            {
+              "name": "Get - no wallet yet",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('a balance of 0 and no entries, never a 404', function () { pm.expect([body.balance, body.entries, body.totalCount, body.page]).to.eql([0, [], 0, 1]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/wallet"
+              }
+            },
+            {
+              "name": "Get - page 0 -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Wallet.InvalidPage', function () { pm.expect(pm.response.json().code).to.eql('Wallet.InvalidPage'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/wallet?page=0"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TopUpWallet",
+          "description": "TopUpWallet (route 44, D66): counter staff credit cash to a student found by email, 1 to 500 RON with at most 2 decimals. Concurrency.Conflict needs parallel requests: the integration and unit tests.",
+          "item": [
+            {
+              "name": "Setup - sign in as counter staff",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is CounterStaff', function () { pm.expect(pm.response.json().role).to.eql('CounterStaff'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{counterEmail}}\",\n  \"password\": \"{{counterPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Top up - happy path",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// The email in upper case: the counter's lookup is the accounts' (normalised).",
+                      "pm.variables.set('walletEmailUpper', pm.collectionVariables.get('walletStudentEmail').toUpperCase());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "const body = pm.response.json();",
+                      "pm.test('credited to the student, found by email in any case', function () { pm.expect([body.studentId, body.email, body.name]).to.eql([pm.collectionVariables.get('walletStudentId'), pm.collectionVariables.get('walletStudentEmail'), 'Postman Student (SYNTHETIC)']); });",
+                      "pm.test('the first top-up opens the wallet', function () { pm.expect([body.amount, body.balance]).to.eql([30, 30]); });",
+                      "pm.test('an entry id', function () { pm.expect(body.entryId).to.be.a('string'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{walletEmailUpper}}\",\n  \"amount\": 30\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Top up - a second top-up adds to it",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.test('the balance is both', function () { pm.expect(pm.response.json().balance).to.eql(42.5); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{walletStudentEmail}}\",\n  \"amount\": 12.50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Top up - below 1 RON -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Wallet.InvalidTopUp', function () { pm.expect(pm.response.json().code).to.eql('Wallet.InvalidTopUp'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{walletStudentEmail}}\",\n  \"amount\": 0.99\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Top up - above 500 RON -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Wallet.InvalidTopUp', function () { pm.expect(pm.response.json().code).to.eql('Wallet.InvalidTopUp'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{walletStudentEmail}}\",\n  \"amount\": 500.01\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Top up - three decimals -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Wallet.InvalidTopUp', function () { pm.expect(pm.response.json().code).to.eql('Wallet.InvalidTopUp'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{walletStudentEmail}}\",\n  \"amount\": 10.005\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Top up - no email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": null,\n  \"amount\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Top up - malformed email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailInvalid', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailInvalid'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"not-an-email\",\n  \"amount\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Top up - unknown email -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Account.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Account.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"nobody.{{runId}}@info.uaic.ro\",\n  \"amount\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Top up - a staff account -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Account.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Account.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{counterEmail}}\",\n  \"amount\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Only a student has a wallet: staff cannot top up a staff account."
+              }
+            }
+          ]
+        },
+        {
+          "name": "PlaceOrder",
+          "description": "The wallet's happy path of PlaceOrder (R32, R33, D66), here because it needs the top-ups above; then GetMyWallet's happy path reads the ledger back.",
+          "item": [
+            {
+              "name": "Setup - sign in as the wallet student again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{walletStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Place - from the wallet -> 201",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "const body = pm.response.json();",
+                      "pm.test('paid from the wallet at the dish\\'s price', function () { pm.expect([body.payment, body.total, body.lines[0].unitPrice]).to.eql(['Wallet', 12.5, 12.5]); });",
+                      "pm.collectionVariables.set('walletOrderId', body.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{walletDate}}\",\n  \"pickupStart\": \"12:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{walletDishId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"payment\": \"Wallet\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Get - the charge and both top-ups, newest first",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('the balance after the charge', function () { pm.expect([body.balance, body.totalCount, body.page]).to.eql([30, 3, 1]); });",
+                      "pm.test('the newest entry is the order\\'s charge', function () { const e = body.entries[0]; pm.expect([e.kind, e.amount, e.orderId, e.menuDate]).to.eql(['Charge', -12.5, pm.collectionVariables.get('walletOrderId'), pm.collectionVariables.get('walletDate')]); });",
+                      "pm.test('then the two top-ups, with no order', function () { pm.expect(body.entries.slice(1).map(e => [e.kind, e.amount, e.orderId])).to.eql([['TopUp', 12.5, null], ['TopUp', 30, null]]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/wallet"
+              }
+            }
+          ]
+        },
+        {
+          "name": "PayOutWallet",
+          "description": "PayOutWallet (route 45, D66, D68): counter staff pay a student's whole balance out in cash. Concurrency.Conflict needs parallel requests: the integration and unit tests.",
+          "item": [
+            {
+              "name": "Setup - sign in as counter staff again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is CounterStaff', function () { pm.expect(pm.response.json().role).to.eql('CounterStaff'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{counterEmail}}\",\n  \"password\": \"{{counterPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pay out - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('pays out the whole balance and leaves 0', function () { pm.expect([body.studentId, body.amount, body.balance]).to.eql([pm.collectionVariables.get('walletStudentId'), 30, 0]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/payouts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{walletStudentEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pay out - nothing left -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 422', function () { pm.response.to.have.status(422); });",
+                      "pm.test('error code is Wallet.Empty', function () { pm.expect(pm.response.json().code).to.eql('Wallet.Empty'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/payouts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{walletStudentEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pay out - unknown email -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Account.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Account.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/payouts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"nobody.{{runId}}@info.uaic.ro\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pay out - malformed email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailInvalid', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailInvalid'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/payouts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"not-an-email\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Pay out - no email -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Account.EmailRequired', function () { pm.expect(pm.response.json().code).to.eql('Account.EmailRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/payouts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               }
             }
           ]

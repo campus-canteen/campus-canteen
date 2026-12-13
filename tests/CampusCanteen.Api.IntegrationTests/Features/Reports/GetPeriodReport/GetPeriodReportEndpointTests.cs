@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
 using CampusCanteen.Api.Features.Reports.GetDailyReport;
 using CampusCanteen.Api.Features.Reports.GetPeriodReport;
+using CampusCanteen.Api.Features.Reports.Shared;
 using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Orders;
 
@@ -47,8 +48,8 @@ public sealed class GetPeriodReportEndpointTests : IAsyncLifetime, IDisposable
         body!.From.Should().Be(Monday);
         body.To.Should().Be(Tuesday);
         body.Days.Should().Equal(
-            new GetPeriodReportDayResponse(Monday, mondayDaily!.PortionsTotal, mondayDaily.PortionsOrdered, mondayDaily.PickedUp, mondayDaily.NoShow, mondayDaily.TurnedAway),
-            new GetPeriodReportDayResponse(Tuesday, tuesdayDaily!.PortionsTotal, tuesdayDaily.PortionsOrdered, tuesdayDaily.PickedUp, tuesdayDaily.NoShow, tuesdayDaily.TurnedAway));
+            new GetPeriodReportDayResponse(Monday, mondayDaily!.PortionsTotal, mondayDaily.PortionsOrdered, mondayDaily.PickedUp, mondayDaily.NoShow, mondayDaily.TurnedAway, mondayDaily.Takings),
+            new GetPeriodReportDayResponse(Tuesday, tuesdayDaily!.PortionsTotal, tuesdayDaily.PortionsOrdered, tuesdayDaily.PickedUp, tuesdayDaily.NoShow, tuesdayDaily.TurnedAway, tuesdayDaily.Takings));
         body.Totals.Should().Be(new GetPeriodReportTotalsResponse(
             2,
             mondayDaily.PortionsTotal + tuesdayDaily.PortionsTotal,
@@ -56,7 +57,8 @@ public sealed class GetPeriodReportEndpointTests : IAsyncLifetime, IDisposable
             mondayDaily.PickedUp + tuesdayDaily.PickedUp,
             mondayDaily.NoShow + tuesdayDaily.NoShow,
             mondayDaily.TurnedAway + tuesdayDaily.TurnedAway,
-            0.5));
+            0.5,
+            TakingsResponse.Sum([mondayDaily.Takings, tuesdayDaily.Takings])));
         body.Dishes.Should().Equal(
             new GetPeriodReportDishResponse(pasta.Id, "Pasta", "Soup", 1, 10, 1, 0, 1, 0, 0, 0, null),
             new GetPeriodReportDishResponse(soup.Id, "Tomato soup", "Soup", 2, 20, 3, 1, 0, 10, 0, 0, null));
@@ -134,7 +136,7 @@ public sealed class GetPeriodReportEndpointTests : IAsyncLifetime, IDisposable
         var body = await response.Content.ReadFromJsonAsync<GetPeriodReportResponse>();
         body!.From.Should().Be(Monday);
         body.To.Should().Be(Tuesday);
-        body.Totals.Should().Be(new GetPeriodReportTotalsResponse(0, 0, 0, 0, 0, 0, 0d));
+        body.Totals.Should().Be(new GetPeriodReportTotalsResponse(0, 0, 0, 0, 0, 0, 0d, new TakingsResponse(0m, 0m, 0m, 0m)));
         body.Days.Should().BeEmpty();
         body.Dishes.Should().BeEmpty();
         (await _factory.InDatabaseAsync(db => db.DailyMenus.CountAsync())).Should().Be(0);

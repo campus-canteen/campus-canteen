@@ -39,7 +39,7 @@ Chosen by M1 on 10 Dec 2026 (all as Claude recommended):
 - New routes:
   - the student's wallet (balance and history);
   - the counter's top-up;
-  - the takings in routes 29 and 30.
+  - the takings in routes 17 and 30.
 
   `PlaceOrder`, `UpdateOrder`, `CancelOrder` and the counter's marks change. Error codes are added for a low balance, a top-up out of range and an unknown student.
 - **M1's migration:** a `Wallets` table and a `WalletEntries` table (a unique reference per entry, so the same charge, refund or top-up is never written twice); `OrderLines.UnitPrice`; `Orders.Payment`.

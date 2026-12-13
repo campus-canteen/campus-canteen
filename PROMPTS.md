@@ -1158,6 +1158,14 @@ Template for the next entries:
 - **Bad output, and where it came from:** nothing measured these files. The gate covers the domain and the handlers, and the `integration-testing` skill asked for tests per slice, so an adapter's or repository's untested branch (a token answer with no token, an error body that is not Google's shape, `UpdateAsync` on a detached entity, a missing id on delete) stayed invisible.
 - **Skill change:** `integration-testing` (rule 8: each adapter and repository has its own class covering every method, its failures, conflicts, UTC and the test clock, and a branch no test can reach reliably is named in the PR; *Context*: the new classes, `TestLogger`, the SMTP server's two new modes, 615 tests); `unit-testing` (*Context*: `EmailedCodeTests`, `ReportTests` and its `SharedConsole` collection).
 
+### 115 · 2026-12-13 · The wallet's routes, the counter's top-up and payout, the takings (Sprint 8 item 1, step W2, D66)
+
+- **Asked:** "start W2" (M1), after choosing Claude's definition of the takings: per menu day, `takenWallet` (what wallet orders not cancelled still hold), `takenCounter` (`AtCounter` orders picked up), `refunded` and `keptFromNoShows`; top-ups and payouts are not takings.
+- **Skills:** `cqrs` (the `Wallets` resource, the reports' takings, `TopUpRange` and the two read interfaces), `efcore-sqlite-repositories` (`EfWalletHistoryReader`, `EfTakingsReader`), `unit-testing`, `integration-testing`, `postman-newman` (the `Wallets` folder, the reports' takings).
+- **Result:** routes 43 `GET /me/wallet`, 44 `POST /wallets/top-ups` and 45 `POST /wallets/payouts`; `takings` in routes 17 and 30 (per day and in the totals); R34; UC-32 to UC-34; `Wallet.InvalidTopUp` and `Wallet.InvalidPage`. No model change. 1798 tests, 100 % (3157/3157 lines, 1034/1034 branches, 43 handlers); Newman twice on one fresh database, 450 requests, 1037 assertions, 0 failures. ADR 066's "routes 29 and 30" corrected to 17 and 30.
+- **Bad output, and where it came from:** two. (1) The first full run failed W1's `EfWalletRepositoryTests` now and then: `GetByStudentIdAsync` included the ledger with no order, and SQLite returned a charge before the top-up it followed, though `Wallet.Entries` promises oldest first; the skill said only "`Include` the children". (2) `EfTakingsReader`'s first draft wrote a query expression over parameters named `from` and `to`; `from` is a keyword there, and the build failed with CS1525.
+- **Skill change:** `efcore-sqlite-repositories` (an ordered `Include` when the domain promises an order; readers with `from` and `to` in method syntax; *Context*: the two readers, decimal sums in SQL, the ordered ledger); `cqrs` *Context* (the `Wallets` resource, the takings, `TopUpRange`, the read interfaces, three rows of rules); `unit-testing` *Context* (the two fakes); `integration-testing` *Context* (699 tests, the W2 classes, 192 route cases, the clock between a wallet's entries); `postman-newman` *Context* (eleven folders, `Wallets`, its variables, 383 / 450 / 1037).
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1700,3 +1708,15 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "**`--include` compiles only the specs it names:** `npx ng test --include <glob>` passed a model change that left seven other specs not compiling (…); only the full `npm test` builds every spec, so run it before calling a change done."
 
 **Re-run:** `npm test`, 1373 of 1373 in 74 files.
+
+### 30 · `efcore-sqlite-repositories`: a child list the domain keeps in order
+
+**Before** (*Repository and unit-of-work contract*): "Reads used by commands (`GetByIdAsync`, `GetByDateAsync`) are **tracked** and `Include` the children."
+
+**Bad output it produced.** `EfWalletRepository.GetByStudentIdAsync` used `Include(wallet => wallet.Entries)`. `Wallet.Entries` says "oldest first", but SQLite returns child rows in no fixed order, and `EfWalletRepositoryTests` read a charge before the top-up it followed, once in a full run.
+
+**After:**
+
+> "**When the domain promises an order for a child list** ("oldest first", a ledger), the `Include` orders it (`Include(w => w.Entries.OrderBy(e => e.CreatedAtUtc).ThenBy(e => e.Id))`) …"
+
+**Re-run:** the wallet's integration tests three times in a row, then the whole suite, 1798 of 1798.

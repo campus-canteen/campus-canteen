@@ -98,8 +98,8 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
     public Task<HttpClient> CreateStudentAsync() => CreateClientAsAsync(AccountRole.Student);
 
     /// <summary>
-    /// D66: puts <paramref name="amount"/> RON in the student's wallet (opened if needed), straight in the database: the
-    /// counter's top-up route comes with W2.
+    /// D66: puts <paramref name="amount"/> RON in the student's wallet (opened if needed), straight in the database, so a
+    /// test of an order needs no counter client; the counter's top-up route has its own tests.
     /// </summary>
     public Task FundWalletAsync(Guid studentId, decimal amount) =>
         InDatabaseAsync(async db =>
