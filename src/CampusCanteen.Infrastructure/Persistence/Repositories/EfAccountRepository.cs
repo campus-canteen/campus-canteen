@@ -65,4 +65,19 @@ public sealed class EfAccountRepository(CampusCanteenDbContext context) : IAccou
         context.Accounts.Update(account);
         return account;
     }
+
+    public async Task<Result> RemoveAsync(Account account, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        if (!await context.Accounts.AnyAsync(a => a.Id == account.Id, cancellationToken))
+        {
+            return AccountErrors.NotFound(account.Id);
+        }
+
+        // Read untracked: Remove attaches it as deleted. The cart and the password reset are not loaded; the database's
+        // cascading foreign keys remove them in the same save.
+        context.Accounts.Remove(account);
+        return Result.Success();
+    }
 }

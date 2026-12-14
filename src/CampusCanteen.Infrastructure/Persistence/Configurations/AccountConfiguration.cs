@@ -1,4 +1,5 @@
 using CampusCanteen.Domain.Accounts;
+using CampusCanteen.Domain.MenuItems;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -37,5 +38,11 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
 
         // R17: only administrators have one (base32, upper case).
         builder.Property(a => a.TotpSecret);
+
+        // D68: the chosen language (en, ro, fr), null until one is chosen; the hidden allergens as one integer, the same
+        // flags as MenuItems.Allergens (R22), 0 (none) for every account older than the column. ValueGeneratedNever, as
+        // IsActive: the domain always writes the value itself.
+        builder.Property(a => a.PreferredLanguage).HasMaxLength(Account.MaxLanguageLength);
+        builder.Property(a => a.HiddenAllergens).IsRequired().HasDefaultValue(Allergens.None).ValueGeneratedNever();
     }
 }

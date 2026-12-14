@@ -24,6 +24,10 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("POST", "/api/v1/payments/stripe/webhook", Open),
         ("GET", "/api/v1/auth/me", AnyRole),
         ("PUT", "/api/v1/me/password", AnyRole),
+        ("GET", "/api/v1/me/profile", AnyRole),
+        ("PUT", "/api/v1/me/profile", AnyRole),
+        ("GET", "/api/v1/me/data", nameof(AccountRole.Student)),
+        ("DELETE", "/api/v1/me", nameof(AccountRole.Student)),
         ("GET", "/api/v1/menu-items", AnyRole),
         ("GET", $"/api/v1/menu-items/{Id}", AnyRole),
         ("GET", "/api/v1/daily-menus", AnyRole),
@@ -60,6 +64,8 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("POST", "/api/v1/accounts/staff", nameof(AccountRole.Administrator)),
         ("PUT", $"/api/v1/accounts/staff/{Id}", nameof(AccountRole.Administrator)),
         ("PUT", $"/api/v1/accounts/staff/{Id}/password", nameof(AccountRole.Administrator)),
+        ("GET", "/api/v1/accounts/students", nameof(AccountRole.Administrator)),
+        ("PUT", $"/api/v1/accounts/students/{Id}", nameof(AccountRole.Administrator)),
     ];
 
     private readonly CanteenApiFactory _factory = new();

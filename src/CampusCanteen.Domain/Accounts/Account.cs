@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 
+using CampusCanteen.Domain.MenuItems;
+
 namespace CampusCanteen.Domain.Accounts;
 
 /// <summary>
@@ -21,6 +23,12 @@ public sealed class Account
     /// </summary>
     public const int MinTotpSecretLength = 32;
 
+    /// <summary>The languages the app and its emails speak (D57); an account stores one of them, lower case (D68).</summary>
+    public static IReadOnlyList<string> Languages { get; } = ["en", "ro", "fr"];
+
+    /// <summary>The longest stored language code, with room to spare.</summary>
+    public const int MaxLanguageLength = 8;
+
     private const string Base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
     // EF Core binds this constructor too and sets the other columns through their private setters (step F5: at most five
@@ -40,7 +48,7 @@ public sealed class Account
     /// <summary>Trimmed and lower case, so one email is one account however it is typed (R15).</summary>
     public string Email { get; }
 
-    public string Name { get; }
+    public string Name { get; private set; }
 
     public string PasswordHash { get; private set; }
 
@@ -60,6 +68,58 @@ public sealed class Account
     /// It must be readable to check a code, so unlike the password it is not hashed.
     /// </summary>
     public string? TotpSecret { get; private init; }
+
+    /// <summary>
+    /// The language the person chose (D68): <c>en</c>, <c>ro</c> or <c>fr</c>, or <c>null</c> when none was chosen yet.
+    /// Every email to the account is written in it; a request's language counts only while it is <c>null</c>.
+    /// </summary>
+    public string? PreferredLanguage { get; private set; }
+
+    /// <summary>The allergens a student hides on the menu (D68), the same flags as a dish's (R22); always none for staff.</summary>
+    public Allergens HiddenAllergens { get; private set; }
+
+    /// <summary>
+    /// The language an email to this account is written in (D68): the stored one, else <paramref name="requested"/>
+    /// (the page's), which <c>EmailText.Pick</c> then reads.
+    /// </summary>
+    public string? EmailLanguage(string? requested) => PreferredLanguage ?? requested;
+
+    /// <summary>
+    /// R36 (D68): what a person changes on their own profile. <c>null</c> keeps a value. The name has 1 to 100
+    /// characters, trimmed; the language is one of <see cref="Languages"/>, any case; hidden allergens are from the list,
+    /// and only a student has any (staff may send none). Checked in that order, all or nothing.
+    /// </summary>
+    public Result ChangeProfile(ProfileChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        var language = change.Language?.Trim().ToLowerInvariant();
+        var valid = CheckProfile(change.Name, language, change.HiddenAllergens);
+        if (valid.IsFailure)
+        {
+            return valid;
+        }
+
+        Name = change.Name?.Trim() ?? Name;
+        PreferredLanguage = language ?? PreferredLanguage;
+        HiddenAllergens = change.HiddenAllergens ?? HiddenAllergens;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// R18 widened by D68: the administrator deactivates or reactivates a student. Any other account is not a student
+    /// and is refused as <c>Account.NotFound</c>, so staff stay under the staff routes.
+    /// </summary>
+    public Result SetStudentActive(bool isActive)
+    {
+        if (Role != AccountRole.Student)
+        {
+            return AccountErrors.NotFound(Id);
+        }
+
+        IsActive = isActive;
+        return Result.Success();
+    }
 
     /// <summary>Whether <paramref name="role"/> is canteen staff, the accounts the administrator manages (R18).</summary>
     public static bool IsStaffRole(AccountRole role) => role is AccountRole.Manager or AccountRole.CounterStaff;
@@ -229,6 +289,43 @@ public sealed class Account
         return IsEmail(email.Trim()) ? Result.Success() : AccountErrors.EmailInvalid;
     }
 
+    /// <summary>The profile's checks (R36), on the language already trimmed and lower case; <c>null</c> is kept, so passes.</summary>
+    private Result CheckProfile(string? name, string? language, Allergens? hiddenAllergens)
+    {
+        var validName = name is null ? Result.Success() : CheckName(name);
+        if (validName.IsFailure)
+        {
+            return validName;
+        }
+
+        if (language is not null && !Languages.Contains(language))
+        {
+            return AccountErrors.LanguageInvalid;
+        }
+
+        return hiddenAllergens is { } hidden ? CheckHiddenAllergens(hidden) : Result.Success();
+    }
+
+    private Result CheckHiddenAllergens(Allergens hidden)
+    {
+        if (!AllergenList.IsFromList(hidden))
+        {
+            return AccountErrors.AllergensInvalid;
+        }
+
+        return hidden != Allergens.None && Role != AccountRole.Student ? AccountErrors.AllergensStudentsOnly : Result.Success();
+    }
+
+    private static Result CheckName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return AccountErrors.NameRequired;
+        }
+
+        return name.Trim().Length > MaxNameLength ? AccountErrors.NameTooLong : Result.Success();
+    }
+
     private static Result CheckDetails(string? email, string? name)
     {
         var valid = CheckEmail(email);
@@ -237,12 +334,7 @@ public sealed class Account
             return valid;
         }
 
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return AccountErrors.NameRequired;
-        }
-
-        return name.Trim().Length > MaxNameLength ? AccountErrors.NameTooLong : Result.Success();
+        return CheckName(name);
     }
 
     /// <summary>

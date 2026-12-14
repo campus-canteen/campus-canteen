@@ -162,6 +162,40 @@ public sealed class EfAccountRepositoryTests : IDisposable
         updated.Error.Code.Should().Be("Account.NotFound");
     }
 
+    [Fact]
+    [Trait("Rule", "R37")]
+    public async Task Given_AStoredStudentWithACart_When_RemovingAndSaving_Then_TheAccountAndTheCartAreGone()
+    {
+        var ana = await StoredAsync(Account("ana@info.uaic.ro", "Ana Pop", AccountRole.Student));
+        await _factory.InDatabaseAsync(db =>
+        {
+            db.Carts.Add(Domain.Carts.Cart.Create(ana.Id, new DateOnly(2026, 11, 3), null, [new Domain.Carts.CartLine(Guid.CreateVersion7(), 1)], _factory.Clock.GetUtcNow().UtcDateTime).Value);
+            return db.SaveChangesAsync();
+        });
+        var read = await InRepositoryAsync((accounts, _) => accounts.GetByIdAsync(ana.Id));
+
+        var removed = await InRepositoryAsync(async (accounts, db) =>
+        {
+            var result = await accounts.RemoveAsync(read.Value);
+            await db.SaveChangesAsync();
+            return result;
+        });
+
+        removed.IsSuccess.Should().BeTrue();
+        (await _factory.InDatabaseAsync(db => db.Accounts.CountAsync())).Should().Be(0);
+        (await _factory.InDatabaseAsync(db => db.Carts.CountAsync())).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Given_AnAccountNeverStored_When_Removing_Then_ReturnsNotFound()
+    {
+        var ana = Account("ana@info.uaic.ro", "Ana Pop", AccountRole.Student);
+
+        var removed = await InRepositoryAsync((accounts, _) => accounts.RemoveAsync(ana));
+
+        removed.Error.Code.Should().Be("Account.NotFound");
+    }
+
     public void Dispose() => _factory.Dispose();
 
     private static Account Account(string email, string name, AccountRole role, string? secret = null) =>

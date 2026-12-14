@@ -20,6 +20,11 @@ public sealed class EfOrderRepository(CampusCanteenDbContext context) : IOrderRe
                      order.Status != OrderStatus.Cancelled,
             cancellationToken);
 
+    public Task<bool> HasOrderToCollectAsync(Guid studentId, DateOnly today, CancellationToken cancellationToken = default) =>
+        context.Orders.AnyAsync(
+            order => order.StudentId == studentId && order.MenuDate >= today && order.Status == OrderStatus.Placed,
+            cancellationToken);
+
     public async Task<Result<Order>> AddAsync(Order order, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(order);

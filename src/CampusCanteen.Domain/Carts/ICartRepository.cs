@@ -11,6 +11,9 @@ public interface ICartRepository
     /// <summary>The student's cart for the date, tracked. Fails with <c>Cart.NotFound</c> (404).</summary>
     Task<Result<Cart>> GetAsync(Guid studentId, DateOnly menuDate, CancellationToken cancellationToken = default);
 
+    /// <summary>Every cart of the student, untracked, by menu date (D68's export); none is an empty list.</summary>
+    Task<IReadOnlyList<Cart>> GetForStudentAsync(Guid studentId, CancellationToken cancellationToken = default);
+
     /// <summary>Adds a new cart; a clash on (student, date) is left to the unique index at save.</summary>
     Task<Result<Cart>> AddAsync(Cart cart, CancellationToken cancellationToken = default);
 

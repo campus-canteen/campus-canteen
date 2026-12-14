@@ -31,6 +31,10 @@ public sealed class FakeOrderRepository(params Order[] orders) : IOrderRepositor
         Task.FromResult(HasActiveOrder || _orders.Exists(order =>
             order.StudentId == studentId && order.MenuDate == menuDate && order.Status != OrderStatus.Cancelled));
 
+    public Task<bool> HasOrderToCollectAsync(Guid studentId, DateOnly today, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_orders.Exists(order =>
+            order.StudentId == studentId && order.MenuDate >= today && order.Status == OrderStatus.Placed));
+
     public Task<Result<Order>> AddAsync(Order order, CancellationToken cancellationToken = default)
     {
         if (NextAddError is { } error)

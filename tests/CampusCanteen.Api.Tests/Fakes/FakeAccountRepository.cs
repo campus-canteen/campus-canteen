@@ -64,4 +64,7 @@ public sealed class FakeAccountRepository(params Account[] accounts) : IAccountR
 
         return Task.FromResult(_accounts.Contains(account) ? Result<Account>.Success(account) : AccountErrors.NotFound(account.Id));
     }
+
+    public Task<Result> RemoveAsync(Account account, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_accounts.Remove(account) ? Result.Success() : (Result)AccountErrors.NotFound(account.Id));
 }

@@ -50,6 +50,21 @@ public static class ApiClientExtensions
     /// <summary><c>GetMyWallet</c> (route 43, D66): the signed-in student's balance and history.</summary>
     public const string MyWallet = "/api/v1/me/wallet";
 
+    /// <summary>The signed-in account itself: <c>DeleteMyAccount</c> (route 52, D68) deletes it.</summary>
+    public const string MeRoot = "/api/v1/me";
+
+    /// <summary><c>GetMyProfile</c> and <c>UpdateMyProfile</c> (routes 49 and 50, D68).</summary>
+    public const string MyProfile = "/api/v1/me/profile";
+
+    /// <summary><c>GetMyData</c> (route 51, D68): the student's data as a JSON file.</summary>
+    public const string MyData = "/api/v1/me/data";
+
+    /// <summary><c>GetStudentAccounts</c> (route 53, D68): the administrator's student list.</summary>
+    public const string Students = "/api/v1/accounts/students";
+
+    /// <summary><c>UpdateStudentAccount</c> (route 54, D68): deactivates or reactivates a student.</summary>
+    public static string StudentAccount(Guid id) => $"{Students}/{id}";
+
     /// <summary><c>StartCardTopUp</c> (route 46, D67): the signed-in student gets a checkout page to pay on.</summary>
     public const string CardTopUps = "/api/v1/me/wallet/card-top-ups";
 

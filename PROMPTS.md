@@ -1182,6 +1182,14 @@ Template for the next entries:
 - **Bad output, and where it came from:** two. (1) A body over the webhook's limit answered 413 with no `code`, against README §7; every test passed, since the integration tests' server does not enforce the limit, and only `curl` against the running API showed it. (2) The end-to-end test looked for `getByRole('status')`, which is also the page's *Loading*; it failed on both projects.
 - **Skill change:** `cqrs`: a route that reads the body itself (`BindAsync`, the size limit, the `curl`), and *Context*. The other five: *Context*. Improvement 33.
 
+### 118 · 2026-12-14 · The profile's API: profile, export, deletion, the administrator's students (Sprint 8 item 2, step P1, D68)
+
+- **Asked:** "start P1" (M1). M1 ran the migration `AddProfile` (`Accounts.PreferredLanguage`, `Accounts.HiddenAllergens`) from Claude's description.
+- **Skills:** `cqrs`, `efcore-sqlite-repositories`, `unit-testing`, `integration-testing`, `postman-newman`.
+- **Result:** routes 49 to 54 (`GET`/`PUT /me/profile`, `GET /me/data`, `DELETE /me`, `GET /accounts/students`, `PUT /accounts/students/{id}`); R36 (the profile), R37 (the deletion), R18 widened to students; UC-36 to UC-39; `PlaceOrder`'s and `SendPasswordResetCode`'s emails in the stored language. Deleting removes only the account row: orders, ratings and the wallet already have no foreign key to it, and the cart and reset cascade. An existing wallet is saved under its `Version` with the removal, so a top-up racing the deletion conflicts instead of landing in a wallet nobody owns. 2024 tests, 100 % (3478/3478 lines, 1150/1150 branches, 51 handlers); Newman twice on one fresh database, 517 requests, 1188 assertions.
+- **Bad output, and where it came from:** two. (1) `Account.ChangeProfile` first returned the checked language as a `Result<string?>`; a kept language is `null`, and `Result<T>` refuses a `null` value, so every change that left the language out threw (the domain tests found it at once). It now checks and changes in two steps. (2) `DeleteMyAccount`'s endpoint took its body by inference, and minimal APIs refuse an inferred body on `DELETE` at startup: every integration test failed at the host's start, not only the route's.
+- **Skill change:** `cqrs`: a `DELETE` (or `GET`) with a body names it `[FromBody]`, and *Context*. The other four: *Context*. Improvement 34.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*
@@ -1772,3 +1780,15 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "**A route that reads the body itself** (a webhook, whose signature covers every byte) binds it in the request's static `BindAsync(HttpContext)` … and, being open to anyone, sets `.WithMetadata(new RequestSizeLimitAttribute(bytes))`; over it is 413 `Request.TooLarge`. Kestrel enforces that, the integration tests' server does not: try it once with `curl`."
 
 **Re-run:** `RequestErrorsTests` for the code, and 300 KB posted to the running API: 413.
+
+### 34 · `cqrs`: a body on a `DELETE`
+
+**Before** (rule 7): nothing about the method of a route with a body; every body so far was on a `POST` or a `PUT`, where minimal APIs infer it.
+
+**Bad output it produced.** `DeleteMyAccount`'s endpoint took `DeleteMyAccountRequest request` as `ChangePassword`'s does. The API refused to start ("Body was inferred but the method does not allow inferred body parameters"), so every integration test failed, not only the route's.
+
+**After:**
+
+> "**A `DELETE` (or `GET`) with a body** names it `[FromBody]`: minimal APIs never infer a body for those methods and refuse to start (…, P1's `DeleteMyAccount`)."
+
+**Re-run:** the route's 7 integration tests and the route matrix green; Newman's `DELETE` requests with a raw body green twice.

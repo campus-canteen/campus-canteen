@@ -64,6 +64,10 @@ public sealed class CanteenOptions
     [Range(1, 100)]
     public int WalletEntriesPageSize { get; init; } = 20;
 
+    /// <summary>How many students one page of the administrator's <c>GetStudentAccounts</c> holds (D68).</summary>
+    [Range(1, 100)]
+    public int StudentAccountsPageSize { get; init; } = 20;
+
     /// <summary>Days with no service besides weekends (README §10.3): the forecast's working-day calendar skips them.</summary>
     public IReadOnlyList<DateOnly> Holidays { get; init; } = [];
 }

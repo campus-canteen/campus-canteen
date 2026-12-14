@@ -9,6 +9,11 @@ public interface IOrderRepository
     /// <summary>Whether the student already has a non-cancelled order for the menu date (R11).</summary>
     Task<bool> HasActiveOrderAsync(Guid studentId, DateOnly menuDate, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Whether the student has an order still to collect (R37): <c>Placed</c>, for <paramref name="today"/> or a later day.
+    /// </summary>
+    Task<bool> HasOrderToCollectAsync(Guid studentId, DateOnly today, CancellationToken cancellationToken = default);
+
     /// <summary>Adds an order without saving it.</summary>
     Task<Result<Order>> AddAsync(Order order, CancellationToken cancellationToken = default);
 
