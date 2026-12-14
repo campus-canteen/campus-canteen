@@ -1190,6 +1190,14 @@ Template for the next entries:
 - **Bad output, and where it came from:** two. (1) `Account.ChangeProfile` first returned the checked language as a `Result<string?>`; a kept language is `null`, and `Result<T>` refuses a `null` value, so every change that left the language out threw (the domain tests found it at once). It now checks and changes in two steps. (2) `DeleteMyAccount`'s endpoint took its body by inference, and minimal APIs refuse an inferred body on `DELETE` at startup: every integration test failed at the host's start, not only the route's.
 - **Skill change:** `cqrs`: a `DELETE` (or `GET`) with a body names it `[FromBody]`, and *Context*. The other four: *Context*. Improvement 34.
 
+### 119 · 2026-12-14 · The profile's pages: Me as the profile, the staff profile, the administrator's students (Sprint 8 item 2, step P2, D68)
+
+- **Asked:** "start P2" (M1). No migration.
+- **Skills:** `angular-frontend`, `frontend-testing`.
+- **Result:** Me is the profile (name, allergens kept on the account, the language saved with the emails' language said, *Download my data*, *Delete my account* in a password dialog with the API's refusals); `AllergenFilterStore.follow()` reads the account's allergens once per sign-in and saves each change in order; the language switch saves the language when signed in; a *Profile* page in every staff area's rail; the administrator's *Students* (`/admin/students`: paged search, deactivate and reactivate); the sign-in page's `?reason=deleted`. Specs: 1540 in 88 files (56 new); end to end, 77 runs and 2 skipped in Edge: `profile.e2e.ts` (3 tests, desktop and phone) and 4 more routes in the accessibility flow; ro and fr texts (918 each).
+- **Bad output, and where it came from:** none from the skills; two decisions within the plan: the app does not switch its language at sign-in to the stored one (shared e2e staff accounts would then open in another language; the stored language serves the emails, D68), and the Students list has no CSV (paged, students' names, nothing the administrator plans needs it).
+- **Skill change:** `angular-frontend` and `frontend-testing`: *Context* only. Shots in Romanian and French at 360 and 1440 px (Me, the delete dialog with a refusal, Students, the staff profile) found nothing to fix.
+
 ## Skill improvements (before → after)
 
 *Filled in when a skill produces wrong output and we fix the skill: the rule before, the bad output it produced, the rule after, and the result of the re-run.*

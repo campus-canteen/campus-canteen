@@ -1,6 +1,7 @@
 // Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
 import {
-  Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product, StaffAccount, StudentOrder,
+  Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product,
+  Profile, StaffAccount, StudentAccount, StudentOrder,
   Takings, Wallet, WalletEntry, WalletMove
 } from '../app/core/models/api.models';
 
@@ -157,4 +158,14 @@ export function staffAccount(overrides: Partial<StaffAccount> = {}): StaffAccoun
 /** A signed-in account (SYNTHETIC); a student unless the role is given. */
 export function account(overrides: Partial<Account> = {}): Account {
   return { id: id('0195f000'), email: 'ana.pop@student.example', name: 'Ana Pop (SYNTHETIC)', role: 'Student', ...overrides };
+}
+
+/** The signed-in account's profile (SYNTHETIC, D68): a student with no language chosen and nothing hidden unless overridden. */
+export function profile(overrides: Partial<Profile> = {}): Profile {
+  return { id: id('0195f000'), email: 'ana.pop@student.example', name: 'Ana Pop (SYNTHETIC)', role: 'Student', language: null, hiddenAllergens: [], ...overrides };
+}
+
+/** A student as the administrator sees it (SYNTHETIC); active unless overridden. */
+export function studentAccount(overrides: Partial<StudentAccount> = {}): StudentAccount {
+  return { id: id('0195f200'), email: 'ana.pop@info.uaic.ro', name: 'Ana Pop (SYNTHETIC)', isActive: true, ...overrides };
 }

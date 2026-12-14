@@ -360,6 +360,12 @@ describe('SignInPageComponent', () => {
     expect(doc().querySelector('[role="status"]')!.textContent).toContain('Your account was created. Sign in with your email and password.');
   });
 
+  it('given the student deleted their account (R37), when shown, then it says so and that the orders stay without a name', async () => {
+    harness = await RouterTestingHarness.create('/sign-in?reason=deleted');
+
+    expect(doc().querySelector('[role="status"]')!.textContent).toContain('Your account is deleted. Your orders stay in the canteen’s records without your name.');
+  });
+
   it('given the forgot password page set a new password, when shown, then it says to sign in with the new one', async () => {
     harness = await RouterTestingHarness.create('/sign-in?reason=reset');
 

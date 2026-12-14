@@ -41,11 +41,11 @@ describe('StaffShellComponent', () => {
     harness = await RouterTestingHarness.create();
   });
 
-  it('given the manager area, when shown, then the rail lists its five pages and marks the current one', async () => {
+  it('given the manager area, when shown, then the rail lists its five pages and the profile and marks the current one', async () => {
     await harness.navigateByUrl('/manage/menus');
     harness.detectChanges();
 
-    expect(railLinks().map(a => a.textContent!.trim())).toEqual(['Today', 'Menus', 'Dishes', 'Forecast', 'Reports']);
+    expect(railLinks().map(a => a.textContent!.trim())).toEqual(['Today', 'Menus', 'Dishes', 'Forecast', 'Reports', 'Profile']);
     expect(railLinks().filter(a => a.getAttribute('aria-current') === 'page').map(a => a.textContent!.trim())).toEqual(['Menus']);
   });
 
@@ -66,11 +66,11 @@ describe('StaffShellComponent', () => {
     expect(Array.from(foot.querySelectorAll('cc-language-switch button')).map(b => b.textContent!.trim())).toEqual(['Română', 'English', 'Français']);
   });
 
-  it('given the counter area, when shown, then the rail has the counter only', async () => {
+  it('given the counter area, when shown, then the rail has the counter and the profile', async () => {
     await harness.navigateByUrl('/counter');
     harness.detectChanges();
 
-    expect(railLinks().map(a => a.textContent!.trim())).toEqual(['Counter']);
+    expect(railLinks().map(a => a.textContent!.trim())).toEqual(['Counter', 'Profile']);
     expect(element().querySelector('header')!.textContent).toContain('Counter staff');
   });
 
@@ -197,9 +197,9 @@ describe('StaffShellComponent', () => {
     expect(document.activeElement).toBe(railToggle());
     expect(rail().querySelector('[data-rail-head]')!.classList).not.toContain('lg:block');
     expect(rail().querySelector('[data-rail-foot]')!.classList).toContain('lg:hidden');
-    expect(linkNames()).toEqual(['Today', 'Menus', 'Dishes', 'Forecast', 'Reports']);
+    expect(linkNames()).toEqual(['Today', 'Menus', 'Dishes', 'Forecast', 'Reports', 'Profile']);
     expect(railLinks().every(a => a.querySelector('span')!.classList.contains('lg:sr-only'))).toBe(true);
-    expect(tips()).toEqual(['Today', 'Menus', 'Dishes', 'Forecast', 'Reports', 'Show menu']);
+    expect(tips()).toEqual(['Today', 'Menus', 'Dishes', 'Forecast', 'Reports', 'Profile', 'Show menu']);
     expect(railLinks().filter(a => a.getAttribute('aria-current') === 'page').map(a => a.querySelector('span')!.textContent!.trim())).toEqual(['Menus']);
   });
 
@@ -235,8 +235,8 @@ describe('StaffShellComponent', () => {
     harness.detectChanges();
 
     expect(afterEscape).toEqual([]);
-    expect(afterFocus).toBe(6);
-    expect(tips().length).toBe(6);
+    expect(afterFocus).toBe(7);
+    expect(tips().length).toBe(7);
   });
 
   it('given the rail hidden before, when the shell opens, then it is the strip, and Show menu brings the whole rail back', async () => {

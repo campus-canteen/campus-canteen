@@ -4,7 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { StudentShellComponent } from './student-shell.component';
 import { CartStore } from '../../core/state/cart.store';
-import { dish, problem, settings } from '../../../testing/api-fakes';
+import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
+import { dish, problem, profile, settings } from '../../../testing/api-fakes';
 import { loadCart } from '../../../testing/cart';
 
 describe('StudentShellComponent', () => {
@@ -21,7 +22,18 @@ describe('StudentShellComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  // Every shell reads the student's hidden allergens once (D68); the test below checks what it does with them.
+  afterEach(() => {
+    http.match('/api/v1/me/profile').forEach(request => request.flush(profile()));
+    http.verify();
+  });
+
+  it('given the student has allergens saved on the account, when the shell opens, then the menu\'s filter takes them', () => {
+    http.expectOne('/api/v1/canteen/settings').flush(settings());
+    http.expectOne('/api/v1/me/profile').flush(profile({ hiddenAllergens: ['Milk', 'Gluten'] }));
+
+    expect(TestBed.inject(AllergenFilterStore).avoided()).toEqual(['Gluten', 'Milk']);
+  });
 
   it('given today open, when the settings load, then the bar names the day, the API\'s cutoff and the time left as a timer', () => {
     http.expectOne('/api/v1/canteen/settings').flush(settings({ today: '2026-11-02', orderCutoffLocal: '11:30:00', nowLocal: '10:25:00' }));

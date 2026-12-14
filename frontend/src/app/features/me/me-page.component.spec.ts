@@ -1,13 +1,14 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MePageComponent } from './me-page.component';
 import { ThemeStore } from '../../core/state/theme.store';
 import { SessionStore } from '../../core/state/session.store';
-import { account } from '../../../testing/api-fakes';
+import { account, profile } from '../../../testing/api-fakes';
+import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
 
 @Component({ selector: 'cc-page-stub', template: 'page' })
 class PageStubComponent {}
@@ -68,5 +69,59 @@ describe('MePageComponent', () => {
     const languages = doc().querySelector('[aria-labelledby="language-title"] [role="group"]')!;
     expect(Array.from(languages.querySelectorAll('button')).map(b => [b.textContent!.trim(), b.getAttribute('aria-pressed')]))
       .toEqual([['Română', 'false'], ['English', 'true'], ['Français', 'false']]);
+  });
+
+  describe('the profile (D68)', () => {
+    const answer = (overrides = {}) => {
+      TestBed.inject(HttpTestingController).expectOne('/api/v1/me/profile').flush(profile(overrides));
+      harness.detectChanges();
+    };
+
+    it('given the profile, when it loads, then the Name and email section shows the email and the name to change', async () => {
+      expect(doc().body.textContent).toContain('Loading your profile.');
+
+      answer();
+      await harness.fixture.whenStable();
+
+      const section = doc().querySelector('[aria-labelledby="profile-title"]')!;
+      expect(section.querySelector('h2')!.textContent!.trim()).toBe('Name and email');
+      expect((section.querySelector('input[name="name"]') as HTMLInputElement).value).toBe('Ana Pop (SYNTHETIC)');
+    });
+
+    it('given the profile fails, when it answers, then the section says so', () => {
+      TestBed.inject(HttpTestingController).expectOne('/api/v1/me/profile').flush(null, { status: 500, statusText: 'Error' });
+      harness.detectChanges();
+
+      expect(doc().querySelector('[aria-labelledby="profile-title"] [role="alert"]')!.textContent).toContain('Your profile could not be loaded.');
+    });
+
+    it('given a stored language, when shown, then the language section says the emails come in it', () => {
+      answer({ language: 'ro' });
+
+      expect(doc().querySelector('[data-email-language]')!.textContent).toBe('Your emails come in Română.');
+    });
+
+    it('given no stored language, when shown, then it says the emails follow the page until one is chosen', () => {
+      answer();
+
+      expect(doc().querySelector('[data-email-language]')!.textContent).toContain('the language of the page you are on');
+    });
+
+    it('given the allergens section, when an allergen is checked, then the menu\'s filter has it', () => {
+      answer();
+      const milk = doc().querySelector('[data-me-allergens] [data-allergen="Milk"] input') as HTMLInputElement;
+
+      milk.click();
+      harness.detectChanges();
+
+      expect(TestBed.inject(AllergenFilterStore).avoided()).toEqual(['Milk']);
+    });
+
+    it('given Me, when shown, then it offers Download my data and Delete my account', () => {
+      answer();
+
+      expect(doc().querySelector('[aria-labelledby="data-title"] [data-download-data]')!.textContent).toContain('Download my data');
+      expect(doc().querySelector('[aria-labelledby="delete-title"] [data-open-delete]')!.textContent).toContain('Delete my account');
+    });
   });
 });

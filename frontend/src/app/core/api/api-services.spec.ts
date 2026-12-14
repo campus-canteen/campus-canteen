@@ -335,4 +335,63 @@ describe('API services', () => {
     expect(request.method).toBe('POST');
     expect(request.body).toEqual({ email: 'ana.pop@info.uaic.ro' });
   });
+  describe('the profile and the students (D68)', () => {
+    const accounts = () => TestBed.inject(AccountsApiService);
+
+    it('given AccountsApiService, when reading the profile, then it GETs /api/v1/me/profile', () => {
+      accounts().getProfile().subscribe();
+
+      expect(http.expectOne('/api/v1/me/profile').request.method).toBe('GET');
+    });
+
+    it('given AccountsApiService, when saving only the language, then it PUTs only that field', () => {
+      accounts().updateProfile({ language: 'ro' }).subscribe();
+
+      const request = http.expectOne('/api/v1/me/profile').request;
+      expect(request.method).toBe('PUT');
+      expect(request.body).toEqual({ language: 'ro' });
+    });
+
+    it('given AccountsApiService, when downloading the data, then it saves the file under the API\'s name', async () => {
+      let file: { fileName: string; blob: Blob } | undefined;
+      accounts().getMyData().subscribe(answer => (file = answer));
+
+      const request = http.expectOne('/api/v1/me/data');
+      expect(request.request.responseType).toBe('blob');
+      request.flush(new Blob(['{}'], { type: 'application/json' }), { headers: { 'Content-Disposition': 'attachment; filename=campuscanteen-my-data-2026-11-02.json' } });
+
+      expect(file!.fileName).toBe('campuscanteen-my-data-2026-11-02.json');
+      expect(await file!.blob.text()).toBe('{}');
+    });
+
+    it('given AccountsApiService, when deleting the own account, then it DELETEs /api/v1/me with the password in the body', () => {
+      accounts().deleteMyAccount({ password: 'correct horse' }).subscribe();
+
+      const request = http.expectOne('/api/v1/me').request;
+      expect(request.method).toBe('DELETE');
+      expect(request.body).toEqual({ password: 'correct horse' });
+    });
+
+    it('given AccountsApiService, when listing students with a search, then it sends the page and the search', () => {
+      accounts().getStudents('pop', 2).subscribe();
+
+      const request = http.expectOne(r => r.url === '/api/v1/accounts/students').request;
+      expect(request.params.get('page')).toBe('2');
+      expect(request.params.get('search')).toBe('pop');
+    });
+
+    it('given AccountsApiService, when listing students with no search, then it sends no search', () => {
+      accounts().getStudents('', 1).subscribe();
+
+      expect(http.expectOne(r => r.url === '/api/v1/accounts/students').request.params.has('search')).toBe(false);
+    });
+
+    it('given AccountsApiService, when deactivating a student, then it PUTs isActive to /api/v1/accounts/students/{id}', () => {
+      accounts().updateStudent('0195f200-0000-7000-8000-000000000001', false).subscribe();
+
+      const request = http.expectOne('/api/v1/accounts/students/0195f200-0000-7000-8000-000000000001').request;
+      expect(request.method).toBe('PUT');
+      expect(request.body).toEqual({ isActive: false });
+    });
+  });
 });

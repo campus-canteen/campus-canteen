@@ -402,3 +402,17 @@ export interface CreateStaffAccountRequest { email: string; name: string; passwo
 export interface UpdateStaffAccountRequest { role?: StaffRole; isActive?: boolean; }
 /** The administrator's new password for a staff account (R26): `PUT /api/v1/accounts/staff/{id}/password`, 204. */
 export interface ResetStaffPasswordRequest { password: string; }
+
+/**
+ * The signed-in account's own profile (D68, route 49, `ProfileResponse`): `language` is null until one was chosen;
+ * `hiddenAllergens` are the allergens a student hides on the menu, in R22's order (always empty for staff).
+ */
+export interface Profile { id: Guid; email: string; name: string; role: AccountRole; language: 'ro' | 'en' | 'fr' | null; hiddenAllergens: Allergen[]; }
+/** Route 50 (R36): a field left out keeps its value, so the language switch sends only `language`. */
+export interface UpdateProfileRequest { name?: string; language?: 'ro' | 'en' | 'fr'; hiddenAllergens?: Allergen[]; }
+/** Route 52 (R37): the current password, so a session left open cannot delete the account. */
+export interface DeleteAccountRequest { password: string; }
+/** A student as the administrator sees it (R18 widened by D68, `StudentAccountResponse`). */
+export interface StudentAccount { id: Guid; email: string; name: string; isActive: boolean; }
+/** One page of students (route 53), by name then email; `totalCount` counts every match of the search. */
+export interface StudentAccountsPage { students: StudentAccount[]; page: number; pageSize: number; totalCount: number; }

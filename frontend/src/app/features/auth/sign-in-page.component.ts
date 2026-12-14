@@ -69,6 +69,8 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
           <p role="status" class="rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" i18n="@@signIn.created">Your account was created. Sign in with your email and password.</p>
         } @else if (reason() === 'reset') {
           <p role="status" class="rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" i18n="@@signIn.reset">Your password is changed. Sign in with the new one.</p>
+        } @else if (reason() === 'deleted') {
+          <p role="status" class="rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" i18n="@@signIn.deleted">Your account is deleted. Your orders stay in the canteen’s records without your name.</p>
         }
         <cc-field label="Email" i18n-label="@@field.email">
           <input ccInput type="email" name="email" autocomplete="username" spellcheck="false" [(ngModel)]="email">

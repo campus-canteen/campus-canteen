@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
 import { CartStore } from '../../core/state/cart.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { formatMenuDate } from '../../core/time/canteen-time';
@@ -13,7 +14,8 @@ import { SkipLinkComponent } from './skip-link.component';
 /**
  * The student's area (README §8.5): a top bar with the canteen's day and the countdown to today's cutoff, the places as
  * top navigation on a desktop and as a bottom bar of four on a phone (My orders is reached from Me there). The day, the
- * cutoff and the time left come from the API (D31, `CanteenClockStore`).
+ * cutoff and the time left come from the API (D31, `CanteenClockStore`). Once per sign-in it reads the allergens the
+ * student hides from the account, so the menu's filter follows the student across devices (D68, `AllergenFilterStore`).
  */
 @Component({
   selector: 'cc-student-shell',
@@ -106,5 +108,6 @@ export class StudentShellComponent {
   constructor() {
     // Only for the bar: when the settings fail, the pages show the error and the bar shows no day.
     this.clock.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
+    inject(AllergenFilterStore).follow();
   }
 }

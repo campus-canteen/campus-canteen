@@ -1,10 +1,14 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
 import {
-  Account, ChangePasswordRequest, CreateStaffAccountRequest, Guid, RegistrationCodeSent, ResetPasswordRequest, ResetStaffPasswordRequest,
-  SendPasswordResetCodeRequest, SendRegistrationCodeRequest, StaffAccount, UpdateStaffAccountRequest, VerifyRegistrationRequest
+  Account, ChangePasswordRequest, CreateStaffAccountRequest, DeleteAccountRequest, Guid, Profile, RegistrationCodeSent, ResetPasswordRequest,
+  ResetStaffPasswordRequest, SendPasswordResetCodeRequest, SendRegistrationCodeRequest, StaffAccount, StudentAccount, StudentAccountsPage,
+  UpdateProfileRequest, UpdateStaffAccountRequest, VerifyRegistrationRequest
 } from '../models/api.models';
+import { attachmentName } from '../export/csv';
+import { withProblemFromBlob } from './api-error';
+import { DownloadedFile } from './forecast-api.service';
 
 @Injectable({ providedIn: 'root' })
 export class AccountsApiService {
@@ -36,6 +40,47 @@ export class AccountsApiService {
   /** The signed-in account's own password (R26): other sessions end, this one gets a new cookie and stays. */
   changePassword(request: ChangePasswordRequest): Observable<void> {
     return this.http.put<void>('/api/v1/me/password', request);
+  }
+
+  /** The signed-in account's own profile (route 49, D68). */
+  getProfile(): Observable<Profile> {
+    return this.http.get<Profile>('/api/v1/me/profile');
+  }
+
+  /** Changes the own profile (route 50, R36): a field left out keeps its value. */
+  updateProfile(request: UpdateProfileRequest): Observable<Profile> {
+    return this.http.put<Profile>('/api/v1/me/profile', request);
+  }
+
+  /**
+   * Everything stored about the signed-in student as the API's JSON file (route 51, D68), fetched as a blob so a refusal
+   * shows on the page (EX2); the name is the API's, from `Content-Disposition`.
+   */
+  getMyData(): Observable<DownloadedFile> {
+    return this.http.get('/api/v1/me/data', { observe: 'response', responseType: 'blob' }).pipe(
+      map(response => ({
+        fileName: attachmentName(response.headers.get('Content-Disposition')) ?? 'campuscanteen-my-data.json',
+        blob: response.body ?? new Blob([], { type: 'application/json' })
+      })),
+      catchError((error: unknown) => from(withProblemFromBlob(error)).pipe(switchMap(problem => throwError(() => problem))))
+    );
+  }
+
+  /** Deletes the signed-in student's account with its current password (route 52, R37); the API clears the cookie. */
+  deleteMyAccount(request: DeleteAccountRequest): Observable<void> {
+    return this.http.delete<void>('/api/v1/me', { body: request });
+  }
+
+  /** The administrator's students, one page at a time, matching `search` in the name or email (route 53, R18). */
+  getStudents(search: string, page: number): Observable<StudentAccountsPage> {
+    let params = new HttpParams().set('page', page);
+    if (search) params = params.set('search', search);
+    return this.http.get<StudentAccountsPage>('/api/v1/accounts/students', { params });
+  }
+
+  /** Deactivates or reactivates a student (route 54, R18); a deactivated student's sessions end at their next request. */
+  updateStudent(id: Guid, isActive: boolean): Observable<StudentAccount> {
+    return this.http.put<StudentAccount>(`/api/v1/accounts/students/${id}`, { isActive });
   }
 
   /** The administrator's staff accounts, active or not, by name (R18). */
