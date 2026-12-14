@@ -8,6 +8,11 @@ export interface NavItem {
 
 export type StaffArea = 'manage' | 'counter' | 'admin';
 
+/** The staff profile (D68), last in every staff area's rail. */
+function profileOf(area: string): NavItem {
+  return { path: `/${area}/profile`, label: $localize`:@@nav.profile:Profile`, icon: 'profile' };
+}
+
 /** The student's four places on a phone's bottom bar (README §8.5); the desktop top bar adds My orders. */
 export const STUDENT_NAV: readonly NavItem[] = [
   { path: '/', label: $localize`:@@nav.menu:Menu`, icon: 'pan', exact: true },
@@ -24,9 +29,20 @@ export const STAFF_AREAS: Readonly<Record<StaffArea, { title: string; nav: reado
       { path: '/manage/menus', label: $localize`:@@nav.menus:Menus`, icon: 'pan' },
       { path: '/manage/dishes', label: $localize`:@@nav.dishes:Dishes`, icon: 'list' },
       { path: '/manage/forecast', label: $localize`:@@nav.forecast:Forecast`, icon: 'chart' },
-      { path: '/manage/reports', label: $localize`:@@nav.reports:Reports`, icon: 'report' }
+      { path: '/manage/reports', label: $localize`:@@nav.reports:Reports`, icon: 'report' },
+      profileOf('manage')
     ]
   },
-  counter: { title: $localize`:@@area.counterStaff:Counter staff`, nav: [{ path: '/counter', label: $localize`:@@nav.counter:Counter`, icon: 'counter', exact: true }] },
-  admin: { title: $localize`:@@area.administrator:Administrator`, nav: [{ path: '/admin', label: $localize`:@@nav.staffAccounts:Staff accounts`, icon: 'user', exact: true }] }
+  counter: {
+    title: $localize`:@@area.counterStaff:Counter staff`,
+    nav: [{ path: '/counter', label: $localize`:@@nav.counter:Counter`, icon: 'counter', exact: true }, profileOf('counter')]
+  },
+  admin: {
+    title: $localize`:@@area.administrator:Administrator`,
+    nav: [
+      { path: '/admin', label: $localize`:@@nav.staffAccounts:Staff accounts`, icon: 'user', exact: true },
+      { path: '/admin/students', label: $localize`:@@nav.students:Students`, icon: 'list' },
+      profileOf('admin')
+    ]
+  }
 };

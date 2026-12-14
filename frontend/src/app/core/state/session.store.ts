@@ -45,6 +45,12 @@ export class SessionStore {
     this.state.set(account);
   }
 
+  /** The account's new name, after the profile saved it (R36): the account card and the rail show it at once. */
+  renamed(name: string): void {
+    const account = this.state();
+    if (account) this.state.set({ ...account, name });
+  }
+
   /**
    * The API said the sign-in ended (a 401 on another route): the cart, the wallet's balance and the allergen filter are
    * forgotten here; the API keeps the cart (D60).

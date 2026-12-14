@@ -114,7 +114,8 @@ test.describe('accessibility', () => {
       { url: '/manage/menus', ready: 'tbody[data-menu-date]' },
       { url: '/manage/dishes', ready: 'table[data-dishes] tbody tr' },
       { url: '/manage/forecast', ready: '#content h1' },
-      { url: '/manage/reports', ready: '#content h1' }
+      { url: '/manage/reports', ready: '#content h1' },
+      { url: '/manage/profile', ready: 'input[name="name"]' }
     ]);
   });
 
@@ -126,13 +127,17 @@ test.describe('accessibility', () => {
     await signInThroughPage(page, 'staff', staff.counter);
     await expect(page).toHaveURL(/\/counter$/);
 
-    await scanRoutes(page, [{ url: '/counter', ready: '[data-updated]' }]);
+    await scanRoutes(page, [{ url: '/counter', ready: '[data-updated]' }, { url: '/counter/profile', ready: 'input[name="name"]' }]);
   });
 
-  test('administrator → the staff accounts page passes in each language', async ({ page }) => {
+  test('administrator → the staff accounts, students and profile pages pass in each language', async ({ page }) => {
     await signInThroughPage(page, 'admin', { ...staff.admin, code: totpCode(staff.admin.totpSecret) });
     await expect(page).toHaveURL(/\/admin$/);
 
-    await scanRoutes(page, [{ url: '/admin', ready: 'table[data-staff] tbody tr' }]);
+    await scanRoutes(page, [
+      { url: '/admin', ready: 'table[data-staff] tbody tr' },
+      { url: '/admin/students', ready: '[data-student-count]' },
+      { url: '/admin/profile', ready: 'input[name="name"]' }
+    ]);
   });
 });

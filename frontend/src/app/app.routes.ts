@@ -10,6 +10,10 @@ import { areaGuard, signedOutGuard } from './core/auth/access';
 const signIn = () => import('./features/auth/sign-in-page.component').then(m => m.SignInPageComponent);
 const staffShell = () => import('./features/shell/staff-shell.component').then(m => m.StaffShellComponent);
 const title = (page: string) => `${page} | CampusCanteen`;
+const staffProfile = {
+  path: 'profile', title: title($localize`:@@route.profile:Profile`),
+  loadComponent: () => import('./features/profile/staff-profile-page.component').then(m => m.StaffProfilePageComponent)
+};
 
 export const routes: Routes = [
   { path: 'sign-in', title: title($localize`:@@route.signIn:Sign in`), canActivate: [signedOutGuard], loadComponent: signIn, data: { page: 'student' } },
@@ -31,19 +35,23 @@ export const routes: Routes = [
       { path: 'menus', title: title($localize`:@@route.menus:Menus`), loadComponent: () => import('./features/manage/menus-page.component').then(m => m.MenusPageComponent) },
       { path: 'dishes', title: title($localize`:@@route.dishes:Dishes`), loadComponent: () => import('./features/manage/dishes-page.component').then(m => m.DishesPageComponent) },
       { path: 'forecast', title: title($localize`:@@route.forecast:Forecast`), loadComponent: () => import('./features/manage/forecast-page.component').then(m => m.ForecastPageComponent) },
-      { path: 'reports', title: title($localize`:@@route.reports:Reports`), loadComponent: () => import('./features/manage/reports-page.component').then(m => m.ReportsPageComponent) }
+      { path: 'reports', title: title($localize`:@@route.reports:Reports`), loadComponent: () => import('./features/manage/reports-page.component').then(m => m.ReportsPageComponent) },
+      staffProfile
     ]
   },
   {
     path: 'counter', canActivate: [areaGuard('CounterStaff')], loadComponent: staffShell, data: { area: 'counter' },
     children: [
-      { path: '', title: title($localize`:@@route.counter:Counter`), loadComponent: () => import('./features/counter/counter-page.component').then(m => m.CounterPageComponent) }
+      { path: '', pathMatch: 'full', title: title($localize`:@@route.counter:Counter`), loadComponent: () => import('./features/counter/counter-page.component').then(m => m.CounterPageComponent) },
+      staffProfile
     ]
   },
   {
     path: 'admin', canActivate: [areaGuard('Administrator')], loadComponent: staffShell, data: { area: 'admin' },
     children: [
-      { path: '', title: title($localize`:@@route.staffAccounts:Staff accounts`), loadComponent: () => import('./features/admin/staff-accounts-page.component').then(m => m.StaffAccountsPageComponent) }
+      { path: '', pathMatch: 'full', title: title($localize`:@@route.staffAccounts:Staff accounts`), loadComponent: () => import('./features/admin/staff-accounts-page.component').then(m => m.StaffAccountsPageComponent) },
+      { path: 'students', title: title($localize`:@@route.students:Students`), loadComponent: () => import('./features/admin/students-page.component').then(m => m.StudentsPageComponent) },
+      staffProfile
     ]
   },
   {

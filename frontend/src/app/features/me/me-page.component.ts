@@ -1,18 +1,33 @@
-import { Component } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { AccountsApiService } from '../../core/api/accounts-api.service';
+import { problemMessage } from '../../core/api/api-error';
+import { Profile } from '../../core/models/api.models';
+import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
 import { IconComponent } from '../../shared/icon.component';
 import { LanguageSwitchComponent } from '../../shared/ui/language-switch.component';
+import { AllergenFilterComponent } from '../menu/allergen-filter.component';
+import { ProfileNameComponent } from '../profile/profile-name.component';
+import { emailLanguageText } from '../profile/email-language';
 import { AccountCardComponent } from '../shell/account-card.component';
 import { ChangePasswordComponent } from '../shell/change-password.component';
 import { ThemeSwitchComponent } from '../shell/theme-switch.component';
+import { DeleteAccountComponent } from './delete-account.component';
+import { MyDataComponent } from './my-data.component';
 
 /**
- * The student's Me: the account and Sign out, My orders and Wallet (a phone's bottom bar has no room for them), the password (R26,
- * PW3), the theme and the language (D57).
+ * The student's Me, the profile (D68): the account and Sign out, My orders and Wallet (a phone's bottom bar has no room
+ * for them), the name (R36), the allergens hidden on the menu (the menu's own filter, saved to the account by
+ * `AllergenFilterStore`), the password (R26, PW3), the theme, the language (D57; the switch saves it to the account,
+ * and a line says which language the emails come in), *Download my data* and *Delete my account* (R37).
  */
 @Component({
   selector: 'cc-me-page',
-  imports: [RouterLink, IconComponent, AccountCardComponent, ChangePasswordComponent, ThemeSwitchComponent, LanguageSwitchComponent],
+  imports: [
+    RouterLink, IconComponent, AccountCardComponent, ChangePasswordComponent, ThemeSwitchComponent, LanguageSwitchComponent, ProfileNameComponent,
+    AllergenFilterComponent, MyDataComponent, DeleteAccountComponent
+  ],
   template: `
     <main class="mx-auto max-w-2xl px-4 py-8 md:px-8 md:py-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@me.title">Me</h1>
@@ -26,6 +41,24 @@ import { ThemeSwitchComponent } from '../shell/theme-switch.component';
       <a routerLink="/wallet" class="mt-3 flex min-h-tap items-center gap-3 rounded-lg border border-rim bg-surface px-4 py-4 text-base font-semibold text-fg no-underline transition-colors duration-quick ease-out hover:bg-sunken" data-wallet-link>
         <cc-icon name="wallet" /><span class="flex-1" i18n="@@nav.wallet">Wallet</span><span class="text-sm font-normal text-fg-muted" i18n="@@me.walletHint">Balance and history</span>
       </a>
+      <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="profile-title">
+        <h2 id="profile-title" class="font-display text-xl font-bold text-fg" i18n="@@me.nameTitle">Name and email</h2>
+        @if (profile(); as current) {
+          <cc-profile-name class="mt-3" [profile]="current" (saved)="profile.set($event)" />
+        } @else if (loadError()) {
+          <p role="alert" class="mt-3 text-sm font-semibold text-danger">{{ loadError() }}</p>
+        } @else {
+          <p class="mt-3 text-sm text-fg-muted" i18n="@@profile.loading">Loading your profile.</p>
+        }
+      </section>
+      <section class="mt-8" aria-labelledby="allergens-title" data-me-allergens>
+        <h2 id="allergens-title" class="font-display text-xl font-bold text-fg" i18n="@@me.allergens.title">Allergens</h2>
+        <p class="mb-3 mt-1 text-sm text-fg-muted" i18n="@@me.allergens.hint">Saved to your account: the menu hides the same dishes on every device.</p>
+        <cc-allergen-filter [avoided]="allergens.avoided()" (toggleAllergen)="allergens.toggle($event)" />
+        <div aria-live="polite">
+          @if (allergens.syncFailed()) { <p role="alert" class="mt-2 text-sm font-semibold text-danger" i18n="@@me.allergens.notSaved">Your choice could not be saved to your account. It still applies on this device.</p> }
+        </div>
+      </section>
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="password-title">
         <h2 id="password-title" class="font-display text-xl font-bold text-fg" i18n="@@password.change">Change password</h2>
         <p class="mb-4 mt-1 text-sm text-fg-muted" i18n="@@me.passwordHint">Your other devices are signed out when it changes.</p>
@@ -39,9 +72,34 @@ import { ThemeSwitchComponent } from '../shell/theme-switch.component';
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="language-title">
         <h2 id="language-title" class="font-display text-xl font-bold text-fg" i18n="@@language.title">Language</h2>
         <p class="mb-3 mt-1 text-sm text-fg-muted" i18n="@@language.hint">Changing the language reloads the page. Your ticket stays as it is.</p>
-        <cc-language-switch />
+        <cc-language-switch (saved)="profile.set($event)" />
+        @if (emailLanguage()) { <p class="mt-3 text-sm text-fg-muted" data-email-language>{{ emailLanguage() }}</p> }
+      </section>
+      <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="data-title">
+        <h2 id="data-title" class="font-display text-xl font-bold text-fg" i18n="@@me.data.title">Your data</h2>
+        <p class="mb-3 mt-1 text-sm text-fg-muted" i18n="@@me.data.hint">One file with your account, orders, ratings, ticket and wallet.</p>
+        <cc-my-data />
+      </section>
+      <section class="mt-8 rounded-lg border border-danger/40 bg-surface p-4" aria-labelledby="delete-title">
+        <h2 id="delete-title" class="font-display text-xl font-bold text-fg" i18n="@@me.delete.title">Delete your account</h2>
+        <p class="mb-3 mt-1 text-sm text-fg-muted" i18n="@@me.delete.hint">First cancel or collect any order still to collect, and ask the counter staff to pay out your wallet.</p>
+        <cc-delete-account [email]="profile()?.email ?? ''" />
       </section>
     </main>
   `
 })
-export class MePageComponent {}
+export class MePageComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly accounts = inject(AccountsApiService);
+  readonly allergens = inject(AllergenFilterStore);
+  readonly profile = signal<Profile | null>(null);
+  readonly loadError = signal('');
+  readonly emailLanguage = computed(() => emailLanguageText(this.profile()));
+
+  constructor() {
+    this.accounts.getProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: profile => this.profile.set(profile),
+      error: (error: unknown) => this.loadError.set(problemMessage(error, $localize`:@@profile.loadFailed:Your profile could not be loaded. Try again.`))
+    });
+  }
+}

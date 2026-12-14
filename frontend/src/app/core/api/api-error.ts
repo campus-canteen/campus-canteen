@@ -68,6 +68,12 @@ const messages: Record<string, string> = {
   'Account.CodeExpired': $localize`:@@error.Account.CodeExpired:This code has expired. Send a new code.`,
   'Account.CodeAttemptsExceeded': $localize`:@@error.Account.CodeAttemptsExceeded:Too many wrong codes, so this one no longer works. Send a new code.`,
   'Account.CurrentPasswordWrong': $localize`:@@error.Account.CurrentPasswordWrong:Your current password is not right. Type the one you sign in with now.`,
+  // R36, R37 (D68). Account.LanguageInvalid and Account.AllergensInvalid never come from the profile's own controls,
+  // which send only the three languages and the 14 allergens; they say what to do if an old page sends them.
+  'Account.HasOrderToCollect': $localize`:@@error.Account.HasOrderToCollect:You still have an order to collect. Cancel it in My orders, or collect it first, then delete your account.`,
+  'Account.WalletNotEmpty': $localize`:@@error.Account.WalletNotEmpty:Your wallet still holds money. Ask the counter staff to pay it out, then delete your account.`,
+  'Account.LanguageInvalid': $localize`:@@error.Account.LanguageInvalid:Choose Română, English or Français.`,
+  'Account.AllergensInvalid': $localize`:@@error.Account.AllergensInvalid:One of the allergens is not on the list of 14. Reload the page and choose them again.`,
   'Email.SendFailed': $localize`:@@error.Email.SendFailed:The email with your code could not be sent just now. Try again in a moment.`,
   'Auth.SignInRequired': $localize`:@@error.Auth.SignInRequired:Your sign-in has ended. Sign in again to continue.`,
   'Auth.Forbidden': $localize`:@@error.Auth.Forbidden:Your account cannot do this. Sign in with an account that can.`,

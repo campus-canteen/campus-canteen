@@ -27,6 +27,10 @@ export async function signInAsManager(request: APIRequestContext): Promise<void>
   await signIn(request, staff.manager.email, staff.manager.password);
 }
 
+export async function signInAsCounter(request: APIRequestContext): Promise<void> {
+  await signIn(request, staff.counter.email, staff.counter.password);
+}
+
 export async function settings(request: APIRequestContext): Promise<CanteenSettings> {
   const response = await request.get('/api/v1/canteen/settings');
   expect(response.status(), 'GET /api/v1/canteen/settings').toBe(200);

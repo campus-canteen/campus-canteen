@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CartStore } from '../../core/state/cart.store';
-import { dish } from '../../../testing/api-fakes';
+import { account, dish, profile } from '../../../testing/api-fakes';
+import { SessionStore } from '../../core/state/session.store';
 import { loadCart } from '../../../testing/cart';
 import { LANGUAGE_KEY, RELOAD, useLanguage } from '../../core/state/language.store';
 import { LanguageSwitchComponent } from './language-switch.component';
@@ -90,5 +91,52 @@ describe('LanguageSwitchComponent', () => {
     buttons[1].click();
 
     expect(reloads).toBe(0);
+  });
+  describe('signed in (D68)', () => {
+    it('given a signed-in account, when another language is chosen, then it is saved to the account before the reload', () => {
+      TestBed.inject(SessionStore).signedIn(account());
+      const { fixture, buttons } = show();
+      const saved: string[] = [];
+      fixture.componentInstance.saved.subscribe(answer => saved.push(answer.language ?? ''));
+
+      buttons[0].click();
+      expect(reloads).toBe(0);
+      const request = http.expectOne('/api/v1/me/profile');
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ language: 'ro' });
+      request.flush(profile({ language: 'ro' }));
+
+      expect(saved).toEqual(['ro']);
+      expect(localStorage.getItem(LANGUAGE_KEY)).toBe('ro');
+      expect(reloads).toBe(1);
+    });
+
+    it('given the save refused, when another language is chosen, then the page still switches', () => {
+      TestBed.inject(SessionStore).signedIn(account());
+      const { buttons } = show();
+
+      buttons[2].click();
+      http.expectOne('/api/v1/me/profile').flush(null, { status: 500, statusText: 'Error' });
+
+      expect(reloads).toBe(1);
+    });
+
+    it('given a signed-in account, when the language shown is pressed, then it is saved to the account without a reload', () => {
+      TestBed.inject(SessionStore).signedIn(account());
+      const { buttons } = show();
+
+      buttons[1].click();
+      http.expectOne('/api/v1/me/profile').flush(profile({ language: 'en' }));
+
+      expect(reloads).toBe(0);
+    });
+
+    it('given nobody signed in, when another language is chosen, then nothing is sent and the page switches', () => {
+      const { buttons } = show();
+
+      buttons[0].click();
+
+      expect(reloads).toBe(1);
+    });
   });
 });
