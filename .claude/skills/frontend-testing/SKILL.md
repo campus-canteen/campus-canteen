@@ -130,4 +130,4 @@ test('student orders on the next open day → confirmation, then the dish shows 
 - [ ] A new page is in `accessibility.e2e.ts` and a new opened state has its scan (rule 16); a control that is replaced when pressed has a spec of where the focus goes.
 - [ ] README §11 (frontend tests) and §17 (how to run them) are true.
 - [ ] If the change made anything in *Context* untrue (a helper, a version, a command), *Context* is updated in the same change.
-- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and the skill log (`docs/prompts/`, the sprint's file) says what changed and why (D26).
