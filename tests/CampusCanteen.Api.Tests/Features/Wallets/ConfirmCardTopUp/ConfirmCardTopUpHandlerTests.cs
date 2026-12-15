@@ -15,6 +15,7 @@ public sealed class ConfirmCardTopUpHandlerTests
     private readonly Account _student = AccountBuilder.With("ana.pop@info.uaic.ro");
     private readonly Account _counter = AccountBuilder.With("counter@canteen.example", AccountRole.CounterStaff);
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeNotificationRepository _notifications = new();
 
     [Fact]
     public async Task Given_APaidCheckoutAndNoWallet_When_Confirming_Then_OpensTheWalletAndCreditsItInOneSave()
@@ -166,6 +167,7 @@ public sealed class ConfirmCardTopUpHandlerTests
             payments,
             new FakeAccountRepository(_student, _counter),
             wallets,
+            _notifications,
             _unitOfWork,
             _clock.ToCanteenClock(),
             NullLogger<ConfirmCardTopUpHandler>.Instance);

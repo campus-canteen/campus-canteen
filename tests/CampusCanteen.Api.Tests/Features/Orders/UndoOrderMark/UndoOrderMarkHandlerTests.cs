@@ -8,6 +8,7 @@ public sealed class UndoOrderMarkHandlerTests
     private readonly TestClock _clock = TestClock.MondayMorning();
     private readonly Guid _soupId = MenuItemBuilder.Active("Soup").Id;
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeNotificationRepository _notifications = new();
 
     [Fact]
     [Trait("Rule", "R27")]
@@ -77,5 +78,5 @@ public sealed class UndoOrderMarkHandlerTests
     }
 
     private UndoOrderMarkHandler CreateHandler(FakeOrderRepository orders) =>
-        new(orders, _unitOfWork, _clock.ToCanteenClock());
+        new(orders, _notifications, _unitOfWork, _clock.ToCanteenClock());
 }

@@ -2,6 +2,7 @@ using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Common;
+using CampusCanteen.Domain.Notifications;
 using CampusCanteen.Domain.Wallets;
 
 namespace CampusCanteen.Api.Features.Wallets.ConfirmCardTopUp;
@@ -16,6 +17,7 @@ public sealed partial class ConfirmCardTopUpHandler(
     IPaymentProvider payments,
     IAccountRepository accounts,
     IWalletRepository wallets,
+    INotificationRepository notifications,
     IUnitOfWork unitOfWork,
     CanteenClock clock,
     ILogger<ConfirmCardTopUpHandler> logger) : ICommandHandler<ConfirmCardTopUpCommand, ConfirmCardTopUpResponse>
@@ -58,7 +60,8 @@ public sealed partial class ConfirmCardTopUpHandler(
         var found = await wallets.GetByStudentIdAsync(paid.StudentId, cancellationToken);
         var wallet = found.IsSuccess ? found.Value : Wallet.Open(paid.StudentId);
 
-        var credited = wallet.TopUpByCard(paid.Amount, paid.SessionId, clock.UtcNow);
+        var now = clock.UtcNow;
+        var credited = wallet.TopUpByCard(paid.Amount, paid.SessionId, now);
         if (credited.IsFailure)
         {
             return credited.Error.Code == WalletErrors.CardTopUpAlreadyCredited.Code
@@ -74,6 +77,8 @@ public sealed partial class ConfirmCardTopUpHandler(
             return stored.Error;
         }
 
+        // D70: the student is told in the same save; a checkout credited before is told nothing again.
+        await notifications.AddAsync([Notification.TopUpCredited(paid.StudentId, paid.Amount, now)], cancellationToken);
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         return saved.IsSuccess ? ConfirmCardTopUpResponse.Credited : saved.Error;
     }

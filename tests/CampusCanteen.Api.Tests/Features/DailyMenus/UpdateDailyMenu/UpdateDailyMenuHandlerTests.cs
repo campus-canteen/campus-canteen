@@ -164,7 +164,7 @@ public class UpdateDailyMenuHandlerTests
         FakeMenuItemRepository menuItems,
         FakeUnitOfWork unitOfWork,
         TestClock clock) =>
-        new(dailyMenus, menuItems, unitOfWork, clock.ToCanteenClock(), TestCanteenOptions.Default);
+        new(dailyMenus, menuItems, TestWaitlist.Notifier(), unitOfWork, clock.ToCanteenClock(), TestCanteenOptions.Default);
 
     private static UpdateDailyMenuCommand Command(Guid menuId, params (Guid Dish, int Portions)[] entries) =>
         new(menuId, [.. entries.Select(entry => new NewMenuEntry(entry.Dish, entry.Portions))], [DailyMenuBuilder.Slot()]);

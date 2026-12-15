@@ -31,7 +31,7 @@ public class GetMyDataHandlerTests
         var orders = new FakeStudentOrdersReader(new StudentOrdersPage([order], 1));
         var wallets = new FakeWalletHistoryReader(new WalletHistoryPage(31m, [entry], 1));
         var handler = new GetMyDataHandler(
-            new FakeAccountRepository(_student), orders, new FakeCartRepository(cart), wallets, _clock.ToCanteenClock());
+            new FakeAccountRepository(_student), orders, new FakeCartRepository(cart), wallets, new FakeNotificationsReader(), new FakeWaitlistRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 
@@ -59,7 +59,7 @@ public class GetMyDataHandlerTests
     public async Task Given_AStudentWithNothingYet_When_Exporting_Then_TheListsAreEmptyAndTheBalanceZero()
     {
         var handler = new GetMyDataHandler(
-            new FakeAccountRepository(_student), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), _clock.ToCanteenClock());
+            new FakeAccountRepository(_student), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 
@@ -74,7 +74,7 @@ public class GetMyDataHandlerTests
     public async Task Given_AnAccountGoneSinceTheSessionCheck_When_Exporting_Then_ReturnsNotFound()
     {
         var handler = new GetMyDataHandler(
-            new FakeAccountRepository(), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), _clock.ToCanteenClock());
+            new FakeAccountRepository(), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 

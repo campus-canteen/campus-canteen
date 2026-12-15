@@ -12,6 +12,7 @@ public sealed class MarkNoShowHandlerTests
     private readonly TestClock _clock = TestClock.MondayMorning();
     private readonly Guid _soupId = MenuItemBuilder.Active("Soup").Id;
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeNotificationRepository _notifications = new();
     private readonly DailyMenu _menu;
     private readonly Order _order;
 
@@ -74,5 +75,5 @@ public sealed class MarkNoShowHandlerTests
     }
 
     private MarkNoShowHandler CreateHandler(FakeOrderRepository orders) =>
-        new(orders, _unitOfWork, _clock.ToCanteenClock());
+        new(orders, _notifications, _unitOfWork, _clock.ToCanteenClock());
 }

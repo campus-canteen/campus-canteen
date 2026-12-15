@@ -16,7 +16,7 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213231201_AddProfile";
+    public override string LastMigrationId => "20261215172129_AddNotifications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -33,6 +33,10 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(254)
                     .HasColumnType("TEXT")
                     .UseCollation("NOCASE");
+
+                b.Property<int>("EmailNotifications")
+                    .HasColumnType("INTEGER")
+                    .HasDefaultValue(0);
 
                 b.Property<int>("HiddenAllergens")
                     .HasColumnType("INTEGER")
@@ -333,6 +337,61 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("MenuItems");
             });
 
+        modelBuilder.Entity("CampusCanteen.Domain.Notifications.Notification", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal?>("Amount")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("DishName")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("EmailAttempts")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("EmailState")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly?>("MenuDate")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("MenuItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("OrderId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("ReadAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EmailState");
+
+                b.HasIndex("OrderId");
+
+                b.HasIndex("AccountId", "CreatedAtUtc");
+
+                b.HasIndex("AccountId", "MenuDate")
+                    .IsUnique()
+                    .HasDatabaseName("IX_Notifications_OneReminderPerDay")
+                    .HasFilter("\"Kind\" = 2");
+
+                b.ToTable("Notifications");
+            });
+
         modelBuilder.Entity("CampusCanteen.Domain.Orders.Order", b =>
             {
                 b.Property<Guid>("Id")
@@ -431,6 +490,33 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("DishRatings");
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Waitlists.WaitlistEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateOnly>("MenuDate")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("MenuItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MenuDate", "MenuItemId");
+
+                b.HasIndex("StudentId", "MenuDate", "MenuItemId")
+                    .IsUnique();
+
+                b.ToTable("WaitlistEntries");
             });
 
         modelBuilder.Entity("CampusCanteen.Domain.Wallets.Wallet", b =>
@@ -614,6 +700,15 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("CampusCanteen.Domain.Notifications.Notification", b =>
+            {
+                b.HasOne("CampusCanteen.Domain.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("CampusCanteen.Domain.Orders.OrderLine", b =>
             {
                 b.HasOne("CampusCanteen.Domain.Orders.Order", null)
@@ -628,6 +723,15 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("CampusCanteen.Domain.Orders.Order", null)
                     .WithMany()
                     .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Waitlists.WaitlistEntry", b =>
+            {
+                b.HasOne("CampusCanteen.Domain.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("StudentId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

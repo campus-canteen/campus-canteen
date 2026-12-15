@@ -2,8 +2,10 @@ using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Domain.Notifications;
 using CampusCanteen.Domain.Orders;
 using CampusCanteen.Domain.Ratings;
+using CampusCanteen.Domain.Waitlists;
 using CampusCanteen.Domain.Wallets;
 using CampusCanteen.Forecasting;
 
@@ -47,6 +49,12 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
 
     /// <summary>The students' wallets and their ledgers (D66).</summary>
     public DbSet<Wallet> Wallets => Set<Wallet>();
+
+    /// <summary>The students' notifications, also the outbox (D70).</summary>
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    /// <summary>The waitlists for sold-out dishes (D70).</summary>
+    public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
 
     /// <summary>The forecast log (README §10.8, D37): telemetry, written by <c>EfForecastLog</c> only.</summary>
     public DbSet<ForecastLogEntry> ForecastLogs => Set<ForecastLogEntry>();
