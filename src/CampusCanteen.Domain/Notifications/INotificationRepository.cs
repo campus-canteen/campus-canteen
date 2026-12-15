@@ -15,6 +15,15 @@ public interface INotificationRepository
     /// </summary>
     Task<IReadOnlyList<Notification>> GetUnreadAsync(Guid accountId, IReadOnlyCollection<Guid>? ids, CancellationToken cancellationToken = default);
 
+    /// <summary>The notifications whose email is still pending, tracked, oldest first, at most <paramref name="take"/> (D70).</summary>
+    Task<IReadOnlyList<Notification>> GetPendingEmailsAsync(int take, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// R42: the active students to remind of <paramref name="menuDate"/>'s cutoff: a cart for that day holding at least one
+    /// dish, no active (not cancelled) order that day, and no reminder for that day yet. None is an empty list.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetStudentsToRemindAsync(DateOnly menuDate, CancellationToken cancellationToken = default);
+
     /// <summary>Marks the order's notifications of <paramref name="kind"/> to be removed, if there are any; never fails.</summary>
     Task RemoveForOrderAsync(Guid orderId, NotificationKind kind, CancellationToken cancellationToken = default);
 }

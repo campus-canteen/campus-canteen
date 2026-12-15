@@ -84,6 +84,7 @@ campus-canteen/
 │   │   │                               #   Auth/ (AuthSetup: the cookie, Policies: who may call a route, AccountClaims, IdentityPasswordHasher, TotpCodes: R17, SessionCheck: R18; D42; SignInThrottle: R30, D62;
 │   │   │                               #   RandomVerificationCodes: R24); Email/ (EmailOptions, EmailSetup, PickupFolderMailbox: D53; SmtpEmailSender on MailKit, MimeMessageFactory: D55; GmailApiEmailSender: D56; EmailText: the language picked and HTML encoding every email shares, D63);
 │   │   │                               #   Payments/ (PaymentOptions, PaymentSetup; StripePaymentProvider on Stripe.net, FakePaymentProvider, NoPaymentProvider; StripeEventReader: the signature and what a signed event says; D67)
+│   │   │                               #   Notifications/ (NotificationOptions, NotificationSetup, NotificationDispatcher: the background service, a BackgroundService on TimeProvider that runs RunNotifications every tick; D70); Email/EmailDates (a day, a time and an amount as every email writes them)
 │   │   └── Features/                   # one folder per vertical slice
 │   │       ├── MenuItems/
 │   │       │   ├── MenuItemsEndpoints.cs      # MapGroup("/menu-items") inside the /api/v1 group, calls each slice's Map
@@ -106,7 +107,7 @@ campus-canteen/
 │   │       ├── Carts/                  # GetCart, SaveCart (UC-25, UC-26, R28, D60): the signed-in student's cart of one menu date
 │   │       ├── Reports/                # GetDailyReport, GetPeriodReport, Shared/TakingsResponse (the takings both give, D66)
 │   │       ├── Wallets/                # GetMyWallet (UC-32), TopUpWallet (UC-33), PayOutWallet (UC-34), StartCardTopUp and ConfirmCardTopUp (UC-35, R35; D67), Shared/WalletStudent (the counter's lookup by email, R34; D66)
-│   │       ├── Notifications/          # GetMyNotifications, MarkNotificationsRead (UC-41, R39; D70)
+│   │       ├── Notifications/          # GetMyNotifications, MarkNotificationsRead (UC-41, R39; D70), RunNotifications (+ NotificationEmail; the background service's run: the reminder and the emails, R42, no route)
 │   │       ├── Waitlists/              # GetMyWaitlist, JoinWaitlist, LeaveWaitlist (UC-42, R41), Shared/WaitlistNotifier (tells the waiting students when CancelOrder, UpdateOrder or UpdateDailyMenu gives a sold-out dish portions back; D70)
 │   │       ├── Canteen/GetCanteenSettings/   # the canteen's cutoff, today and time now, for the frontend (D31)
 │   │       ├── Forecast/               # GetDemandForecast, GetForecastAccuracy (D52), GetForecastLog (the log as CSV, D51)
