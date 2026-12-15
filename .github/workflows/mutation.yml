@@ -1,0 +1,76 @@
+﻿# CampusCanteen mutation testing (README §11, §13; ADR 071): weekly and on demand.
+# Mutates CampusCanteen.Domain and CampusCanteen.Api handlers with Stryker.NET,
+# appends both Markdown reports to the run's summary page, and uploads the HTML
+# reports as an artifact kept for 7 days (D34).
+
+name: Mutation testing
+
+on:
+  schedule:
+    - cron: '0 4 * * 1' # Monday 04:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  mutation:
+    name: Stryker.NET (domain and handlers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up .NET (global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore local tools
+        run: dotnet tool restore
+
+      - name: Mutate Domain
+        working-directory: tests/CampusCanteen.Domain.Tests
+        run: dotnet stryker
+
+      - name: Mutate API handlers
+        working-directory: tests/CampusCanteen.Api.Tests
+        run: dotnet stryker
+
+      - name: Mutation summary
+        shell: bash
+        run: |
+          {
+            echo "## Domain mutation report"
+            cat tests/CampusCanteen.Domain.Tests/StrykerOutput/*/reports/mutation-report.md
+            echo ""
+            echo "## API handlers mutation report"
+            cat tests/CampusCanteen.Api.Tests/StrykerOutput/*/reports/mutation-report.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect HTML reports
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p mutation-reports
+          cp tests/CampusCanteen.Domain.Tests/StrykerOutput/*/reports/mutation-report.html mutation-reports/domain-mutation-report.html 2>/dev/null || true
+          cp tests/CampusCanteen.Api.Tests/StrykerOutput/*/reports/mutation-report.html mutation-reports/handlers-mutation-report.html 2>/dev/null || true
+
+      - name: Upload the mutation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report
+          path: mutation-reports
+          if-no-files-found: ignore
+          retention-days: 7
