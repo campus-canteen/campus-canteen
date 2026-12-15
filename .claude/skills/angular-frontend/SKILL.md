@@ -119,4 +119,4 @@ export class ExamplePageComponent {
 - [ ] A page or state the change adds is walked once with the keyboard alone (Tab, Shift+Tab, Enter, Escape): the focus is always on something, its ring is whole, and whatever changed was said (rule 18).
 - [ ] README §8.5 / §8.2 updated when what the UI does, calls or contains changed.
 - [ ] If the change made anything in *Context* untrue, *Context* is updated in the same change.
-- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and the skill log (`docs/prompts/`, the sprint's file) says what changed and why (D26).

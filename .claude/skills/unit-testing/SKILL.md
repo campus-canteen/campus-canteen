@@ -153,4 +153,4 @@ public class DeleteMenuItemHandlerTests
 - [ ] The report was built and read (100 %, both assemblies and every handler listed), README §11's numbers and exclusion table are current, and nothing under `coverage/` is staged.
 - [ ] No test uses a mocking library, the real clock, `if`, a loop, or shared state.
 - [ ] If the change made anything in *Context* untrue (a new fake, builder or test project), *Context* is updated in the same change.
-- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and the skill log (`docs/prompts/`, the sprint's file) says what changed and why (D26).

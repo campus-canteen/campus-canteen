@@ -122,4 +122,4 @@ Both runs must end with **0 failed** requests and assertions. Also run each chan
 - [ ] Newman passes twice in a row on one fresh database, and every changed top-level folder passes alone.
 - [ ] README §17 is updated if the way to run the collection changed.
 - [ ] If the change made anything in *Context* untrue (a folder, a variable, the request or assertion count), *Context* is updated in the same change.
-- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and the skill log (`docs/prompts/`, the sprint's file) says what changed and why (D26).

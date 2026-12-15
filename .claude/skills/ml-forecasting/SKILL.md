@@ -133,4 +133,4 @@ private static SsaPrediction FitAndPredict(IReadOnlyList<int> history, int steps
 - [ ] The Seed tool fills a fresh `canteen.db` reproducibly (same seed, same data) and labels it SYNTHETIC.
 - [ ] README updated in the same change: §7 (routes, codes), §8.2, §10, §11, §15, §17.
 - [ ] If the change made anything in *Context* untrue, *Context* is updated in the same change.
-- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and the skill log (`docs/prompts/`, the sprint's file) says what changed and why (D26).

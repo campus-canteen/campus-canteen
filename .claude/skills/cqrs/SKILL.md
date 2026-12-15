@@ -220,4 +220,4 @@ A query has the same shape: `GetMenuItemByIdQuery(Guid Id)`, a `GetMenuItemByIdH
 - [ ] The Postman collection passes with Newman on a fresh database (README §17), the slice's new requests included.
 - [ ] README updated in the same change: §5 (where each rule is enforced), §6 (the use case), §7 (routes, new codes), §8 (layout).
 - [ ] If the change made anything in *Context* untrue (a new resource, helper or clock method), *Context* is updated in the same change.
-- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and the skill log (`docs/prompts/`, the sprint's file) says what changed and why (D26).

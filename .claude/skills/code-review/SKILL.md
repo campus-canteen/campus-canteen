@@ -25,7 +25,7 @@ Running checks is not part of it either: the caller runs `dotnet build`, `dotnet
 
 ## Scope
 
-- Default: every `.cs` file under `src/` and `tests/`, every `.ts` file under `frontend/src/` and `frontend/e2e/`, plus `README.md` and `CLAUDE.md` as the source of the project's rules.
+- Default: every `.cs` file under `src/` and `tests/`, every `.ts` file under `frontend/src/` and `frontend/e2e/`, plus the README (`README.md` and its chapters in `docs/readme/` and `docs/sprints/`) and `CLAUDE.md` as the source of the project's rules.
 - When given a path, a branch diff, a PR or a list of changed files: only those files (Postman and docs included when listed), but read enough surrounding code to judge them.
 
 ## Severities (defined)
@@ -93,7 +93,7 @@ Append one section at the end of `REVIEW.md`, after the last sprint's. The calle
 ```markdown
 ## Sprint <N> · <YYYY-MM-DD> · `main` at `<short commit>`
 
-Reviewed: `src/`, `tests/` and `postman/`, judged against README.md, CLAUDE.md and the skills. Checks run by the caller: build <0 warnings>, format <clean>, tests <n/n>, coverage <lines %, branches %>, Newman <passed/total>.
+Reviewed: `src/`, `tests/` and `postman/`, judged against the README (`docs/readme/`), CLAUDE.md and the skills. Checks run by the caller: build <0 warnings>, format <clean>, tests <n/n>, coverage <lines %, branches %>, Newman <passed/total>.
 
 ### Findings
 
@@ -118,4 +118,4 @@ Reviewed: `src/`, `tests/` and `postman/`, judged against README.md, CLAUDE.md a
 - Paths are relative to the repository root, with forward slashes.
 - Only the six categories and three severities above.
 - No praise, no general advice, no text outside the summary and the table (and, in `REVIEW.md`, the entry's heading, scope line and *Resolution* table).
-- If the review shows a gap in a skill (a rule the code broke that no skill states), say so after the table; fixing the skill and its `PROMPTS.md` entry is the caller's step (D26).
+- If the review shows a gap in a skill (a rule the code broke that no skill states), say so after the table; fixing the skill and its entry in the skill log (`docs/prompts/`) is the caller's step (D26).

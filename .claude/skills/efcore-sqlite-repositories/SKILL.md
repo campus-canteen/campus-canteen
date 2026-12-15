@@ -149,4 +149,4 @@ public async Task<Result<DailyMenu>> GetByIdAsync(Guid id, CancellationToken can
 - [ ] A schema change is described in the PR for M1, with the `dotnet ef migrations add` command; the tests pass once M1's migration is in.
 - [ ] README updated in the same change: §8.2 layout, §9.2 (tokens, indexes, what the database enforces), §15 when a decision changes.
 - [ ] If the change made anything in *Context* untrue (a new table, repository or reader), *Context* is updated in the same change.
-- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and the skill log (`docs/prompts/`, the sprint's file) says what changed and why (D26).

@@ -117,4 +117,4 @@ public sealed class PublishDailyMenuEndpointTests : IDisposable
 - [ ] Every test asserts status, body and database state.
 - [ ] No fixture shares a database between tests.
 - [ ] If the change made anything in *Context* untrue (a new helper, route or slice count), *Context* is updated in the same change.
-- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and `PROMPTS.md` says what changed and why (D26).
+- [ ] If the run went wrong somewhere (wrong output, a missing rule), the skill is fixed too and the skill log (`docs/prompts/`, the sprint's file) says what changed and why (D26).
