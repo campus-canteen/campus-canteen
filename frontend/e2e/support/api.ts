@@ -8,15 +8,15 @@
 import { APIRequestContext, expect } from '@playwright/test';
 import { addDays } from '../../src/app/core/time/canteen-time';
 import { CanteenSettings, DailyMenu, Product } from '../../src/app/core/models/api.models';
+import { readStaff } from './dev-accounts';
 
 export const runId = Date.now().toString(36);
 
-/** The SYNTHETIC staff seeded in Development (appsettings.Development.json); the e2e API runs in Development. */
-export const staff = {
-  manager: { email: 'manager@canteen.example', password: 'dev-manager-2026', name: 'Canteen Manager (SYNTHETIC)' },
-  counter: { email: 'counter@canteen.example', password: 'dev-counter-2026', name: 'Counter Staff (SYNTHETIC)' },
-  admin: { email: 'admin@canteen.example', password: 'dev-admin-2026', name: 'Administrator (SYNTHETIC)', totpSecret: '4PKNHFYMLYCVXZNEVZOPJKG7USOVHU5H' }
-} as const;
+/**
+ * The SYNTHETIC staff seeded in Development, with this machine's generated passwords and TOTP secret (D69, F8): the e2e
+ * API runs in Development and reads the same `.dev-accounts.json` (support/dev-accounts.ts).
+ */
+export const staff = readStaff();
 
 async function signIn(request: APIRequestContext, email: string, password: string): Promise<void> {
   const response = await request.post('/api/v1/auth/sign-in', { data: { email, password } });

@@ -1,5 +1,5 @@
 // The administrator's authenticator code (R17, ADR-042 *Administrator*), as an authenticator app computes it from the
-// SYNTHETIC development secret in appsettings.Development.json: RFC 6238 with HMAC-SHA1, 30-second steps, 6 digits.
+// SYNTHETIC development secret this machine generated (.dev-accounts.json, D69): RFC 6238 with HMAC-SHA1, 30-second steps, 6 digits.
 // The API runs on this machine, so both read the same clock.
 import { createHmac } from 'node:crypto';
 

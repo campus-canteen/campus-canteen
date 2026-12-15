@@ -8,7 +8,8 @@
 #   Ubuntu's mirrors (D39). The image tag must match @playwright/test in frontend/package.json.
 # Both jobs also fail on a package with a known high or critical vulnerability (NuGet and npm audits), and both write
 # their coverage summary to the run's summary page (teacher's review MAJ-02, action 4; D69). Dependabot proposes the
-# updates (.github/dependabot.yml).
+# updates (.github/dependabot.yml). Each job makes its own random development credentials (the Seed tool's
+# --dev-accounts, masked in the log; D69): no password or TOTP secret is in the repository.
 # Artifacts are kept briefly (README §13, D34): both coverage reports 7 days, Playwright's report only when it fails,
 # 5 days; the repository deletes any artifact or log after 14 days.
 
@@ -111,6 +112,9 @@ jobs:
       - name: Install Newman
         run: npm install --global newman@6.2.3
 
+      - name: Development credentials for this run (random, masked; D69)
+        run: dotnet run --project tools/CampusCanteen.Seed --no-build -- --dev-accounts
+
       - name: Start the API on a temporary database
         env:
           ConnectionStrings__Canteen: Data Source=${{ runner.temp }}/canteen-ci.db
@@ -128,8 +132,8 @@ jobs:
 
       - name: Newman, twice on the same database
         run: |
-          newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json
-          newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json
+          newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json -g .dev-accounts.postman_globals.json
+          newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json -g .dev-accounts.postman_globals.json
 
       - name: API log
         if: failure()
@@ -197,6 +201,10 @@ jobs:
       - name: Build the API for the end-to-end tests
         working-directory: .
         run: dotnet build src/CampusCanteen.Api
+
+      - name: Development credentials for this run (random, masked; D69), read by the API and the tests
+        working-directory: .
+        run: dotnet run --project tools/CampusCanteen.Seed -- --dev-accounts
 
       - name: End to end (Playwright starts the API on a fresh database and the dev server)
         run: npm run e2e

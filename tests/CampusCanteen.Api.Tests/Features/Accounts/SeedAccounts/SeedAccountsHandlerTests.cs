@@ -42,9 +42,10 @@ public class SeedAccountsHandlerTests
     }
 
     [Fact]
-    public async Task Given_AnAccountThatExists_When_Seeding_Then_LeavesItAsItIsAndMakesOnlyTheNewOne()
+    public async Task Given_AnAccountThatExistsWithAnotherPassword_When_Seeding_Then_ItTakesTheEntrysPasswordWithANewStampAndOnlyTheNewOneIsMade()
     {
-        var existing = AccountBuilder.With("manager@canteen.example", AccountRole.Manager, "changed-by-hand");
+        var existing = AccountBuilder.With("manager@canteen.example", AccountRole.Manager, "an-old-password");
+        var stamp = existing.SecurityStamp;
         await _accounts.AddAsync(existing);
         var command = new SeedAccountsCommand([Seed("Manager@Canteen.Example", AccountRole.Manager), Seed("counter@canteen.example", AccountRole.CounterStaff)]);
 
@@ -53,7 +54,70 @@ public class SeedAccountsHandlerTests
         result.Value.Should().Be(1);
         _accounts.Accounts.Should().HaveCount(2);
         _accounts.Accounts[0].Should().BeSameAs(existing);
-        existing.PasswordHash.Should().Be("hashed:changed-by-hand");
+        existing.PasswordHash.Should().Be("hashed:dev-password");
+        existing.SecurityStamp.Should().NotBe(stamp);
+        _unitOfWork.SaveCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Given_AnAccountThatAlreadyMatchesItsEntry_When_Seeding_Then_NothingChangesAndItsSessionsLast()
+    {
+        var existing = AccountBuilder.With("admin@canteen.example", AccountRole.Administrator, "dev-password");
+        var stamp = existing.SecurityStamp;
+        await _accounts.AddAsync(existing);
+        _accounts.NextUpdateError = ConcurrencyErrors.Conflict;
+        var command = new SeedAccountsCommand([Seed("admin@canteen.example", AccountRole.Administrator, totpSecret: AccountBuilder.TotpSecret)]);
+
+        var result = await Handler.HandleAsync(command, CancellationToken.None);
+
+        result.Value.Should().Be(0);
+        existing.PasswordHash.Should().Be("hashed:dev-password");
+        existing.SecurityStamp.Should().Be(stamp);
+    }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public async Task Given_AnAdministratorThatExistsWithAnotherSecret_When_Seeding_Then_ItTakesTheEntrysSecretAndKeepsItsPassword()
+    {
+        const string newSecret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+        var existing = AccountBuilder.With("admin@canteen.example", AccountRole.Administrator, "dev-password");
+        var stamp = existing.SecurityStamp;
+        await _accounts.AddAsync(existing);
+
+        var result = await Handler.HandleAsync(
+            new SeedAccountsCommand([Seed("admin@canteen.example", AccountRole.Administrator, totpSecret: newSecret)]), CancellationToken.None);
+
+        result.Value.Should().Be(0);
+        existing.TotpSecret.Should().Be(newSecret);
+        existing.PasswordHash.Should().Be("hashed:dev-password");
+        existing.SecurityStamp.Should().NotBe(stamp);
+    }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public async Task Given_AnAdministratorThatExistsAndAnEntryWithoutASecret_When_Seeding_Then_ReturnsTotpSecretInvalidAndSavesNothing()
+    {
+        var existing = AccountBuilder.With("admin@canteen.example", AccountRole.Administrator, "dev-password");
+        await _accounts.AddAsync(existing);
+
+        var result = await Handler.HandleAsync(
+            new SeedAccountsCommand([Seed("admin@canteen.example", AccountRole.Administrator)]), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Account.TotpSecretInvalid");
+        existing.TotpSecret.Should().Be(AccountBuilder.TotpSecret);
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Given_TheUpdateOfAnExistingAccountFails_When_Seeding_Then_ReturnsTheErrorAndSavesNothing()
+    {
+        await _accounts.AddAsync(AccountBuilder.With("manager@canteen.example", AccountRole.Manager, "an-old-password"));
+        _accounts.NextUpdateError = ConcurrencyErrors.Conflict;
+
+        var result = await Handler.HandleAsync(new SeedAccountsCommand([Seed("manager@canteen.example", AccountRole.Manager)]), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Concurrency.Conflict");
+        _unitOfWork.SaveCount.Should().Be(0);
     }
 
     [Fact]

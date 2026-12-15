@@ -67,7 +67,7 @@ public sealed class Account
     /// The administrator's TOTP secret in base32, upper case without padding (R17); <c>null</c> for every other role.
     /// It must be readable to check a code, so unlike the password it is not hashed.
     /// </summary>
-    public string? TotpSecret { get; private init; }
+    public string? TotpSecret { get; private set; }
 
     /// <summary>
     /// The language the person chose (D68): <c>en</c>, <c>ro</c> or <c>fr</c>, or <c>null</c> when none was chosen yet.
@@ -185,6 +185,30 @@ public sealed class Account
         }
 
         SetPassword(passwordHash);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Gives the account the TOTP secret its seed entry now holds (D69, F8: a development account follows the credentials
+    /// generated on its machine). Checked as <see cref="Create"/> checks it (R17): an administrator needs a valid one, any
+    /// other role none. A new secret also gives a new <see cref="SecurityStamp"/>, so sessions signed in with the old one
+    /// end; the same secret changes nothing.
+    /// </summary>
+    public Result ReplaceTotpSecret(string? totpSecret)
+    {
+        var secret = totpSecret?.Trim().ToUpperInvariant();
+        var check = CheckTotpSecret(Role, secret);
+        if (check.IsFailure)
+        {
+            return check;
+        }
+
+        if (secret != TotpSecret)
+        {
+            TotpSecret = secret;
+            SecurityStamp = NewSecurityStamp();
+        }
+
         return Result.Success();
     }
 

@@ -13,7 +13,7 @@ A short script for showing the app live. Everything in it is **SYNTHETIC** data 
    ```
 
    Do this close to the presentation: the forecast's accuracy needs recent days.
-4. Add the administrator's `TotpSecret` (in `src/CampusCanteen.Api/appsettings.Development.json`) to an authenticator app on your phone.
+4. Make this machine's development credentials once, if `.dev-accounts.json` is not at the repository root yet: `dotnet run --project tools/CampusCanteen.Seed -- --dev-accounts` (D69). Add the administrator's `TotpSecret` from that file to an authenticator app on your phone.
 
 ## Open the app
 
@@ -38,7 +38,7 @@ Open `http://localhost:4200` once the second terminal says it is ready.
 
 ## Useful to know
 
-- **Accounts.** The staff emails are `manager@`, `counter@` and `admin@canteen.example`; their passwords are in `appsettings.Development.json`. The administrator also types the 6-digit code from the authenticator app.
+- **Accounts.** The staff emails are `manager@`, `counter@` and `admin@canteen.example`; their passwords are in `.dev-accounts.json` at the repository root. The administrator also types the 6-digit code from the authenticator app.
 - **One account per browser window.** Use a normal window for the student and an InPrivate window for staff. Sign out before switching roles in the same window.
 - **Student sign-up.** Only `@info.uaic.ro` emails work, for example `demo1@info.uaic.ro`. No real email is sent. To get the code, open `http://localhost:5080/api/v1/dev/mail/latest-code?to=demo1@info.uaic.ro` in another tab, or open the newest file in `.mail/`. Use a new address for every sign-up.
 - **The cutoff.** Ordering for today closes at **10:00**, so steps 1 to 3 must be done before then. After 10:00 a student can still order for a later day, but the counter has nothing new for today.

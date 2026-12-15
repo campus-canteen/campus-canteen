@@ -4,8 +4,10 @@ namespace CampusCanteen.Api.Features.Accounts.SeedAccounts;
 
 /// <summary>
 /// The <c>Accounts</c> section: accounts made at startup when missing (D42: every role but the student is seeded).
-/// Only <c>appsettings.Development.json</c> has any, all SYNTHETIC with development passwords; no other environment
-/// seeds one.
+/// Only <c>appsettings.Development.json</c> has any, all SYNTHETIC: their emails, names and roles. Their passwords and
+/// the administrator's TOTP secret are in no tracked file (D69, F8): each machine generates them once into
+/// <c>.dev-accounts.json</c> at the repository root (gitignored), which <see cref="DevAccountsFile"/> adds in Development,
+/// and CI generates new ones for every run. No other environment seeds one.
 /// </summary>
 public sealed class AccountSeedOptions
 {

@@ -2,6 +2,11 @@ $ErrorActionPreference = 'Stop'
 
 $collectionPath = Join-Path $PSScriptRoot 'HardRuleDemo.postman_collection.json'
 $environmentPath = Join-Path $PSScriptRoot 'local.postman_environment.json'
+# The manager's password comes from this machine's generated credentials (D69): never from the collection.
+$globalsPath = Join-Path (Split-Path $PSScriptRoot -Parent) '.dev-accounts.postman_globals.json'
+if (-not (Test-Path -LiteralPath $globalsPath)) {
+    throw "No development credentials: $globalsPath does not exist. From the repository root, run once: dotnet run --project tools/CampusCanteen.Seed -- --dev-accounts (README section 17)."
+}
 $newman = (Get-Command newman.cmd -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $node = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $newmanScript = Join-Path (Split-Path $newman -Parent) 'node_modules\newman\bin\newman.js'
@@ -145,6 +150,8 @@ function Start-RaceRun {
         $Collection,
         '-e',
         $environmentPath,
+        '-g',
+        $globalsPath,
         '--folder',
         'Race',
         '--reporters',
@@ -166,7 +173,7 @@ function Invoke-NewmanFolder {
         [Parameter(Mandatory = $true)] [string] $ReportPath
     )
 
-    & $node $newmanScript run $Collection -e $environmentPath --folder $Folder --reporters cli,json --reporter-json-export $ReportPath --timeout-request 30000
+    & $node $newmanScript run $Collection -e $environmentPath -g $globalsPath --folder $Folder --reporters cli,json --reporter-json-export $ReportPath --timeout-request 30000
     if ($LASTEXITCODE -ne 0) {
         throw "Newman folder '$Folder' failed with exit code $LASTEXITCODE."
     }
