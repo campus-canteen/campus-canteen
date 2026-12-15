@@ -73,6 +73,35 @@ describe('signInEndedInterceptor', () => {
     expect(status).toBe(401);
   });
 
+  it('given two requests refused at once, when the second answers on the sign-in page the first opened, then that page stays as it is', async () => {
+    await harness.navigateByUrl('/orders');
+    TestBed.inject(SessionStore).signedIn(account());
+    const refused = problem('Auth.SignInRequired', 401);
+    const client = TestBed.inject(HttpClient);
+    client.get('/api/v1/me/orders').subscribe({ error: () => undefined });
+    client.get('/api/v1/me/notifications').subscribe({ error: () => undefined });
+
+    http.expectOne('/api/v1/me/orders').flush(refused.body, refused.init);
+    await harness.fixture.whenStable();
+    http.expectOne('/api/v1/me/notifications').flush(refused.body, refused.init);
+    await harness.fixture.whenStable();
+
+    expect(url()).toBe('/sign-in?next=%2Forders&reason=ended');
+  });
+
+  it('given a student who just signed out, when a request sent before it answers 401, then the page the sign-out opened stays', async () => {
+    await harness.navigateByUrl('/orders');
+    TestBed.inject(SessionStore).signedIn(account());
+    TestBed.inject(HttpClient).get('/api/v1/me/notifications').subscribe({ error: () => undefined });
+    TestBed.inject(SessionStore).ended();
+    const refused = problem('Auth.SignInRequired', 401);
+
+    http.expectOne('/api/v1/me/notifications').flush(refused.body, refused.init);
+    await harness.fixture.whenStable();
+
+    expect(url()).toBe('/orders');
+  });
+
   it('given a wrong password, when the sign-in answers 401, then the page stays', async () => {
     await harness.navigateByUrl('/sign-in');
 

@@ -16,7 +16,8 @@ import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
 import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
-import { problemMessage } from '../../core/api/api-error';
+import { WaitlistApiService } from '../../core/api/waitlist-api.service';
+import { problemCode, problemMessage } from '../../core/api/api-error';
 import { CartStore } from '../../core/state/cart.store';
 import { WalletStore } from '../../core/state/wallet.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
@@ -124,7 +125,8 @@ interface MenuPageData {
               </h2>
               <div class="mt-3 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
                 @for (dish of group.dishes; track dish.id) {
-                  <cc-product-card [product]="dish" [portionsLeft]="dish.portionsLeft" [portionsTotal]="dish.portionsTotal" [maxPerOrder]="dish.maxPerOrder" [inCart]="cart.quantityOf(dish.id)" [ownPortions]="cart.ownPortions(dish.id)" [closed]="closed(menuDate())" (add)="cart.add(dish)"></cc-product-card>
+                  <cc-product-card [product]="dish" [portionsLeft]="dish.portionsLeft" [portionsTotal]="dish.portionsTotal" [maxPerOrder]="dish.maxPerOrder" [inCart]="cart.quantityOf(dish.id)" [ownPortions]="cart.ownPortions(dish.id)" [closed]="closed(menuDate())" (add)="cart.add(dish)"
+                    [waiting]="waiting().has(dish.id)" [waitBusy]="waitBusy() === dish.id" [waitError]="waitErrorOf(dish.id)" (toggleWait)="toggleWait(dish.id)"></cc-product-card>
                 }
               </div>
             </section>
@@ -170,6 +172,7 @@ export class StudentMenuPageComponent {
   private readonly menusApi = inject(DailyMenusApiService);
   private readonly ordersApi = inject(OrdersApiService);
   private readonly router = inject(Router);
+  private readonly waitlistApi = inject(WaitlistApiService);
   readonly clock = inject(CanteenClockStore);
   readonly cart = inject(CartStore);
   private readonly wallet = inject(WalletStore);
@@ -189,6 +192,14 @@ export class StudentMenuPageComponent {
   readonly placing = signal(false);
   readonly error = signal('');
   readonly checkoutError = signal('');
+  /** The dishes of the shown day the student waits for (R41, route 58). */
+  readonly waiting = signal<ReadonlySet<Guid>>(new Set());
+  /** The dish whose join or leave is on its way. */
+  readonly waitBusy = signal<Guid | null>(null);
+  /** A refused join or leave, shown under its dish. */
+  readonly waitError = signal<{ id: Guid; message: string } | null>(null);
+  /** Counts the waitlist reads, so only the last one sent may change it. */
+  private waitReads = 0;
   /** D49: the canteen enters the allergens, so a student with an allergy checks at the counter. */
   readonly allergenNote = ALLERGEN_NOTE;
   readonly lunchMenus = $localize`:@@menu.lunchMenus:Lunch menus`;
@@ -241,6 +252,56 @@ export class StudentMenuPageComponent {
       const day = this.day();
       const change = this.change();
       untracked(() => this.load(day || undefined, change || undefined));
+    });
+    // The shown day's waitlist (D70): read again whenever another day is shown.
+    effect(() => {
+      const date = this.menuDate();
+      untracked(() => this.readWaitlist(date));
+    });
+  }
+
+  waitErrorOf(id: Guid): string {
+    const error = this.waitError();
+    return error?.id === id ? error.message : '';
+  }
+
+  /**
+   * Joins or leaves the dish's waitlist for the shown day (R41, routes 59 and 60). A refusal is shown under the dish;
+   * `Waitlist.NotSoldOut` means portions came back meanwhile, so the menu is read again to show them.
+   */
+  toggleWait(id: Guid): void {
+    const date = this.menuDate();
+    const leaving = this.waiting().has(id);
+    this.waitBusy.set(id);
+    this.waitError.set(null);
+    const request = leaving ? this.waitlistApi.leave(date, id) : this.waitlistApi.join(date, id);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.waitBusy.set(null);
+        this.waitReads++;
+        this.waiting.update(ids => {
+          const next = new Set(ids);
+          if (leaving) next.delete(id); else next.add(id);
+          return next;
+        });
+      },
+      error: (error: unknown) => {
+        this.waitBusy.set(null);
+        this.waitError.set({ id, message: problemMessage(error, $localize`:@@menu.waitFailed:This could not be saved. Please try again.`) });
+        if (problemCode(error) === 'Waitlist.NotSoldOut') this.load(date);
+      }
+    });
+  }
+
+  /** A failed read leaves no dish marked: the API still answers a join or leave. */
+  private readWaitlist(date: IsoDate): void {
+    const read = ++this.waitReads;
+    this.waiting.set(new Set());
+    this.waitError.set(null);
+    if (!date) return;
+    this.waitlistApi.getMine(date).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: waitlist => { if (read === this.waitReads) this.waiting.set(new Set(waitlist.menuItemIds)); },
+      error: () => undefined
     });
   }
 
