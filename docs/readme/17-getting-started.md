@@ -9,22 +9,22 @@
 ## Run the API and import the Postman collection
 
 1. Run the API: `dotnet run --project src/CampusCanteen.Api` (it listens on `http://localhost:5080`). At startup it creates `canteen.db`, or applies the migrations it has not had yet (D23). A `canteen.db` from before Sprint 5 (made without migrations) stops the start with "table already exists": delete it once.
-   - **Development credentials, once per machine (D69, F8):** no staff password or TOTP secret is in the repository. Before the first run, from the repository root: `dotnet run --project tools/CampusCanteen.Seed -- --dev-accounts`. It writes two gitignored files there: `.dev-accounts.json` (the three staff accounts, each with a random password, and the administrator's random TOTP secret; the API reads it in Development, the end-to-end tests too) and `.dev-accounts.postman_globals.json` (the same values for Postman and Newman). It never overwrites them; `--force` makes new ones (every session ends, and the authenticator needs the new secret). Without the file, the API in Development does not start, and says this command. CI makes new random ones for every run.
-   - **Sign-in (D42):** in Development the API seeds three SYNTHETIC staff accounts from `.dev-accounts.json` (`manager@`, `counter@` and `admin@canteen.example`; their passwords are in that file). The administrator also gives a 6-digit code (R17): add the file's `TotpSecret` to an authenticator app (most take a key typed by hand). At every start an account that already exists takes the file's password, when its own no longer matches, and its secret (D69), so a database made before keeps working: a staff password changed in the UI goes back to the file's at the next start. Students sign up with a code sent to their email (routes 32 and 33, D53). Postman and Newman keep the sign-in cookie between requests by themselves.
-   - **Sign-up codes (D53):** in Development no email leaves the machine: each one is a file in `.mail/` at the repository root (`Email:PickupDirectory`, gitignored), and `GET http://localhost:5080/api/v1/dev/mail/latest-code?to=<email>` answers the last code sent to an address. Only `@info.uaic.ro` emails sign up (R23). Outside Development, either `Email:Mode` `GmailApi` with `Email:Gmail` (below), or `Smtp` with `Email:Smtp:Host`, `Port`, `Security` (`StartTls`, `SslOnConnect` or `None`), `UserName` and `Email:From`, and the password as `Email__Smtp__Password` in the environment or in user secrets, never in a committed file: the API does not start with a setting missing, and its log names which. One line of its log at startup says where email goes.
-   - **Real email on your machine (D55, D56):** the code goes through Gmail's API from the team account (Gmail refuses its SMTP sign-in from us, D56). Ask M1, through a private channel, for the OAuth client's id and secret and a refresh token (never put them in a file of the repository), store them once on your machine, then start the API with the `http-live-mail` profile, which sends through Gmail and maps no development mail route. Type each value inside the quotes, with nothing around it:
+- **Development credentials, once per machine (D69, F8):** no staff password or TOTP secret is in the repository. Before the first run, from the repository root: `dotnet run --project tools/CampusCanteen.Seed -- --dev-accounts`. It writes two gitignored files there: `.dev-accounts.json` (the three staff accounts, each with a random password, and the administrator's random TOTP secret; the API reads it in Development, the end-to-end tests too) and `.dev-accounts.postman_globals.json` (the same values for Postman and Newman). It never overwrites them; `--force` makes new ones (every session ends, and the authenticator needs the new secret). Without the file, the API in Development does not start, and says this command. CI makes new random ones for every run.
+- **Sign-in (D42):** in Development the API seeds three SYNTHETIC staff accounts from `.dev-accounts.json` (`manager@`, `counter@` and `admin@canteen.example`; their passwords are in that file). The administrator also gives a 6-digit code (R17): add the file's `TotpSecret` to an authenticator app (most take a key typed by hand). At every start an account that already exists takes the file's password, when its own no longer matches, and its secret (D69), so a database made before keeps working: a staff password changed in the UI goes back to the file's at the next start. Students sign up with a code sent to their email (routes 32 and 33, D53). Postman and Newman keep the sign-in cookie between requests by themselves.
+- **Sign-up codes (D53):** in Development no email leaves the machine: each one is a file in `.mail/` at the repository root (`Email:PickupDirectory`, gitignored), and `GET http://localhost:5080/api/v1/dev/mail/latest-code?to=<email>` answers the last code sent to an address. Only `@info.uaic.ro` emails sign up (R23). Outside Development, either `Email:Mode` `GmailApi` with `Email:Gmail` (below), or `Smtp` with `Email:Smtp:Host`, `Port`, `Security` (`StartTls`, `SslOnConnect` or `None`), `UserName` and `Email:From`, and the password as `Email__Smtp__Password` in the environment or in user secrets, never in a committed file: the API does not start with a setting missing, and its log names which. One line of its log at startup says where email goes.
+- **Real email on your machine (D55, D56):** the code goes through Gmail's API from the team account (Gmail refuses its SMTP sign-in from us, D56). Ask M1, through a private channel, for the OAuth client's id and secret and a refresh token (never put them in a file of the repository), store them once on your machine, then start the API with the `http-live-mail` profile, which sends through Gmail and maps no development mail route. Type each value inside the quotes, with nothing around it:
 
-     ```bash
-     dotnet user-secrets set "Email:From" "team-account@gmail.com" --project src/CampusCanteen.Api
-     dotnet user-secrets set "Email:Gmail:ClientId" "the client id" --project src/CampusCanteen.Api
-     dotnet user-secrets set "Email:Gmail:ClientSecret" "the client secret" --project src/CampusCanteen.Api
-     dotnet user-secrets set "Email:Gmail:RefreshToken" "the refresh token" --project src/CampusCanteen.Api
-     dotnet run --project src/CampusCanteen.Api --launch-profile http-live-mail
-     ```
+   ```bash
+   dotnet user-secrets set "Email:From" "team-account@gmail.com" --project src/CampusCanteen.Api
+   dotnet user-secrets set "Email:Gmail:ClientId" "the client id" --project src/CampusCanteen.Api
+   dotnet user-secrets set "Email:Gmail:ClientSecret" "the client secret" --project src/CampusCanteen.Api
+   dotnet user-secrets set "Email:Gmail:RefreshToken" "the refresh token" --project src/CampusCanteen.Api
+   dotnet run --project src/CampusCanteen.Api --launch-profile http-live-mail
+   ```
 
-     `Email:From` is the team account's own address. To show a name too, write `CampusCanteen` followed by the address between `<` and `>`; without the brackets the API refuses to start. Sign up on `/register` with an `@info.uaic.ro` address; the code may land in the spam folder the first time. A refused token or no answer is `Email.SendFailed` (503) on the page, and the API's log says why. Every other way of running the API (the `http` profile, CI, Newman, the end-to-end tests) keeps the pickup folder.
-   - **A new refresh token every 7 days (D56):** the Google app stays in *Testing*, so its token lasts 7 days, after which the log says `invalid_grant`. M1 (or whoever holds the team account) gets a new one: open https://developers.google.com/oauthplayground signed in as the team account, the gear icon → *Use your own OAuth credentials* (the client's id and secret), in Step 1 the scope `https://www.googleapis.com/auth/gmail.send` → *Authorize APIs*, in Step 2 *Exchange authorization code for tokens*, then store the *Refresh token* with the third command above. The Google side itself (the Cloud project `CampusCanteen` with the Gmail API, its consent screen in Testing with the team account as test user, a *Web application* client whose redirect URI is `https://developers.google.com/oauthplayground`) is set up once.
-   - **Card top-ups (D67):** in Development `Stripe:Mode` is `Fake`: *Continue to payment* on the *Wallet* page pays at once, with no card and no Stripe account (route 48). **For Stripe's real test page on your machine:** make a free Stripe account and stay in its test mode (a sandbox); copy the *Secret key* (`sk_test_…`) from its API keys page; install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and run `stripe login`. Store the keys once, typed in your own terminal and never in a file of the repository, then run three things side by side: the listener, the API with the `http-stripe` profile, and the frontend:
+  `Email:From` is the team account's own address. To show a name too, write `CampusCanteen` followed by the address between `<` and `>`; without the brackets the API refuses to start. Sign up on `/register` with an `@info.uaic.ro` address; the code may land in the spam folder the first time. A refused token or no answer is `Email.SendFailed` (503) on the page, and the API's log says why. Every other way of running the API (the `http` profile, CI, Newman, the end-to-end tests) keeps the pickup folder.
+- **A new refresh token every 7 days (D56):** the Google app stays in *Testing*, so its token lasts 7 days, after which the log says `invalid_grant`. M1 (or whoever holds the team account) gets a new one: open https://developers.google.com/oauthplayground signed in as the team account, the gear icon → *Use your own OAuth credentials* (the client's id and secret), in Step 1 the scope `https://www.googleapis.com/auth/gmail.send` → *Authorize APIs*, in Step 2 *Exchange authorization code for tokens*, then store the *Refresh token* with the third command above. The Google side itself (the Cloud project `CampusCanteen` with the Gmail API, its consent screen in Testing with the team account as test user, a *Web application* client whose redirect URI is `https://developers.google.com/oauthplayground`) is set up once.
+- **Card top-ups (D67):** in Development `Stripe:Mode` is `Fake`: *Continue to payment* on the *Wallet* page pays at once, with no card and no Stripe account (route 48). **For Stripe's real test page on your machine:** make a free Stripe account and stay in its test mode (a sandbox); copy the *Secret key* (`sk_test_…`) from its API keys page; install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and run `stripe login`. Store the keys once, typed in your own terminal and never in a file of the repository, then run three things side by side: the listener, the API with the `http-stripe` profile, and the frontend:
 
      ```bash
      dotnet user-secrets set "Stripe:SecretKey" "the sk_test_ key" --project src/CampusCanteen.Api
@@ -34,8 +34,8 @@
      dotnet run --project src/CampusCanteen.Api --launch-profile http-stripe
      ```
 
-     Then top up 50 RON on *Wallet* with the test card `4242 4242 4242 4242`, any future date, any CVC. The listener shows the event answered with 200 and the balance follows within seconds. Without the listener, the payment succeeds at Stripe but no money reaches the wallet. The API's log says at startup who takes card payments. A live key (`sk_live_…`) stops the API from starting in every mode. Every other way of running the API (the `http` profile, CI, Newman, the end-to-end tests) keeps the fake provider, even with the keys stored. Outside Development card top-ups are `Off` unless `Stripe:Mode` is `Test` with the two keys and `Stripe:ReturnUrl` (the UI's wallet page).
-   - **Deploying outside Development (D69):** HTTPS is required there (`Security:RequireHttps`, unset in `appsettings.json`, means everywhere but Development; the integration tests set it to `false`, since their test server speaks plain HTTP). Serve HTTPS on port 443, or set `HttpsRedirection:HttpsPort` to the port the redirect should name. Behind a reverse proxy that ends TLS, set `ForwardedHeaders:Enabled` to `true` and list the proxy under `ForwardedHeaders:KnownProxies` (addresses) or `KnownNetworks` (CIDR ranges); nothing else is believed, not even this machine's loopback.
+  Then top up 50 RON on *Wallet* with the test card `4242 4242 4242 4242`, any future date, any CVC. The listener shows the event answered with 200 and the balance follows within seconds. Without the listener, the payment succeeds at Stripe but no money reaches the wallet. The API's log says at startup who takes card payments. A live key (`sk_live_…`) stops the API from starting in every mode. Every other way of running the API (the `http` profile, CI, Newman, the end-to-end tests) keeps the fake provider, even with the keys stored. Outside Development card top-ups are `Off` unless `Stripe:Mode` is `Test` with the two keys and `Stripe:ReturnUrl` (the UI's wallet page).
+- **Deploying outside Development (D69):** HTTPS is required there (`Security:RequireHttps`, unset in `appsettings.json`, means everywhere but Development; the integration tests set it to `false`, since their test server speaks plain HTTP). Serve HTTPS on port 443, or set `HttpsRedirection:HttpsPort` to the port the redirect should name. Behind a reverse proxy that ends TLS, set `ForwardedHeaders:Enabled` to `true` and list the proxy under `ForwardedHeaders:KnownProxies` (addresses) or `KnownNetworks` (CIDR ranges); nothing else is believed, not even this machine's loopback.
 2. In Postman, **Import** `postman/CampusCanteen.postman_collection.json` and `postman/local.postman_environment.json`, and import `.dev-accounts.postman_globals.json` as the globals (the staff passwords and the TOTP secret, D69).
 3. Select the `CampusCanteen local` environment (`baseUrl` = `http://localhost:5080`) and run the whole collection, or any one top-level folder, in order. It creates its own data and asks the API for the next free dates, so it can be re-run against the same API as often as you like.
 
@@ -75,14 +75,33 @@ The runner creates uniquely named SYNTHETIC demo data, waits until both signed-i
 
 1. Run all tests: `dotnet test`
 2. Collect coverage of the domain and handlers: `dotnet test --collect:"XPlat Code Coverage" --settings tests/coverage.runsettings --results-directory coverage/raw`
-3. Restore ReportGenerator and `dotnet-ef` (local tools, once per clone): `dotnet tool restore`
+3. Restore ReportGenerator, `dotnet-ef` and `dotnet-stryker` (local tools, once per clone): `dotnet tool restore`
 4. Build the report: `dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:"Html;TextSummary"`
 5. Open `coverage/report/index.html` (or read `coverage/report/Summary.txt`). Delete `coverage/raw/` first for a clean report. The report stays local (D46); a CI run's copy is its `coverage-report` artifact.
+
+## Run mutation testing locally (D71)
+
+1. Restore local tools once per clone: `dotnet tool restore`
+2. Run `dotnet stryker` **from each configured test project's folder, never from the repository root** (at the root Stryker finds `CampusCanteen.slnx`, switches to solution mode and refuses `--test-project`):
+
+```bash
+# Domain (~5 min)
+cd tests/CampusCanteen.Domain.Tests
+dotnet stryker
+
+# API handlers (~2 min)
+cd ../CampusCanteen.Api.Tests
+dotnet stryker
+```
+
+Each run writes its HTML and Markdown reports under `StrykerOutput/` (gitignored).
+
+- **Windows / Visual Studio note:** if Stryker fails during project analysis with `"Failed to identify target frameworks"` and `MSB4276`, the machine has an older Visual Studio installation than the .NET 11 SDK (Buildalyzer picks Visual Studio's MSBuild whenever it finds one). Update Visual Studio to a version that supports .NET 11 (or remove the older Visual Studio / Build Tools so Stryker falls back to `dotnet build`), or run the `Mutation testing` workflow on GitHub Actions (`ubuntu-latest` has no Visual Studio).
 
 ## Full setup
 
 ```bash
-git clone https://github.com/IntCommandNew/campus-canteen.git
+git clone [https://github.com/IntCommandNew/campus-canteen.git](https://github.com/IntCommandNew/campus-canteen.git)
 cd campus-canteen
 
 dotnet build

@@ -71,6 +71,21 @@ public async Task Given_ClockAt10Local_When_PlacingOrder_Then_ReturnsOrdersClose
 | `DailyMenu(Guid, DateOnly)`, `PickupSlot(Guid, int)`, `Order(Guid, Guid, DateOnly, DateTime, OrderStatus)` | constructors only EF Core calls (by reflection); marked `[ExcludeFromCodeCoverage]` with that reason, exercised by the integration tests |
 
 Guard clauses the aggregate roots make unreachable (`DailyMenuEntry.ChangeTotal`, `PickupSlot.Change` throwing on a value their own check refuses) are **not** excluded: they are tested directly through `InternalsVisibleTo` for `CampusCanteen.Domain.Tests` only.
+## Mutation testing (D71)
+
+100 % line and branch coverage shows that every line ran; mutation testing checks whether the unit tests would fail if a line were wrong (ADR 071).
+
+- **Tool and configurations:** **Stryker.NET** (`dotnet-stryker` `5.2.0`, pinned in `.config/dotnet-tools.json`), configured per mutated project in the test project's folder (`tests/CampusCanteen.Domain.Tests/stryker-config.json` and `tests/CampusCanteen.Api.Tests/stryker-config.json`). Integration tests are excluded because they are too slow to run against every mutant.
+- **How to read the score:** Stryker applies one small change at a time (a *mutant*, such as `<` → `<=`, `true` → `false`, or a removed statement) and runs the unit tests against it. The **mutation score** is the share of mutants killed. A **surviving** mutant is either a real gap (behaviour no assertion checks) or an **equivalent mutant** (a change that alters nothing observable). Thresholds are `high: 80`, `low: 60`, `break: 0` (no failing gate yet, D71).
+- **Where it runs:** weekly (Monday `04:00 UTC`) and on demand in `.github/workflows/mutation.yml` (§13), never in a pull request's CI. Both Markdown reports are written to the run's summary page and the HTML reports are uploaded as the `mutation-report` artifact for 7 days (D34). Running it locally is in §17.
+- **Baseline scores** (first CI run, [run #49619439518](https://github.com/IntCommandNew/campus-canteen/actions/runs/49619439518)):
+
+| Mutated project | Killed by | Score | Killed | Survived | No coverage |
+| --- | --- | --- | --- | --- | --- |
+| `CampusCanteen.Domain` | `Domain.Tests`, `Api.Tests` | **82.51 %** | 755 | 158 | 2 |
+| `CampusCanteen.Api` (`**/Features/**/*Handler.cs`) | `Api.Tests` | **91.96 %** | 698 | 61 | 0 |
+
+- **Equivalent mutants kept:** to be recorded here after reviewing the surviving mutants in the follow-up PR.
 
 ## Integration tests (Sprint 2, binding)
 
