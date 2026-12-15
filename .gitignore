@@ -516,3 +516,7 @@ frontend/test-results-late/
 
 # Development email: each message the API sends is a file here (D53, Email:PickupDirectory)
 .mail/
+
+# Development credentials, generated per machine and per CI run, never tracked (D69, F8: dotnet run --project tools/CampusCanteen.Seed -- --dev-accounts)
+.dev-accounts.json
+.dev-accounts.postman_globals.json

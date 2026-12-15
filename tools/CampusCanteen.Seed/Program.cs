@@ -1,6 +1,8 @@
 // Seed tool (README §10.3, §17, ml-forecasting skill): writes a SYNTHETIC order history into a canteen database, so the
 // demand forecast has a series to learn from. Run from the repository root:
 //   dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 42
+// With --dev-accounts it writes this machine's development credentials instead (D69, F8; README §17):
+//   dotnet run --project tools/CampusCanteen.Seed -- --dev-accounts
 using System.Globalization;
 
 using CampusCanteen.Infrastructure;
@@ -8,6 +10,11 @@ using CampusCanteen.Seed;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+
+if (args.Length > 0 && args[0] == DevAccountsOptions.Flag)
+{
+    return DevAccountsCommand.Run(DevAccountsOptions.Parse(args));
+}
 
 var options = SeedOptions.Parse(args);
 if (options is null)

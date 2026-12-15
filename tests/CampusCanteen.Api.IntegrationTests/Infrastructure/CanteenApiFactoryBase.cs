@@ -1,5 +1,6 @@
 using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Email;
+using CampusCanteen.Api.Features.Accounts.SeedAccounts;
 using CampusCanteen.Api.Features.Accounts.SendRegistrationCode;
 using CampusCanteen.Api.Features.Accounts.VerifyRegistration;
 using CampusCanteen.Domain.Accounts;
@@ -145,6 +146,9 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
         // The test server speaks plain http://localhost: no redirect, no HSTS, a cookie it sends back (D69). The HTTPS
         // tests put the deployed default back with CanteenApiFactory.HttpsAsDeployed.
         builder.UseSetting("Security:RequireHttps", "false");
+
+        // No machine's .dev-accounts.json (D69): a test seeds its own accounts, also when it runs as Development.
+        builder.UseSetting(DevAccountsFile.SettingKey, string.Empty);
 
         // appsettings.json asks for SMTP, which a test host has no server for (D53).
         builder.UseSetting("Email:Mode", nameof(EmailMode.PickupFolder));

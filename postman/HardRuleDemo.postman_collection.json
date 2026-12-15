@@ -360,7 +360,7 @@
                   "let errorCode = '';",
                   "if (status === 201) {",
                   "    const json = pm.response.json();",
-                  "    pm.test('the response confirms one portion was ordered', function () { pm.expect(json.lines).to.eql([{ menuItemId: pm.collectionVariables.get('demoDishId'), quantity: 1 }]); });",
+                  "    pm.test('the response confirms one portion was ordered', function () { pm.expect(json.lines.map(line => ({ menuItemId: line.menuItemId, quantity: line.quantity }))).to.eql([{ menuItemId: pm.collectionVariables.get('demoDishId'), quantity: 1 }]); });",
                   "} else if (status === 409) {",
                   "    errorCode = pm.response.json().code;",
                   "    pm.test('409 is SoldOut or a concurrency conflict, never AlreadyExists', function () { pm.expect(['DailyMenu.SoldOut', 'Concurrency.Conflict']).to.include(errorCode); });",
@@ -493,11 +493,6 @@
     {
       "key": "managerEmail",
       "value": "manager@canteen.example",
-      "type": "string"
-    },
-    {
-      "key": "managerPassword",
-      "value": "dev-manager-2026",
       "type": "string"
     },
     {

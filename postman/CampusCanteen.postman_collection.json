@@ -17,7 +17,7 @@
           "(function () {",
           "    const crypto = require('crypto-js');",
           "    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';",
-          "    const bits = pm.collectionVariables.get('adminTotpSecret').split('').map(ch => alphabet.indexOf(ch).toString(2).padStart(5, '0')).join('');",
+          "    const bits = pm.variables.get('adminTotpSecret').split('').map(ch => alphabet.indexOf(ch).toString(2).padStart(5, '0')).join('');",
           "    const keyHex = (bits.match(/.{8}/g) || []).map(b => parseInt(b, 2).toString(16).padStart(2, '0')).join('');",
           "    const counterHex = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
           "    const hmac = crypto.HmacSHA1(crypto.enc.Hex.parse(counterHex), crypto.enc.Hex.parse(keyHex)).toString();",
@@ -167,24 +167,12 @@
       "value": "manager@canteen.example"
     },
     {
-      "key": "managerPassword",
-      "value": "dev-manager-2026"
-    },
-    {
       "key": "counterEmail",
       "value": "counter@canteen.example"
     },
     {
-      "key": "counterPassword",
-      "value": "dev-counter-2026"
-    },
-    {
       "key": "adminEmail",
       "value": "admin@canteen.example"
-    },
-    {
-      "key": "adminPassword",
-      "value": "dev-admin-2026"
     },
     {
       "key": "dailyStudentEmail",
@@ -209,10 +197,6 @@
     {
       "key": "authzStudentEmail",
       "value": ""
-    },
-    {
-      "key": "adminTotpSecret",
-      "value": "4PKNHFYMLYCVXZNEVZOPJKG7USOVHU5H"
     },
     {
       "key": "adminCode",

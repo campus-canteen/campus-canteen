@@ -469,4 +469,60 @@ public class AccountTests
         account.PasswordHash.Should().Be(Hash);
         account.SecurityStamp.Should().Be(stamp);
     }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public void Given_AnAdministrator_When_ReplacingItsSecret_Then_StoresTheNewOneTrimmedInUpperCaseWithANewStamp()
+    {
+        var account = Account.Create("admin@canteen.example", "Admin", Hash, AccountRole.Administrator, Secret).Value;
+        var stamp = account.SecurityStamp;
+
+        var result = account.ReplaceTotpSecret($" {OtherSecret.ToLowerInvariant()} ");
+
+        result.IsSuccess.Should().BeTrue();
+        account.TotpSecret.Should().Be(OtherSecret);
+        account.SecurityStamp.Should().NotBe(stamp);
+    }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public void Given_AnAdministrator_When_ReplacingItsSecretWithTheSameOne_Then_KeepsItsStamp()
+    {
+        var account = Account.Create("admin@canteen.example", "Admin", Hash, AccountRole.Administrator, Secret).Value;
+        var stamp = account.SecurityStamp;
+
+        var result = account.ReplaceTotpSecret(Secret.ToLowerInvariant());
+
+        result.IsSuccess.Should().BeTrue();
+        account.SecurityStamp.Should().Be(stamp);
+    }
+
+    [Theory]
+    [Trait("Rule", "R17")]
+    [InlineData(null)]
+    [InlineData("GEZDGNBVGY3TQOJQ")]
+    public void Given_AnAdministrator_When_ReplacingItsSecretWithAnInvalidOne_Then_ReturnsTotpSecretInvalidAndKeepsTheOld(string? secret)
+    {
+        var account = Account.Create("admin@canteen.example", "Admin", Hash, AccountRole.Administrator, Secret).Value;
+        var stamp = account.SecurityStamp;
+
+        var result = account.ReplaceTotpSecret(secret);
+
+        result.Error.Code.Should().Be("Account.TotpSecretInvalid");
+        account.TotpSecret.Should().Be(Secret);
+        account.SecurityStamp.Should().Be(stamp);
+    }
+
+    [Fact]
+    [Trait("Rule", "R17")]
+    public void Given_AManager_When_ReplacingItsSecret_Then_ReturnsTotpSecretNotAllowed_AndNoSecretIsFine()
+    {
+        var account = Account.Create("manager@canteen.example", "Manager", Hash, AccountRole.Manager).Value;
+
+        account.ReplaceTotpSecret(Secret).Error.Code.Should().Be("Account.TotpSecretNotAllowed");
+        account.ReplaceTotpSecret(null).IsSuccess.Should().BeTrue();
+        account.TotpSecret.Should().BeNull();
+    }
+
+    private const string OtherSecret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 }

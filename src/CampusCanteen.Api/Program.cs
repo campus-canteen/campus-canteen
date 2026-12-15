@@ -19,6 +19,9 @@ using CampusCanteen.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Development's staff accounts and their credentials, generated per machine and never tracked (D69, F8).
+builder.Configuration.AddDevAccountsFile(builder.Environment);
+
 // Unhandled exceptions and empty error responses (e.g. an unknown route) also come back as ProblemDetails.
 // Errors the framework produces (binding failure, unknown route, crash) get a stable code too, so every error
 // response carries one (README §7).
@@ -71,7 +74,7 @@ var app = builder.Build();
 // SQLite schema from the EF Core migrations, applied at startup (D23).
 app.Services.MigrateDatabase();
 
-// The staff accounts of Accounts:Seed that are missing (D42; only appsettings.Development.json has any, SYNTHETIC).
+// The staff accounts of Accounts:Seed (D42; only Development has any, SYNTHETIC, from .dev-accounts.json since D69).
 await app.Services.SeedAccountsAsync();
 
 // Before anything answers: the client's scheme behind a proxy, then HTTPS where it is required.
