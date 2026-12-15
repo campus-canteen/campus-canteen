@@ -54,5 +54,5 @@ Each item ships as one or more PRs. **Order (M1, 10 Dec 2026):** payments first 
 - [x] F9 The README and `PROMPTS.md` split into `docs/` (MIN-07), last: the front page, `docs/readme/` (§1–§18), `docs/sprints/`, `docs/prompts/`
 - [ ] The student's spending (item 10): R38, route 55, its read interface, the *Spending* page, with unit, integration, Postman and frontend tests
 - [ ] Mutation testing (item 11, D71): Stryker.NET on the domain and the handlers, its weekly and manual workflow, the surviving mutants killed, the score in §11
-- [ ] The order rush under HTTP load (item 12, D72): the k6 script, its thresholds, the step in CI, the results in §9 and §11
+- [x] The order rush under HTTP load (item 12, D72): the k6 script, its thresholds, the step in CI, the results in §9 and §11
 - [ ] Sprint-end `code-review` entry in `REVIEW.md` and the `fix/` PR for its findings (item 8, last)
