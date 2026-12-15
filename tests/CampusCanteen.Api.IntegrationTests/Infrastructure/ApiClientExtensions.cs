@@ -56,6 +56,15 @@ public static class ApiClientExtensions
     /// <summary><c>GetMyProfile</c> and <c>UpdateMyProfile</c> (routes 49 and 50, D68).</summary>
     public const string MyProfile = "/api/v1/me/profile";
 
+    /// <summary><c>GetMyNotifications</c> (route 56, D70): the signed-in student's notifications.</summary>
+    public const string MyNotifications = "/api/v1/me/notifications";
+
+    /// <summary><c>MarkNotificationsRead</c> (route 57, D70).</summary>
+    public const string MyNotificationsRead = "/api/v1/me/notifications/read";
+
+    /// <summary><c>GetMyWaitlist</c>, <c>JoinWaitlist</c> and <c>LeaveWaitlist</c> (routes 58 to 60, D70).</summary>
+    public const string MyWaitlist = "/api/v1/me/waitlist";
+
     /// <summary><c>GetMyData</c> (route 51, D68): the student's data as a JSON file.</summary>
     public const string MyData = "/api/v1/me/data";
 

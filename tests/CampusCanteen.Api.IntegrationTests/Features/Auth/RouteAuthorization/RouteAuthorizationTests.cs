@@ -51,6 +51,11 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("GET", "/api/v1/me/orders", nameof(AccountRole.Student)),
         ("GET", "/api/v1/me/wallet", nameof(AccountRole.Student)),
         ("POST", "/api/v1/me/wallet/card-top-ups", nameof(AccountRole.Student)),
+        ("GET", "/api/v1/me/notifications", nameof(AccountRole.Student)),
+        ("POST", "/api/v1/me/notifications/read", nameof(AccountRole.Student)),
+        ("GET", "/api/v1/me/waitlist?date=2026-11-02", nameof(AccountRole.Student)),
+        ("PUT", "/api/v1/me/waitlist", nameof(AccountRole.Student)),
+        ("DELETE", $"/api/v1/me/waitlist?date=2026-11-02&menuItemId={Id}", nameof(AccountRole.Student)),
         ("PUT", $"/api/v1/orders/{Id}/ratings", nameof(AccountRole.Student)),
         ("GET", "/api/v1/cart?date=2026-11-02", nameof(AccountRole.Student)),
         ("PUT", "/api/v1/cart", nameof(AccountRole.Student)),
@@ -182,5 +187,6 @@ public sealed class RouteAuthorizationTests : IDisposable
     private Task<int> StoredRowsAsync() => _factory.InDatabaseAsync(async db =>
         await db.MenuItems.CountAsync() + await db.DailyMenus.CountAsync() + await db.Orders.CountAsync()
         + await db.PendingRegistrations.CountAsync() + await db.Carts.CountAsync() + await db.PendingPasswordResets.CountAsync()
-        + await db.DishRatings.CountAsync() + await db.Wallets.CountAsync());
+        + await db.DishRatings.CountAsync() + await db.Wallets.CountAsync()
+        + await db.Notifications.CountAsync() + await db.WaitlistEntries.CountAsync());
 }

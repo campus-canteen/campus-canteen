@@ -1,5 +1,6 @@
 using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Domain.Notifications;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -44,5 +45,8 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         // IsActive: the domain always writes the value itself.
         builder.Property(a => a.PreferredLanguage).HasMaxLength(Account.MaxLanguageLength);
         builder.Property(a => a.HiddenAllergens).IsRequired().HasDefaultValue(Allergens.None).ValueGeneratedNever();
+
+        // D70: the kinds of notification by email, as flags in one integer; none for the rows older than the column.
+        builder.Property(a => a.EmailNotifications).IsRequired().HasDefaultValue(NotificationKind.None).ValueGeneratedNever();
     }
 }

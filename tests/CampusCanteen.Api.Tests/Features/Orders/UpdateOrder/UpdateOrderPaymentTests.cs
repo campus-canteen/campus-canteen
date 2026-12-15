@@ -149,6 +149,7 @@ public sealed class UpdateOrderPaymentTests
             new FakeDailyMenuRepository(menu),
             new FakeMenuItemRepository(_soup, _pasta),
             _wallets,
+            TestWaitlist.Notifier(),
             _unitOfWork,
             new FakeSoldOutLog(),
             _clock.ToCanteenClock(),

@@ -106,6 +106,8 @@ campus-canteen/
 │   │       ├── Carts/                  # GetCart, SaveCart (UC-25, UC-26, R28, D60): the signed-in student's cart of one menu date
 │   │       ├── Reports/                # GetDailyReport, GetPeriodReport, Shared/TakingsResponse (the takings both give, D66)
 │   │       ├── Wallets/                # GetMyWallet (UC-32), TopUpWallet (UC-33), PayOutWallet (UC-34), StartCardTopUp and ConfirmCardTopUp (UC-35, R35; D67), Shared/WalletStudent (the counter's lookup by email, R34; D66)
+│   │       ├── Notifications/          # GetMyNotifications, MarkNotificationsRead (UC-41, R39; D70)
+│   │       ├── Waitlists/              # GetMyWaitlist, JoinWaitlist, LeaveWaitlist (UC-42, R41), Shared/WaitlistNotifier (tells the waiting students when CancelOrder, UpdateOrder or UpdateDailyMenu gives a sold-out dish portions back; D70)
 │   │       ├── Canteen/GetCanteenSettings/   # the canteen's cutoff, today and time now, for the frontend (D31)
 │   │       ├── Forecast/               # GetDemandForecast, GetForecastAccuracy (D52), GetForecastLog (the log as CSV, D51)
 │   │       ├── Accounts/               # SendRegistrationCode, VerifyRegistration (D53), SeedAccounts (the Accounts:Seed staff at startup; in Development from `.dev-accounts.json`, `DevAccountsFile`, D69), GetStaffAccounts, CreateStaffAccount, UpdateStaffAccount (R18), ResetStaffPassword, ChangePassword (R26, D58), SendPasswordResetCode (+ PasswordResetCodeEmail), ResetPassword (R25, D58), Shared/AccountResponse, StaffAccountResponse (D42), SignedInAccount (the stamp for the cookie, D58), CodeEmail (how a code's email is written, sign-up and reset), TypedCode (whether a typed code is the emailed one);
@@ -121,6 +123,8 @@ campus-canteen/
 │   │   ├── Carts/                      # Cart, CartLine, CartErrors, ICartRepository (R28, D60)
 │   │   ├── Ratings/                    # DishRating, NewDishRating, DishRatingErrors, IDishRatingRepository (R31, D65)
 │   │   ├── Wallets/                    # Wallet, WalletEntry, WalletEntryKind, WalletErrors, IWalletRepository (R33, D66), TopUpRange (R34, R35), IPaymentProvider and PaymentErrors (the card payments' port, D67), IWalletHistoryReader and ITakingsReader (the read side of routes 43, 17 and 30)
+│   │   ├── Notifications/              # Notification, NotificationKind (also the email choices, as flags), NotificationKindList, NotificationEmailState, NotificationErrors, INotificationRepository, INotificationsReader (R39, R40; D70)
+│   │   ├── Waitlists/                  # WaitlistEntry, WaitlistErrors, IWaitlistRepository (R41; D70)
 │   │   └── Accounts/                   # Account, AccountRole, AccountErrors, IAccountRepository, IPasswordHasher (Sprint 5, D42); PendingRegistration (+ NewRegistration, what one starts from, F5), VerificationPolicy,
 │   │                                   #   IPendingRegistrationRepository, IVerificationCodeGenerator (R24, D53); EmailedCode (an emailed code's rules), PendingPasswordReset, IPendingPasswordResetRepository (R25, D58);
 │   │                                   #   ProfileChange (R36) and IStudentAccountsReader (the administrator's students, D68)

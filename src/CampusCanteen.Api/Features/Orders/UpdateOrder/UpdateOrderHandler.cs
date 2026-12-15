@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Orders.Shared;
+using CampusCanteen.Api.Features.Waitlists.Shared;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
@@ -17,13 +18,15 @@ namespace CampusCanteen.Api.Features.Orders.UpdateOrder;
 /// releases what shrinks, and the booking moves to the new window (R3). One save; a lost race is retried once (R5, D1).
 /// The extra portions of a sold-out dish are recorded as demand turned away (R19). A kept dish keeps its price and a new
 /// one takes its price now (D66); a <c>Wallet</c> order is charged or refunded the difference in the same save, and a
-/// change the balance cannot pay for is refused before anything moves.
+/// change the balance cannot pay for is refused before anything moves. A sold-out dish the change gives portions back
+/// to tells the students waiting for it, in the same save (D70).
 /// </summary>
 public sealed class UpdateOrderHandler(
     IOrderRepository orders,
     IDailyMenuRepository dailyMenus,
     IMenuItemRepository menuItems,
     IWalletRepository wallets,
+    WaitlistNotifier waitlist,
     IUnitOfWork unitOfWork,
     ISoldOutLog soldOutLog,
     CanteenClock clock,
@@ -155,6 +158,7 @@ public sealed class UpdateOrderHandler(
         CancellationToken cancellationToken)
     {
         var (order, menu, changes, lines, money) = planned;
+        var soldOut = WaitlistNotifier.SoldOut(menu);
         var moved = await MovePortionsAsync(menu, order, changes, cancellationToken);
         if (moved.IsFailure)
         {
@@ -176,6 +180,7 @@ public sealed class UpdateOrderHandler(
             return settled.Error;
         }
 
+        await waitlist.NotifyDishesBackAsync(menu, soldOut, now, cancellationToken);
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         return saved.IsSuccess ? UpdateOrderResponse.From(order) : saved.Error;
     }

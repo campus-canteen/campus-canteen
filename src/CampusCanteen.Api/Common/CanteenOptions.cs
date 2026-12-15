@@ -68,6 +68,10 @@ public sealed class CanteenOptions
     [Range(1, 100)]
     public int StudentAccountsPageSize { get; init; } = 20;
 
+    /// <summary>How many notifications one page of <c>GetMyNotifications</c> holds (D70).</summary>
+    [Range(1, 100)]
+    public int NotificationsPageSize { get; init; } = 20;
+
     /// <summary>Days with no service besides weekends (README §10.3): the forecast's working-day calendar skips them.</summary>
     public IReadOnlyList<DateOnly> Holidays { get; init; } = [];
 }

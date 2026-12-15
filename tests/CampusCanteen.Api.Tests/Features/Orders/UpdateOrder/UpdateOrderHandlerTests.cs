@@ -59,7 +59,7 @@ public sealed class UpdateOrderHandlerTests
         var order = OrderBuilder.Placed(menu, _clock, new NewOrderLine(_soup.Id, 3));
         var dishes = new FakeMenuItemRepository(_soup, _pasta) { WhileReadingByIds = () => _clock.Advance(TimeSpan.FromMinutes(31)) };
         var handler = new UpdateOrderHandler(
-            new FakeOrderRepository(order), new FakeDailyMenuRepository(menu), dishes, _wallets, _unitOfWork, _soldOutLog, _clock.ToCanteenClock(), TestCanteenOptions.Default);
+            new FakeOrderRepository(order), new FakeDailyMenuRepository(menu), dishes, _wallets, TestWaitlist.Notifier(), _unitOfWork, _soldOutLog, _clock.ToCanteenClock(), TestCanteenOptions.Default);
 
         var result = await handler.HandleAsync(Command(order, (_soup.Id, 1)), CancellationToken.None);
 
@@ -496,6 +496,7 @@ public sealed class UpdateOrderHandlerTests
             new FakeDailyMenuRepository(menu),
             new FakeMenuItemRepository(dishes),
             _wallets,
+            TestWaitlist.Notifier(),
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(), TestCanteenOptions.Default);
@@ -506,6 +507,7 @@ public sealed class UpdateOrderHandlerTests
             new FakeDailyMenuRepository(menus),
             new FakeMenuItemRepository(_soup, _pasta),
             _wallets,
+            TestWaitlist.Notifier(),
             _unitOfWork,
             _soldOutLog,
             _clock.ToCanteenClock(), TestCanteenOptions.Default);
