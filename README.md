@@ -2,7 +2,7 @@
 
 > Lunch pre-orders for the campus canteen. Students pick lunch in the morning and collect it in a fixed 15-minute window; the kitchen gets a **demand forecast** (ML.NET, SSA time series) for the next working days.
 
-![.NET 11](https://img.shields.io/badge/.NET-11-512BD4) ![EF Core + SQLite](https://img.shields.io/badge/EF%20Core-SQLite-003B57) ![ML.NET](https://img.shields.io/badge/ML.NET-TimeSeries%20(SSA)-blue) ![Team](https://img.shields.io/badge/team-5%20people-success) ![Status](https://img.shields.io/badge/status-in%20development-yellow)
+![.NET 11](https://img.shields.io/badge/.NET-11-512BD4) ![EF Core + SQLite](https://img.shields.io/badge/EF%20Core-SQLite-003B57) ![ML.NET](https://img.shields.io/badge/ML.NET-TimeSeries%20(SSA)-blue) ![Team](https://img.shields.io/badge/team-5%20people-success) ![Status](https://img.shields.io/badge/status-in%20development-yellow) [![CI](https://github.com/IntCommandNew/campus-canteen/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/IntCommandNew/campus-canteen/actions/workflows/ci.yml?query=branch%3Amain)
 
 **Stack:** .NET 11 minimal APIs · vertical slices · hand-written CQRS handlers · Repository + Unit of Work · EF Core with SQLite · `Result<T>` for expected errors · `TimeProvider` for every clock-dependent rule · xUnit + FluentAssertions 7.* with hand-written fakes · coverlet + ReportGenerator · Postman collections for API tests · ML.NET (`Microsoft.ML.TimeSeries`, `ForecastBySsa`) · code generated from our own Claude skills (`.claude/skills/`).
 
@@ -20,6 +20,13 @@ dotnet run --project src/CampusCanteen.Api                         # the API on 
 cd frontend && npm ci && npm start                                 # the UI on http://localhost:4200
 dotnet test                                                        # every backend test
 ```
+
+## Is it green?
+
+Nothing needs to be installed to see the results: CI builds and tests every pull request and every commit on `main` ([`ci.yml`](.github/workflows/ci.yml), [§13](docs/readme/13-how-we-work.md)), and the badge above is `main`'s last run.
+
+- **Where the evidence is:** open [the CI runs on `main`](https://github.com/IntCommandNew/campus-canteen/actions/workflows/ci.yml?query=branch%3Amain), then a run. Its **summary page** shows both coverage tables, the backend's (ReportGenerator) and the frontend's (Vitest), and each step's log shows the tests and Newman. Under **Artifacts** at its foot are the full HTML reports, `coverage-report` and `frontend-coverage-report`, kept 7 days ([D34](docs/adr/034-short-ci-artifact-lifetimes.md)); the reports are never committed ([D46](docs/adr/046-coverage-report-not-committed.md)).
+- **The numbers** (`main` on 15 Dec 2026, after the teacher's review was fixed): **2051 backend tests** (1223 unit, 828 integration) with **100 %** of the domain's and handlers' lines (3542/3542) and branches (1176/1176), a gate CI enforces; the Postman collection, **517 requests and 1188 assertions, green twice** on one database in Newman; **1545 frontend specs**; **77 end-to-end runs** in Chromium (2 skipped by design) and the late run. [§11](docs/readme/11-testing-strategy.md) keeps them current, and each sprint's entry in [`REVIEW.md`](REVIEW.md) records them at its end.
 
 ## Team
 
