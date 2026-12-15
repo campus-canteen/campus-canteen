@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Email;
+using CampusCanteen.Api.Common.Notifications;
 using CampusCanteen.Api.Common.Payments;
 using CampusCanteen.Api.Features.Accounts;
 using CampusCanteen.Api.Features.Accounts.SeedAccounts;
@@ -58,6 +59,9 @@ builder.Services.AddCanteenEmail();
 
 // Card top-ups (D67): Stripe's test mode, or a fake provider in Development (Stripe:Mode).
 builder.Services.AddCanteenPayments();
+
+// Notifications (D70): the background service that sends the emails students chose and the reminder (R40, R42).
+builder.Services.AddCanteenNotifications();
 
 // One hand-written handler per use case, registered explicitly by interface (README §8.1, no mediator).
 builder.Services.AddMenuItemsHandlers();

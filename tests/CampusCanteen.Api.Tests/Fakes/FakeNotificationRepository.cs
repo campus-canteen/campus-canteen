@@ -26,6 +26,16 @@ public sealed class FakeNotificationRepository(params Notification[] notificatio
         Task.FromResult<IReadOnlyList<Notification>>(
             [.. _notifications.Where(n => n.AccountId == accountId && !n.IsRead && (ids is null || ids.Contains(n.Id)))]);
 
+    /// <summary>The students <see cref="GetStudentsToRemindAsync"/> answers for each day: the fake does not read carts or orders.</summary>
+    public Dictionary<DateOnly, List<Guid>> ToRemind { get; } = [];
+
+    public Task<IReadOnlyList<Notification>> GetPendingEmailsAsync(int take, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Notification>>(
+            [.. _notifications.Where(n => n.EmailState == NotificationEmailState.Pending).OrderBy(n => n.CreatedAtUtc).Take(take)]);
+
+    public Task<IReadOnlyList<Guid>> GetStudentsToRemindAsync(DateOnly menuDate, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Guid>>(ToRemind.TryGetValue(menuDate, out var students) ? [.. students] : []);
+
     public Task RemoveForOrderAsync(Guid orderId, NotificationKind kind, CancellationToken cancellationToken = default)
     {
         _notifications.RemoveAll(n => n.OrderId == orderId && n.Kind == kind);

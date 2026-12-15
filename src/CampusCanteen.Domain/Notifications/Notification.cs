@@ -84,6 +84,40 @@ public sealed class Notification
         ReadAtUtc ??= nowUtc;
     }
 
+    /// <summary>The student does not want this kind by email, or can no longer get one (D70, R40): none is sent.</summary>
+    public void EmailNotWanted()
+    {
+        CheckPending();
+        EmailState = NotificationEmailState.NotWanted;
+    }
+
+    public void EmailSent()
+    {
+        CheckPending();
+        EmailState = NotificationEmailState.Sent;
+    }
+
+    /// <summary>One more failed send; at <paramref name="maxAttempts"/> the email is given up (<c>Failed</c>), the notification stays.</summary>
+    public void EmailFailed(int maxAttempts)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAttempts);
+        CheckPending();
+        EmailAttempts++;
+        if (EmailAttempts >= maxAttempts)
+        {
+            EmailState = NotificationEmailState.Failed;
+        }
+    }
+
+    /// <summary>Only a pending email changes: the background service reads only those, so anything else is a bug.</summary>
+    private void CheckPending()
+    {
+        if (EmailState != NotificationEmailState.Pending)
+        {
+            throw new InvalidOperationException($"The email is already {EmailState}.");
+        }
+    }
+
     private static Notification Create(Guid studentId, NotificationKind kind, DateTime nowUtc, Details details)
     {
         CheckId(studentId, nameof(studentId));

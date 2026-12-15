@@ -152,6 +152,9 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
 
         // appsettings.json asks for SMTP, which a test host has no server for (D53).
         builder.UseSetting("Email:Mode", nameof(EmailMode.PickupFolder));
+
+        // D70: the background service would run on its own timer; a test runs its handler by hand (RunNotificationsAsync).
+        builder.UseSetting("Notifications:DispatcherEnabled", "false");
         builder.UseSetting("Email:PickupDirectory", MailDirectory);
         builder.ConfigureServices(services =>
         {

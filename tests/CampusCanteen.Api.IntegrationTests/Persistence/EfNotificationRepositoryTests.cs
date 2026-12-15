@@ -1,3 +1,4 @@
+using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.Notifications;
 using CampusCanteen.Infrastructure.Persistence.Repositories;
@@ -131,6 +132,45 @@ public sealed class EfNotificationRepositoryTests : IAsyncLifetime, IDisposable
         (await _factory.InDatabaseAsync(db => db.Notifications.AsNoTracking().Select(n => n.AccountId).ToListAsync())).Should().Equal(_other);
     }
 
+    [Fact]
+    public async Task Given_PendingAndDoneEmails_When_GettingPending_Then_ReturnsThePendingOldestFirstUpToTheTake()
+    {
+        var oldest = Notification.TopUpCredited(_student, 10m, Now);
+        var middle = Notification.TopUpCredited(_student, 20m, Now.AddMinutes(1));
+        var sent = Notification.TopUpCredited(_student, 30m, Now.AddMinutes(-5));
+        sent.EmailSent();
+        await StoredAsync(middle, sent, oldest, Notification.TopUpCredited(_other, 40m, Now.AddMinutes(2)));
+
+        var pending = await InRepositoryAsync((notifications, _) => notifications.GetPendingEmailsAsync(2));
+
+        pending.Select(n => n.Id).Should().Equal(oldest.Id, middle.Id);
+    }
+
+    [Fact]
+    [Trait("Rule", "R42")]
+    public async Task Given_CartsOfSeveralKinds_When_GettingWhomToRemind_Then_ReturnsOnlyActiveStudentsWithADishNotRemindedYet()
+    {
+        var onlyWindow = (await _factory.AddAccountAsync("window@info.uaic.ro", AccountRole.Student)).Id;
+        var reminded = (await _factory.AddAccountAsync("reminded@info.uaic.ro", AccountRole.Student)).Id;
+        var deactivated = (await _factory.AddAccountAsync("gone@info.uaic.ro", AccountRole.Student)).Id;
+        await _factory.InDatabaseAsync(async db =>
+        {
+            db.Carts.AddRange(
+                CartOf(_student, Monday, 1),
+                CartOf(_other, Monday.AddDays(1), 1),
+                CartOf(onlyWindow, Monday, 0),
+                CartOf(reminded, Monday, 1),
+                CartOf(deactivated, Monday, 1));
+            db.Notifications.Add(Notification.CutoffReminder(reminded, Monday, Now));
+            (await db.Accounts.SingleAsync(a => a.Id == deactivated)).SetStudentActive(false);
+            return await db.SaveChangesAsync();
+        });
+
+        var students = await InRepositoryAsync((notifications, _) => notifications.GetStudentsToRemindAsync(Monday));
+
+        students.Should().Equal(_student);
+    }
+
     public void Dispose() => _factory.Dispose();
 
     private Task<T> InRepositoryAsync<T>(Func<EfNotificationRepository, CampusCanteenDbContext, Task<T>> act) =>
@@ -141,4 +181,7 @@ public sealed class EfNotificationRepositoryTests : IAsyncLifetime, IDisposable
         db.Notifications.AddRange(notifications);
         return db.SaveChangesAsync();
     });
+
+    private static Cart CartOf(Guid student, DateOnly day, int dishes) =>
+        Cart.Create(student, day, new TimeOnly(12, 0), [.. Enumerable.Range(0, dishes).Select(_ => new CartLine(Guid.CreateVersion7(), 1))], Now).Value;
 }

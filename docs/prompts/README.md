@@ -30,7 +30,7 @@ The log is kept one file per sprint, entries numbered on across them, newest las
 - [Sprint 5](sprint-05.md): entries 36 to 61
 - [Sprint 6](sprint-06.md): entries 62 to 87
 - [Sprint 7](sprint-07.md): entries 88 to 105
-- [Sprint 8](sprint-08.md): entries 106 to 120
+- [Sprint 8](sprint-08.md): entries 106 to 121
 
 <!--
 Template for the next entries:

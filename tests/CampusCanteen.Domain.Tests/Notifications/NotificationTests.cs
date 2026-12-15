@@ -147,4 +147,74 @@ public class NotificationTests
 
         create.Should().Throw<ArgumentOutOfRangeException>();
     }
+
+    [Fact]
+    [Trait("Rule", "R40")]
+    public void Given_APendingEmail_When_Sent_Then_IsSent()
+    {
+        var notification = Notification.CutoffReminder(Student, Day, Now);
+
+        notification.EmailSent();
+
+        notification.EmailState.Should().Be(NotificationEmailState.Sent);
+    }
+
+    [Fact]
+    [Trait("Rule", "R40")]
+    public void Given_APendingEmail_When_NotWanted_Then_IsNotWanted()
+    {
+        var notification = Notification.CutoffReminder(Student, Day, Now);
+
+        notification.EmailNotWanted();
+
+        notification.EmailState.Should().Be(NotificationEmailState.NotWanted);
+    }
+
+    [Fact]
+    [Trait("Rule", "R40")]
+    public void Given_ThreeAttempts_When_TheSecondFails_Then_StaysPendingWithTwoAttempts()
+    {
+        var notification = Notification.CutoffReminder(Student, Day, Now);
+        notification.EmailFailed(3);
+
+        notification.EmailFailed(3);
+
+        notification.EmailState.Should().Be(NotificationEmailState.Pending);
+        notification.EmailAttempts.Should().Be(2);
+    }
+
+    [Fact]
+    [Trait("Rule", "R40")]
+    public void Given_ThreeAttempts_When_TheThirdFails_Then_IsFailed()
+    {
+        var notification = Notification.CutoffReminder(Student, Day, Now);
+        notification.EmailFailed(3);
+        notification.EmailFailed(3);
+
+        notification.EmailFailed(3);
+
+        notification.EmailState.Should().Be(NotificationEmailState.Failed);
+        notification.EmailAttempts.Should().Be(3);
+    }
+
+    [Fact]
+    public void Given_AnEmailAlreadySent_When_ChangingItAgain_Then_Throws()
+    {
+        var notification = Notification.CutoffReminder(Student, Day, Now);
+        notification.EmailSent();
+
+        var again = () => notification.EmailNotWanted();
+
+        again.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void Given_NoAttemptAllowed_When_Failing_Then_Throws()
+    {
+        var notification = Notification.CutoffReminder(Student, Day, Now);
+
+        var fail = () => notification.EmailFailed(0);
+
+        fail.Should().Throw<ArgumentOutOfRangeException>();
+    }
 }
