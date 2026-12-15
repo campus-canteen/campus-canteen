@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, input, signal, untrack
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, of, switchMap } from 'rxjs';
 import { ProductCardComponent } from './product-card.component';
 import { CartPanelComponent } from '../cart/cart-panel.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
@@ -24,11 +24,19 @@ import { addDays, dayLabel, formatMenuDate, isClosed, orderDeadline } from '../.
 import { DailyMenu, Guid, IsoDate, Product, StudentOrder, StudentOrdersResponse } from '../../core/models/api.models';
 import { DAYS_AHEAD, dishesOf, portionsByCategory, servingLine } from './serving-line';
 import { hidesDish } from './allergen-filter';
+import { chooseMenuDate } from './choose-menu-date';
 import { AllergenFilterComponent } from './allergen-filter.component';
 import { MenuHeroComponent } from './menu-hero.component';
 
 /** Shown once per menu page (D49): the UI never says a dish is safe. */
 export const ALLERGEN_NOTE = $localize`:@@menu.allergenNote:Allergens are entered by the canteen. If you have an allergy, check at the counter.`;
+
+/** What the menu page loads at once (`fetch`). */
+interface MenuPageData {
+  menus: { items: DailyMenu[] };
+  products: { items: Product[] };
+  orders: StudentOrdersResponse;
+}
 
 /**
  * The student's menu (D43's serving line): the published menus from the canteen's today on as day chips, the chosen
@@ -291,14 +299,18 @@ export class StudentMenuPageComponent {
 
   /**
    * Loads the canteen's clock, then the menus from its today on and the active dishes, and the student's orders when
-   * `changeId` asks to change one. It keeps `keepDate` (the asked day, else the cart's day) when that is published;
-   * otherwise it chooses the first open day, whose saved cart the cart loads (D60). Then it starts the change, when the
-   * order is still placed and its day is shown.
+   * `changeId` asks to change one, then shows them (`show`). It keeps `keepDate` (the asked day, else the cart's day)
+   * when that is published; otherwise it chooses the first open day (`chooseMenuDate`).
    */
   private load(keepDate?: IsoDate, changeId?: Guid): void {
     const wanted = keepDate ?? (this.cart.date() || undefined);
+    this.fetch(changeId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(loaded => this.show(loaded, wanted, changeId));
+  }
+
+  /** The menus from the canteen's today on, the dishes and, to change one, the student's orders; a failure says so and gives none. */
+  private fetch(changeId?: Guid): Observable<MenuPageData> {
     const noOrders: StudentOrdersResponse = { items: [], page: 1, pageSize: 0, totalCount: 0 };
-    this.clock.load().pipe(
+    return this.clock.load().pipe(
       switchMap(settings => forkJoin({
         menus: this.menusApi.getRange(settings.today, addDays(settings.today, DAYS_AHEAD)),
         products: this.productsApi.getProducts(),
@@ -307,19 +319,23 @@ export class StudentMenuPageComponent {
       catchError((error: unknown) => {
         this.error.set(problemMessage(error, $localize`:@@menus.loadFailed:The menus could not be loaded. Please try again.`));
         return of({ menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] }, orders: noOrders });
-      }),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe(({ menus, products, orders }) => {
-      this.loading.set(false);
-      this.menus.set(menus.items);
-      this.products.set(products.items);
-      const dates = menus.items.map(menu => menu.date);
-      const date = wanted && dates.includes(wanted) ? wanted : dates.find(d => !this.closed(d)) ?? dates[0] ?? '';
-      this.menuDate.set(date);
-      this.cart.forDate(date, this.dishes(), this.selectedMenu()?.slots ?? []);
-      if (changeId) this.startChange(orders.items.find(order => order.id === changeId), date);
-      this.cart.keepPickupIn(this.selectedMenu()?.slots ?? []);
-    });
+      })
+    );
+  }
+
+  /**
+   * Shows what `fetch` loaded: the day chosen, whose saved cart the cart loads (D60), then the change started, when the
+   * order is still placed and its day is shown.
+   */
+  private show({ menus, products, orders }: MenuPageData, wanted: IsoDate | undefined, changeId?: Guid): void {
+    this.loading.set(false);
+    this.menus.set(menus.items);
+    this.products.set(products.items);
+    const date = chooseMenuDate(menus.items.map(menu => menu.date), wanted, day => this.closed(day));
+    this.menuDate.set(date);
+    this.cart.forDate(date, this.dishes(), this.selectedMenu()?.slots ?? []);
+    if (changeId) this.startChange(orders.items.find(order => order.id === changeId), date);
+    this.cart.keepPickupIn(this.selectedMenu()?.slots ?? []);
   }
 
   /**
