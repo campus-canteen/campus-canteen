@@ -41,7 +41,7 @@ Each item ships as one or more PRs. **Order (M1, 10 Dec 2026):** payments first 
 - [x] Ratings beside *Dishes* and *Forecast* (item 4), with specs
 - [x] An end-to-end test that rates a dish (item 5): the late run, `npm run e2e:late` (an API with a 23:59 cutoff), orders, scans, picks up and rates today's order and reads *Liked* and the CSV; in CI after the main run
 - [ ] The presenting guide for Sprint 7 (item 6)
-- [ ] Notifications (item 7, D70): the API with M1's migration `AddNotifications`, the waitlist and the four kinds (tests, Postman); the background service (reminders, emails); the bell, the centre, the waitlist button and the email choices in *Me* (specs, end-to-end)
+- [x] Notifications (item 7, D70): the API with M1's migration `AddNotifications`, the waitlist and the four kinds (tests, Postman); the background service (reminders, emails); the bell, the centre, the waitlist button and the email choices in *Me* (specs, end-to-end)
 - [x] The teacher's review (item 9, D69): `REVIEW.md` entry and ADR 069 (this plan's PR)
 - [x] F1 HTTPS outside Development (MAJ-01): the redirect, HSTS, an always-`Secure` cookie and forwarded headers only from configured proxies, outside Development; 6 integration tests
 - [x] F2 ESLint on the frontend in CI, subscriptions torn down (MAJ-02, MIN-04): `npm run lint` clean and in CI, every component subscription ending with its component, the review's naming findings fixed

@@ -14,19 +14,21 @@ import { AccountCardComponent } from '../shell/account-card.component';
 import { ChangePasswordComponent } from '../shell/change-password.component';
 import { ThemeSwitchComponent } from '../shell/theme-switch.component';
 import { DeleteAccountComponent } from './delete-account.component';
+import { EmailNotificationsComponent } from './email-notifications.component';
 import { MyDataComponent } from './my-data.component';
 
 /**
  * The student's Me, the profile (D68): the account and Sign out, My orders and Wallet (a phone's bottom bar has no room
  * for them), the name (R36), the allergens hidden on the menu (the menu's own filter, saved to the account by
  * `AllergenFilterStore`), the password (R26, PW3), the theme, the language (D57; the switch saves it to the account,
- * and a line says which language the emails come in), *Download my data* and *Delete my account* (R37).
+ * and a line says which language the emails come in), the notifications also sent by email (R40, D70), *Download my
+ * data* and *Delete my account* (R37).
  */
 @Component({
   selector: 'cc-me-page',
   imports: [
     RouterLink, IconComponent, AccountCardComponent, ChangePasswordComponent, ThemeSwitchComponent, LanguageSwitchComponent, ProfileNameComponent,
-    AllergenFilterComponent, MyDataComponent, DeleteAccountComponent
+    AllergenFilterComponent, MyDataComponent, DeleteAccountComponent, EmailNotificationsComponent
   ],
   template: `
     <main class="mx-auto max-w-2xl px-4 py-8 md:px-8 md:py-12">
@@ -58,6 +60,13 @@ import { MyDataComponent } from './my-data.component';
         <div aria-live="polite">
           @if (allergens.syncFailed()) { <p role="alert" class="mt-2 text-sm font-semibold text-danger" i18n="@@me.allergens.notSaved">Your choice could not be saved to your account. It still applies on this device.</p> }
         </div>
+      </section>
+      <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="emails-title" data-me-emails>
+        <h2 id="emails-title" class="font-display text-xl font-bold text-fg" i18n="@@emails.title">Email notifications</h2>
+        <p class="mb-3 mt-1 text-sm text-fg-muted" i18n="@@emails.hint">Every notification shows under the bell. Choose which ones also come by email.</p>
+        @if (profile(); as current) {
+          <cc-email-notifications [profile]="current" (saved)="profile.set($event)" />
+        }
       </section>
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="password-title">
         <h2 id="password-title" class="font-display text-xl font-bold text-fg" i18n="@@password.change">Change password</h2>

@@ -52,7 +52,7 @@ public sealed class NotificationEmailTests
 
     [Theory]
     [InlineData(null, "50.00 RON added to your CampusCanteen wallet")]
-    [InlineData("fr", "50,00 RON ajoutés à votre portefeuille CampusCanteen")]
+    [InlineData("fr", "50,00 RON ajoutés à votre porte-monnaie CampusCanteen")]
     public void Given_ATopUp_When_Written_Then_TheAmountIsInTheLanguagesFormat(string? language, string subject)
     {
         var account = Student(language);

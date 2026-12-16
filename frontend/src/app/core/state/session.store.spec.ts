@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Account } from '../models/api.models';
 import { AllergenFilterStore, AVOIDED_ALLERGENS_KEY } from './allergen-filter.store';
 import { CartStore } from './cart.store';
+import { NotificationsStore } from './notifications.store';
 import { WalletStore } from './wallet.store';
 import { SessionStore } from './session.store';
 import { account, dish, problem } from '../../../testing/api-fakes';
@@ -139,6 +140,15 @@ describe('SessionStore', () => {
     store.ended();
 
     expect([before, wallet.balance()]).toEqual([20, null]);
+  });
+
+  it('given an unread count, when the sign-in ended, then it is zero here', () => {
+    const notifications = TestBed.inject(NotificationsStore);
+    notifications.set(3);
+
+    store.ended();
+
+    expect(notifications.unread()).toBe(0);
   });
 
   it('given signing out fails, when the API is unreachable, then the account stays', () => {

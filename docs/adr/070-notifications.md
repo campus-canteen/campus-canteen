@@ -44,3 +44,11 @@ The API sends email already (`IEmailSender`: the sign-up and reset codes, the or
 - a waitlist that reserves the portion for the first in line (holds, their expiry and a new stock rule, too much for the sprint's last days);
 - a reminder to every student without an order (noise for those who did not mean to order);
 - live push through SignalR (a second channel to test, for news that can wait a minute).
+
+## As built (Sprint 8, steps N4 to N6, #197, #199 and N6's PR)
+
+- **Rules:** R39 (what a student is told, in the change's own save), R40 (the email choices, read when sent), R41 (the waitlist that only notifies), R42 (the reminder and the emails, in the background service); R27 and R37 amended.
+- **Routes:** 56 to 60 (`/me/notifications`, `/me/notifications/read`, `/me/waitlist`), route 50's `emailNotifications`, route 51's notifications and waitlist; route 55 stays item 10's.
+- **The API:** `Notification` and `WaitlistEntry`, `WaitlistNotifier` shared by `CancelOrder`, `UpdateOrder` and `UpdateDailyMenu`; `RunNotifications`, run by `NotificationDispatcher` every 30 s under `Notifications` settings; `NotificationEmail` in three languages, plain text. M1's migration `AddNotifications`.
+- **The UI:** the bell in the student's bar at every width with the unread count, `/notifications`, *Tell me when it’s back* on a sold-out dish of an open day, *Email notifications* in Me. Three languages.
+- **Left as decided:** no live push (the bell reads every minute and on navigation), no notification to staff, no reservation for the first in line.

@@ -2,7 +2,7 @@
 import {
   Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product,
   Profile, StaffAccount, StudentAccount, StudentOrder,
-  Takings, Wallet, WalletEntry, WalletMove
+  Takings, Wallet, WalletEntry, WalletMove, NotificationsPage, StudentNotification
 } from '../app/core/models/api.models';
 
 let next = 0;
@@ -162,10 +162,23 @@ export function account(overrides: Partial<Account> = {}): Account {
 
 /** The signed-in account's profile (SYNTHETIC, D68): a student with no language chosen and nothing hidden unless overridden. */
 export function profile(overrides: Partial<Profile> = {}): Profile {
-  return { id: id('0195f000'), email: 'ana.pop@student.example', name: 'Ana Pop (SYNTHETIC)', role: 'Student', language: null, hiddenAllergens: [], ...overrides };
+  return { id: id('0195f000'), email: 'ana.pop@student.example', name: 'Ana Pop (SYNTHETIC)', role: 'Student', language: null, hiddenAllergens: [], emailNotifications: [], ...overrides };
 }
 
 /** A student as the administrator sees it (SYNTHETIC); active unless overridden. */
 export function studentAccount(overrides: Partial<StudentAccount> = {}): StudentAccount {
   return { id: id('0195f200'), email: 'ana.pop@info.uaic.ro', name: 'Ana Pop (SYNTHETIC)', isActive: true, ...overrides };
+}
+
+/** A notification (D70): a dish back for Tue 3 Nov, unread, unless overridden. */
+export function notification(overrides: Partial<StudentNotification> = {}): StudentNotification {
+  return {
+    id: id('0197a000'), kind: 'DishBack', createdAtUtc: '2026-11-02T07:40:00Z', isRead: false,
+    menuDate: '2026-11-03', menuItemId: id('0193b000'), dishName: 'Tomato soup', orderId: null, amount: null, ...overrides
+  };
+}
+
+/** One page of notifications (route 56): one unread dish back unless overridden. */
+export function notificationsPage(overrides: Partial<NotificationsPage> = {}): NotificationsPage {
+  return { items: [notification()], page: 1, pageSize: 20, totalCount: 1, unreadCount: 1, ...overrides };
 }
