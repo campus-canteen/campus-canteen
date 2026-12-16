@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 
 using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Domain.Notifications;
 
 namespace CampusCanteen.Domain.Accounts;
 
@@ -78,6 +79,12 @@ public sealed class Account
     /// <summary>The allergens a student hides on the menu (D68), the same flags as a dish's (R22); always none for staff.</summary>
     public Allergens HiddenAllergens { get; private set; }
 
+    /// <summary>The kinds of notification a student also wants by email (D70); none by default, always none for staff.</summary>
+    public NotificationKind EmailNotifications { get; private set; }
+
+    /// <summary>Whether the student wants this kind of notification by email (D70).</summary>
+    public bool WantsEmail(NotificationKind kind) => kind != NotificationKind.None && EmailNotifications.HasFlag(kind);
+
     /// <summary>
     /// The language an email to this account is written in (D68): the stored one, else <paramref name="requested"/>
     /// (the page's), which <c>EmailText.Pick</c> then reads.
@@ -87,14 +94,15 @@ public sealed class Account
     /// <summary>
     /// R36 (D68): what a person changes on their own profile. <c>null</c> keeps a value. The name has 1 to 100
     /// characters, trimmed; the language is one of <see cref="Languages"/>, any case; hidden allergens are from the list,
-    /// and only a student has any (staff may send none). Checked in that order, all or nothing.
+    /// and only a student has any (staff may send none); the kinds of notification by email likewise (D70). Checked in
+    /// that order, all or nothing.
     /// </summary>
     public Result ChangeProfile(ProfileChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
 
         var language = change.Language?.Trim().ToLowerInvariant();
-        var valid = CheckProfile(change.Name, language, change.HiddenAllergens);
+        var valid = CheckProfile(change with { Language = language });
         if (valid.IsFailure)
         {
             return valid;
@@ -103,6 +111,7 @@ public sealed class Account
         Name = change.Name?.Trim() ?? Name;
         PreferredLanguage = language ?? PreferredLanguage;
         HiddenAllergens = change.HiddenAllergens ?? HiddenAllergens;
+        EmailNotifications = change.EmailNotifications ?? EmailNotifications;
         return Result.Success();
     }
 
@@ -314,20 +323,38 @@ public sealed class Account
     }
 
     /// <summary>The profile's checks (R36), on the language already trimmed and lower case; <c>null</c> is kept, so passes.</summary>
-    private Result CheckProfile(string? name, string? language, Allergens? hiddenAllergens)
+    private Result CheckProfile(ProfileChange change)
     {
-        var validName = name is null ? Result.Success() : CheckName(name);
+        var validName = change.Name is null ? Result.Success() : CheckName(change.Name);
         if (validName.IsFailure)
         {
             return validName;
         }
 
-        if (language is not null && !Languages.Contains(language))
+        if (change.Language is not null && !Languages.Contains(change.Language))
         {
             return AccountErrors.LanguageInvalid;
         }
 
-        return hiddenAllergens is { } hidden ? CheckHiddenAllergens(hidden) : Result.Success();
+        var validAllergens = change.HiddenAllergens is { } hidden ? CheckHiddenAllergens(hidden) : Result.Success();
+        if (validAllergens.IsFailure)
+        {
+            return validAllergens;
+        }
+
+        return change.EmailNotifications is { } kinds ? CheckEmailNotifications(kinds) : Result.Success();
+    }
+
+    private Result CheckEmailNotifications(NotificationKind kinds)
+    {
+        if (!NotificationKindList.IsFromList(kinds))
+        {
+            return AccountErrors.EmailNotificationsInvalid;
+        }
+
+        return kinds != NotificationKind.None && Role != AccountRole.Student
+            ? AccountErrors.EmailNotificationsStudentsOnly
+            : Result.Success();
     }
 
     private Result CheckHiddenAllergens(Allergens hidden)

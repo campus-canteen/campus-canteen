@@ -160,5 +160,5 @@ public sealed class CancelOrderHandlerTests
     }
 
     private CancelOrderHandler CreateHandler(FakeOrderRepository orders, params DailyMenu[] menus) =>
-        new(orders, new FakeDailyMenuRepository(menus), _wallets, _unitOfWork, _clock.ToCanteenClock());
+        new(orders, new FakeDailyMenuRepository(menus), _wallets, TestWaitlist.Notifier(), _unitOfWork, _clock.ToCanteenClock());
 }

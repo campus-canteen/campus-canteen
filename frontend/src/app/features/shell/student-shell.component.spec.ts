@@ -1,11 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { StudentShellComponent } from './student-shell.component';
 import { CartStore } from '../../core/state/cart.store';
 import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
-import { dish, problem, profile, settings } from '../../../testing/api-fakes';
+import { dish, notificationsPage, problem, profile, settings } from '../../../testing/api-fakes';
 import { loadCart } from '../../../testing/cart';
 
 describe('StudentShellComponent', () => {
@@ -25,7 +25,44 @@ describe('StudentShellComponent', () => {
   // Every shell reads the student's hidden allergens once (D68); the test below checks what it does with them.
   afterEach(() => {
     http.match('/api/v1/me/profile').forEach(request => request.flush(profile()));
+    http.match(r => r.url === '/api/v1/me/notifications').filter(request => !request.cancelled).forEach(request => request.flush(notificationsPage()));
     http.verify();
+  });
+
+  /** The bell's first read (D70) comes from a timer: one macrotask later it is on its way. */
+  async function answerBell(unreadCount: number): Promise<void> {
+    http.expectOne('/api/v1/canteen/settings').flush(settings());
+    await new Promise(resolve => setTimeout(resolve));
+    http.expectOne(r => r.url === '/api/v1/me/notifications').flush(notificationsPage({ unreadCount }));
+    fixture.detectChanges();
+  }
+
+  it('given unread notifications, when the shell opens, then the bell shows the count and says it in its name', async () => {
+    await answerBell(2);
+
+    const bell = fixture.nativeElement.querySelector('[data-bell]') as HTMLAnchorElement;
+    expect(bell.getAttribute('href')).toBe('/notifications');
+    expect(bell.querySelector('[data-unread]')?.textContent?.trim()).toBe('2');
+    expect(bell.querySelector('[data-unread]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(bell.querySelector('.sr-only')?.textContent?.trim()).toBe('Notifications, 2 unread');
+  });
+
+  it('given the shell open, when the student moves to another page, then the bell reads the count again', async () => {
+    await answerBell(0);
+
+    await TestBed.inject(Router).navigateByUrl('/');
+    http.expectOne(r => r.url === '/api/v1/me/notifications').flush(notificationsPage({ unreadCount: 3 }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-unread]')?.textContent?.trim()).toBe('3');
+  });
+
+  it('given nothing unread, when the shell opens, then the bell has no count and is named Notifications', async () => {
+    await answerBell(0);
+
+    const bell = fixture.nativeElement.querySelector('[data-bell]') as HTMLAnchorElement;
+    expect(bell.querySelector('[data-unread]')).toBeNull();
+    expect(bell.querySelector('.sr-only')?.textContent?.trim()).toBe('Notifications');
   });
 
   it('given the student has allergens saved on the account, when the shell opens, then the menu\'s filter takes them', () => {

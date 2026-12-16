@@ -48,16 +48,9 @@ public static class OrderConfirmationEmail
         string Colon,
         string DecimalSeparator);
 
-    private static readonly string[] EnglishDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    private static readonly string[] EnglishMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    private static readonly string[] RomanianDays = ["duminică", "luni", "marți", "miercuri", "joi", "vineri", "sâmbătă"];
-    private static readonly string[] RomanianMonths = ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"];
-    private static readonly string[] FrenchDays = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-    private static readonly string[] FrenchMonths = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-
     private static readonly Words English = new(
         "en",
-        date => $"{EnglishDays[(int)date.DayOfWeek]} {date.Day} {EnglishMonths[date.Month - 1]} {date.Year}",
+        date => EmailDates.Day("en", date),
         date => $"Your CampusCanteen order for {date}",
         name => $"Hello {name},",
         "your order is placed.",
@@ -70,7 +63,7 @@ public static class OrderConfirmationEmail
 
     private static readonly Words Romanian = new(
         "ro",
-        date => $"{RomanianDays[(int)date.DayOfWeek]}, {date.Day} {RomanianMonths[date.Month - 1]} {date.Year}",
+        date => EmailDates.Day("ro", date),
         date => $"Comanda ta CampusCanteen pentru {date}",
         name => $"Bună, {name},",
         "comanda ta a fost plasată.",
@@ -83,7 +76,7 @@ public static class OrderConfirmationEmail
 
     private static readonly Words French = new(
         "fr",
-        date => $"{FrenchDays[(int)date.DayOfWeek]} {date.Day} {FrenchMonths[date.Month - 1]} {date.Year}",
+        date => EmailDates.Day("fr", date),
         date => $"Votre commande CampusCanteen du {date}",
         name => $"Bonjour {name},",
         "votre commande est enregistrée.",

@@ -3,6 +3,7 @@ using CampusCanteen.Api.Features.Accounts.Shared;
 using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Domain.Notifications;
 
 namespace CampusCanteen.Api.Features.Accounts.UpdateMyProfile;
 
@@ -18,16 +19,10 @@ public sealed class UpdateMyProfileHandler(IAccountRepository accounts, IUnitOfW
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        Allergens? hidden = null;
-        if (command.HiddenAllergens is not null)
+        var change = ParseChange(command);
+        if (change.IsFailure)
         {
-            var parsed = AllergenList.Parse(command.HiddenAllergens);
-            if (parsed.IsFailure)
-            {
-                return parsed.Error;
-            }
-
-            hidden = parsed.Value;
+            return change.Error;
         }
 
         // The session check has just read this account; it is gone only if deleted in between (404).
@@ -37,7 +32,7 @@ public sealed class UpdateMyProfileHandler(IAccountRepository accounts, IUnitOfW
             return account.Error;
         }
 
-        var changed = account.Value.ChangeProfile(new ProfileChange(command.Name, command.Language, hidden));
+        var changed = account.Value.ChangeProfile(change.Value);
         if (changed.IsFailure)
         {
             return changed.Error;
@@ -51,5 +46,26 @@ public sealed class UpdateMyProfileHandler(IAccountRepository accounts, IUnitOfW
 
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         return saved.IsSuccess ? ProfileResponse.From(account.Value) : saved.Error;
+    }
+
+    /// <summary>
+    /// The names first (R22's allergens, then D70's kinds of notification), so an unknown one is a 400 whatever is
+    /// stored; a list left out stays <c>null</c> and keeps the account's own.
+    /// </summary>
+    private static Result<ProfileChange> ParseChange(UpdateMyProfileCommand command)
+    {
+        var hidden = command.HiddenAllergens is null ? null : AllergenList.Parse(command.HiddenAllergens);
+        if (hidden is { IsFailure: true })
+        {
+            return hidden.Error;
+        }
+
+        var kinds = command.EmailNotifications is null ? null : NotificationKindList.Parse(command.EmailNotifications);
+        if (kinds is { IsFailure: true })
+        {
+            return kinds.Error;
+        }
+
+        return new ProfileChange(command.Name, command.Language, hidden?.Value, kinds?.Value);
     }
 }

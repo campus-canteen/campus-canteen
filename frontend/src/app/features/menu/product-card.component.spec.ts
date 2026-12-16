@@ -131,4 +131,78 @@ describe('ProductCardComponent', () => {
 
     expect(button().textContent).toContain('All portions in your cart');
   });
+
+  describe('the waitlist (R41, D70)', () => {
+    const wait = () => fixture.nativeElement.querySelector('[data-wait]') as HTMLButtonElement | null;
+
+    it('given portions left, when shown, then no waitlist is offered', () => {
+      fixture.detectChanges();
+
+      expect(wait()).toBeNull();
+    });
+
+    it('given a sold-out dish on an open day, when shown, then it offers Tell me when it’s back, unpressed, and says nothing is held', () => {
+      fixture.componentRef.setInput('portionsLeft', 0);
+
+      fixture.detectChanges();
+
+      expect(wait()?.textContent).toContain('Tell me when it’s back');
+      expect(wait()?.getAttribute('aria-pressed')).toBe('false');
+      const note = document.getElementById(wait()!.getAttribute('aria-describedby')!.split(' ')[1]);
+      expect(note?.textContent).toContain('No portion is held for you');
+    });
+
+    it('given a sold-out dish on a closed day, when shown, then no waitlist is offered', () => {
+      fixture.componentRef.setInput('portionsLeft', 0);
+      fixture.componentRef.setInput('closed', true);
+
+      fixture.detectChanges();
+
+      expect(wait()).toBeNull();
+    });
+
+    it('given a sold-out dish the order being changed holds, when shown, then no waitlist is offered', () => {
+      fixture.componentRef.setInput('portionsLeft', 0);
+      fixture.componentRef.setInput('ownPortions', 1);
+
+      fixture.detectChanges();
+
+      expect(wait()).toBeNull();
+    });
+
+    it('given the student waits, when shown, then the button is pressed and the note says so', () => {
+      fixture.componentRef.setInput('portionsLeft', 0);
+      fixture.componentRef.setInput('waiting', true);
+
+      fixture.detectChanges();
+
+      expect(wait()?.getAttribute('aria-pressed')).toBe('true');
+      expect(fixture.nativeElement.querySelector('[data-wait-note]').textContent).toContain('You are on the list.');
+    });
+
+    it('given the button, when pressed, then it asks to toggle, and while busy it stays in place and ignores presses', () => {
+      fixture.componentRef.setInput('portionsLeft', 0);
+      let toggles = 0;
+      fixture.componentInstance.toggleWait.subscribe(() => toggles++);
+      fixture.detectChanges();
+
+      wait()!.click();
+      fixture.componentRef.setInput('waitBusy', true);
+      fixture.detectChanges();
+      wait()!.click();
+
+      expect(toggles).toBe(1);
+      expect(wait()?.getAttribute('aria-disabled')).toBe('true');
+      expect(wait()?.disabled).toBe(false);
+    });
+
+    it('given a refusal, when shown, then it is an alert under the dish', () => {
+      fixture.componentRef.setInput('portionsLeft', 0);
+      fixture.componentRef.setInput('waitError', 'This dish has portions again: add it to your cart instead.');
+
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-wait-error]').getAttribute('role')).toBe('alert');
+    });
+  });
 });

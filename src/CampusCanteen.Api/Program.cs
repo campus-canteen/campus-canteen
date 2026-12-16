@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Email;
+using CampusCanteen.Api.Common.Notifications;
 using CampusCanteen.Api.Common.Payments;
 using CampusCanteen.Api.Features.Accounts;
 using CampusCanteen.Api.Features.Accounts.SeedAccounts;
@@ -12,8 +13,10 @@ using CampusCanteen.Api.Features.Dev;
 using CampusCanteen.Api.Features.Forecast;
 using CampusCanteen.Api.Features.Forecast.GetDemandForecast;
 using CampusCanteen.Api.Features.MenuItems;
+using CampusCanteen.Api.Features.Notifications;
 using CampusCanteen.Api.Features.Orders;
 using CampusCanteen.Api.Features.Reports;
+using CampusCanteen.Api.Features.Waitlists;
 using CampusCanteen.Api.Features.Wallets;
 using CampusCanteen.Infrastructure;
 
@@ -57,12 +60,17 @@ builder.Services.AddCanteenEmail();
 // Card top-ups (D67): Stripe's test mode, or a fake provider in Development (Stripe:Mode).
 builder.Services.AddCanteenPayments();
 
+// Notifications (D70): the background service that sends the emails students chose and the reminder (R40, R42).
+builder.Services.AddCanteenNotifications();
+
 // One hand-written handler per use case, registered explicitly by interface (README §8.1, no mediator).
 builder.Services.AddMenuItemsHandlers();
 builder.Services.AddDailyMenusHandlers();
 builder.Services.AddOrdersHandlers();
 builder.Services.AddCartsHandlers();
 builder.Services.AddWalletsHandlers();
+builder.Services.AddNotificationsHandlers();
+builder.Services.AddWaitlistsHandlers();
 builder.Services.AddReportsHandlers();
 builder.Services.AddCanteenHandlers();
 builder.Services.AddForecastHandlers();
@@ -103,6 +111,8 @@ v1.MapDailyMenusEndpoints();
 v1.MapOrdersEndpoints();
 v1.MapCartsEndpoints();
 v1.MapWalletsEndpoints();
+v1.MapNotificationsEndpoints();
+v1.MapWaitlistsEndpoints();
 v1.MapReportsEndpoints();
 v1.MapCanteenEndpoints();
 v1.MapForecastEndpoints();

@@ -84,6 +84,14 @@ public static class AccountErrors
     public static Error AllergensInvalid => Error.Validation(
         "Account.AllergensInvalid", "Hidden allergens must be from the list of 14.");
 
+    /// <summary>D70: only a student is notified, so only a student chooses notifications by email.</summary>
+    public static Error EmailNotificationsStudentsOnly => Error.Validation(
+        "Account.EmailNotificationsStudentsOnly", "Only a student chooses notifications by email.");
+
+    /// <summary>D70: the email choices are kinds of notification; any other bit is refused.</summary>
+    public static Error EmailNotificationsInvalid => Error.Validation(
+        "Account.EmailNotificationsInvalid", "Email notifications must be kinds of notification.");
+
     /// <summary>D68: the administrator's student list starts at page 1.</summary>
     public static Error InvalidPage => Error.Validation("Account.InvalidPage", "Page must be 1 or more.");
 

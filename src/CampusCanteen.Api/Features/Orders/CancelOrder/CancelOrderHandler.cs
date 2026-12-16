@@ -1,5 +1,6 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
+using CampusCanteen.Api.Features.Waitlists.Shared;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.Orders;
@@ -9,12 +10,14 @@ namespace CampusCanteen.Api.Features.Orders.CancelOrder;
 
 /// <summary>
 /// UC-05: the signed-in student cancels their own order before the cutoff (R2); the portions and the slot place go back
-/// (R8), and a <c>Wallet</c> order's whole charge goes back to the wallet in the same save (D66).
+/// (R8), and a <c>Wallet</c> order's whole charge goes back to the wallet in the same save (D66). A dish that was sold out
+/// and has portions again tells the students waiting for it, in the same save (D70).
 /// </summary>
 public sealed class CancelOrderHandler(
     IOrderRepository orders,
     IDailyMenuRepository dailyMenus,
     IWalletRepository wallets,
+    WaitlistNotifier waitlist,
     IUnitOfWork unitOfWork,
     CanteenClock clock) : ICommandHandler<CancelOrderCommand>
 {
@@ -47,8 +50,15 @@ public sealed class CancelOrderHandler(
             return cancelled.Error;
         }
 
+        var soldOut = WaitlistNotifier.SoldOut(menu.Value);
         var released = ReleaseToMenu(menu.Value, order.Value);
-        return released.IsFailure ? released : await SaveAsync(order.Value, wallet.Value.Refunded(order.Value.Id, now), cancellationToken);
+        if (released.IsFailure)
+        {
+            return released;
+        }
+
+        await waitlist.NotifyDishesBackAsync(menu.Value, soldOut, now, cancellationToken);
+        return await SaveAsync(order.Value, wallet.Value.Refunded(order.Value.Id, now), cancellationToken);
     }
 
     /// <summary>

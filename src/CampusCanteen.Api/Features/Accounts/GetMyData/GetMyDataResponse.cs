@@ -2,7 +2,9 @@ using System.Text.Json;
 
 using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.MenuItems;
+using CampusCanteen.Domain.Notifications;
 using CampusCanteen.Domain.Orders;
+using CampusCanteen.Domain.Waitlists;
 using CampusCanteen.Domain.Wallets;
 
 namespace CampusCanteen.Api.Features.Accounts.GetMyData;
@@ -29,10 +31,15 @@ public sealed record GetMyDataResponse(string FileName, MyDataExport Data)
                     account.Role.ToString(),
                     account.IsActive,
                     account.PreferredLanguage,
-                    AllergenList.Names(account.HiddenAllergens)),
+                    AllergenList.Names(account.HiddenAllergens),
+                    NotificationKindList.Names(account.EmailNotifications)),
                 data.Orders.Orders.Select(MyDataOrder.From).ToArray(),
                 data.Carts.Select(MyDataCart.From).ToArray(),
-                new MyDataWallet(data.Wallet.Balance, data.Wallet.Entries.Select(MyDataWalletEntry.From).ToArray())));
+                new MyDataWallet(data.Wallet.Balance, data.Wallet.Entries.Select(MyDataWalletEntry.From).ToArray()))
+            {
+                Notifications = data.Notifications.Items.Select(MyDataNotification.From).ToArray(),
+                Waitlist = data.Waitlist.Select(MyDataWaitlistEntry.From).ToArray(),
+            });
     }
 
     public byte[] ToBytes() => JsonSerializer.SerializeToUtf8Bytes(Data, Json);
@@ -43,7 +50,14 @@ public sealed record MyDataExport(
     MyDataAccount Account,
     IReadOnlyList<MyDataOrder> Orders,
     IReadOnlyList<MyDataCart> Carts,
-    MyDataWallet Wallet);
+    MyDataWallet Wallet)
+{
+    /// <summary>Every notification, newest first (D70).</summary>
+    public IReadOnlyList<MyDataNotification> Notifications { get; init; } = [];
+
+    /// <summary>The dishes the student waits for (D70).</summary>
+    public IReadOnlyList<MyDataWaitlistEntry> Waitlist { get; init; } = [];
+}
 
 public sealed record MyDataAccount(
     Guid Id,
@@ -52,7 +66,8 @@ public sealed record MyDataAccount(
     string Role,
     bool IsActive,
     string? Language,
-    IReadOnlyList<string> HiddenAllergens);
+    IReadOnlyList<string> HiddenAllergens,
+    IReadOnlyList<string> EmailNotifications);
 
 /// <summary>An order with its lines; each line's <c>Liked</c> is the student's rating of the dish (R31), <c>null</c> for none.</summary>
 public sealed record MyDataOrder(
@@ -108,5 +123,25 @@ public sealed record MyDataWalletEntry(Guid Id, string Kind, decimal Amount, Dat
     {
         ArgumentNullException.ThrowIfNull(row);
         return new(row.Id, row.Kind.ToString(), row.Amount, row.CreatedAtUtc, row.OrderId, row.MenuDate, row.ByCard);
+    }
+}
+
+/// <summary>A notification (D70): its kind, when, whether read, and the values its text needs.</summary>
+public sealed record MyDataNotification(Guid Id, string Kind, DateTime CreatedAtUtc, DateTime? ReadAtUtc, NotificationDetails Details)
+{
+    public static MyDataNotification From(NotificationRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return new(row.Id, row.Kind.ToString(), row.CreatedAtUtc, row.ReadAtUtc, row.Details);
+    }
+}
+
+/// <summary>A dish the student waits for on a day (D70).</summary>
+public sealed record MyDataWaitlistEntry(DateOnly MenuDate, Guid MenuItemId, DateTime CreatedAtUtc)
+{
+    public static MyDataWaitlistEntry From(WaitlistEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return new(entry.MenuDate, entry.MenuItemId, entry.CreatedAtUtc);
     }
 }
