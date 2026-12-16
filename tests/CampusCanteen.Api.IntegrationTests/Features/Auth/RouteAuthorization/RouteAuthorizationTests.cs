@@ -50,6 +50,7 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("POST", $"/api/v1/orders/{Id}/cancel", nameof(AccountRole.Student)),
         ("GET", "/api/v1/me/orders", nameof(AccountRole.Student)),
         ("GET", "/api/v1/me/wallet", nameof(AccountRole.Student)),
+        ("GET", "/api/v1/me/spending?from=2026-11-02&to=2026-11-02", nameof(AccountRole.Student)),
         ("POST", "/api/v1/me/wallet/card-top-ups", nameof(AccountRole.Student)),
         ("GET", "/api/v1/me/notifications", nameof(AccountRole.Student)),
         ("POST", "/api/v1/me/notifications/read", nameof(AccountRole.Student)),

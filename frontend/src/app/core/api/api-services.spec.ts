@@ -10,13 +10,14 @@ import { ForecastApiService } from './forecast-api.service';
 import { MenuItemsApiService } from './menu-items-api.service';
 import { OrdersApiService } from './orders-api.service';
 import { ReportsApiService } from './reports-api.service';
+import { SpendingApiService } from './spending-api.service';
 import { WalletsApiService } from './wallets-api.service';
 import { NotificationsApiService } from './notifications-api.service';
 import { WaitlistApiService } from './waitlist-api.service';
 import { firstValueFrom } from 'rxjs';
 import { problemCode } from './api-error';
 
-// One spec for the eleven thin HTTP services: each method sends the route and parameters of README §7.
+// One spec for the thin HTTP services: each method sends the route and parameters of README §7.
 describe('API services', () => {
   let http: HttpTestingController;
 
@@ -305,6 +306,17 @@ describe('API services', () => {
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('from')).toBe('2026-10-27');
     expect(request.request.params.get('to')).toBe('2026-11-02');
+  });
+
+  it('given SpendingApiService, when getting my spending, then it GETs /api/v1/me/spending with both dates and nothing else', () => {
+    TestBed.inject(SpendingApiService).getMySpending('2026-06-01', '2026-11-02').subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/me/spending').request;
+    expect(request.method).toBe('GET');
+    expect(request.params.keys()).toEqual(['from', 'to']);
+    expect(request.params.get('from')).toBe('2026-06-01');
+    expect(request.params.get('to')).toBe('2026-11-02');
+    expect(request.body).toBeNull();
   });
 
   it('given WalletsApiService, when getting my wallet, then it asks for the page', () => {

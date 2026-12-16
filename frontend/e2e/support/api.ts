@@ -31,6 +31,18 @@ export async function signInAsCounter(request: APIRequestContext): Promise<void>
   await signIn(request, staff.counter.email, staff.counter.password);
 }
 
+/**
+ * Cash into a student's wallet at the counter (route 44, D66), for a flow that only needs the money there. The request
+ * context holds one cookie, so the counter signs in for the top-up and the manager is signed in again after it: what the
+ * test arranges next, and its `afterEach`, find the manager as before.
+ */
+export async function topUpWallet(request: APIRequestContext, email: string, amount: number): Promise<void> {
+  await signInAsCounter(request);
+  const response = await request.post('/api/v1/wallets/top-ups', { data: { email, amount } });
+  expect(response.status(), `top up the wallet of ${email}`).toBe(201);
+  await signInAsManager(request);
+}
+
 export async function settings(request: APIRequestContext): Promise<CanteenSettings> {
   const response = await request.get('/api/v1/canteen/settings');
   expect(response.status(), 'GET /api/v1/canteen/settings').toBe(200);

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6f1d0f5e-3b8e-4c5a-9a59-2c7f0c3b1a01",
     "name": "CampusCanteen API v1",
-    "description": "MenuItems, DailyMenus (with GetDailyMenu by date), Orders (with GetMyOrders), Reports, Canteen, Forecast, Accounts (register a student) and Auth (sign in, me, sign out; the sign-in cookie is kept between requests).\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, students are new GUIDs, and every folder that publishes a menu asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code. Conventions: the `postman-newman` skill.",
+    "description": "MenuItems, DailyMenus (with GetDailyMenu by date), Orders (with GetMyOrders), Reports, Canteen, Forecast, Accounts (a student's sign-up with a code, the staff accounts, passwords), Auth (sign in, me, sign out; the sign-in cookie is kept between requests), Authorization (401 and 403 per role), Carts, Wallets, Profile, Notifications and Spending (what a student paid).\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, students are signed up with a new email every run, and every folder that publishes a menu asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code. Conventions: the `postman-newman` skill.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -408,6 +408,34 @@
     },
     {
       "key": "notifNotificationId",
+      "value": ""
+    },
+    {
+      "key": "spendingDishId",
+      "value": ""
+    },
+    {
+      "key": "spendingOtherDishId",
+      "value": ""
+    },
+    {
+      "key": "spendingDate",
+      "value": ""
+    },
+    {
+      "key": "spendingFrom",
+      "value": ""
+    },
+    {
+      "key": "spendingTo",
+      "value": ""
+    },
+    {
+      "key": "spendingStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "spendingOrderId",
       "value": ""
     }
   ],
@@ -16620,6 +16648,810 @@
                   }
                 },
                 "description": "Refused, so the seeded staff profile never changes."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Spending",
+      "description": "What a student paid for their orders (GetMySpending, route 55, R38), on its own dishes, menu and a student signed up and topped up at the counter this run, so the amounts are exact on every run. Left to the integration tests: an order paid at the counter and picked up, a wallet order marked a no-show and an undone pickup (each needs the menu's day), and a dish that no longer exists (`name` null, which the API cannot produce).",
+      "item": [
+        {
+          "name": "Setup",
+          "description": "Creates this folder's own data: a soup at 12.50 RON and a cake at 7 RON, a menu on the first free day 30+ days ahead, and a new student who has paid nothing.",
+          "item": [
+            {
+              "name": "Setup - sign in as the manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - create the spending soup",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get('runId')) { pm.collectionVariables.set('runId', Date.now().toString(36)); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('spendingDishId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/menu-items",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Spending soup {{runId}}\",\n  \"category\": \"Soup\",\n  \"price\": 12.5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - create the spending cake",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('spendingOtherDishId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/menu-items",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Spending cake {{runId}}\",\n  \"category\": \"Dessert\",\n  \"price\": 7\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - publish the spending menu",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// The first free day 30+ days ahead, as Orders picks it; spendingFrom and spendingTo are 40 days before and after it.",
+                      "const baseUrl = pm.variables.replaceIn('{{baseUrl}}');",
+                      "const day = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };",
+                      "const today = new Date().toISOString().slice(0, 10);",
+                      "pm.sendRequest(baseUrl + '/api/v1/daily-menus?from=' + day(today, 30), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    const latest = res.json().items.map(m => m.date).sort().pop();",
+                      "    const date = latest ? day(latest, 1) : day(today, 30);",
+                      "    pm.collectionVariables.set('spendingDate', date);",
+                      "    pm.collectionVariables.set('spendingFrom', day(date, -40));",
+                      "    pm.collectionVariables.set('spendingTo', day(date, 40));",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/daily-menus",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{spendingDate}}\",\n  \"entries\": [\n    {\n      \"menuItemId\": \"{{spendingDishId}}\",\n      \"portionsTotal\": 10\n    },\n    {\n      \"menuItemId\": \"{{spendingOtherDishId}}\",\n      \"portionsTotal\": 10\n    }\n  ],\n  \"slots\": [\n    {\n      \"start\": \"12:00\",\n      \"end\": \"12:15\",\n      \"capacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "10 portions of each dish, so an order may hold 2 of one (R29), and a 12:00 slot for 20."
+              }
+            },
+            {
+              "name": "Setup - sign in as the spending student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'spending.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
+                      "pm.collectionVariables.set('spendingStudentEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{spendingStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetMySpending",
+          "description": "GetMySpending (route 55, UC-40, R38): GET /api/v1/me/spending?from=&to=, the signed-in student's own, per month of menu dates and by method, with the dishes paid for most. A wallet order counts from the moment it is placed, since it is charged then, also for a menu date still to come; `atCounter` stays 0 here, since nothing is paid at the counter before a pickup, which needs the menu's day (the integration tests).",
+          "item": [
+            {
+              "name": "Spending - nothing spent yet",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "const date = pm.collectionVariables.get('spendingDate');",
+                      "pm.test('echoes the period', function () { pm.expect([body.from, body.to]).to.eql([date, date]); });",
+                      "pm.test('nothing paid, never a 404', function () { pm.expect([body.total, body.wallet, body.atCounter, body.orders]).to.eql([0, 0, 0, 0]); });",
+                      "pm.test('its month as zeros', function () { pm.expect(body.months).to.eql([{ month: date.slice(0, 7), total: 0, wallet: 0, atCounter: 0, orders: 0 }]); });",
+                      "pm.test('no dish', function () { pm.expect(body.topDishes).to.eql([]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from={{spendingDate}}&to={{spendingDate}}"
+              }
+            },
+            {
+              "name": "Spending - missing from -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Spending.PeriodRequired', function () { pm.expect(pm.response.json().code).to.eql('Spending.PeriodRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?to=2000-01-01"
+              }
+            },
+            {
+              "name": "Spending - missing to -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Spending.PeriodRequired', function () { pm.expect(pm.response.json().code).to.eql('Spending.PeriodRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from=2000-01-01"
+              }
+            },
+            {
+              "name": "Spending - from after to -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Spending.InvalidPeriod', function () { pm.expect(pm.response.json().code).to.eql('Spending.InvalidPeriod'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from=2000-01-02&to=2000-01-01"
+              }
+            },
+            {
+              "name": "Spending - over 366 days -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Spending.PeriodTooLong', function () { pm.expect(pm.response.json().code).to.eql('Spending.PeriodTooLong'); });",
+                      "pm.test('the message carries the limit as its first number', function () { pm.expect(pm.response.json().detail.match(/\\d+/)[0]).to.eql('366'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from=2000-01-01&to=2001-01-02",
+                "description": "2000-01-01 and 367 days more. The longest period allowed is `366 days with no order` below; the exact edge is the handler's unit tests."
+              }
+            },
+            {
+              "name": "Spending - from not a date -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(pm.response.json().code).to.eql('Request.Malformed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from=2000-13-45&to=2000-01-31",
+                "description": "Answered by the binder, before the handler."
+              }
+            },
+            {
+              "name": "Setup - sign in as counter staff",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is CounterStaff', function () { pm.expect(pm.response.json().role).to.eql('CounterStaff'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{counterEmail}}\",\n  \"password\": \"{{counterPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Spending - counter staff -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                      "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from=2000-01-01&to=2000-01-31"
+              }
+            },
+            {
+              "name": "Setup - top up the spending student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.test('the wallet holds 40 RON', function () { pm.expect(pm.response.json().balance).to.eql(40); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{spendingStudentEmail}}\",\n  \"amount\": 40\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - sign in as the spending student again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{spendingStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - place an order from the wallet",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "const body = pm.response.json();",
+                      "pm.test('two soups and a cake, charged to the wallet', function () { pm.expect([body.payment, body.total]).to.eql(['Wallet', 32]); });",
+                      "pm.collectionVariables.set('spendingOrderId', body.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{spendingDate}}\",\n  \"pickupStart\": \"12:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{spendingDishId}}\",\n      \"quantity\": 2\n    },\n    {\n      \"menuItemId\": \"{{spendingOtherDishId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"payment\": \"Wallet\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Spending - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "const date = pm.collectionVariables.get('spendingDate');",
+                      "const runId = pm.collectionVariables.get('runId');",
+                      "pm.test('echoes the period', function () { pm.expect([body.from, body.to]).to.eql([date, date]); });",
+                      "pm.test('the order\\'s total, all of it by wallet (R38)', function () { pm.expect([body.total, body.wallet, body.atCounter, body.orders]).to.eql([32, 32, 0, 1]); });",
+                      "pm.test('the month of its menu date', function () { pm.expect(body.months).to.eql([{ month: date.slice(0, 7), total: 32, wallet: 32, atCounter: 0, orders: 1 }]); });",
+                      "pm.test('the dishes paid for, the most money first', function () { pm.expect(body.topDishes).to.eql([{ menuItemId: pm.collectionVariables.get('spendingDishId'), name: 'Spending soup ' + runId, portions: 2, amount: 25 }, { menuItemId: pm.collectionVariables.get('spendingOtherDishId'), name: 'Spending cake ' + runId, portions: 1, amount: 7 }]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from={{spendingDate}}&to={{spendingDate}}",
+                "description": "The menu date is 30+ days ahead: a wallet order is charged when it is placed, so it counts already."
+              }
+            },
+            {
+              "name": "Spending - every month of a longer period",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "const paid = pm.collectionVariables.get('spendingDate').slice(0, 7);",
+                      "const from = pm.collectionVariables.get('spendingFrom');",
+                      "const to = pm.collectionVariables.get('spendingTo');",
+                      "const months = [];",
+                      "for (let d = new Date(from.slice(0, 7) + '-01T12:00:00Z'); d.toISOString().slice(0, 7) <= to.slice(0, 7); d.setUTCMonth(d.getUTCMonth() + 1)) { months.push(d.toISOString().slice(0, 7)); }",
+                      "pm.test('echoes the period', function () { pm.expect([body.from, body.to]).to.eql([from, to]); });",
+                      "pm.test('every month the 81 days touch, oldest first', function () { pm.expect(months.length).to.be.within(3, 4); pm.expect(body.months.map(m => m.month)).to.eql(months); });",
+                      "pm.test('zeros in every month but the order\\'s', function () { pm.expect(body.months).to.eql(months.map(month => month === paid ? { month: month, total: 32, wallet: 32, atCounter: 0, orders: 1 } : { month: month, total: 0, wallet: 0, atCounter: 0, orders: 0 })); });",
+                      "pm.test('the totals are the months\\' sums', function () { pm.expect([body.total, body.wallet, body.atCounter, body.orders]).to.eql([32, 32, 0, 1]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from={{spendingFrom}}&to={{spendingTo}}",
+                "description": "40 days before the menu date to 40 days after it (set by Setup): the period may start in the past and end in the future."
+              }
+            },
+            {
+              "name": "Spending - 366 days with no order -> 200",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('the order is outside the period', function () { pm.expect([body.total, body.wallet, body.atCounter, body.orders]).to.eql([0, 0, 0, 0]); });",
+                      "pm.test('twelve months of zeros, January to December', function () { pm.expect(body.months).to.eql(Array.from({ length: 12 }, (_, i) => ({ month: '2000-' + String(i + 1).padStart(2, '0'), total: 0, wallet: 0, atCounter: 0, orders: 0 }))); });",
+                      "pm.test('no dish', function () { pm.expect(body.topDishes).to.eql([]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from=2000-01-01&to=2000-12-31",
+                "description": "The longest period allowed, a leap year with both days included, and one the student has no order in."
+              }
+            },
+            {
+              "name": "Setup - change the order to one soup",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "pm.test('one soup now, the difference refunded (R33)', function () { pm.expect([body.payment, body.total]).to.eql(['Wallet', 12.5]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders/{{spendingOrderId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickupStart\": \"12:00:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{spendingDishId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Spending - a changed order counts what it costs now",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "const date = pm.collectionVariables.get('spendingDate');",
+                      "pm.test('the new total', function () { pm.expect([body.total, body.wallet, body.atCounter, body.orders]).to.eql([12.5, 12.5, 0, 1]); });",
+                      "pm.test('its month', function () { pm.expect(body.months).to.eql([{ month: date.slice(0, 7), total: 12.5, wallet: 12.5, atCounter: 0, orders: 1 }]); });",
+                      "pm.test('only the soup, one portion', function () { pm.expect(body.topDishes).to.eql([{ menuItemId: pm.collectionVariables.get('spendingDishId'), name: 'Spending soup ' + pm.collectionVariables.get('runId'), portions: 1, amount: 12.5 }]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from={{spendingDate}}&to={{spendingDate}}"
+              }
+            },
+            {
+              "name": "Setup - cancel the order",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/orders/{{spendingOrderId}}/cancel"
+              }
+            },
+            {
+              "name": "Spending - a cancelled order counts nothing",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "const date = pm.collectionVariables.get('spendingDate');",
+                      "pm.test('refunded in full, so nothing paid', function () { pm.expect([body.total, body.wallet, body.atCounter, body.orders]).to.eql([0, 0, 0, 0]); });",
+                      "pm.test('its month as zeros', function () { pm.expect(body.months).to.eql([{ month: date.slice(0, 7), total: 0, wallet: 0, atCounter: 0, orders: 0 }]); });",
+                      "pm.test('no dish', function () { pm.expect(body.topDishes).to.eql([]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from={{spendingDate}}&to={{spendingDate}}"
+              }
+            },
+            {
+              "name": "Setup - place an order paid at the counter",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "const body = pm.response.json();",
+                      "pm.test('to pay at the counter', function () { pm.expect([body.payment, body.total]).to.eql(['AtCounter', 12.5]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/orders",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"menuDate\": \"{{spendingDate}}\",\n  \"pickupStart\": \"12:00\",\n  \"lines\": [\n    {\n      \"menuItemId\": \"{{spendingDishId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"payment\": \"AtCounter\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "R11 counts only active orders: the cancelled one no longer blocks the student."
+              }
+            },
+            {
+              "name": "Spending - an order not collected counts nothing",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const body = pm.response.json();",
+                      "const date = pm.collectionVariables.get('spendingDate');",
+                      "pm.test('nothing is paid at the counter before the pickup', function () { pm.expect([body.total, body.wallet, body.atCounter, body.orders]).to.eql([0, 0, 0, 0]); });",
+                      "pm.test('its month as zeros', function () { pm.expect(body.months).to.eql([{ month: date.slice(0, 7), total: 0, wallet: 0, atCounter: 0, orders: 0 }]); });",
+                      "pm.test('no dish', function () { pm.expect(body.topDishes).to.eql([]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from={{spendingDate}}&to={{spendingDate}}"
+              }
+            },
+            {
+              "name": "Spending - signed out -> 401",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const baseUrl = pm.variables.replaceIn('{{baseUrl}}');",
+                      "pm.sendRequest({ url: baseUrl + '/api/v1/auth/sign-out', method: 'POST' }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 204) { throw new Error('signing out returned ' + res.code); }",
+                      "});"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Auth.SignInRequired', function () { pm.expect(pm.response.json().code).to.eql('Auth.SignInRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/spending?from=2000-01-01&to=2000-01-31",
+                "description": "Last, since it leaves the run signed out."
               }
             }
           ]

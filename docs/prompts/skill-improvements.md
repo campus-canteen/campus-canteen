@@ -603,7 +603,63 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 
 **Re-run:** the route's 7 integration tests and the route matrix green; Newman's `DELETE` requests with a raw body green twice.
 
-## 35 · `unit-testing`: stand on the boundary and mix the list
+## 35 · `angular-frontend`: a money tile's width, and the total beside its period
+
+**Before** (rule 13): "**On a phone, the column people open the page for is in view without scrolling:** a secondary value (the time, an order's link) goes on a second line of the first cell instead of taking a column"; nothing about a table whose columns are all amounts, nor about how wide a KPI tile is once it holds an amount (the tiles held counts, two across on a phone).
+
+**Bad output it produced.** Spending's first shots at 360 px. With two tiles across, an amount with its unit ran out of the average's tile: the page was 389 px wide. The months table read month, by wallet, at the counter, total, and the total was out of the frame. The build passed; no spec or scan measures a width.
+
+**After:**
+
+> "In a table of money by period, the total comes right after the first column, before its parts, for the same reason (Spending's months). **A `cc-kpi` with `money` needs about 15 rem for a four-digit amount** (…): never two across at 360 px, nor three across below `lg` in a 900 px page."
+
+**Re-run:** the shots again at 360, 640 and 1440 px, in the three languages and the dark theme: every amount inside its tile, and each month's total in view at 360 px.
+
+## 36 · `frontend-testing`: a field typed in a spec before the form has wired it
+
+**Before** (rule 7): "After setting an input, clicking or flushing a request, call `fixture.detectChanges()` (or `await fixture.whenStable()`) before reading the DOM."; nothing about typing into a field.
+
+**Bad output it produced.** The Spending page's spec of "dates typed before the clock answers are kept" set a date field's value and dispatched `input` straight after the first `fixture.detectChanges()`. The value was dropped without an error, the page asked for its default period, and the spec failed though the page was right; a throwaway spec confirmed the cause.
+
+**After:**
+
+> "**A field typed in a spec** (`field.value = '…'; field.dispatchEvent(new Event('input'))`) reaches the page only once the form has wired it: a form with `ngModel` does that a microtask after the first render, so `await fixture.whenStable()` after the first `fixture.detectChanges()` and before typing …"
+
+**Re-run:** `spending-page.component.spec.ts`, 64 of 64, then `npm test`, 1673 of 1673 in 90 files.
+
+## 37 · `angular-frontend`: a button that stays, a chart's forms, an average of money, a default that hides
+
+**Before:** rule 12's exception named only "a button that stays in place to be pressed again (the order page's thumbs, RT2)"; rule 13 said a statistic is "a `cc-chart` with a spec from an option builder" and nothing about two forms of one chart; rule 17 said how a number is written, not how money is worked out; rule 8 said a default never overwrites what was typed, not what to do when the default leaves something out.
+
+**Bad output it produced.** The Spending page, found by three reviews before its PR. *Show spending* copied the Reports form's `[disabled]="loading() || …"`: pressed from the keyboard, the focus fell to the document and stayed there after the answer. *Side by side* was `groupedBars(config)`, columns, beside a default `stackedBar` of bars down the side: the form switch swapped the axes, and at 360 px six months showed two names, none under the only bar. The average was `Math.round((total / orders) * 100) / 100`: 4.35 RON over 2 orders read 2.17. And the page, opened from the Wallet page one tap after a payment for tomorrow, showed none of it and did not say why: the period ends today and an order counts on its menu date (R38).
+
+**After:**
+
+> "**A form that is sent again and again with other values is the same case** (a period's *Show spending* …): `[disabled]` only for the missing input, `[attr.aria-disabled]="loading() ? true : null"` for the wait, and the disabled look through `aria-disabled:` classes on that button." (rule 12)
+>
+> "**The forms of one chart never turn it:** beside `stackedBar` (categories down the side), *Side by side* is `groupedBars({ ...config, horizontal: true })`, as on Today and in the day report." (rule 13)
+>
+> "**Money the UI works out is worked out in whole cents:** `Math.round(Math.round(total * 100) / orders) / 100` … a sum goes through `roundCents`." (rule 17)
+>
+> "**When the default can leave out what the person just did, the page says so:** … the intro says what a day is counted by and the empty state says what to move." (rule 8)
+
+**Re-run:** the cited shots again at 360 and 1280 px in the three languages: every month named beside its bars in both bar forms, the focus on the button before, during and after a held request, the new words in the intro and the empty box; `spending-page.component.spec.ts`, 75 of 75.
+
+## 38 · `frontend-testing`: ties in a rounding's cases, a sorted list's source, a button that only waits
+
+**Before** (rule 3): "Assert what the user sees or what the API receives: rendered text, a button's `disabled`, the request's method, URL, params and body."; *Done when* asked for a spec of the focus only for "a control that is replaced when pressed".
+
+**Bad output it produced.** The Spending page's 64 specs passed with three faults in it. The average's nine cases held one tie, 0.05 over 2, which happens to round up, so 4.35 over 2 giving 2.17 was never seen. The spec of the months and dishes "in another order" read only the rendered rows, which are the same whether the page copies the API's arrays or sorts them in place. And the button's wait was asserted as `disabled` true, which is the fault itself: the focus it drops is not seen in jsdom, where a button that turns `disabled` stays `document.activeElement`.
+
+**After:**
+
+> "**A table of cases for a rounding holds the ties binary floating point gets wrong** (`[4.35, 2, 2.18]`, `[1.15, 2, 0.58]`, `[2.01, 2, 1.01]`) … **A spec of a list the page sorts also keeps the flushed arrays and asserts their order after the render**" (rule 3)
+>
+> "a button that stays while its request runs … has one that reads, with the request open, `disabled` false, `aria-disabled` `true` and the button still `document.activeElement` …; the flow adds `toBeFocused()` after the answer, which the real browser fails." (*Done when*)
+
+**Re-run:** `spending-page.component.spec.ts`, 75 of 75 (the three new tie cases and the wait's spec fail on the page as it was), then `npm test`, 1684 of 1684 in 90 files.
+
+## 39 · `unit-testing`: stand on the boundary and mix the list
 
 **Before** (rules 1–8): nothing about where a test of a limit or of a rule over a list must stand.
 
@@ -613,4 +669,4 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 
 > "**Stand on the boundary and mix the list** (D71): a limit is tested **at** the limit on the allowed side as well as one past it, and a rule over a list gets a list with the bad item **among good ones**, since `Any` → `All` cannot be seen with a list of one."
 
-**Re-run:** the 28 tests of entry 123; domain 82.45 % → 84.05 %, handlers 92.16 % → 93.54 %.
+**Re-run:** the 28 tests of entry 125; domain 82.45 % → 84.05 %, handlers 92.16 % → 93.54 %.

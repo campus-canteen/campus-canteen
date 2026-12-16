@@ -1,6 +1,7 @@
 using CampusCanteen.Api.Features.Orders.CancelOrder;
 using CampusCanteen.Api.Features.Orders.GetDayOrders;
 using CampusCanteen.Api.Features.Orders.GetMyOrders;
+using CampusCanteen.Api.Features.Orders.GetMySpending;
 using CampusCanteen.Api.Features.Orders.MarkNoShow;
 using CampusCanteen.Api.Features.Orders.MarkPickedUp;
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
@@ -24,9 +25,11 @@ public static class OrdersEndpoints
         RateOrderDishesEndpoint.Map(group);
         GetDayOrdersEndpoint.Map(group);
 
-        // The signed-in student's own orders: /me/orders, the student taken from the cookie (README §7, D42).
+        // The signed-in student's own orders and what they paid for them: /me/orders and /me/spending, the student
+        // taken from the cookie (README §7, D42).
         var me = app.MapGroup("/me").WithTags("Orders");
         GetMyOrdersEndpoint.Map(me);
+        GetMySpendingEndpoint.Map(me);
         return app;
     }
 }

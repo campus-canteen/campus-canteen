@@ -46,6 +46,38 @@ export function addDays(date: IsoDate, days: number): IsoDate {
 }
 
 /**
+ * The first day of the month `monthsBack` months before the month of `date`: `('2026-12-15', 5)` is `2026-07-01`, and
+ * `monthsBack` 0 the first day of the date's own month. Calendar arithmetic in UTC, like `addDays`.
+ */
+export function firstOfMonth(date: IsoDate, monthsBack = 0): IsoDate {
+  const [year, month] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1 - monthsBack, 1)).toISOString().slice(0, 10);
+}
+
+/** A period of days, both included. */
+export interface DateRange {
+  from: IsoDate;
+  to: IsoDate;
+}
+
+/**
+ * The last `months` calendar months up to `today` (the API's, D31): from the first day of the month `months − 1` before
+ * today's to today itself, so the period touches exactly `months` months. `('2026-12-15', 6)` is 1 Jul to 15 Dec 2026.
+ */
+export function lastMonths(today: IsoDate, months: number): DateRange {
+  return { from: firstOfMonth(today, Math.max(1, months) - 1), to: today };
+}
+
+/**
+ * "Dec 2026" for a month the API gave as `yyyy-MM`, in the app's language ("dec. 2026", "déc. 2026"; D57). In UTC, so
+ * the browser's zone never shifts the month.
+ */
+export function formatMonth(month: string): string {
+  const [year, monthOfYear] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, monthOfYear - 1, 1)).toLocaleDateString(localeOf(activeLanguage()), { timeZone: 'UTC', month: 'short', year: 'numeric' });
+}
+
+/**
  * "Wed 11 Nov" for a menu date, in the app's language ("mie., 11 nov.", "mer. 11 nov."; D57). Calendar arithmetic in
  * UTC, so the browser's zone never shifts the day.
  */

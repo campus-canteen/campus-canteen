@@ -36,6 +36,7 @@ describe('app routes', () => {
     ['/orders/0195b000-0000-7000-8000-000000000001', 'Student', 'cc-student-shell', 'cc-order-page'],
     ['/wallet', 'Student', 'cc-student-shell', 'cc-wallet-page'],
     ['/notifications', 'Student', 'cc-student-shell', 'cc-notifications-page'],
+    ['/spending', 'Student', 'cc-student-shell', 'cc-spending-page'],
     ['/me', 'Student', 'cc-student-shell', 'cc-me-page'],
     ['/manage', 'Manager', 'cc-staff-shell', 'cc-today-page'],
     ['/manage/menus', 'Manager', 'cc-staff-shell', 'cc-menus-page'],
@@ -78,6 +79,7 @@ describe('app routes', () => {
 
   it.each([
     ['/orders', '/sign-in?next=%2Forders'],
+    ['/spending', '/sign-in?next=%2Fspending'],
     ['/', '/sign-in'],
     ['/manage/menus', '/staff/sign-in?next=%2Fmanage%2Fmenus'],
     ['/counter', '/staff/sign-in'],
@@ -94,6 +96,8 @@ describe('app routes', () => {
     ['Student', '/manage', '/'],
     ['Student', '/admin', '/'],
     ['Manager', '/orders', '/manage'],
+    ['Manager', '/spending', '/manage'],
+    ['CounterStaff', '/spending', '/counter'],
     ['Manager', '/counter', '/manage'],
     ['CounterStaff', '/manage/menus', '/counter'],
     ['Administrator', '/', '/admin']
@@ -154,6 +158,14 @@ describe('app routes', () => {
     await harness.navigateByUrl('/orders');
 
     expect(document.title).toBe('My orders | CampusCanteen');
+  });
+
+  it('given Spending, when opened, then the document title names the page', async () => {
+    signedInAs('Student');
+
+    await harness.navigateByUrl('/spending');
+
+    expect(document.title).toBe('Spending | CampusCanteen');
   });
 
   it('given the staff sign-in, when opened, then the document title names the page', async () => {

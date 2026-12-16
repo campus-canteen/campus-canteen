@@ -9,6 +9,7 @@ import { ThemeStore } from '../../core/state/theme.store';
 import { SessionStore } from '../../core/state/session.store';
 import { account, profile } from '../../../testing/api-fakes';
 import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
+import { words } from '../../../testing/dom';
 
 @Component({ selector: 'cc-page-stub', template: 'page' })
 class PageStubComponent {}
@@ -18,6 +19,8 @@ describe('MePageComponent', () => {
   let harness: RouterTestingHarness;
   const doc = () => harness.routeNativeElement!.ownerDocument;
   const button = (label: string) => (Array.from(doc().querySelectorAll('button')) as HTMLButtonElement[]).find(b => b.textContent!.trim() === label)!;
+  /** The rows of Me that lead to another page, in their order. */
+  const rowLinks = () => Array.from(doc().querySelectorAll<HTMLAnchorElement>('cc-me-page a[href]'));
 
   beforeEach(async () => {
     localStorage.clear();
@@ -40,6 +43,25 @@ describe('MePageComponent', () => {
   it('given Me, when shown, then it links to the wallet', () => {
     expect(doc().querySelector('a[href="/wallet"]')!.textContent).toContain('Wallet');
   });
+
+  it('given Me, when shown, then a row after the Wallet one goes to Spending and says what it shows', () => {
+    const link = doc().querySelector<HTMLAnchorElement>('a[data-spending-link]')!;
+
+    expect(link.getAttribute('href')).toBe('/spending');
+    expect(words(link)).toBe('Spending By month and by dish');
+    expect(link.hasAttribute('aria-label')).toBe(false);
+    expect(rowLinks().map(row => row.getAttribute('href'))).toEqual(['/orders', '/wallet', '/spending']);
+  });
+
+  // The end-to-end helpers reach a page from Me by a part of its row's name (goTo): one row only may say each name.
+  for (const name of ['Wallet', 'My orders']) {
+    it(`given Me's rows, when named, then "${name}" is in one row's name only, and not in Spending's`, () => {
+      const named = rowLinks().filter(row => words(row).toLowerCase().includes(name.toLowerCase()));
+
+      expect(named).toHaveLength(1);
+      expect(named[0].hasAttribute('data-spending-link')).toBe(false);
+    });
+  }
 
   it('given Me, when shown, then it has a Change password section with the form', () => {
     const section = doc().querySelector('[aria-labelledby="password-title"]')!;
