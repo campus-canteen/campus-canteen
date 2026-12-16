@@ -151,8 +151,11 @@ public class DishRatingTests
     {
         { [], "DishRating.EmptyRatings" },
         { [new(Guid.Empty, true)], "DishRating.MenuItemRequired" },
+        { [new(Soup, true), new(Guid.Empty, true)], "DishRating.MenuItemRequired" },
+        { [new(Soup, true), null!], "DishRating.MenuItemRequired" },
         { [null!], "DishRating.MenuItemRequired" },
         { [new(Soup, null)], "DishRating.LikedRequired" },
+        { [new(Soup, true), new(Pasta, null)], "DishRating.LikedRequired" },
         { [new(Soup, true), new(Soup, false)], "DishRating.DuplicateDish" },
     };
 

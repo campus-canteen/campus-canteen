@@ -303,4 +303,26 @@ public class WalletTests
         wallet.Charge(OrderId, charge, Now);
         return wallet;
     }
+
+    [Fact]
+    public void Given_ExactlyWhatIsCharged_When_Refunding_Then_Succeeds()
+    {
+        var wallet = Charged(30m, 20m);
+
+        var result = wallet.Refund(OrderId, 20m, Now);
+
+        result.IsSuccess.Should().BeTrue();
+        wallet.ChargedFor(OrderId).Should().Be(0m);
+    }
+
+    [Fact]
+    public void Given_ALocalInstant_When_ToppingUpByCard_Then_Throws()
+    {
+        var wallet = Wallet.Open(Student);
+        var local = DateTime.SpecifyKind(Now, DateTimeKind.Local);
+
+        var topUp = () => wallet.TopUpByCard(50m, "cs_test_1", local);
+
+        topUp.Should().Throw<ArgumentException>();
+    }
 }
