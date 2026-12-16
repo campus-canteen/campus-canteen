@@ -155,4 +155,28 @@ public sealed class DeleteMyAccountEndpointTests : IDisposable
         {
             Content = JsonContent.Create(new DeleteMyAccountRequest(password)),
         });
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FiveWrongPasswords_When_DeletingWithTheRightOne_Then_Returns429WithRetryAfterAndKeepsTheAccount()
+    {
+        var student = await _factory.CreateStudentAsync();
+        var id = await student.AccountIdAsync();
+        await WrongPasswordsAsync(student, 5);
+
+        var response = await DeleteAsync(student, CanteenApiFactoryBase.TestPassword);
+
+        response.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await response.ReadProblemCodeAsync()).Should().Be("Account.TooManySignIns");
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromMinutes(15));
+        (await _factory.InDatabaseAsync(db => db.Accounts.AsNoTracking().CountAsync(a => a.Id == id))).Should().Be(1);
+    }
+
+    private static async Task WrongPasswordsAsync(HttpClient client, int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            (await DeleteAsync(client, "not-the-password")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        }
+    }
 }

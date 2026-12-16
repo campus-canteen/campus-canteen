@@ -34,6 +34,14 @@ public class SignInHandlerTests
         }
     }
 
+    private async Task WrongAdministratorCodesAsync(int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            await Handler.HandleAsync(new SignInCommand("admin@canteen.example", AccountBuilder.Password, "000000", Address), CancellationToken.None);
+        }
+    }
+
     [Fact]
     [Trait("Rule", "R18")]
     public async Task Given_ADeactivatedAccountAndItsRightPassword_When_SigningIn_Then_ReturnsInvalidCredentials()
@@ -181,10 +189,7 @@ public class SignInHandlerTests
     [Trait("Rule", "R30")]
     public async Task Given_FiveWrongAdministratorCodes_When_SigningInWithTheRightCode_Then_ReturnsTooManySignIns()
     {
-        for (var i = 0; i < 5; i++)
-        {
-            await Handler.HandleAsync(new SignInCommand("admin@canteen.example", AccountBuilder.Password, "000000", Address), CancellationToken.None);
-        }
+        await WrongAdministratorCodesAsync(5);
 
         var result = await Handler.HandleAsync(new SignInCommand("admin@canteen.example", AccountBuilder.Password, AdminCode, Address), CancellationToken.None);
 

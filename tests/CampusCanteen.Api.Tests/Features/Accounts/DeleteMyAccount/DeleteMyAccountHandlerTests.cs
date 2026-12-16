@@ -1,7 +1,11 @@
+using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Features.Accounts.DeleteMyAccount;
 using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Orders;
 using CampusCanteen.Domain.Wallets;
+
+using Microsoft.Extensions.Options;
 
 namespace CampusCanteen.Api.Tests.Features.Accounts.DeleteMyAccount;
 
@@ -12,12 +16,13 @@ public class DeleteMyAccountHandlerTests
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeOrderRepository _orders = new();
     private readonly FakeAccountRepository _accounts;
+    private readonly SignInThrottle _throttle = new(TestClock.MondayMorning(), Options.Create(new CanteenOptions()));
     private FakeWalletRepository _wallets = new();
 
     public DeleteMyAccountHandlerTests() => _accounts = new(_student);
 
     private DeleteMyAccountHandler Handler =>
-        new(_accounts, _orders, _wallets, new FakePasswordHasher(), _clock.ToCanteenClock(), _unitOfWork);
+        new(_accounts, _orders, _wallets, new FakePasswordHasher(), _clock.ToCanteenClock(), _unitOfWork, _throttle);
 
     private static DateOnly Monday => new(2026, 11, 2);
 
@@ -133,7 +138,7 @@ public class DeleteMyAccountHandlerTests
         var gone = AccountBuilder.With("gone@info.uaic.ro");
         var accounts = new FakeAccountRepository(_student);
         var handler = new DeleteMyAccountHandler(
-            new RemovingAccountRepository(accounts, gone), _orders, _wallets, new FakePasswordHasher(), _clock.ToCanteenClock(), _unitOfWork);
+            new RemovingAccountRepository(accounts, gone), _orders, _wallets, new FakePasswordHasher(), _clock.ToCanteenClock(), _unitOfWork, _throttle);
 
         var result = await handler.HandleAsync(new DeleteMyAccountCommand(gone.Id, AccountBuilder.Password), CancellationToken.None);
 
@@ -171,5 +176,38 @@ public class DeleteMyAccountHandlerTests
         public Task<IReadOnlyList<Account>> GetStaffAsync(CancellationToken cancellationToken = default) => inner.GetStaffAsync(cancellationToken);
 
         public Task<Result<Account>> UpdateAsync(Account account, CancellationToken cancellationToken = default) => inner.UpdateAsync(account, cancellationToken);
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FiveWrongPasswords_When_DeletingWithTheRightOne_Then_ReturnsTooManySignInsAndKeepsTheAccount()
+    {
+        await WrongPasswordsAsync(5);
+
+        var result = await Handler.HandleAsync(new DeleteMyAccountCommand(_student.Id, AccountBuilder.Password), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Account.TooManySignIns");
+        _accounts.Accounts.Should().ContainSingle();
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FourWrongPasswords_When_DeletingWithTheRightOne_Then_RemovesTheAccount()
+    {
+        await WrongPasswordsAsync(4);
+
+        var result = await Handler.HandleAsync(new DeleteMyAccountCommand(_student.Id, AccountBuilder.Password), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _accounts.Accounts.Should().BeEmpty();
+    }
+
+    private async Task WrongPasswordsAsync(int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            await Handler.HandleAsync(new DeleteMyAccountCommand(_student.Id, "wrong-password"), CancellationToken.None);
+        }
     }
 }

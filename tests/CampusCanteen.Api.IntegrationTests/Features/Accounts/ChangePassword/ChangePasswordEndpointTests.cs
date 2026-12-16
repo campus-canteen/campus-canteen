@@ -115,4 +115,28 @@ public sealed class ChangePasswordEndpointTests : IAsyncLifetime, IDisposable
     public Task DisposeAsync() => Task.CompletedTask;
 
     public void Dispose() => _factory.Dispose();
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FiveWrongCurrentPasswords_When_ChangingWithTheRightOne_Then_Returns429WithRetryAfterAndKeepsThePassword()
+    {
+        var before = await StoredAsync();
+        await WrongCurrentPasswordsAsync(5);
+
+        var response = await _student.PutAsJsonAsync(ApiClientExtensions.MyPassword, new ChangePasswordRequest(CanteenApiFactoryBase.TestPassword, NewPassword));
+
+        response.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await response.ReadProblemCodeAsync()).Should().Be("Account.TooManySignIns");
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromMinutes(15));
+        (await StoredAsync()).PasswordHash.Should().Be(before.PasswordHash);
+    }
+
+    private async Task WrongCurrentPasswordsAsync(int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            (await _student.PutAsJsonAsync(ApiClientExtensions.MyPassword, new ChangePasswordRequest("not-the-password", NewPassword)))
+                .StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        }
+    }
 }

@@ -229,5 +229,5 @@ Reviewed: `src/`, `tests/`, `postman/` and `frontend/` (`src/app`, `e2e`), judge
 
 | # | Decision | Where |
 | --- | --- | --- |
-| 1 | *open* | |
-| 2 | *open* | |
+| 1 | **Fixed as proposed, with one change.** `ChangePassword` and `DeleteMyAccount` take `ISignInThrottle`: a locked email is refused before the password is checked, a wrong current password counts, a right one clears the count (a deletion leaves nothing to clear), and both routes answer 429 with `Retry-After`. The throttle gets email-only reads (`LockedFor(email)`, `Failed(email)`), because these routes know no client address and the address count of requests without one is shared by all of them. R30, R26, R37, route 39 and 52's errors, §11 and ADR 062 (*Amended*) say so. 8 unit tests (the handlers and the throttle) and 2 integration tests (five wrong passwords, then the right one: 429, `Retry-After`, nothing changed) | PR of this branch |
+| 2 | **Fixed as proposed.** The loops became `WrongAdministratorCodesAsync` (`SignInHandlerTests.cs`) and `FailOnceEachAsync` (`SignInEndpointTests.cs`) | PR of this branch |

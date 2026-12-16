@@ -1,4 +1,5 @@
 using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Common;
@@ -8,7 +9,8 @@ using CampusCanteen.Domain.Wallets;
 namespace CampusCanteen.Api.Features.Accounts.DeleteMyAccount;
 
 /// <summary>
-/// A student deletes their own account (R37, D68). The current password first (<c>Account.CurrentPasswordWrong</c>, 422),
+/// A student deletes their own account (R37, D68). The current password first (<c>Account.CurrentPasswordWrong</c>, 422;
+/// a wrong one counts as a wrong sign-in for the email, and while the email is locked nothing is checked, R30),
 /// then the refusals: an order still to collect (<c>Placed</c>, today or later) and money left in the wallet, both 409.
 /// Then the account is removed in one save, its cart and password reset with it; orders, ratings and the ledger keep
 /// the id of an account that no longer exists, so they lead to no one (anonymised) and reports stay true. A wallet that
@@ -21,7 +23,8 @@ public sealed class DeleteMyAccountHandler(
     IWalletRepository wallets,
     IPasswordHasher hasher,
     CanteenClock clock,
-    IUnitOfWork unitOfWork) : ICommandHandler<DeleteMyAccountCommand>
+    IUnitOfWork unitOfWork,
+    ISignInThrottle throttle) : ICommandHandler<DeleteMyAccountCommand>
 {
     public async Task<Result> HandleAsync(DeleteMyAccountCommand command, CancellationToken cancellationToken)
     {
@@ -34,8 +37,14 @@ public sealed class DeleteMyAccountHandler(
             return account.Error;
         }
 
+        if (throttle.LockedFor(account.Value.Email) is { } wait)
+        {
+            return AccountErrors.TooManySignIns(wait);
+        }
+
         if (string.IsNullOrEmpty(command.Password) || !hasher.Verify(account.Value.PasswordHash, command.Password))
         {
+            throttle.Failed(account.Value.Email);
             return AccountErrors.CurrentPasswordWrong;
         }
 
