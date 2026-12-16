@@ -135,6 +135,53 @@ public sealed class GetForecastAccuracyHandlerTests
         result.Error.Code.Should().Be("Forecast.NotEnoughHistory");
     }
 
+    [Fact]
+    public async Task Given_TwoMonthsOfHistory_When_EvaluatingTwentyDays_Then_ReturnsTwentyRows()
+    {
+        var handler = CreateHandler(new SeasonalNaiveForecaster(), TwoMonths());
+
+        var result = await handler.HandleAsync(new GetForecastAccuracyQuery(20), CancellationToken.None);
+
+        result.Value.Days.Should().HaveCount(20);
+    }
+
+    [Fact]
+    public async Task Given_AWorkingDayNobodyOrdered_When_Evaluating_Then_LeavesItOutOfTheDaysEvaluated()
+    {
+        var without28 = TwoMonths().Where(day => day.Date != new DateOnly(2026, 10, 28)).ToArray();
+        var handler = CreateHandler(new SeasonalNaiveForecaster(), without28);
+
+        var result = await handler.HandleAsync(new GetForecastAccuracyQuery(5), CancellationToken.None);
+
+        result.Value.Days.Select(day => day.Date).Should().Equal(
+            new DateOnly(2026, 10, 23), new DateOnly(2026, 10, 26), new DateOnly(2026, 10, 27), new DateOnly(2026, 10, 29), new DateOnly(2026, 10, 30));
+    }
+
+    [Fact]
+    public async Task Given_FewerOrderedDaysThanRequestedInALongSeries_When_Evaluating_Then_ReturnsNotEnoughHistory()
+    {
+        DemandDay[] fourOrderedDays =
+        [
+            new(new DateOnly(2026, 10, 19), 100), new(new DateOnly(2026, 10, 26), 150),
+            new(new DateOnly(2026, 10, 27), 250), new(new DateOnly(2026, 10, 30), 400),
+        ];
+        var handler = CreateHandler(new SeasonalNaiveForecaster(), fourOrderedDays);
+
+        var result = await handler.HandleAsync(new GetForecastAccuracyQuery(5), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Forecast.NotEnoughHistory");
+        result.Error.Message.Should().Contain("at least 5 working days of orders; there are 4");
+    }
+
+    // Every working day from Mon 31 Aug to Fri 30 Oct 2026, a different count each weekday.
+    private static DemandDay[] TwoMonths() =>
+    [
+        .. Enumerable.Range(0, 61)
+            .Select(offset => new DateOnly(2026, 8, 31).AddDays(offset))
+            .Where(date => date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+            .Select(date => new DemandDay(date, 100 + (int)date.DayOfWeek * 20)),
+    ];
+
     private static GetForecastAccuracyHandler CreateHandler(IDemandForecaster forecaster, params DemandDay[] days) => new(
         new FakeDemandSeriesSource(days),
         forecaster,

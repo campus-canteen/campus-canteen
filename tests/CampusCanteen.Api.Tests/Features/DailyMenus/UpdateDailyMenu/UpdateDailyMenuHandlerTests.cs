@@ -168,4 +168,19 @@ public class UpdateDailyMenuHandlerTests
 
     private static UpdateDailyMenuCommand Command(Guid menuId, params (Guid Dish, int Portions)[] entries) =>
         new(menuId, [.. entries.Select(entry => new NewMenuEntry(entry.Dish, entry.Portions))], [DailyMenuBuilder.Slot()]);
+
+    [Fact]
+    [Trait("Rule", "R9")]
+    public async Task Given_TwoDishesOneDeactivatedAfterPublishing_When_KeepingBoth_Then_Succeeds()
+    {
+        var soup = MenuItemBuilder.Active("Tomato soup");
+        var pasta = MenuItemBuilder.Active("Pasta");
+        var menu = DailyMenuBuilder.On(Tomorrow, soup.Id, pasta.Id);
+        pasta.SetActive(false);
+        var handler = Handler(new FakeDailyMenuRepository(menu), new FakeMenuItemRepository(soup, pasta), new FakeUnitOfWork(), TestClock.MondayMorning());
+
+        var result = await handler.HandleAsync(Command(menu.Id, (soup.Id, 15), (pasta.Id, 10)), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
 }

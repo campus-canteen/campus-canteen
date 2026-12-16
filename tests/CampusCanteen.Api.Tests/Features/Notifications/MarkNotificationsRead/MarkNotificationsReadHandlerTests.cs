@@ -70,4 +70,16 @@ public sealed class MarkNotificationsReadHandlerTests
 
     private MarkNotificationsReadHandler CreateHandler(FakeNotificationRepository notifications) =>
         new(notifications, _unitOfWork, _clock.ToCanteenClock());
+
+    [Fact]
+    public async Task Given_AllAndSomeIds_When_Marking_Then_MarksEveryUnreadOneNotOnlyThoseIds()
+    {
+        var first = Reminder(_student);
+        var second = Reminder(_student);
+        var handler = CreateHandler(new FakeNotificationRepository(first, second));
+
+        await handler.HandleAsync(new(_student, [first.Id], true), CancellationToken.None);
+
+        second.IsRead.Should().BeTrue();
+    }
 }

@@ -211,4 +211,31 @@ public partial class DailyMenuTests
 
     private static DailyMenu TwoDishMenu() =>
         DailyMenu.Publish(Today.AddDays(1), [Entry(Soup, 10), Entry(Pasta, 5)], [Slot(Noon, 20), Slot(QuarterPast, 20)], Today).Value;
+
+    [Fact]
+    [Trait("Rule", "R14")]
+    public void Given_ReservedDish_When_TotalEqualsWhatIsReserved_Then_Succeeds()
+    {
+        var menu = TwoDishMenu();
+        menu.ReservePortions(Soup, 3);
+
+        var result = menu.Update([Entry(Soup, 3), Entry(Pasta, 5)], [Slot(Noon, 20), Slot(QuarterPast, 20)]);
+
+        result.IsSuccess.Should().BeTrue();
+        menu.Entries[0].PortionsLeft.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R14")]
+    public void Given_BookedSlot_When_CapacityEqualsWhatIsBooked_Then_Succeeds()
+    {
+        var menu = TwoDishMenu();
+        menu.BookSlot(Noon);
+        menu.BookSlot(Noon);
+
+        var result = menu.Update([Entry(Soup, 10), Entry(Pasta, 5)], [Slot(Noon, 2), Slot(QuarterPast, 20)]);
+
+        result.IsSuccess.Should().BeTrue();
+        menu.Slots[0].Capacity.Should().Be(2);
+    }
 }

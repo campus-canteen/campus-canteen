@@ -173,3 +173,11 @@
   - `frontend-testing`: rule 3 (a rounding's cases hold the ties binary floating point gets wrong; a spec of a sorted list keeps the flushed arrays and asserts their order) and *Done when* (a button that stays has a spec of `disabled`, `aria-disabled` and the focus). Improvement 38.
   - Specs after it: 1684 in 90 files (11 more, all the page's); the flow also presses *Side by side* and finds every month's name in the chart, and checks the focus is on *Show spending* after each answer.
   - After `main` was merged in (16 Dec: the notifications' UI, entry 122, and the k6 load test, #196): 1737 specs in 94 files, 986 texts in Romanian and French, 40 end-to-end tests with 81 runs and 2 skipped, 25 routes in the accessibility flow and 50 scans in the other flows, 51 cases in the page map's spec, thirteen thin HTTP services. The entries above keep the figures of their own runs.
+
+## 125 · 2026-12-16 · The surviving mutants (Sprint 8 item 11, D71, T3's second PR)
+
+- **Asked:** "do the remaining work for T3 so it can be marked as finished" (M1), after #198 merged and the hosted CI stopped (the month's free minutes used up), so everything was run locally.
+- **Skills:** `unit-testing`.
+- **Result:** Stryker.NET run on `main` (domain 82.45 %, handlers 92.16 %), its 244 survivors read: 110 are the text of an error, about 80 a removed null guard, the rest classed one by one. 28 unit tests close the real gaps (17 domain, 11 handler); the scores are 84.05 % and 93.54 %, and every mutant kept is listed with its reason in README §11. No production code changed.
+- **Bad output, and where it came from:** none in the tests (all green at the first run). One thing the run showed about the skill: line coverage was 100 % while boundaries (`<` against `<=`) and rules over a list (`Any` against `All`) had no test that could tell them apart. The accuracy handler's early refusal for too few ordered days also hid behind the backtest's own refusal; only the message (the count found) told them apart, so the test asserts it.
+- **Skill change:** `unit-testing` rule 9 (stand on the boundary, mix the list), improvement 39.

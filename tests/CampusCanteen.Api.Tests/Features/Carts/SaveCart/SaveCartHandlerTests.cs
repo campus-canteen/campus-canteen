@@ -277,4 +277,18 @@ public sealed class SaveCartHandlerTests
 
     private static SaveCartCommand Command(CartLine[] lines, TimeOnly? pickupStart = null) =>
         new(StudentId, Monday, pickupStart, lines);
+
+    [Fact]
+    [Trait("Rule", "R28")]
+    public async Task Given_AMenuWithTwoWindows_When_SavingTheSecond_Then_Saves()
+    {
+        var menu = DailyMenuBuilder.On(Monday, Soup);
+        menu.Update([new NewMenuEntry(Soup, 10)], [DailyMenuBuilder.Slot(), new NewPickupSlot(new TimeOnly(12, 30), new TimeOnly(12, 45), 20)]);
+        var handler = CreateHandler(menu);
+
+        var result = await handler.HandleAsync(Command([new(Soup, 1)], new TimeOnly(12, 30)), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _unitOfWork.SaveCount.Should().Be(1);
+    }
 }

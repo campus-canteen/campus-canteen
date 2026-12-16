@@ -62,4 +62,15 @@ public class UpdateMyProfileEmailNotificationsTests
         new(account.Id, null, null, null) { EmailNotifications = kinds };
 
     private UpdateMyProfileHandler Handler() => new(new FakeAccountRepository(_student, _manager), _unitOfWork);
+
+    [Fact]
+    [Trait("Rule", "R40")]
+    public async Task Given_NoEmailChoices_When_UpdatingTheName_Then_KeepsTheChoicesMade()
+    {
+        _student.ChangeProfile(new ProfileChange(null, null, null, NotificationKind.DishBack));
+
+        await Handler().HandleAsync(new UpdateMyProfileCommand(_student.Id, "Ana Maria", null, null), CancellationToken.None);
+
+        _student.EmailNotifications.Should().Be(NotificationKind.DishBack);
+    }
 }

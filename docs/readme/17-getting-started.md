@@ -90,9 +90,28 @@ Optional environment variables: `BASE_URL` (defaults to `http://localhost:5080`)
 
 1. Run all tests: `dotnet test`
 2. Collect coverage of the domain and handlers: `dotnet test --collect:"XPlat Code Coverage" --settings tests/coverage.runsettings --results-directory coverage/raw`
-3. Restore ReportGenerator and `dotnet-ef` (local tools, once per clone): `dotnet tool restore`
+3. Restore ReportGenerator, `dotnet-ef` and `dotnet-stryker` (local tools, once per clone): `dotnet tool restore`
 4. Build the report: `dotnet reportgenerator -reports:"coverage/raw/**/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:"Html;TextSummary"`
 5. Open `coverage/report/index.html` (or read `coverage/report/Summary.txt`). Delete `coverage/raw/` first for a clean report. The report stays local (D46); a CI run's copy is its `coverage-report` artifact.
+
+## Run mutation testing locally (D71)
+
+1. Restore local tools once per clone: `dotnet tool restore`
+2. Run `dotnet stryker` **from each configured test project's folder, never from the repository root** (at the root Stryker finds `CampusCanteen.slnx`, switches to solution mode and refuses `--test-project`):
+
+```bash
+# Domain (~5 min)
+cd tests/CampusCanteen.Domain.Tests
+dotnet stryker
+
+# API handlers (~2 min)
+cd ../CampusCanteen.Api.Tests
+dotnet stryker
+```
+
+Each run writes its HTML and Markdown reports under `StrykerOutput/` (gitignored).
+
+- **Windows / Visual Studio note:** if Stryker fails during project analysis with `"Failed to identify target frameworks"` and `MSB4276`, the machine has an older Visual Studio installation than the .NET 11 SDK (Buildalyzer picks Visual Studio's MSBuild whenever it finds one). Update Visual Studio to a version that supports .NET 11 (or remove the older Visual Studio / Build Tools so Stryker falls back to `dotnet build`), or run the `Mutation testing` workflow on GitHub Actions (`ubuntu-latest` has no Visual Studio).
 
 ## Full setup
 

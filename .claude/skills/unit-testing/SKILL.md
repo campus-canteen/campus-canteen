@@ -66,6 +66,7 @@ Unit tests prove the **domain** and the **handlers** in isolation: no web host, 
    - never assert private state through reflection, and never which private method ran;
    - internal domain methods are covered through the aggregate root's public methods. **One exception:** a guard clause that the root makes unreachable (for example `ChangeTotal` throwing when `CanChangeTotal` would refuse) is tested directly. `CampusCanteen.Domain.csproj` declares `<InternalsVisibleTo Include="CampusCanteen.Domain.Tests" />` for that, and nothing else uses it.
 8. Error assertions use the code: `result.Error.Code.Should().Be("DailyMenu.DateInPast")`.
+9. **Stand on the boundary and mix the list** (D71, Stryker.NET): a limit is tested **at** the limit on the allowed side (a total equal to what is reserved, an email of exactly the maximum) as well as one past it, and a rule over a list gets a list with the bad item **among good ones**, since `Any` → `All` cannot be seen with a list of one. Mutation testing (README §11, run from a test project's folder) found both kinds of gap behind 100 % coverage.
 
 ## Coverage: 100% of the domain and the handlers
 

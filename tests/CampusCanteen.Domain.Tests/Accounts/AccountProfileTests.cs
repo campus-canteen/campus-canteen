@@ -190,4 +190,16 @@ public class AccountProfileTests
 
         act.Should().Throw<ArgumentNullException>();
     }
+
+    [Fact]
+    [Trait("Rule", "R36")]
+    public void Given_ALanguage_When_ChangingItToAnother_Then_StoresTheNewOne()
+    {
+        var account = Student();
+        account.ChangeProfile(new ProfileChange(null, "fr", null));
+
+        account.ChangeProfile(new ProfileChange(null, "ro", null));
+
+        account.PreferredLanguage.Should().Be("ro");
+    }
 }

@@ -517,4 +517,20 @@ public sealed class UpdateOrderHandlerTests
 
     private static UpdateOrderCommand MoveCommand(Order order, TimeOnly pickupStart, params NewOrderLine[] lines) =>
         new(order.Id, order.StudentId, pickupStart, lines);
+
+    [Fact]
+    [Trait("Rule", "R3")]
+    [Trait("Rule", "R20")]
+    public async Task Given_AFullSlotHoldingTheOrder_When_ChangingOnlyTheDishes_Then_KeepsTheBookingAndSucceeds()
+    {
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id);
+        var order = OrderBuilder.Placed(menu, _soup.Id, _clock);
+        menu.Update([new NewMenuEntry(_soup.Id, 10)], [new NewPickupSlot(DailyMenuBuilder.Noon, Quarter, 1)]);
+        var handler = CreateHandler(order, menu);
+
+        var result = await handler.HandleAsync(Command(order, (_soup.Id, 2)), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        menu.Slots.Single().Booked.Should().Be(1);
+    }
 }

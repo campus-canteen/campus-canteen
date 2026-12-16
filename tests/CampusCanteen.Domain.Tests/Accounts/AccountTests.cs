@@ -525,4 +525,15 @@ public class AccountTests
     }
 
     private const string OtherSecret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+
+    [Fact]
+    public void Given_EmailOfExactly254Characters_When_Creating_Then_Succeeds()
+    {
+        var email = new string('a', 249) + "@x.ro";
+
+        var account = Account.Create(email, "Ana", Hash, AccountRole.Student);
+
+        account.IsSuccess.Should().BeTrue();
+        account.Value.Email.Should().HaveLength(254);
+    }
 }

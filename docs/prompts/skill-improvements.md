@@ -658,3 +658,15 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "a button that stays while its request runs … has one that reads, with the request open, `disabled` false, `aria-disabled` `true` and the button still `document.activeElement` …; the flow adds `toBeFocused()` after the answer, which the real browser fails." (*Done when*)
 
 **Re-run:** `spending-page.component.spec.ts`, 75 of 75 (the three new tie cases and the wait's spec fail on the page as it was), then `npm test`, 1684 of 1684 in 90 files.
+
+## 39 · `unit-testing`: stand on the boundary and mix the list
+
+**Before** (rules 1–8): nothing about where a test of a limit or of a rule over a list must stand.
+
+**Bad output it produced.** Tests that reached 100 % of lines and branches but let Stryker.NET change `<` to `<=` in six limits (a menu total equal to what is reserved, a slot's capacity equal to what is booked, an email of exactly 254 characters, a refund of exactly the charge, 10 forecast days, 20 accuracy days) and `Any` to `All` in four rules over a list (the ratings of a request, a cart's window, a menu's kept dishes) without one test failing: each limit was tested one past it only, each list with one item.
+
+**After:**
+
+> "**Stand on the boundary and mix the list** (D71): a limit is tested **at** the limit on the allowed side as well as one past it, and a rule over a list gets a list with the bad item **among good ones**, since `Any` → `All` cannot be seen with a list of one."
+
+**Re-run:** the 28 tests of entry 125; domain 82.45 % → 84.05 %, handlers 92.16 % → 93.54 %.

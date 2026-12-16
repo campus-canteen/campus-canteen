@@ -59,4 +59,14 @@ public class GetDailyMenusHandlerTests
 
         await list.Should().ThrowAsync<ArgumentNullException>();
     }
+
+    [Fact]
+    public async Task Given_FromEqualToTo_When_Listing_Then_ReturnsThatDaysMenu()
+    {
+        var handler = new GetDailyMenusHandler(new FakeDailyMenuRepository(_thursday, _tuesday, _wednesday), TestCanteenOptions.Default);
+
+        var result = await handler.HandleAsync(new GetDailyMenusQuery(_tuesday.Date, _tuesday.Date), CancellationToken.None);
+
+        result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(_tuesday.Id);
+    }
 }

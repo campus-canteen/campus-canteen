@@ -550,4 +550,34 @@ public class OrderTests
     }
 
     private static Order PlacedOrder() => Order.Place(Student, MenuDate, Noon, PlacedAt, [new(Soup, 1)]).Value;
+
+    [Fact]
+    public void Given_LocalCutoff_When_CheckingCanBeChanged_Then_Throws()
+    {
+        var order = PlacedOrder();
+
+        var check = () => order.CanBeChanged(PlacedAt, DateTime.SpecifyKind(Cutoff, DateTimeKind.Local));
+
+        check.Should().Throw<ArgumentException>().WithParameterName("cutoffUtc");
+    }
+
+    [Fact]
+    public void Given_LocalCutoff_When_Cancelling_Then_Throws()
+    {
+        var order = PlacedOrder();
+
+        var cancel = () => order.Cancel(PlacedAt, DateTime.SpecifyKind(Cutoff, DateTimeKind.Local));
+
+        cancel.Should().Throw<ArgumentException>().WithParameterName("cutoffUtc");
+    }
+
+    [Fact]
+    public void Given_LocalNow_When_MarkingNoShow_Then_Throws()
+    {
+        var order = PlacedOrder();
+
+        var markNoShow = () => order.MarkNoShow(DateTime.SpecifyKind(PickupEnd, DateTimeKind.Local), PickupEnd);
+
+        markNoShow.Should().Throw<ArgumentException>().WithParameterName("nowUtc");
+    }
 }
