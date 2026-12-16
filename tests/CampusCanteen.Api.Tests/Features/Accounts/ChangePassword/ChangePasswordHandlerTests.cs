@@ -1,5 +1,9 @@
+using CampusCanteen.Api.Common;
+using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Features.Accounts.ChangePassword;
 using CampusCanteen.Domain.Accounts;
+
+using Microsoft.Extensions.Options;
 
 namespace CampusCanteen.Api.Tests.Features.Accounts.ChangePassword;
 
@@ -11,10 +15,11 @@ public class ChangePasswordHandlerTests
     private readonly Account _admin = AccountBuilder.With("admin@canteen.example", AccountRole.Administrator);
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeAccountRepository _accounts;
+    private readonly SignInThrottle _throttle = new(TestClock.MondayMorning(), Options.Create(new CanteenOptions()));
 
     public ChangePasswordHandlerTests() => _accounts = new(_student, _admin);
 
-    private ChangePasswordHandler Handler => new(_accounts, new FakePasswordHasher(), _unitOfWork);
+    private ChangePasswordHandler Handler => new(_accounts, new FakePasswordHasher(), _unitOfWork, _throttle);
 
     [Fact]
     [Trait("Rule", "R26")]
@@ -98,5 +103,50 @@ public class ChangePasswordHandlerTests
             new ChangePasswordCommand(_student.Id, AccountBuilder.Password, NewPassword), CancellationToken.None);
 
         result.Error.Code.Should().Be("Concurrency.Conflict");
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FiveWrongCurrentPasswords_When_ChangingWithTheRightOne_Then_ReturnsTooManySignInsAndChangesNothing()
+    {
+        await WrongCurrentPasswordsAsync(5);
+
+        var result = await Handler.HandleAsync(
+            new ChangePasswordCommand(_student.Id, AccountBuilder.Password, NewPassword), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Account.TooManySignIns");
+        _student.PasswordHash.Should().Be(FakePasswordHasher.Prefix + AccountBuilder.Password);
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_FourWrongCurrentPasswords_When_ChangingWithTheRightOne_Then_ChangesItAndClearsTheCount()
+    {
+        await WrongCurrentPasswordsAsync(4);
+        await Handler.HandleAsync(new ChangePasswordCommand(_student.Id, AccountBuilder.Password, NewPassword), CancellationToken.None);
+        await WrongCurrentPasswordsAsync(4);
+
+        var result = await Handler.HandleAsync(new ChangePasswordCommand(_student.Id, NewPassword, "another-new-password"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public async Task Given_WrongCurrentPasswords_When_SigningInOnTheSameEmail_Then_TheyCountAgainstTheSameLock()
+    {
+        await WrongCurrentPasswordsAsync(5);
+
+        _throttle.LockedFor(_student.Email, "10.0.0.7").Should().NotBeNull();
+        _throttle.LockedFor("someone-else@info.uaic.ro", "10.0.0.7").Should().BeNull();
+    }
+
+    private async Task WrongCurrentPasswordsAsync(int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            await Handler.HandleAsync(new ChangePasswordCommand(_student.Id, "wrong-password", NewPassword), CancellationToken.None);
+        }
     }
 }

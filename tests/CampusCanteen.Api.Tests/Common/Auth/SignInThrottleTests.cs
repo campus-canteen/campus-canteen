@@ -22,6 +22,14 @@ public class SignInThrottleTests
             SignInLockMinutes = minutes,
         }));
 
+    private static void FailEmailOnly(SignInThrottle throttle, int times, string? email = Email)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            throttle.Failed(email);
+        }
+    }
+
     private static void Fail(SignInThrottle throttle, int times, string? email = Email, string? address = Address)
     {
         for (var i = 0; i < times; i++)
@@ -164,5 +172,38 @@ public class SignInThrottleTests
         throttle.Failed(Email, Address);
 
         throttle.LockedFor(Email, Address).Should().BeNull();
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public void Given_FiveWrongPasswordsOfTheEmailAlone_When_Asking_Then_TheEmailIsLockedWhateverTheAddress()
+    {
+        var throttle = Throttle();
+        FailEmailOnly(throttle, 5);
+
+        throttle.LockedFor(Email).Should().Be(TimeSpan.FromMinutes(15));
+        throttle.LockedFor(Email, Address).Should().Be(TimeSpan.FromMinutes(15));
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public void Given_WrongPasswordsOfTheEmailAlone_When_AskingForTheAddress_Then_NoAddressIsCounted()
+    {
+        var throttle = Throttle(perAddress: 1);
+        FailEmailOnly(throttle, 1);
+
+        throttle.LockedFor("other@info.uaic.ro", Address).Should().BeNull();
+        throttle.LockedFor("other@info.uaic.ro").Should().BeNull();
+    }
+
+    [Fact]
+    [Trait("Rule", "R30")]
+    public void Given_ABlankEmail_When_CountingOrAskingByTheEmailAlone_Then_NothingIsCountedOrLocked()
+    {
+        var throttle = Throttle(perEmail: 1);
+        FailEmailOnly(throttle, 3, email: "  ");
+
+        throttle.LockedFor("  ").Should().BeNull();
+        throttle.LockedFor(null).Should().BeNull();
     }
 }

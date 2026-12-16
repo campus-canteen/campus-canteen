@@ -167,15 +167,20 @@ public sealed class SignInEndpointTests : IDisposable
         using var factory = new CanteenApiFactory(("Canteen:SignInFailuresPerAddress", "3"));
         using var client = factory.CreateClient();
         await factory.AddAccountAsync("manager@canteen.example", AccountRole.Manager);
-        foreach (var email in new[] { "a@canteen.example", "b@canteen.example", "c@canteen.example" })
-        {
-            (await client.SignInAsync(email, "wrong-password")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        }
+        await FailOnceEachAsync(client, "a@canteen.example", "b@canteen.example", "c@canteen.example");
 
         var response = await client.SignInAsync("manager@canteen.example");
 
         response.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         (await response.ReadProblemCodeAsync()).Should().Be("Account.TooManySignIns");
+    }
+
+    private static async Task FailOnceEachAsync(HttpClient client, params string[] emails)
+    {
+        foreach (var email in emails)
+        {
+            (await client.SignInAsync(email, "wrong-password")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
     }
 
     private async Task FailAsync(string email, int times)

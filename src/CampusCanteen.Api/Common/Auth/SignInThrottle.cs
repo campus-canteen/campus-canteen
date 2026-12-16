@@ -34,6 +34,28 @@ public sealed class SignInThrottle(TimeProvider time, IOptions<CanteenOptions> o
         }
     }
 
+    public TimeSpan? LockedFor(string? email)
+    {
+        lock (_gate)
+        {
+            var wait = EmailKey(email) is { } key ? Wait(_byEmail, key, _perEmail, time.GetUtcNow()) : TimeSpan.Zero;
+            return wait > TimeSpan.Zero ? wait : null;
+        }
+    }
+
+    public void Failed(string? email)
+    {
+        lock (_gate)
+        {
+            var now = time.GetUtcNow();
+            Sweep(now);
+            if (EmailKey(email) is { } key)
+            {
+                Add(_byEmail, key, now);
+            }
+        }
+    }
+
     public void Failed(string? email, string? address)
     {
         lock (_gate)

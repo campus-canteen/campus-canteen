@@ -35,7 +35,8 @@ public static class DeleteMyAccountEndpoint
         var result = await handler.HandleAsync(request.ToCommand(user.AccountId()), cancellationToken);
         if (result.IsFailure)
         {
-            return result.Error.ToProblem();
+            // R30's lock also gives the Retry-After header.
+            return result.Error.ToProblem(httpContext.Response);
         }
 
         // The one thing the handler cannot do: end this session (ADR-042, as SignOut).
