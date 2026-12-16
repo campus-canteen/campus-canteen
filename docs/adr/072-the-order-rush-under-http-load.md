@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-15 (Sprint 8, item 12)
-- **README:** §15 D72 · §12 Sprint 8 (item 12) · later §9, §11, §13 and §17 in the item's PR
+- **README:** §15 D72 · §12 Sprint 8 (item 12) · §8.2, §9.3, §11, §13 and §17
 
 ## Context
 
@@ -35,3 +35,15 @@ None of them sends a crowd through the real server: Kestrel, the cookie sign-in 
 **Rejected:**
 - NBomber (C#, the team's language, but licensed for non-commercial use only: to be checked for each use);
 - a load test inside `dotnet test` (it would not go through the real server and its middleware, which is the point).
+
+## As built
+
+- **k6 version:** `2.4.0` locally (`windows/amd64`) and pinned in `.github/workflows/ci.yml` via `grafana/setup-k6-action@v1` (`k6-version: '2.4.0'`).
+- **Script:** `load/order-rush.js` (200 `@info.uaic.ro` students created per run through routes 32, 34 and 33; 120 wallets topped up via route 44):
+  - **Phase 1 (`order_rush`, R4):** 160 virtual users (`Wallet` and `AtCounter` mixed) synchronised to a shared timestamp, ordering 1 portion each of a 50-portion dish on the next free working day (`day1`). `teardown()` reads back `portionsLeft == 0` as the manager.
+  - **Phase 2 (`double_spend`, R33):** 40 virtual users starting at `25s`, each funded for exactly one portion, sending two `Wallet` orders at once (`http.batch`) on `day1` and `day2` (two days so R11's one-order-per-day rule does not mask the wallet race, matching `WalletLoadTests`). Students are lightly staggered (`150 ms` apart) so each student's pair of requests competes on its own `Wallet.Version` rather than starving on the shared dish row. Refusals are checked as `422 Wallet.InsufficientFunds` or `409 Concurrency.Conflict`, and `GET /api/v1/me/wallet` confirms balance `>= 0` (`0` after one accepted order).
+- **Measured locally** (two consecutive runs on one Development API right after Newman × 2 on a fresh SQLite database):
+  - **Run 1 (71.7 s):** Phase 1 `50 × 201`, `30 × DailyMenu.SoldOut`, `80 × Concurrency.Conflict`, `portionsLeft == 0`; Phase 2 `40 × 201`, `40 × 422 Wallet.InsufficientFunds`, `0 × Concurrency.Conflict`, `0 %` wallet violations; `place-order` latency `avg 1140.1 ms`, `med 1596.6 ms`, **`p(95) 1684.2 ms`**, `max 2594.5 ms`; `checks 100 %`, `0 × 5xx`.
+  - **Run 2 (72.3 s):** Phase 1 `50 × 201`, `37 × DailyMenu.SoldOut`, `73 × Concurrency.Conflict`, `portionsLeft == 0`; Phase 2 `40 × 201`, `40 × 422 Wallet.InsufficientFunds`, `0 × Concurrency.Conflict`, `0 %` wallet violations; `place-order` latency `avg 1195.5 ms`, `med 1620.7 ms`, **`p(95) 2042.5 ms`**, `max 3511.5 ms`; `checks 100 %`, `0 × 5xx`.
+- **Chosen latency limit:** `http_req_duration{name:place-order}` **`p(95) < 5000`** (5 s). SQLite serialises writes on one file (D29), so 160 simultaneous orders queue behind a single writer (`p(95)` ~1.7–2.0 s locally). A 5 s limit gives ~2.5× headroom for shared GitHub Actions runner variance while still failing on lock contention approaching SQLite's 30 s busy timeout or query regressions.
+- **CI summary & job budget:** `handleSummary()` writes a Markdown table to `K6_SUMMARY_MD`, appended to `$GITHUB_STEP_SUMMARY` even if a threshold fails. At ~72 s per run, the API job stays well within its existing `timeout-minutes: 20`.

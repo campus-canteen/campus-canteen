@@ -1,7 +1,8 @@
 # CampusCanteen CI (README §13): every pull request to main, and main itself after a merge.
 # Two jobs in parallel, the same checks we run locally:
 # - API: build (warnings and complexity above 10 are errors), code style, no system clock in src/, every test with the
-#   100 % coverage gate on domain and handlers, and the Postman collection in Newman against a running API, twice.
+#   100 % coverage gate on domain and handlers, the Postman collection in Newman against a running API twice, and the
+#   k6 order-rush HTTP load test against that same API (D72).
 # - Frontend: npm ci, the production build, the Vitest specs and the Playwright end-to-end tests (they start their own
 #   API on a fresh database and the dev server, so they never share data with Newman). It runs inside Microsoft's
 #   Playwright image, which already holds Chromium and every library it needs, so no step installs packages from
@@ -134,6 +135,22 @@ jobs:
         run: |
           newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json -g .dev-accounts.postman_globals.json
           newman run postman/CampusCanteen.postman_collection.json -e postman/local.postman_environment.json -g .dev-accounts.postman_globals.json
+
+      - name: Set up k6 (pinned, D72)
+        uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: '2.4.0'
+
+      - name: Order rush under HTTP load (k6, D72)
+        env:
+          BASE_URL: http://localhost:5080
+          K6_SUMMARY_MD: ${{ runner.temp }}/k6-summary.md
+        run: |
+          set +e
+          k6 run load/order-rush.js
+          status=$?
+          [ -f "$K6_SUMMARY_MD" ] && cat "$K6_SUMMARY_MD" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
       - name: API log
         if: failure()
