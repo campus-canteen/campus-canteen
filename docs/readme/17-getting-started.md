@@ -4,7 +4,7 @@
 
 > Every command below works today.
 
-**Prerequisites:** .NET 11 SDK (11.0.100 or a later 11.0 band, D50), Git, Postman (or `npm i -g newman`), Node.js **22.22.3+ or 24.15+** for the frontend (Angular 22's requirement).
+**Prerequisites:** .NET 11 SDK (11.0.100 or a later 11.0 band, D50), Git, Postman (or `npm i -g newman`), [k6](https://github.com/grafana/k6/releases) (`2.4.0`, optional, for the HTTP load test, D72), Node.js **22.22.3+ or 24.15+** for the frontend (Angular 22's requirement).
 
 ## Run the API and import the Postman collection
 
@@ -71,6 +71,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File postman/run-hard-rule-demo.p
 ```
 
 The runner creates uniquely named SYNTHETIC demo data, waits until both signed-in students are ready at a local rendezvous, then releases their orders together. Expect one `201`, one `409 DailyMenu.SoldOut` or `409 Concurrency.Conflict`, and `portionsLeft: 0`; the runner fails if the requests did not overlap or if either outcome differs.
+
+## Run the HTTP load test (k6, D72)
+
+1. Install k6 once (same version pinned in CI, `2.4.0`):
+   - **Windows:** `winget install k6 --source winget` (or the `.msi` / `.zip` from [k6 releases](https://github.com/grafana/k6/releases)).
+   - **macOS / Linux:** `brew install k6` or the binary from [k6 releases](https://github.com/grafana/k6/releases).
+2. Make sure `.dev-accounts.json` exists (`dotnet run --project tools/CampusCanteen.Seed -- --dev-accounts`) and the Development API is running on `http://localhost:5080`.
+3. From the repository root:
+
+```bash
+k6 run load/order-rush.js
+```
+
+Optional environment variables: `BASE_URL` (defaults to `http://localhost:5080`), `DEV_ACCOUNTS` (defaults to `../.dev-accounts.json` relative to `load/`), and `K6_SUMMARY_MD` (writes a Markdown summary table to that path, as CI does for `$GITHUB_STEP_SUMMARY`). The script is re-runnable: running it twice in a row against the same API must pass both times (§9.3, §11).
 
 ## Run the frontend
 

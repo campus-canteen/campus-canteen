@@ -148,6 +148,7 @@ campus-canteen/
 │                                       #   and three vendor copies: frontend-design (Anthropic's, Apache 2.0),
 │                                       #   impeccable (Apache 2.0, without its scripts/) and ux-designer (MIT)
 ├── postman/                            # collection + environment
+├── load/                               # k6 HTTP load test: order-rush.js (R4, R33, D72)
 ├── coverage/                           # local coverage output, gitignored (D46): raw/, report/ (§17), ci/
 ├── README.md                           # the front page: what it is, quick start, team, the chapters (D69, F9)
 ├── docs/readme/                        # the README's sections §1–§18, one file each, numbered as before (NN-<name>.md)
@@ -162,7 +163,7 @@ campus-canteen/
 ├── PROMPTS.md                          # a pointer to the skill log, docs/prompts/ (D26)
 ├── THIRD-PARTY-NOTICES.md              # licence of the redistributed Intel OpenMP runtime (D40)
 ├── REVIEW.md                           # code-review skill output, one entry per sprint end (D26)
-├── .github/workflows/ci.yml            # build, style, clock check, tests + 100 % coverage gate, Newman (§13)
+├── .github/workflows/ci.yml            # build, style, clock check, tests + 100 % coverage gate, Newman, k6 (§13)
 └── .github/workflows/mutation.yml      # weekly and manual Stryker.NET run on domain and handlers (§11, §13, D71)
 ```
 
