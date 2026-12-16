@@ -137,8 +137,8 @@ campus-canteen/
 │   ├── CampusCanteen.Seed/             # SYNTHETIC order history through the domain (Program, SeedOptions, SeedCalendar, SyntheticDemand, SyntheticRatings, Seeder)
 │   └── CampusCanteen.Evaluate/         # rolling backtest: SSA vs baseline MAE by week and weekday (Program, EvaluateOptions, Report; shared Backtest is in Forecasting)
 ├── tests/                              # tests are grouped by project; source folders are mirrored where applicable
-│   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects
-│   ├── CampusCanteen.Api.Tests/                # handlers with hand-written fakes (Features/... mirrored)
+│   ├── CampusCanteen.Domain.Tests/             # aggregates and value objects; stryker-config.json (D71)
+│   ├── CampusCanteen.Api.Tests/                # handlers with hand-written fakes (Features/... mirrored); stryker-config.json (D71)
 │   ├── CampusCanteen.Api.IntegrationTests/     # WebApplicationFactory<Program> + in-memory SQLite; Persistence/, Common/Email/ and Common/Payments/: each repository, email and payment adapter on its own (F7, D67)
 │   ├── CampusCanteen.Forecasting.Tests/        # calendar, plan and series, baseline, fake, errors, dish shares, shared backtest
 │   ├── CampusCanteen.Tools.Tests/              # Seed/Evaluate option parsing, SYNTHETIC regime behavior, SYNTHETIC ratings and Evaluate's printed report
@@ -163,7 +163,8 @@ campus-canteen/
 ├── PROMPTS.md                          # a pointer to the skill log, docs/prompts/ (D26)
 ├── THIRD-PARTY-NOTICES.md              # licence of the redistributed Intel OpenMP runtime (D40)
 ├── REVIEW.md                           # code-review skill output, one entry per sprint end (D26)
-└── .github/workflows/ci.yml           # build, style, clock check, tests + 100 % coverage gate, Newman, k6 (§13)
+├── .github/workflows/ci.yml            # build, style, clock check, tests + 100 % coverage gate, Newman, k6 (§13)
+└── .github/workflows/mutation.yml      # weekly and manual Stryker.NET run on domain and handlers (§11, §13, D71)
 ```
 
 **File naming:** every file in a slice folder starts with the slice name (`CreateMenuItemEndpoint.cs`, `CreateMenuItemRequest.cs`, …), so class names are unique across the solution and tests can mirror them (`CreateMenuItemHandlerTests`). Each slice exposes `public static void Map(RouteGroupBuilder group)`; `<Resource>Endpoints.cs` already calls every slice, so a slice owner only edits their own folder.
