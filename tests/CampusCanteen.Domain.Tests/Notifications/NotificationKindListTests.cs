@@ -49,4 +49,13 @@ public class NotificationKindListTests
         NotificationKindList.IsFromList(NotificationKindList.All).Should().BeTrue();
         NotificationKindList.IsFromList((NotificationKind)16).Should().BeFalse();
     }
+
+    [Fact]
+    [Trait("Rule", "R40")]
+    public void Given_ANameTwice_When_Parsing_Then_ReturnsItsFlagOnce()
+    {
+        var result = NotificationKindList.Parse(["DishBack", "dishback"]);
+
+        result.Value.Should().Be(NotificationKind.DishBack);
+    }
 }

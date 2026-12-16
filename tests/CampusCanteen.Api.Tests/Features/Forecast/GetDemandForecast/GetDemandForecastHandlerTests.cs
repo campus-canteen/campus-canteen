@@ -232,4 +232,15 @@ public sealed class GetDemandForecastHandlerTests
         public Result<StepForecast[]> Forecast(IReadOnlyList<int> history, int steps) =>
             Error.BusinessRule("Forecast.Test", "This forecaster never answers.");
     }
+
+    [Fact]
+    public async Task Given_TheMostDaysAllowed_When_Forecasting_Then_Answers()
+    {
+        var handler = CreateHandler(new FakeDemandForecaster(), TwoWeeks);
+
+        var result = await handler.HandleAsync(new GetDemandForecastQuery(10), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Days.Should().HaveCount(10);
+    }
 }

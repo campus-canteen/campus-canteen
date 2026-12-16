@@ -35,6 +35,7 @@ Mutation testing measures that: a tool changes the code one small way at a time 
     - `tests/CampusCanteen.Api.Tests/stryker-config.json`: mutates `CampusCanteen.Api.csproj` filtered to `**/Features/**/*Handler.cs`, tested by `CampusCanteen.Api.Tests.csproj`.
     - Both use `html`, `progress` and `markdown` reporters, and thresholds `high: 80`, `low: 60`, `break: 0` (no gate).
 - **Workflow:** `.github/workflows/mutation.yml`, running on `ubuntu-latest` (`timeout-minutes: 30`) every Monday at `04:00 UTC` and on `workflow_dispatch`. It appends both Markdown reports to `$GITHUB_STEP_SUMMARY` and uploads the HTML reports as the `mutation-report` artifact (`retention-days: 7`).
+- **Follow-up (16 Dec, §11):** a local run on `main` after notifications scored 82.45 % (domain) and 92.16 % (handlers); 28 unit tests closed the real gaps (84.05 % and 93.54 %), and the 216 mutants that remain (survived or uncovered) are listed in §11 with their reason (error texts, null guards, equivalent changes).
 - **First CI run** ([run #49619439518](https://github.com/IntCommandNew/campus-canteen/actions/runs/49619439518), total duration 10m 35s):
     - **Domain (`CampusCanteen.Domain`):** **82.51 %** (755 killed, 158 survived, 2 no coverage; 8m 6s).
     - **API handlers (`**/Features/**/*Handler.cs`):** **91.96 %** (698 killed, 61 survived; 1m 50s).

@@ -217,4 +217,27 @@ public class NotificationTests
 
         fail.Should().Throw<ArgumentOutOfRangeException>();
     }
+
+    [Fact]
+    public void Given_AnEmailAlreadySent_When_SendingItAgain_Then_Throws()
+    {
+        var notification = Notification.CutoffReminder(Student, Day, Now);
+        notification.EmailSent();
+
+        var again = () => notification.EmailSent();
+
+        again.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void Given_AnEmailAlreadySent_When_FailingIt_Then_ThrowsAndCountsNoAttempt()
+    {
+        var notification = Notification.CutoffReminder(Student, Day, Now);
+        notification.EmailSent();
+
+        var fail = () => notification.EmailFailed(3);
+
+        fail.Should().Throw<InvalidOperationException>();
+        notification.EmailAttempts.Should().Be(0);
+    }
 }

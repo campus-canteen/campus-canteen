@@ -137,4 +137,31 @@ public sealed class PlaceOrderPaymentTests
 
     private PlaceOrderCommand Command(int quantity = 1, string? payment = null) =>
         new(_studentId, Monday, DailyMenuBuilder.Noon, [new(_soup.Id, quantity)]) { Payment = payment };
+
+    [Fact]
+    [Trait("Rule", "R33")]
+    public async Task Given_LessThanTheSumOfTwoLines_When_PlacingAWalletOrder_Then_ReturnsInsufficientFunds()
+    {
+        var pasta = MenuItemBuilder.Active("Pasta");
+        var menu = DailyMenuBuilder.On(Monday, _soup.Id, pasta.Id);
+        await WalletHoldingAsync(15m);
+        var handler = new PlaceOrderHandler(
+            _orders,
+            new FakeDailyMenuRepository(menu),
+            new FakeMenuItemRepository(_soup, pasta),
+            new FakeCartRepository(),
+            new FakeAccountRepository(AccountBuilder.With("ana@info.uaic.ro")),
+            new FakeEmailSender(),
+            _wallets,
+            _unitOfWork,
+            new FakeSoldOutLog(),
+            _clock.ToCanteenClock(),
+            TestCanteenOptions.WithShare(50));
+        var command = new PlaceOrderCommand(_studentId, Monday, DailyMenuBuilder.Noon, [new(_soup.Id, 1), new(pasta.Id, 1)]) { Payment = "Wallet" };
+
+        var result = await handler.HandleAsync(command, CancellationToken.None);
+
+        result.Error.Code.Should().Be("Wallet.InsufficientFunds");
+        _orders.Orders.Should().BeEmpty();
+    }
 }
