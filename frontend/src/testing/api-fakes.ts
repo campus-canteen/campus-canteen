@@ -1,7 +1,7 @@
 // Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
 import {
   Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product,
-  Profile, StaffAccount, StudentAccount, StudentOrder,
+  Profile, StaffAccount, StudentAccount, StudentOrder, StudentSpending,
   Takings, Wallet, WalletEntry, WalletMove
 } from '../app/core/models/api.models';
 
@@ -83,6 +83,30 @@ export function wallet(overrides: Partial<Wallet> = {}): Wallet {
 
 export function walletEntry(overrides: Partial<WalletEntry> = {}): WalletEntry {
   return { id: id('0196a000'), kind: 'TopUp', amount: 20, createdAtUtc: '2026-11-02T07:15:00Z', orderId: null, menuDate: null, byCard: false, ...overrides };
+}
+
+/**
+ * The student's spending (route 55, R38) over 1 Jun to 2 Nov 2026, the period the page opens on for `settings()`' today:
+ * 100 RON for four orders in three of the six months, every month sent (the empty ones as zeros) and oldest first, the
+ * dishes by the money paid, as the API answers.
+ */
+export function spending(overrides: Partial<StudentSpending> = {}): StudentSpending {
+  return {
+    from: '2026-06-01', to: '2026-11-02', total: 100, wallet: 62.5, atCounter: 37.5, orders: 4,
+    months: [
+      { month: '2026-06', total: 0, wallet: 0, atCounter: 0, orders: 0 },
+      { month: '2026-07', total: 0, wallet: 0, atCounter: 0, orders: 0 },
+      { month: '2026-08', total: 0, wallet: 0, atCounter: 0, orders: 0 },
+      { month: '2026-09', total: 25, wallet: 25, atCounter: 0, orders: 1 },
+      { month: '2026-10', total: 62.5, wallet: 37.5, atCounter: 25, orders: 2 },
+      { month: '2026-11', total: 12.5, wallet: 0, atCounter: 12.5, orders: 1 }
+    ],
+    topDishes: [
+      { menuItemId: id('0195d000'), name: 'Tomato soup', portions: 5, amount: 62.5 },
+      { menuItemId: id('0195d000'), name: 'Apple pie', portions: 3, amount: 37.5 }
+    ],
+    ...overrides
+  };
 }
 
 /** The counter's answer to a top-up or a payout (routes 44, 45): Ana Pop's wallet (SYNTHETIC). */

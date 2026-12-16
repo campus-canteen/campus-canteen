@@ -34,6 +34,7 @@ flowchart LR
         UC33(["UC-33 Top up a wallet at the counter"])
         UC34(["UC-34 Pay out a wallet"])
         UC35(["UC-35 Top up my wallet by card"])
+        UC40(["UC-40 View my spending"])
         UC41(["UC-41 View my notifications"])
         UC42(["UC-42 Wait for a sold-out dish"])
     end
@@ -58,6 +59,7 @@ flowchart LR
     STU --- UC31
     STU --- UC32
     STU --- UC35
+    STU --- UC40
     STU --- UC41
     STU --- UC42
     STF --- UC3
@@ -126,6 +128,7 @@ flowchart LR
 | UC-37 | Download my data as one JSON file (Sprint 8, D68) | Student | `GetMyData` | R16 | M1 |
 | UC-38 | Delete my account with my password, once nothing is to collect and the wallet is empty (Sprint 8, D68) | Student | `DeleteMyAccount` | R16, R37 | M1 |
 | UC-39 | List and search the students, deactivate and reactivate one (Sprint 8, D68) | Administrator | `GetStudentAccounts`, `UpdateStudentAccount` | R16, R18 | M1 |
+| UC-40 | View my spending in a period: the total, per month and by payment method, and the dishes I paid for most (Sprint 8, item 10) | Student | `GetMySpending` | R16, R38 | M4 |
 | UC-41 | View my notifications, newest first with the unread count, and mark some or all read; choose which kinds also come by email (Sprint 8, D70) | Student | `GetMyNotifications`, `MarkNotificationsRead`, `UpdateMyProfile` | R16, R39, R40 | M1 |
 | UC-42 | Wait for a sold-out dish of an open day, see which dishes I wait for, stop waiting; be told when it is back (Sprint 8, D70) | Student | `JoinWaitlist`, `GetMyWaitlist`, `LeaveWaitlist` | R16, R41 | M1 |
 

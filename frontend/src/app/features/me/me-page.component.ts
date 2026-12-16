@@ -17,8 +17,8 @@ import { DeleteAccountComponent } from './delete-account.component';
 import { MyDataComponent } from './my-data.component';
 
 /**
- * The student's Me, the profile (D68): the account and Sign out, My orders and Wallet (a phone's bottom bar has no room
- * for them), the name (R36), the allergens hidden on the menu (the menu's own filter, saved to the account by
+ * The student's Me, the profile (D68): the account and Sign out, My orders, Wallet and Spending (a phone's bottom bar has
+ * no room for them), the name (R36), the allergens hidden on the menu (the menu's own filter, saved to the account by
  * `AllergenFilterStore`), the password (R26, PW3), the theme, the language (D57; the switch saves it to the account,
  * and a line says which language the emails come in), *Download my data* and *Delete my account* (R37).
  */
@@ -40,6 +40,10 @@ import { MyDataComponent } from './my-data.component';
       </a>
       <a routerLink="/wallet" class="mt-3 flex min-h-tap items-center gap-3 rounded-lg border border-rim bg-surface px-4 py-4 text-base font-semibold text-fg no-underline transition-colors duration-quick ease-out hover:bg-sunken" data-wallet-link>
         <cc-icon name="wallet" /><span class="flex-1" i18n="@@nav.wallet">Wallet</span><span class="text-sm font-normal text-fg-muted" i18n="@@me.walletHint">Balance and history</span>
+      </a>
+      <!-- Its name and hint never hold another row's name: the tests find a row by a part of its name. -->
+      <a routerLink="/spending" class="mt-3 flex min-h-tap items-center gap-3 rounded-lg border border-rim bg-surface px-4 py-4 text-base font-semibold text-fg no-underline transition-colors duration-quick ease-out hover:bg-sunken" data-spending-link>
+        <cc-icon name="chart" /><span class="flex-1" i18n="@@spending.title">Spending</span><span class="text-sm font-normal text-fg-muted" i18n="@@me.spendingHint">By month and by dish</span>
       </a>
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="profile-title">
         <h2 id="profile-title" class="font-display text-xl font-bold text-fg" i18n="@@me.nameTitle">Name and email</h2>

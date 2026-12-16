@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { WalletPageComponent } from './wallet-page.component';
 import { Wallet } from '../../core/models/api.models';
 import { problem, settings, wallet, walletEntry } from '../../../testing/api-fakes';
-import { cellWords } from '../../../testing/dom';
+import { cellWords, words } from '../../../testing/dom';
 
 describe('WalletPageComponent', () => {
   let fixture: ComponentFixture<WalletPageComponent>;
@@ -60,6 +60,30 @@ describe('WalletPageComponent', () => {
       ['Top-up by card at 09:15', '+50.00 RON']
     ]);
     expect(page().querySelectorAll('a[href="/orders/order-1"]').length).toBe(2);
+  });
+
+  it('given the wallet, when shown, then a link beside the balance goes to Spending', async () => {
+    await answer(wallet());
+
+    const link = page().querySelector<HTMLAnchorElement>('section[data-balance] a[data-spending-link]')!;
+    expect(link.getAttribute('href')).toBe('/spending');
+    expect(words(link)).toBe('See what you spent');
+    expect(link.hasAttribute('aria-label')).toBe(false);
+    expect(page().querySelectorAll('a[href="/spending"]').length).toBe(1);
+  });
+
+  // The end-to-end helpers find a navigation link by a part of its name (goTo): no other link may say those words.
+  it('given the link to Spending, when named, then its name holds neither "Wallet" nor "My orders"', async () => {
+    await answer(wallet());
+
+    const name = words(page().querySelector('a[data-spending-link]')!);
+    expect(name).not.toMatch(/wallet|my orders/i);
+  });
+
+  it('given no wallet yet, when shown, then the balance is 0 and the link to Spending stays beside it', async () => {
+    await answer(wallet({ balance: 0, entries: [], totalCount: 0 }));
+
+    expect(page().querySelector('section[data-balance] a[data-spending-link]')).not.toBeNull();
   });
 
   it('given no wallet yet, when shown, then the balance is 0 and the history says nothing moved', async () => {

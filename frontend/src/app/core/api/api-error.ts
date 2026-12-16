@@ -80,6 +80,9 @@ const messages: Record<string, string> = {
   'Concurrency.Conflict': $localize`:@@error.Concurrency.Conflict:Someone else changed this at the same moment. Please try again.`,
   'Report.PeriodRequired': $localize`:@@error.Report.PeriodRequired:Enter the first and the last day of the period.`,
   'Report.InvalidPeriod': $localize`:@@error.Report.InvalidPeriod:The period’s first day must be on or before its last day.`,
+  // R38 (route 55). Spending.PeriodTooLong names the longest period, which the API sets: it is in `numbered`.
+  'Spending.PeriodRequired': $localize`:@@error.Spending.PeriodRequired:Enter the first and the last day of the period.`,
+  'Spending.InvalidPeriod': $localize`:@@error.Spending.InvalidPeriod:The period’s first day must be on or before its last day.`,
   // D66. Wallet.InsufficientFunds and Wallet.InvalidTopUp name amounts the API sets: they are in `numbered`.
   'Order.PaymentInvalid': $localize`:@@error.Order.PaymentInvalid:Choose how to pay: from your wallet or at the counter.`,
   'Wallet.NotFound': $localize`:@@error.Wallet.NotFound:Your wallet could not be found. Pay at the counter, or ask the counter staff.`,
@@ -118,6 +121,12 @@ const numbered: Record<string, (numbers: number[]) => string | null> = {
     one: $localize`:@@error.Report.PeriodTooLong.one:A report period covers at most ${max}:max: day. Pick a shorter one.`,
     few: $localize`:@@error.Report.PeriodTooLong.few:A report period covers at most ${max}:max: days. Pick a shorter one.`,
     other: $localize`:@@error.Report.PeriodTooLong.other:A report period covers at most ${max}:max: days. Pick a shorter one.`
+  })),
+  // R38: the longest period of the student's spending is the API's.
+  'Spending.PeriodTooLong': ([max]) => (max === undefined ? null : plural(max, {
+    one: $localize`:@@error.Spending.PeriodTooLong.one:Your spending shows at most ${max}:max: day at a time. Pick a shorter period.`,
+    few: $localize`:@@error.Spending.PeriodTooLong.few:Your spending shows at most ${max}:max: days at a time. Pick a shorter period.`,
+    other: $localize`:@@error.Spending.PeriodTooLong.other:Your spending shows at most ${max}:max: days at a time. Pick a shorter period.`
   }))
 };
 

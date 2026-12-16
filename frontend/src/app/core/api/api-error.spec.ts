@@ -1,4 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { clearTranslations, loadTranslations } from '@angular/localize';
+import { useLanguage } from '../state/language.store';
 import { historyShortfall, problemCode, problemDetail, problemMessage, withProblemFromBlob } from './api-error';
 
 describe('problemMessage', () => {
@@ -75,6 +77,69 @@ describe('problemMessage', () => {
   it('given a numbered code whose detail has no numbers, when making the message, then it is the API\'s detail', () => {
     expect(problemMessage(httpError(400, { code: 'Report.PeriodTooLong', detail: 'Too long.' }), 'fallback')).toBe('Too long.');
     expect(problemMessage(httpError(422, { code: 'Forecast.NotEnoughHistory', detail: 'Needs 5.' }), 'fallback')).toBe('Needs 5.');
+  });
+
+  // The student's spending (route 55, R38): the period's three refusals.
+  describe('the spending period', () => {
+    const tooLong = (detail: string) => problemMessage(httpError(400, { code: 'Spending.PeriodTooLong', detail }), 'fallback');
+    const worded: [string, string][] = [
+      ['Spending.PeriodRequired', 'Enter the first and the last day of the period.'],
+      ['Spending.InvalidPeriod', 'The period’s first day must be on or before its last day.']
+    ];
+    for (const [code, expected] of worded) {
+      it(`given ${code}, when making the message, then it is the UI's, not the API's detail`, () => {
+        const message = problemMessage(httpError(400, { code, detail: 'raw' }), 'fallback');
+
+        expect(message).toBe(expected);
+      });
+    }
+
+    it('given a period too long, when making the message, then it is the UI\'s with the API\'s limit', () => {
+      const message = tooLong('The period cannot exceed 366 days.');
+
+      expect(message).toBe('Your spending shows at most 366 days at a time. Pick a shorter period.');
+    });
+
+    it('given a limit of one day, when making the message, then the day is singular', () => {
+      const message = tooLong('The period cannot exceed 1 days.');
+
+      expect(message).toBe('Your spending shows at most 1 day at a time. Pick a shorter period.');
+    });
+
+    it('given a detail without its limit, when making the message, then it is the API\'s detail', () => {
+      const message = tooLong('The period is too long.');
+
+      expect(message).toBe('The period is too long.');
+    });
+
+    it('given neither a limit nor a detail, when making the message, then it is the fallback', () => {
+      const message = problemMessage(httpError(400, { code: 'Spending.PeriodTooLong' }), 'fallback');
+
+      expect(message).toBe('fallback');
+    });
+
+    describe('in Romanian', () => {
+      afterEach(() => {
+        useLanguage('en');
+        clearTranslations();
+      });
+
+      const romanian: [number, string][] = [[1, 'cel mult 1 zi odată'], [5, 'cel mult 5 zile odată'], [366, 'cel mult 366 de zile odată']];
+      for (const [limit, expected] of romanian) {
+        it(`given the app in Romanian and a limit of ${limit}, when making the message, then it reads "${expected}" (D57's plural forms)`, () => {
+          loadTranslations({
+            'error.Spending.PeriodTooLong.one': 'Cheltuielile se arată pe cel mult {$max} zi odată. Alege o perioadă mai scurtă.',
+            'error.Spending.PeriodTooLong.few': 'Cheltuielile se arată pe cel mult {$max} zile odată. Alege o perioadă mai scurtă.',
+            'error.Spending.PeriodTooLong.other': 'Cheltuielile se arată pe cel mult {$max} de zile odată. Alege o perioadă mai scurtă.'
+          });
+          useLanguage('ro');
+
+          const message = tooLong(`The period cannot exceed ${limit} days.`);
+
+          expect(message).toBe(`Cheltuielile se arată pe ${expected}. Alege o perioadă mai scurtă.`);
+        });
+      }
+    });
   });
 });
 

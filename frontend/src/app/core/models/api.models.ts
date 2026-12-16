@@ -277,6 +277,37 @@ export interface Wallet {
   pageSize: number;
   totalCount: number;
 }
+/**
+ * `GET /api/v1/me/spending?from=&to=` (route 55, UC-40, R38): what the signed-in student paid for orders whose menu date
+ * is in the period, both days included, in RON. The totals are the sums of `months`; `orders` is how many orders counted.
+ */
+export interface StudentSpending {
+  from: IsoDate;
+  to: IsoDate;
+  total: number;
+  wallet: number;
+  atCounter: number;
+  orders: number;
+  /** Every calendar month of the period, oldest first; a month with nothing paid as zeros. */
+  months: SpendingMonth[];
+  /** The dishes with the most money paid, 5 at most. */
+  topDishes: SpendingDish[];
+}
+/** One calendar month of menu dates, `month` as `yyyy-MM`. */
+export interface SpendingMonth {
+  month: string;
+  total: number;
+  wallet: number;
+  atCounter: number;
+  orders: number;
+}
+/** One dish the student paid for; `name` is null when the dish is no longer stored. */
+export interface SpendingDish {
+  menuItemId: Guid;
+  name: string | null;
+  portions: number;
+  amount: number;
+}
 /** `POST /api/v1/me/wallet/card-top-ups` (route 46, R35): 10 to 500 RON by card. */
 export interface StartCardTopUpRequest { amount: number; }
 /** Where the browser goes to pay: Stripe's page, or a path of the API with its fake provider (Development). */

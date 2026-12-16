@@ -125,6 +125,17 @@ public abstract class CanteenApiFactoryBase : WebApplicationFactory<Program>
         InDatabaseAsync(async db =>
             (await db.Wallets.AsNoTracking().Include(w => w.Entries).FirstOrDefaultAsync(w => w.StudentId == studentId))?.Balance ?? 0m);
 
+    /// <summary>
+    /// Deletes every daily menu, then the dishes <paramref name="dishIds"/>, straight in the database: the state of an
+    /// order line whose dish no longer exists, which the API cannot produce (it refuses to delete a dish on a menu, R13,
+    /// and a menu with orders, R14). The orders and their lines stay as they are.
+    /// </summary>
+    public async Task DeleteDishesAsync(params Guid[] dishIds)
+    {
+        await InDatabaseAsync(db => db.DailyMenus.ExecuteDeleteAsync());
+        await InDatabaseAsync(db => db.MenuItems.Where(item => dishIds.Contains(item.Id)).ExecuteDeleteAsync());
+    }
+
     /// <summary>Runs <paramref name="query"/> on a fresh <see cref="CampusCanteenDbContext"/> to check what the API stored.</summary>
     public async Task<T> InDatabaseAsync<T>(Func<CampusCanteenDbContext, Task<T>> query)
     {

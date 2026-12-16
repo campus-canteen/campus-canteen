@@ -29,7 +29,8 @@ const READ_AGAIN_TIMES = 5;
 
 /**
  * The student's wallet at `/wallet` (UC-32, D66): the balance from the API and its history as a table, newest first,
- * one page of the API's (route 43) at a time with *Newer* and *Older*. A charge or refund links its order. Money comes in
+ * one page of the API's (route 43) at a time with *Newer* and *Older*. A charge or refund links its order. Beside the
+ * balance, a link to Spending (`/spending`, UC-40). Money comes in
  * at the counter (R34) or by card (R35, `cc-card-top-up`); a student with no wallet yet sees 0 and no entries, never an
  * error. The checkout page sends the browser back here with `?topUp=done` or `cancelled`: the page says which and takes
  * it off the address, so a reload does not say it again. The credit comes from the API's webhook, not from this visit, so
@@ -49,7 +50,11 @@ const READ_AGAIN_TIMES = 5;
       @if (wallet(); as current) {
         <section class="mt-8 rounded-lg border border-rim bg-surface p-6" aria-labelledby="balance-title" data-balance>
           <h2 id="balance-title" class="text-sm font-semibold text-fg-muted" i18n="@@wallet.balance">Balance</h2>
-          <p class="mt-1 font-display text-5xl font-bold leading-none text-fg">{{ current.balance | ron }}</p>
+          <!-- The link beside the balance wraps under it on a phone; its name never says the page's own name. -->
+          <div class="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+            <p class="font-display text-5xl font-bold leading-none text-fg">{{ current.balance | ron }}</p>
+            <a routerLink="/spending" class="flex min-h-tap items-center text-sm font-semibold text-fg underline underline-offset-2" data-spending-link i18n="@@wallet.spendingLink">See what you spent</a>
+          </div>
           <p class="mt-4 max-w-prose text-sm leading-6 text-fg-muted" i18n="@@wallet.topUpHint">Top it up with cash at the counter: staff need your email. Choose <span class="font-semibold text-fg">My wallet</span> under <span class="font-semibold text-fg">Pay with</span> on your ticket to pay from it.</p>
         </section>
         <cc-card-top-up />

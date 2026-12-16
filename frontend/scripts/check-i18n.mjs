@@ -1,5 +1,6 @@
 // Fails when a text marked for translation has no Romanian or French translation, or when a translation's
-// placeholders ({$INTERPOLATION}, {$START_TAG_SPAN}, ...) differ from the English text's (D57, README §11).
+// placeholders ({$INTERPOLATION}, {$START_TAG_SPAN}, and the named ones of a $localize in TypeScript, {$max}, {$total}, ...)
+// differ from the English text's (D57, README §11).
 // Run from frontend/: `npm run i18n:check`. It extracts the messages with `ng extract-i18n` into a temporary folder,
 // then compares their ids with src/locale/messages.ro.json and messages.fr.json. An id a translation file still holds
 // but the source no longer has is listed as a warning, so the files can be tidied, but does not fail.
@@ -38,7 +39,11 @@ function readMessages(path) {
   return JSON.parse(readFileSync(path, 'utf8')).translations ?? {};
 }
 
-/** The message's placeholders, sorted and joined: their order may change between languages, not their set. */
+/**
+ * The message's placeholders, sorted and joined: their order may change between languages, not their set. A name is in
+ * capitals from a template and as written from TypeScript (`${max}:max:` is {$max}), so both cases are read: with
+ * capitals alone a translation that dropped {$wallet} passed.
+ */
 function placeholders(message) {
-  return [...message.matchAll(/\{\$[A-Z0-9_]+\}/g)].map(match => match[0]).sort().join(' ');
+  return [...message.matchAll(/\{\$[A-Za-z0-9_]+\}/g)].map(match => match[0]).sort().join(' ');
 }

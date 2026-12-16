@@ -50,6 +50,12 @@ public static class ApiClientExtensions
     /// <summary><c>GetMyWallet</c> (route 43, D66): the signed-in student's balance and history.</summary>
     public const string MyWallet = "/api/v1/me/wallet";
 
+    /// <summary><c>GetMySpending</c> (route 55, R38): what the signed-in student paid; <see cref="MySpendingFor"/> adds the period.</summary>
+    public const string MySpending = "/api/v1/me/spending";
+
+    /// <summary><c>GetMySpending</c> for the menu dates <paramref name="from"/> to <paramref name="to"/>, both included.</summary>
+    public static string MySpendingFor(DateOnly from, DateOnly to) => $"{MySpending}?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+
     /// <summary>The signed-in account itself: <c>DeleteMyAccount</c> (route 52, D68) deletes it.</summary>
     public const string MeRoot = "/api/v1/me";
 
@@ -129,6 +135,26 @@ public static class ApiClientExtensions
     public static async Task<PlaceOrderResponse> PlaceOrderAsync(this HttpClient client, DateOnly date, Guid dishId, string? payment = null)
     {
         var response = await client.PostAsJsonAsync(Orders, OrderRequest(date, dishId) with { Payment = payment });
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<PlaceOrderResponse>())!;
+    }
+
+    /// <summary>
+    /// An order of several dishes in the 12:00 slot, each a dish and its quantity, paid by <paramref name="payment"/>
+    /// (<c>null</c> is <c>AtCounter</c>, R32). One order holds at most 2 of a menu's 10 portions of a dish (R29).
+    /// </summary>
+    public static async Task<PlaceOrderResponse> PlaceOrderAsync(
+        this HttpClient client,
+        DateOnly date,
+        string? payment,
+        params (Guid DishId, int Quantity)[] lines)
+    {
+        var request = new PlaceOrderRequest(
+            date,
+            new TimeOnly(12, 0),
+            [.. lines.Select(line => new PlaceOrderLineRequest(line.DishId, line.Quantity))],
+            Payment: payment);
+        var response = await client.PostAsJsonAsync(Orders, request);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<PlaceOrderResponse>())!;
     }
