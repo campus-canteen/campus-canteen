@@ -181,3 +181,12 @@
 - **Result:** Stryker.NET run on `main` (domain 82.45 %, handlers 92.16 %), its 244 survivors read: 110 are the text of an error, about 80 a removed null guard, the rest classed one by one. 28 unit tests close the real gaps (17 domain, 11 handler); the scores are 84.05 % and 93.54 %, and every mutant kept is listed with its reason in README §11. No production code changed.
 - **Bad output, and where it came from:** none in the tests (all green at the first run). One thing the run showed about the skill: line coverage was 100 % while boundaries (`<` against `<=`) and rules over a list (`Any` against `All`) had no test that could tell them apart. The accuracy handler's early refusal for too few ordered days also hid behind the backtest's own refusal; only the message (the count found) told them apart, so the test asserts it.
 - **Skill change:** `unit-testing` rule 9 (stand on the boundary, mix the list), improvement 39.
+
+## 126 · 2026-12-16 · The sign-in limit on the current password (Sprint 8 review, finding 1, #203)
+
+- **Asked:** "commit the review and open the fix PR" (M1), after the sprint-end `code-review` found that `ChangePassword` and `DeleteMyAccount` check the account's own password with no attempt limit.
+- **Skills:** `cqrs`, `unit-testing`, `integration-testing` (their rules, applied by hand: a small change to two handlers).
+- **Result:** both handlers take `ISignInThrottle`: a locked email is refused before the password is checked, a wrong password counts, a right one clears the count (a deletion leaves nothing to clear), and both routes answer 429 with `Retry-After`. 8 unit tests and 2 integration tests; coverage stayed at 100 %.
+- **Bad output, and where it came from:** the first version passed `null` as the client address, which put every wrong current password into the one bucket that every request without a known address shares: a few wrong passwords could have locked all of them. The fix was email-only reads on the throttle (`LockedFor(email)`, `Failed(email)`). A second miss: the endpoints returned `ToProblem()` without the response, so the 429 had no `Retry-After` until a test asserted the header.
+- **Skill change:** `cqrs` *Context* says what `ChangePassword` and `DeleteMyAccount` check; `unit-testing` *Context* says which handler tests use the real throttle; improvement 40.
+
