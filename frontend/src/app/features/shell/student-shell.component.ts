@@ -1,9 +1,11 @@
 import { Component, DestroyRef, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, merge, timer } from 'rxjs';
 import { AllergenFilterStore } from '../../core/state/allergen-filter.store';
 import { CartStore } from '../../core/state/cart.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
+import { NOTIFICATIONS_REFRESH_MS, NotificationsStore } from '../../core/state/notifications.store';
 import { formatMenuDate } from '../../core/time/canteen-time';
 import { plural } from '../../core/state/plural';
 import { IconComponent } from '../../shared/icon.component';
@@ -40,8 +42,9 @@ import { SkipLinkComponent } from './skip-link.component';
             }
           </ul>
         </nav>
+        <div class="ml-auto flex items-center gap-2">
         @if (clock.day(); as canteen) {
-          <p class="ml-auto flex items-center gap-2 text-sm text-fg-muted">
+          <p class="flex items-center gap-2 text-sm text-fg-muted">
             <span class="hidden whitespace-nowrap font-display font-bold text-fg xl:inline">{{ todayLabel() }}</span>
             @if (canteen.todayClosed || !clock.countdown()) {
               <span class="whitespace-nowrap rounded border border-closed/40 bg-closed-soft px-2 py-0.5 font-semibold text-closed" i18n="@@shell.student.todayClosed">Today closed at {{ canteen.cutoff }}</span>
@@ -52,6 +55,15 @@ import { SkipLinkComponent } from './skip-link.component';
             }
           </p>
         }
+        <a routerLink="/notifications" routerLinkActive="bg-sunken text-fg" ariaCurrentWhenActive="page" data-bell
+          class="relative grid h-tap w-11 shrink-0 place-items-center rounded text-fg-muted no-underline transition-colors duration-quick ease-out hover:bg-sunken hover:text-fg">
+          <cc-icon name="bell" />
+          <span class="sr-only">{{ bellLabel() }}</span>
+          @if (notifications.unread()) {
+            <span aria-hidden="true" data-unread class="absolute right-0.5 top-1 grid h-5 min-w-5 place-items-center rounded-sm bg-action px-1 font-display text-sm font-bold leading-none text-on-action">{{ notifications.unread() }}</span>
+          }
+        </a>
+        </div>
       </div>
     </header>
     <!-- What Add to cart, + or − just did, read out: here and not in the ticket, which is not shown beside the menu on a phone. -->
@@ -91,6 +103,16 @@ export class StudentShellComponent {
     STUDENT_NAV[3]
   ];
   readonly clock = inject(CanteenClockStore);
+  readonly notifications = inject(NotificationsStore);
+  /** The bell's name: "Notifications", and how many are unread (the badge is hidden from a screen reader). */
+  readonly bellLabel = computed(() => {
+    const count = this.notifications.unread();
+    return count ? plural(count, {
+      one: $localize`:@@shell.student.bell.one:Notifications, ${count}:count: unread`,
+      few: $localize`:@@shell.student.bell.few:Notifications, ${count}:count: unread`,
+      other: $localize`:@@shell.student.bell.other:Notifications, ${count}:count: unread`
+    }) : $localize`:@@nav.notifications:Notifications`;
+  });
   /** Read after "Ticket" by a screen reader; the badge itself is hidden from it. */
   readonly ticketCount = computed(() => {
     const count = this.cart.count();
@@ -109,5 +131,8 @@ export class StudentShellComponent {
     // Only for the bar: when the settings fail, the pages show the error and the bar shows no day.
     this.clock.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => undefined });
     inject(AllergenFilterStore).follow();
+    // D70: the bell's count when the area opens, after every navigation and every minute while it stays open.
+    const navigations = inject(Router).events.pipe(filter(event => event instanceof NavigationEnd));
+    merge(timer(0, NOTIFICATIONS_REFRESH_MS), navigations).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.notifications.refresh());
   }
 }

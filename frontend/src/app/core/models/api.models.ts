@@ -438,9 +438,24 @@ export interface ResetStaffPasswordRequest { password: string; }
  * The signed-in account's own profile (D68, route 49, `ProfileResponse`): `language` is null until one was chosen;
  * `hiddenAllergens` are the allergens a student hides on the menu, in R22's order (always empty for staff).
  */
-export interface Profile { id: Guid; email: string; name: string; role: AccountRole; language: 'ro' | 'en' | 'fr' | null; hiddenAllergens: Allergen[]; }
-/** Route 50 (R36): a field left out keeps its value, so the language switch sends only `language`. */
-export interface UpdateProfileRequest { name?: string; language?: 'ro' | 'en' | 'fr'; hiddenAllergens?: Allergen[]; }
+export interface Profile { id: Guid; email: string; name: string; role: AccountRole; language: 'ro' | 'en' | 'fr' | null; hiddenAllergens: Allergen[]; emailNotifications: NotificationKind[]; }
+/** Route 50 (R36, R40): a field left out keeps its value, so the language switch sends only `language`. */
+export interface UpdateProfileRequest { name?: string; language?: 'ro' | 'en' | 'fr'; hiddenAllergens?: Allergen[]; emailNotifications?: NotificationKind[]; }
+
+/** What a notification tells a student (D70, R39), in the API's order; also the kinds a student wants by email (R40). */
+export const NOTIFICATION_KINDS = ['DishBack', 'CutoffReminder', 'TopUpCredited', 'NoShowRecorded'] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+/** One notification (route 56): only the values its kind needs are set; the UI writes the text in its language. */
+export interface StudentNotification {
+  id: Guid; kind: NotificationKind; createdAtUtc: string; isRead: boolean;
+  menuDate: IsoDate | null; menuItemId: Guid | null; dishName: string | null; orderId: Guid | null; amount: number | null;
+}
+/** One page of the student's notifications, newest first, and the unread count (route 56). */
+export interface NotificationsPage { items: StudentNotification[]; page: number; pageSize: number; totalCount: number; unreadCount: number; }
+/** Route 57: some ids, or every unread one. */
+export type MarkNotificationsReadRequest = { ids: Guid[] } | { all: true };
+/** The dishes the student waits for on a day (route 58, R41). */
+export interface Waitlist { menuDate: IsoDate; menuItemIds: Guid[]; }
 /** Route 52 (R37): the current password, so a session left open cannot delete the account. */
 export interface DeleteAccountRequest { password: string; }
 /** A student as the administrator sees it (R18 widened by D68, `StudentAccountResponse`). */

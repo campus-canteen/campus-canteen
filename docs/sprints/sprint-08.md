@@ -41,7 +41,7 @@ Each item ships as one or more PRs. **Order (M1, 10 Dec 2026):** payments first 
 - [x] Ratings beside *Dishes* and *Forecast* (item 4), with specs
 - [x] An end-to-end test that rates a dish (item 5): the late run, `npm run e2e:late` (an API with a 23:59 cutoff), orders, scans, picks up and rates today's order and reads *Liked* and the CSV; in CI after the main run
 - [ ] The presenting guide for Sprint 7 (item 6)
-- [ ] Notifications (item 7, D70): the API with M1's migration `AddNotifications`, the waitlist and the four kinds (tests, Postman); the background service (reminders, emails); the bell, the centre, the waitlist button and the email choices in *Me* (specs, end-to-end)
+- [x] Notifications (item 7, D70): the API with M1's migration `AddNotifications`, the waitlist and the four kinds (tests, Postman); the background service (reminders, emails); the bell, the centre, the waitlist button and the email choices in *Me* (specs, end-to-end)
 - [x] The teacher's review (item 9, D69): `REVIEW.md` entry and ADR 069 (this plan's PR)
 - [x] F1 HTTPS outside Development (MAJ-01): the redirect, HSTS, an always-`Secure` cookie and forwarded headers only from configured proxies, outside Development; 6 integration tests
 - [x] F2 ESLint on the frontend in CI, subscriptions torn down (MAJ-02, MIN-04): `npm run lint` clean and in CI, every component subscription ending with its component, the review's naming findings fixed
@@ -54,5 +54,5 @@ Each item ships as one or more PRs. **Order (M1, 10 Dec 2026):** payments first 
 - [x] F9 The README and `PROMPTS.md` split into `docs/` (MIN-07), last: the front page, `docs/readme/` (§1–§18), `docs/sprints/`, `docs/prompts/`
 - [x] The student's spending (item 10): R38, route 55, its read interface, the *Spending* page, with unit, integration, Postman and frontend tests
 - [ ] Mutation testing (item 11, D71): Stryker.NET on the domain and the handlers, its weekly and manual workflow, the surviving mutants killed, the score in §11
-- [ ] The order rush under HTTP load (item 12, D72): the k6 script, its thresholds, the step in CI, the results in §9 and §11
+- [x] The order rush under HTTP load (item 12, D72): the k6 script, its thresholds, the step in CI, the results in §9 and §11
 - [ ] Sprint-end `code-review` entry in `REVIEW.md` and the `fix/` PR for its findings (item 8, last)

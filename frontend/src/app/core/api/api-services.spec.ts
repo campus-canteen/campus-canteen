@@ -12,6 +12,8 @@ import { OrdersApiService } from './orders-api.service';
 import { ReportsApiService } from './reports-api.service';
 import { SpendingApiService } from './spending-api.service';
 import { WalletsApiService } from './wallets-api.service';
+import { NotificationsApiService } from './notifications-api.service';
+import { WaitlistApiService } from './waitlist-api.service';
 import { firstValueFrom } from 'rxjs';
 import { problemCode } from './api-error';
 
@@ -405,5 +407,43 @@ describe('API services', () => {
       expect(request.method).toBe('PUT');
       expect(request.body).toEqual({ isActive: false });
     });
+  });
+
+  it('given NotificationsApiService, when reading a page, then it GETs /api/v1/me/notifications with the page', () => {
+    TestBed.inject(NotificationsApiService).getMine(2).subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/me/notifications').request;
+    expect(request.method).toBe('GET');
+    expect(request.params.get('page')).toBe('2');
+  });
+
+  it('given NotificationsApiService, when marking all read, then it POSTs all: true to /api/v1/me/notifications/read', () => {
+    TestBed.inject(NotificationsApiService).markRead({ all: true }).subscribe();
+
+    const request = http.expectOne('/api/v1/me/notifications/read').request;
+    expect(request.method).toBe('POST');
+    expect(request.body).toEqual({ all: true });
+  });
+
+  it('given WaitlistApiService, when reading a day, then it GETs /api/v1/me/waitlist with the date', () => {
+    TestBed.inject(WaitlistApiService).getMine('2026-11-03').subscribe();
+
+    expect(http.expectOne(r => r.url === '/api/v1/me/waitlist').request.params.get('date')).toBe('2026-11-03');
+  });
+
+  it('given WaitlistApiService, when joining, then it PUTs the day and the dish to /api/v1/me/waitlist', () => {
+    TestBed.inject(WaitlistApiService).join('2026-11-03', 'dish-1').subscribe();
+
+    const request = http.expectOne('/api/v1/me/waitlist').request;
+    expect(request.method).toBe('PUT');
+    expect(request.body).toEqual({ menuDate: '2026-11-03', menuItemId: 'dish-1' });
+  });
+
+  it('given WaitlistApiService, when leaving, then it DELETEs /api/v1/me/waitlist with the date and the dish', () => {
+    TestBed.inject(WaitlistApiService).leave('2026-11-03', 'dish-1').subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/me/waitlist').request;
+    expect(request.method).toBe('DELETE');
+    expect([request.params.get('date'), request.params.get('menuItemId')]).toEqual(['2026-11-03', 'dish-1']);
   });
 });

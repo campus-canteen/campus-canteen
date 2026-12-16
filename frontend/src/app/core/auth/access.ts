@@ -66,9 +66,14 @@ export const signInEndedInterceptor: HttpInterceptorFn = (request, next) => {
   const session = inject(SessionStore);
   return next(request).pipe(catchError((error: unknown) => {
     if (error instanceof HttpErrorResponse && error.status === 401 && !request.url.startsWith('/api/v1/auth/')) {
+      // Nobody signed in any more: a request sent before the sign-out (the bell's refresh, D70) or the second of two
+      // refused at once. The sign-out, or the first refusal, already chose the page; sending it again would open the
+      // sign-in page with `reason=ended`, or make that page its own `next`.
+      const signedOut = session.account() === null;
       session.ended();
       const url = router.url;
-      void router.navigateByUrl(signInFor(router, roleOfUrl(url), url, 'ended'));
+      const onSignIn = Object.values(SIGN_IN_PATH).includes(url.split(/[?#]/)[0]);
+      if (!signedOut && !onSignIn) void router.navigateByUrl(signInFor(router, roleOfUrl(url), url, 'ended'));
     }
     return throwError(() => error);
   }));

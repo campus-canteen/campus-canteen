@@ -92,6 +92,7 @@ test.describe('accessibility', () => {
       { url: '/orders', ready: 'table[data-orders] tbody tr' },
       { url: order, ready: 'cc-qr-code' },
       { url: '/wallet', ready: '[data-balance]' },
+      { url: '/notifications', ready: '[data-none], table[data-notifications]' },
       // What only the API's answer renders: the empty box here (this order is paid at the counter and not picked up, and
       // its day is after the period the page opens on), or the months if that ever changes.
       { url: '/spending', ready: '[data-empty-spending], [data-spending-months]' },

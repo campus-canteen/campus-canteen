@@ -57,8 +57,16 @@ describe('StudentMenuPageComponent', () => {
     fixture.detectChanges();
   });
 
+  /** Answers the shown day's waitlist reads (route 58, D70) sent so far: `ids` are the dishes the student waits for. */
+  function answerWaitlists(ids: string[] = []): void {
+    http.match(r => r.url === '/api/v1/me/waitlist' && r.method === 'GET')
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({ menuDate: request.request.params.get('date'), menuItemIds: ids }));
+  }
+
   afterEach(() => {
     vi.useRealTimers();
+    answerWaitlists();
     http.verify();
   });
 
@@ -478,6 +486,78 @@ describe('StudentMenuPageComponent', () => {
       expect(hero.textContent).toContain('1 dish sold out');
       expect(TestBed.inject(CartStore).quantityOf(milkPasta.id)).toBe(1);
       expect(fixture.nativeElement.querySelector('cc-cart-panel').textContent).toContain('Pasta');
+    });
+  });
+
+  describe('the waitlist (R41, D70)', () => {
+    const lean = menu('2026-11-03', [entry(soup.id, { portionsLeft: 0 }), entry(pasta.id, { portionsLeft: 7 })]);
+    const soupCard = () => Array.from(fixture.nativeElement.querySelectorAll('cc-product-card') as NodeListOf<HTMLElement>).find(card => card.textContent!.includes('Tomato soup'))!;
+    const wait = () => soupCard().querySelector('[data-wait]') as HTMLButtonElement;
+
+    function waitlistOf(ids: string[]): void {
+      const request = http.expectOne(r => r.url === '/api/v1/me/waitlist' && r.method === 'GET');
+      expect(request.request.params.get('date')).toBe('2026-11-03');
+      request.flush({ menuDate: '2026-11-03', menuItemIds: ids });
+      fixture.detectChanges();
+    }
+
+    it('given the shown day, when loaded, then it reads the student’s waitlist and marks the dishes waited for', () => {
+      answerLoad(settings({ todayOrdersClosed: true }), [today, lean], [soup, pasta]);
+
+      waitlistOf([soup.id]);
+
+      expect(wait().getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('given a sold-out dish, when Tell me when it’s back is pressed, then it PUTs the day and the dish and the button is pressed', () => {
+      answerLoad(settings({ todayOrdersClosed: true }), [today, lean], [soup, pasta]);
+      waitlistOf([]);
+
+      wait().click();
+      const request = http.expectOne(r => r.url === '/api/v1/me/waitlist' && r.method === 'PUT');
+      expect(request.request.body).toEqual({ menuDate: '2026-11-03', menuItemId: soup.id });
+      request.flush(null);
+      fixture.detectChanges();
+
+      expect(wait().getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('given the student waits, when the button is pressed again, then it DELETEs and the button is no longer pressed', () => {
+      answerLoad(settings({ todayOrdersClosed: true }), [today, lean], [soup, pasta]);
+      waitlistOf([soup.id]);
+
+      wait().click();
+      const request = http.expectOne(r => r.url === '/api/v1/me/waitlist' && r.method === 'DELETE');
+      expect(request.request.params.get('menuItemId')).toBe(soup.id);
+      request.flush(null);
+      fixture.detectChanges();
+
+      expect(wait().getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('given portions came back meanwhile, when joining is refused, then the menu is read again and the dish can be added', () => {
+      answerLoad(settings({ todayOrdersClosed: true }), [today, lean], [soup, pasta]);
+      waitlistOf([]);
+
+      wait().click();
+      const refusal = problem('Waitlist.NotSoldOut', 409);
+      http.expectOne(r => r.url === '/api/v1/me/waitlist' && r.method === 'PUT').flush(refusal.body, refusal.init);
+      answerLoad(settings({ todayOrdersClosed: true }), [today, tomorrow], [soup, pasta]);
+
+      expect(soupCard().querySelector('[data-wait]')).toBeNull();
+      expect(soupCard().textContent).toContain('Add to cart');
+    });
+
+    it('given another refusal, when it answers, then it shows under the dish and the button is not pressed', () => {
+      answerLoad(settings({ todayOrdersClosed: true }), [today, lean], [soup, pasta]);
+      waitlistOf([]);
+
+      wait().click();
+      http.expectOne(r => r.url === '/api/v1/me/waitlist' && r.method === 'PUT').flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(soupCard().querySelector('[data-wait-error]')?.textContent).toContain('This could not be saved.');
+      expect(wait().getAttribute('aria-pressed')).toBe('false');
     });
   });
 });

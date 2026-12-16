@@ -46,10 +46,10 @@ public static class NotificationEmail
         name => $"Bonjour {name},",
         (dish, day) => ($"{dish} est de retour pour le {day}", $"{dish} a de nouveau des portions pour le {day}. Vous l’attendiez : commandez-le dans l’application avant l’heure limite, tant qu’il en reste. Aucune portion ne vous est réservée."),
         (day, cutoff) => ($"Votre panier du {day} n’est pas encore commandé", $"votre panier du {day} est enregistré mais pas commandé. Les commandes ferment à {cutoff} : commandez-le dans l’application d’ici là."),
-        amount => ($"{amount} ajoutés à votre portefeuille CampusCanteen", $"votre rechargement par carte de {amount} est dans votre portefeuille."),
+        amount => ($"{amount} ajoutés à votre porte-monnaie CampusCanteen", $"votre recharge par carte de {amount} est dans votre porte-monnaie."),
         (day, kept) => ($"Votre commande du {day} n’a pas été retirée", kept is null
             ? $"votre commande du {day} a été marquée comme non retirée."
-            : $"votre commande du {day} a été marquée comme non retirée. Les {kept} payés depuis votre portefeuille ne sont pas remboursés."),
+            : $"votre commande du {day} a été marquée comme non retirée. Les {kept} payés depuis votre porte-monnaie ne sont pas remboursés."),
         "Vous recevez cet email parce que vous l’avez choisi dans Profil, où vous pouvez le désactiver.");
 
     /// <summary>The email of <paramref name="notification"/> to <paramref name="account"/>; <paramref name="cutoff"/> is the canteen's order cutoff.</summary>
