@@ -670,3 +670,14 @@ Given_TheCutoffPassingWhileTheDishesAreRead_When_UpdatingOrder_Then_TheOrderAndT
 > "**Stand on the boundary and mix the list** (D71): a limit is tested **at** the limit on the allowed side as well as one past it, and a rule over a list gets a list with the bad item **among good ones**, since `Any` → `All` cannot be seen with a list of one."
 
 **Re-run:** the 28 tests of entry 125; domain 82.45 % → 84.05 %, handlers 92.16 % → 93.54 %.
+
+## 40 · `cqrs`: a route that asks for the current password again goes through the throttle
+
+**Before:** R30's limit was written for sign-in and the reset; nothing said that every other place that verifies the account's own password (`ChangePassword`, `DeleteMyAccount`) needs it too.
+
+**Bad output it produced.** Two routes let someone holding a student's open session guess the password without a limit; the Sprint 8 review found it (#203). The first fix also used the throttle's per-address count with no address, which would have locked every request without a known address.
+
+**After:** the *Context* rows of `ChangePassword` and `DeleteMyAccount` name the check (a locked email is refused before the password is read, a wrong one counts, a right one clears) and the email-only reads of `ISignInThrottle`, so a new route that verifies a password copies the pattern.
+
+**Re-run:** the 10 tests of entry 126.
+
