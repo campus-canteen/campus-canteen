@@ -17,14 +17,13 @@ import { MenuItemsApiService } from '../../core/api/menu-items-api.service';
 import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { WaitlistApiService } from '../../core/api/waitlist-api.service';
-import { FavouritesApiService } from '../../core/api/favourites-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
 import { CartStore, OrderAgainResult } from '../../core/state/cart.store';
 import { WalletStore } from '../../core/state/wallet.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { addDays, dayLabel, formatMenuDate, isClosed, orderDeadline } from '../../core/time/canteen-time';
 import { DailyMenu, Guid, IsoDate, Product, StudentOrder, StudentOrdersResponse } from '../../core/models/api.models';
-import { DAYS_AHEAD, dishesOf, portionsByCategory, servingLine, starredFirst } from './serving-line';
+import { DAYS_AHEAD, dishesOf, portionsByCategory, servingLine } from './serving-line';
 import { hidesDish } from './allergen-filter';
 import { chooseAgainDate, chooseMenuDate } from './choose-menu-date';
 import { AllergenFilterComponent } from './allergen-filter.component';
@@ -135,8 +134,7 @@ interface MenuPageData {
               <div class="mt-3 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
                 @for (dish of group.dishes; track dish.id) {
                   <cc-product-card [product]="dish" [portionsLeft]="dish.portionsLeft" [portionsTotal]="dish.portionsTotal" [maxPerOrder]="dish.maxPerOrder" [inCart]="cart.quantityOf(dish.id)" [ownPortions]="cart.ownPortions(dish.id)" [closed]="closed(menuDate())" (add)="cart.add(dish)"
-                    [waiting]="waiting().has(dish.id)" [waitBusy]="waitBusy() === dish.id" [waitError]="waitErrorOf(dish.id)" (toggleWait)="toggleWait(dish.id)"
-                    [starred]="starred().has(dish.id)" [starBusy]="starBusy() === dish.id" [starError]="starErrorOf(dish.id)" (toggleStar)="toggleStar(dish.id)"></cc-product-card>
+                    [waiting]="waiting().has(dish.id)" [waitBusy]="waitBusy() === dish.id" [waitError]="waitErrorOf(dish.id)" (toggleWait)="toggleWait(dish.id)"></cc-product-card>
                 }
               </div>
             </section>
@@ -183,7 +181,6 @@ export class StudentMenuPageComponent {
   private readonly ordersApi = inject(OrdersApiService);
   private readonly router = inject(Router);
   private readonly waitlistApi = inject(WaitlistApiService);
-  private readonly favouritesApi = inject(FavouritesApiService);
   readonly clock = inject(CanteenClockStore);
   readonly cart = inject(CartStore);
   private readonly wallet = inject(WalletStore);
@@ -213,17 +210,6 @@ export class StudentMenuPageComponent {
   readonly waitBusy = signal<Guid | null>(null);
   /** A refused join or leave, shown under its dish. */
   readonly waitError = signal<{ id: Guid; message: string } | null>(null);
-  /** The dishes the student starred (R43, route 61), as each press leaves them. */
-  readonly starred = signal<ReadonlySet<Guid>>(new Set());
-  /**
-   * The stars as read when the page opened: they set the order, so a press changes the star but never moves the card
-   * away from the focus; the next visit shows the new order.
-   */
-  private readonly pinned = signal<ReadonlySet<Guid>>(new Set());
-  /** The dish whose star or unstar is on its way. */
-  readonly starBusy = signal<Guid | null>(null);
-  /** A refused star or unstar, shown under its dish. */
-  readonly starError = signal<{ id: Guid; message: string } | null>(null);
   /** Counts the waitlist reads, so only the last one sent may change it. */
   private waitReads = 0;
   /** D49: the canteen enters the allergens, so a student with an allergy checks at the counter. */
@@ -259,8 +245,8 @@ export class StudentMenuPageComponent {
   readonly line = computed(() => {
     const query = this.search().trim().toLowerCase();
     const avoided = this.allergenFilter.avoided();
-    return starredFirst(servingLine(
-      this.dishes().filter(dish => dish.name.toLowerCase().includes(query) && !hidesDish(dish.allergens, avoided))), this.pinned());
+    return servingLine(
+      this.dishes().filter(dish => dish.name.toLowerCase().includes(query) && !hidesDish(dish.allergens, avoided)));
   });
   /** The chosen menu's portions per category for the hero band, whatever the search or allergen filter shows. */
   readonly portions = computed(() => portionsByCategory(servingLine(this.dishes())));
@@ -273,15 +259,6 @@ export class StudentMenuPageComponent {
   constructor() {
     // The ticket's *Pay with* hint (D66): the balance as it is now, after any order or top-up since.
     this.wallet.load();
-    // The student's stars (R43): a failed read stars nothing, and a press still asks the API.
-    this.favouritesApi.getMine().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: favourites => {
-        const ids = new Set(favourites.items.map(item => item.menuItemId));
-        this.starred.set(ids);
-        this.pinned.set(ids);
-      },
-      error: () => undefined
-    });
     // Loads again when `?day=`, `?change=` or `?again=` changes while the page stays.
     effect(() => {
       const day = this.day();
@@ -293,33 +270,6 @@ export class StudentMenuPageComponent {
     effect(() => {
       const date = this.menuDate();
       untracked(() => this.readWaitlist(date));
-    });
-  }
-
-  starErrorOf(id: Guid): string {
-    const error = this.starError();
-    return error?.id === id ? error.message : '';
-  }
-
-  /** Stars or unstars the dish (R43, routes 62 and 63); a refusal is shown under the dish. */
-  toggleStar(id: Guid): void {
-    const unstarring = this.starred().has(id);
-    this.starBusy.set(id);
-    this.starError.set(null);
-    const request = unstarring ? this.favouritesApi.unstar(id) : this.favouritesApi.star(id);
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.starBusy.set(null);
-        this.starred.update(ids => {
-          const next = new Set(ids);
-          if (unstarring) next.delete(id); else next.add(id);
-          return next;
-        });
-      },
-      error: (error: unknown) => {
-        this.starBusy.set(null);
-        this.starError.set({ id, message: problemMessage(error, $localize`:@@menu.starFailed:Your favourite could not be saved. Please try again.`) });
-      }
     });
   }
 

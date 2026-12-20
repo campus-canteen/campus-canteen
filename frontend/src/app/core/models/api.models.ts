@@ -488,10 +488,6 @@ export interface NotificationsPage { items: StudentNotification[]; page: number;
 export type MarkNotificationsReadRequest = { ids: Guid[] } | { all: true };
 /** The dishes the student waits for on a day (route 58, R41). */
 export interface Waitlist { menuDate: IsoDate; menuItemIds: Guid[]; }
-/** A dish the student starred (route 61, R43), as it is now: `isActive` false while the canteen does not offer it. */
-export interface FavouriteDish { menuItemId: Guid; name: string; category: string; price: number; isActive: boolean; starredAtUtc: string; }
-/** The student's starred dishes, newest first (route 61). */
-export interface Favourites { items: FavouriteDish[]; }
 /** Route 52 (R37): the current password, so a session left open cannot delete the account. */
 export interface DeleteAccountRequest { password: string; }
 /** A student as the administrator sees it (R18 widened by D68, `StudentAccountResponse`). */

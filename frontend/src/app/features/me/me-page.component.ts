@@ -15,13 +15,12 @@ import { ChangePasswordComponent } from '../shell/change-password.component';
 import { ThemeSwitchComponent } from '../shell/theme-switch.component';
 import { DeleteAccountComponent } from './delete-account.component';
 import { EmailNotificationsComponent } from './email-notifications.component';
-import { FavouriteDishesComponent } from './favourite-dishes.component';
 import { MyDataComponent } from './my-data.component';
 
 /**
  * The student's Me, the profile (D68): the account and Sign out, My orders, Wallet and Spending (a phone's bottom bar has
  * no room for them), the name (R36), the allergens hidden on the menu (the menu's own filter, saved to the account by
- * `AllergenFilterStore`), the dishes starred on the menu (R43), the password (R26, PW3), the theme, the language (D57; the switch saves it to the account,
+ * `AllergenFilterStore`), the password (R26, PW3), the theme, the language (D57; the switch saves it to the account,
  * and a line says which language the emails come in), the notifications also sent by email (R40, D70), *Download my
  * data* and *Delete my account* (R37).
  */
@@ -29,7 +28,7 @@ import { MyDataComponent } from './my-data.component';
   selector: 'cc-me-page',
   imports: [
     RouterLink, IconComponent, AccountCardComponent, ChangePasswordComponent, ThemeSwitchComponent, LanguageSwitchComponent, ProfileNameComponent,
-    AllergenFilterComponent, MyDataComponent, DeleteAccountComponent, EmailNotificationsComponent, FavouriteDishesComponent
+    AllergenFilterComponent, MyDataComponent, DeleteAccountComponent, EmailNotificationsComponent
   ],
   template: `
     <main class="mx-auto max-w-2xl px-4 py-8 md:px-8 md:py-12">
@@ -65,11 +64,6 @@ import { MyDataComponent } from './my-data.component';
         <div aria-live="polite">
           @if (allergens.syncFailed()) { <p role="alert" class="mt-2 text-sm font-semibold text-danger" i18n="@@me.allergens.notSaved">Your choice could not be saved to your account. It still applies on this device.</p> }
         </div>
-      </section>
-      <section class="mt-8" aria-labelledby="favourites-title" data-me-favourites>
-        <h2 id="favourites-title" class="font-display text-xl font-bold text-fg" i18n="@@favourites.title">Favourite dishes</h2>
-        <p class="mb-3 mt-1 text-sm text-fg-muted" i18n="@@favourites.hint">The menu shows them first in their group.</p>
-        <cc-favourite-dishes />
       </section>
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="emails-title" data-me-emails>
         <h2 id="emails-title" class="font-display text-xl font-bold text-fg" i18n="@@emails.title">Email notifications</h2>

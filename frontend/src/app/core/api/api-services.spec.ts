@@ -14,7 +14,6 @@ import { SpendingApiService } from './spending-api.service';
 import { WalletsApiService } from './wallets-api.service';
 import { NotificationsApiService } from './notifications-api.service';
 import { WaitlistApiService } from './waitlist-api.service';
-import { FavouritesApiService } from './favourites-api.service';
 import { firstValueFrom } from 'rxjs';
 import { problemCode } from './api-error';
 
@@ -424,26 +423,6 @@ describe('API services', () => {
     const request = http.expectOne('/api/v1/me/notifications/read').request;
     expect(request.method).toBe('POST');
     expect(request.body).toEqual({ all: true });
-  });
-
-  it('given FavouritesApiService, when reading, then it GETs /api/v1/me/favourites', () => {
-    TestBed.inject(FavouritesApiService).getMine().subscribe();
-
-    expect(http.expectOne('/api/v1/me/favourites').request.method).toBe('GET');
-  });
-
-  it('given FavouritesApiService, when starring, then it PUTs to /api/v1/me/favourites/{dish} with no body', () => {
-    TestBed.inject(FavouritesApiService).star('dish-1').subscribe();
-
-    const request = http.expectOne('/api/v1/me/favourites/dish-1').request;
-    expect(request.method).toBe('PUT');
-    expect(request.body).toBeNull();
-  });
-
-  it('given FavouritesApiService, when unstarring, then it DELETEs /api/v1/me/favourites/{dish}', () => {
-    TestBed.inject(FavouritesApiService).unstar('dish-1').subscribe();
-
-    expect(http.expectOne('/api/v1/me/favourites/dish-1').request.method).toBe('DELETE');
   });
 
   it('given WaitlistApiService, when reading a day, then it GETs /api/v1/me/waitlist with the date', () => {

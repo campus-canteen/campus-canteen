@@ -3,7 +3,6 @@ using System.Text.Json;
 using CampusCanteen.Api.Features.Accounts.GetMyData;
 using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Carts;
-using CampusCanteen.Domain.Favourites;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Orders;
 using CampusCanteen.Domain.Wallets;
@@ -32,7 +31,7 @@ public class GetMyDataHandlerTests
         var orders = new FakeStudentOrdersReader(new StudentOrdersPage([order], 1));
         var wallets = new FakeWalletHistoryReader(new WalletHistoryPage(31m, [entry], 1));
         var handler = new GetMyDataHandler(
-            new FakeAccountRepository(_student), orders, new FakeCartRepository(cart), wallets, new FakeNotificationsReader(), new FakeWaitlistRepository(), new FakeFavouriteDishRepository(), _clock.ToCanteenClock());
+            new FakeAccountRepository(_student), orders, new FakeCartRepository(cart), wallets, new FakeNotificationsReader(), new FakeWaitlistRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 
@@ -60,7 +59,7 @@ public class GetMyDataHandlerTests
     public async Task Given_AStudentWithNothingYet_When_Exporting_Then_TheListsAreEmptyAndTheBalanceZero()
     {
         var handler = new GetMyDataHandler(
-            new FakeAccountRepository(_student), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), new FakeFavouriteDishRepository(), _clock.ToCanteenClock());
+            new FakeAccountRepository(_student), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 
@@ -72,26 +71,10 @@ public class GetMyDataHandlerTests
     }
 
     [Fact]
-    [Trait("Rule", "R43")]
-    public async Task Given_StarredDishes_When_Exporting_Then_TheFileHoldsEachDishAndWhenItWasStarred()
-    {
-        var now = _clock.GetUtcNow().UtcDateTime;
-        var favourites = new FakeFavouriteDishRepository(FavouriteDish.Star(_student.Id, _soup, now).Value);
-        var handler = new GetMyDataHandler(
-            new FakeAccountRepository(_student), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), favourites, _clock.ToCanteenClock());
-
-        var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
-
-        var favourite = JsonElement.Parse(result.Value.ToBytes()).GetProperty("favourites")[0];
-        favourite.GetProperty("menuItemId").GetGuid().Should().Be(_soup);
-        favourite.GetProperty("starredAtUtc").GetDateTime().Should().Be(now);
-    }
-
-    [Fact]
     public async Task Given_AnAccountGoneSinceTheSessionCheck_When_Exporting_Then_ReturnsNotFound()
     {
         var handler = new GetMyDataHandler(
-            new FakeAccountRepository(), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), new FakeFavouriteDishRepository(), _clock.ToCanteenClock());
+            new FakeAccountRepository(), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 

@@ -40,13 +40,6 @@ describe('MePageComponent', () => {
     expect(doc().querySelector('a[href="/orders"]')!.textContent).toContain('My orders');
   });
 
-  it('given Me, when shown, then it has the Favourite dishes section', () => {
-    const section = doc().querySelector('[data-me-favourites]')!;
-
-    expect(section.querySelector('h2')!.textContent).toContain('Favourite dishes');
-    expect(section.querySelector('cc-favourite-dishes')).not.toBeNull();
-  });
-
   it('given Me, when shown, then it links to the wallet', () => {
     expect(doc().querySelector('a[href="/wallet"]')!.textContent).toContain('Wallet');
   });

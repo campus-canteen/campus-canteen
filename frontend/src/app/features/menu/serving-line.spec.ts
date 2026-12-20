@@ -1,4 +1,4 @@
-import { dishesOf, portionsByCategory, servingLine, starredFirst } from './serving-line';
+import { dishesOf, portionsByCategory, servingLine } from './serving-line';
 import { dish, entry, menu, product } from '../../../testing/api-fakes';
 
 describe('serving-line', () => {
@@ -46,29 +46,5 @@ describe('portionsByCategory', () => {
     const parts = portionsByCategory(line);
 
     expect(parts).toEqual([{ category: 'Soup', left: 0, total: 8 }, { category: 'Main', left: 4, total: 15 }]);
-  });
-});
-
-describe('starredFirst', () => {
-  const soup = dish({ name: 'Bean soup', category: 'Soup' });
-  const tomato = dish({ name: 'Tomato soup', category: 'Soup' });
-  const chicken = dish({ name: 'Chicken', category: 'Main' });
-  const pasta = dish({ name: 'Pasta', category: 'Main' });
-
-  it('given starred dishes, when ordered, then each group shows its starred ones first and keeps the rest in its order', () => {
-    const groups = servingLine([soup, tomato, chicken, pasta]);
-
-    const ordered = starredFirst(groups, new Set([tomato.id, pasta.id]));
-
-    expect(ordered.map(group => [group.category, group.dishes.map(d => d.name)])).toEqual([
-      ['Soup', ['Tomato soup', 'Bean soup']],
-      ['Main', ['Pasta', 'Chicken']]
-    ]);
-  });
-
-  it('given no stars, when ordered, then the serving line is as it was', () => {
-    const groups = servingLine([soup, tomato, chicken, pasta]);
-
-    expect(starredFirst(groups, new Set())).toEqual(groups);
   });
 });

@@ -60,24 +60,5 @@ public sealed class GetMyDataEndpointTests : IDisposable
         json.GetProperty("wallet").GetProperty("balance").GetDecimal().Should().Be(0m);
     }
 
-    [Fact]
-    [Trait("Rule", "R43")]
-    public async Task Given_AStarredDish_When_Downloading_Then_TheFileHoldsTheStarOnly()
-    {
-        var manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
-        var soup = await manager.CreateMenuItemAsync("Soup");
-        var student = await _factory.CreateStudentAsync();
-        await student.PutAsync($"{ApiClientExtensions.MyFavourites}/{soup.Id}", null);
-        var other = await _factory.CreateStudentAsync();
-        await other.PutAsync($"{ApiClientExtensions.MyFavourites}/{soup.Id}", null);
-
-        var json = JsonElement.Parse(await student.GetStringAsync(ApiClientExtensions.MyData));
-
-        var favourites = json.GetProperty("favourites");
-        favourites.GetArrayLength().Should().Be(1);
-        favourites[0].GetProperty("menuItemId").GetGuid().Should().Be(soup.Id);
-        (await _factory.InDatabaseAsync(db => db.FavouriteDishes.CountAsync())).Should().Be(2);
-    }
-
     public void Dispose() => _factory.Dispose();
 }

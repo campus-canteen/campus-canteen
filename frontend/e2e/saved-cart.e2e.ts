@@ -35,8 +35,8 @@ test.describe('saved cart', () => {
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
     // 10 portions cooked: one order takes at most 2 (R29, the API's maxPerOrder), though 8 are left.
-    await expect(dishCard(page, soup.name).locator('[data-add]')).toHaveText(/At most 2 per order/);
-    await expect(dishCard(page, soup.name).locator('[data-add]')).toBeDisabled();
+    await expect(dishCard(page, soup.name).getByRole('button')).toHaveText(/At most 2 per order/);
+    await expect(dishCard(page, soup.name).getByRole('button')).toBeDisabled();
     await expectNoA11yViolations(page, 'the menu with a dish at its share');
     await dishCard(page, pasta.name).getByRole('button', { name: 'Add to cart' }).click();
     await openTicket(page);

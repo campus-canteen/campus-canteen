@@ -30,17 +30,6 @@ export function servingLine<T extends LineDish>(dishes: T[]): DishGroup<T>[] {
     .sort((a, b) => LINE_ORDER.indexOf(foodTone(a.category)) - LINE_ORDER.indexOf(foodTone(b.category)) || a.category.localeCompare(b.category));
 }
 
-/**
- * The starred dishes first within each group (R43), the rest after them, each part in the group's own order; the groups
- * keep theirs. A star is the student's, so this is the UI's order only.
- */
-export function starredFirst<T extends LineDish & { id: string }>(groups: DishGroup<T>[], starred: ReadonlySet<string>): DishGroup<T>[] {
-  return groups.map(group => ({
-    category: group.category,
-    dishes: [...group.dishes.filter(dish => starred.has(dish.id)), ...group.dishes.filter(dish => !starred.has(dish.id))]
-  }));
-}
-
 /** One category's portions on a menu, for the menu's hero band (UI5). */
 export interface CategoryPortions { category: string; left: number; total: number }
 

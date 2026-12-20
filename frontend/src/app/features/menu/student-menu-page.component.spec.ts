@@ -64,17 +64,9 @@ describe('StudentMenuPageComponent', () => {
       .forEach(request => request.flush({ menuDate: request.request.params.get('date'), menuItemIds: ids }));
   }
 
-  /** Answers the student's stars (route 61, R43) still asked: `ids` are the starred dishes. */
-  function answerFavourites(ids: string[] = []): void {
-    http.match(r => r.url === '/api/v1/me/favourites' && r.method === 'GET')
-      .filter(request => !request.cancelled)
-      .forEach(request => request.flush({ items: ids.map(menuItemId => ({ menuItemId, name: 'Dish', category: 'Soup', price: 10, isActive: true, starredAtUtc: '2026-11-01T08:00:00Z' })) }));
-  }
-
   afterEach(() => {
     vi.useRealTimers();
     answerWaitlists();
-    answerFavourites();
     http.verify();
   });
 
@@ -705,90 +697,6 @@ describe('StudentMenuPageComponent', () => {
 
       expect(soupCard().querySelector('[data-wait-error]')?.textContent).toContain('This could not be saved.');
       expect(wait().getAttribute('aria-pressed')).toBe('false');
-    });
-  });
-  describe('the stars (R43)', () => {
-    const bean = product({ name: 'Bean soup', category: 'Soup' });
-    const twoSoups = menu('2026-11-03', [entry(bean.id), entry(soup.id)]);
-    const cards = () => Array.from(fixture.nativeElement.querySelectorAll('cc-product-card') as NodeListOf<HTMLElement>);
-    const names = () => cards().map(card => card.querySelector('h3')!.textContent!.trim());
-    const starOf = (name: string) => cards().find(card => card.textContent!.includes(name))!.querySelector('[data-star]') as HTMLButtonElement;
-
-    it('given a starred dish, when the menu shows, then it comes first in its group and its star is pressed', () => {
-      answerFavourites([soup.id]);
-      answerLoad(settings({ todayOrdersClosed: true }), [today, twoSoups], [soup, bean]);
-
-      expect(names()).toEqual(['Tomato soup', 'Bean soup']);
-      expect(starOf('Tomato soup').getAttribute('aria-pressed')).toBe('true');
-      expect(starOf('Bean soup').getAttribute('aria-pressed')).toBe('false');
-    });
-
-    it('given no stars, when the menu shows, then the group is by name', () => {
-      answerFavourites();
-      answerLoad(settings({ todayOrdersClosed: true }), [today, twoSoups], [soup, bean]);
-
-      expect(names()).toEqual(['Bean soup', 'Tomato soup']);
-    });
-
-    it('given the stars cannot be read, when the menu shows, then nothing is starred and the menu is by name', () => {
-      http.expectOne('/api/v1/me/favourites').flush(null, { status: 500, statusText: 'Server Error' });
-      answerLoad(settings({ todayOrdersClosed: true }), [today, twoSoups], [soup, bean]);
-
-      expect(names()).toEqual(['Bean soup', 'Tomato soup']);
-      expect(starOf('Bean soup').getAttribute('aria-pressed')).toBe('false');
-    });
-
-    it('given a dish not starred, when its star is pressed, then it PUTs the dish, the star is pressed and the card stays in place', () => {
-      answerFavourites();
-      answerLoad(settings({ todayOrdersClosed: true }), [today, twoSoups], [soup, bean]);
-
-      starOf('Tomato soup').click();
-      const request = http.expectOne('/api/v1/me/favourites/' + soup.id);
-      expect(request.request.method).toBe('PUT');
-      request.flush(null);
-      fixture.detectChanges();
-
-      expect(starOf('Tomato soup').getAttribute('aria-pressed')).toBe('true');
-      expect(names()).toEqual(['Bean soup', 'Tomato soup']);
-    });
-
-    it('given a starred dish, when its star is pressed, then it DELETEs the star and the star is no longer pressed', () => {
-      answerFavourites([soup.id]);
-      answerLoad(settings({ todayOrdersClosed: true }), [today, twoSoups], [soup, bean]);
-
-      starOf('Tomato soup').click();
-      const request = http.expectOne('/api/v1/me/favourites/' + soup.id);
-      expect(request.request.method).toBe('DELETE');
-      request.flush(null);
-      fixture.detectChanges();
-
-      expect(starOf('Tomato soup').getAttribute('aria-pressed')).toBe('false');
-    });
-
-    it('given a star on its way, when shown, then that star is aria-disabled until the answer', () => {
-      answerFavourites();
-      answerLoad(settings({ todayOrdersClosed: true }), [today, twoSoups], [soup, bean]);
-
-      starOf('Tomato soup').click();
-      fixture.detectChanges();
-      expect(starOf('Tomato soup').getAttribute('aria-disabled')).toBe('true');
-      http.expectOne('/api/v1/me/favourites/' + soup.id).flush(null);
-      fixture.detectChanges();
-
-      expect(starOf('Tomato soup').getAttribute('aria-disabled')).toBeNull();
-    });
-
-    it('given a refusal, when it answers, then it shows under the dish and the star is not pressed', () => {
-      answerFavourites();
-      answerLoad(settings({ todayOrdersClosed: true }), [today, twoSoups], [soup, bean]);
-
-      starOf('Tomato soup').click();
-      http.expectOne('/api/v1/me/favourites/' + soup.id).flush(null, { status: 500, statusText: 'Server Error' });
-      fixture.detectChanges();
-
-      const card = cards().find(c => c.textContent!.includes('Tomato soup'))!;
-      expect(card.querySelector('[data-star-error]')?.textContent).toContain('Your favourite could not be saved.');
-      expect(starOf('Tomato soup').getAttribute('aria-pressed')).toBe('false');
     });
   });
 });

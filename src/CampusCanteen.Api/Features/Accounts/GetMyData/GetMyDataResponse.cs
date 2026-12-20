@@ -1,7 +1,6 @@
 using System.Text.Json;
 
 using CampusCanteen.Domain.Carts;
-using CampusCanteen.Domain.Favourites;
 using CampusCanteen.Domain.MenuItems;
 using CampusCanteen.Domain.Notifications;
 using CampusCanteen.Domain.Orders;
@@ -40,7 +39,6 @@ public sealed record GetMyDataResponse(string FileName, MyDataExport Data)
             {
                 Notifications = data.Notifications.Items.Select(MyDataNotification.From).ToArray(),
                 Waitlist = data.Waitlist.Select(MyDataWaitlistEntry.From).ToArray(),
-                Favourites = data.Favourites.Select(MyDataFavourite.From).ToArray(),
             });
     }
 
@@ -59,9 +57,6 @@ public sealed record MyDataExport(
 
     /// <summary>The dishes the student waits for (D70).</summary>
     public IReadOnlyList<MyDataWaitlistEntry> Waitlist { get; init; } = [];
-
-    /// <summary>The starred dishes, newest first (R43).</summary>
-    public IReadOnlyList<MyDataFavourite> Favourites { get; init; } = [];
 }
 
 public sealed record MyDataAccount(
@@ -148,15 +143,5 @@ public sealed record MyDataWaitlistEntry(DateOnly MenuDate, Guid MenuItemId, Dat
     {
         ArgumentNullException.ThrowIfNull(entry);
         return new(entry.MenuDate, entry.MenuItemId, entry.CreatedAtUtc);
-    }
-}
-
-/// <summary>A dish the student starred (R43).</summary>
-public sealed record MyDataFavourite(Guid MenuItemId, DateTime StarredAtUtc)
-{
-    public static MyDataFavourite From(FavouriteDish favourite)
-    {
-        ArgumentNullException.ThrowIfNull(favourite);
-        return new(favourite.MenuItemId, favourite.CreatedAtUtc);
     }
 }
