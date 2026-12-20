@@ -5,7 +5,7 @@
 Sprints are **one week** long and run back to back from **Thursday to Thursday**. The one exception is **Sprint 5, which lasts two weeks** because an exam week falls inside it.
 
 - **Sprints 0–2 are set by the teacher.** Their requirements are binding, like the brief, and are summarised below.
-- **From Sprint 3 the team plans its own sprints.** At the start of each sprint we pick work from the [brief backlog](#brief-backlog-not-yet-assigned-to-a-sprint) and add the sprint here with its goal, scope, owners and deliverables. The brief stays binding; how we reach it is our choice.
+- **From Sprint 3 the team plans its own sprints.** At the start of each sprint we pick work from the [brief backlog](#brief-backlog-not-yet-assigned-to-a-sprint) and add the sprint here with its goal, scope, owners and deliverables. A deliverable is ticked in its sprint's file as soon as its PR is merged on `main`, with the PR number and the date (from Sprint 9), so the file shows the sprint's progress day by day. The brief stays binding; how we reach it is our choice.
 - **When a sprint changes our plan,** the rest of this README is updated in the same PR.
 - **Calendar:** Sprints 0–5 start on 8 Oct 2026 + *N* weeks. From Sprint 6, after the two-week Sprint 5, Sprint *N* starts on 8 Oct 2026 + (*N* + 1) weeks. Each sprint ends when the next one starts.
 - **Final presentation:** around **February 2027** (exact date to be announced). Sprints continue weekly until then; any break is recorded in the table below.

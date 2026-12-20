@@ -12,7 +12,7 @@ University team project (5 people, .NET 11). The plan is the README's chapters: 
 
 Any change to behaviour, a rule, a route, an error code, the layout or a decision must update the docs in the **same change**: rules in §5 (`docs/readme/05-business-rules.md`), routes and error mapping in §7 (`07-api-surface.md`), layout in §8.2 (`08-architecture.md`), tests in §11 (`11-testing-strategy.md`), decisions in §15 (`15-decisions.md`) together with their ADR in `docs/adr/` (`NNN-title.md`, `NNN` = the D number; mark a replaced one **Superseded**). Rule IDs (`R1`…) and decision IDs (`D1`…) are stable: add new ones, never renumber. "README §N" keeps meaning chapter N, wherever it is written.
 
-When a new sprint starts (Sprint 3 on, planned by the team): add it to the §12 table (`docs/readme/12-sprints.md`, with its link under *Each sprint*) and give it its own file, `docs/sprints/sprint-NN.md` (goal → scope taken from the brief backlog → who does what → deliverables), remove its items from the backlog, then list the other README sections it affects.
+When a new sprint starts (Sprint 3 on, planned by the team): add it to the §12 table (`docs/readme/12-sprints.md`, with its link under *Each sprint*) and give it its own file, `docs/sprints/sprint-NN.md` (goal → scope taken from the brief backlog → who does what → deliverables), remove its items from the backlog, then list the other README sections it affects. During the sprint, tick a deliverable in its sprint's file as soon as its PR is merged on `main`, with the PR number and the date (README §12), not all at the wrap-up.
 
 ## Code generation
 
