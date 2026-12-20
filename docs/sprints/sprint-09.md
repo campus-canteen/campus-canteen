@@ -28,7 +28,7 @@
 - [x] Waste and leftovers (item 2): the read interface, the report's and *Today*'s columns, the CSV, with tests and specs (#208, merged 20 Dec)
 - [ ] A forecast chosen on evidence (item 3, D73): the comparison in Evaluate, the served model decided, the backtest chart, §10 updated
 - [ ] Email that does not expire (item 4, D74): the decision, the implementation, §17 updated, the weekly renewal gone
-- [ ] Staff security (item 5): sessions and *Sign out everywhere*, the audit log and its page, M1's migration, tests and specs
+- [x] Staff security (item 5): sessions and *Sign out everywhere*, the audit log and its page, the migrations (made by M5 with M1's agreement), tests and specs (#218 and #219, merged 20 Dec)
 - [ ] Hosting (item 6, D75): the decision, the deploy, the smoke test, the backup, §17 and §18
 - [ ] Shared development secrets (item 7, D76): the decision, the encrypted file with every teammate's key, the script that runs the API with it, §17 updated
 - [ ] Sprint-end `code-review` entry in `REVIEW.md` and the `fix/` PR for its findings (last)
