@@ -986,6 +986,16 @@
     "spending.empty": "Nimic plătit în această perioadă.",
     "spending.emptyHint": "Niciun prânz plătit de tine nu cade între aceste date. Un prânz comandat pentru o zi de mai târziu se socotește în ziua aceea: alege o ultimă zi mai târzie ca să apară.",
     "wallet.spendingLink": "Vezi ce ai cheltuit",
-    "me.spendingHint": "Pe luni și pe preparate"
+    "me.spendingHint": "Pe luni și pe preparate",
+    "manage.leftover": "Rămase",
+    "manage.wasted": "Risipite",
+    "manage.noShowValue": "Valoarea neridicatelor",
+    "period.wasteRate": "{$percent} % din porțiile gătite s-au risipit ({$leftover} necomandate, {$noShow} neridicate). Porțiile neridicate fuseseră comandate la {$value}.",
+    "today.waste": "Risipă",
+    "today.wasteSentence": "Porții risipite azi: {$START_TAG_SPAN}{$INTERPOLATION}{$CLOSE_TAG_SPAN} ({$INTERPOLATION_1} necomandate, {$INTERPOLATION_2} neridicate). Porțiile neridicate fuseseră comandate la {$START_TAG_SPAN_1}{$INTERPOLATION_3}{$CLOSE_TAG_SPAN}.",
+    "today.wasteUnmarked": "Comenzile pe care ghișeul nu le-a marcat încă nu sunt numărate.",
+    "today.wastePerDish": "Risipă pe preparat",
+    "today.wasteLater": "Risipa apare aici după ce se termină ultimul interval de ridicare, la {$INTERPOLATION}.",
+    "today.wasteNoWindows": "Risipa apare aici după ce se termină intervalele de ridicare de azi."
   }
 }

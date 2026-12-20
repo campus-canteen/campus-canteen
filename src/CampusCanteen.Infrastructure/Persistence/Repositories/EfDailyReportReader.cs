@@ -49,11 +49,14 @@ public sealed class EfDailyReportReader(CampusCanteenDbContext context) : IDaily
                     .ToList(),
             });
 
-    /// <summary>Each dish of the menu with its portions by order status and turned away, ordered by name.</summary>
+    /// <summary>Each dish of the menu with its portions by order status, turned away, and the no-shows' value, ordered by name.</summary>
     private static List<DailyReportDish> Dishes(List<EntryRow> entries, List<DemandCount> demand, List<TurnedAwayCount> turnedAway)
     {
         int Portions(Guid menuItemId, OrderStatus status) =>
             demand.Where(row => row.MenuItemId == menuItemId && row.Status == status).Sum(row => row.Portions);
+
+        decimal NoShowValue(Guid menuItemId) =>
+            demand.Where(row => row.MenuItemId == menuItemId && row.Status == OrderStatus.NoShow).Sum(row => row.Value);
 
         return entries
             .Select(entry => new DailyReportDish(
@@ -64,7 +67,8 @@ public sealed class EfDailyReportReader(CampusCanteenDbContext context) : IDaily
                 Portions(entry.MenuItemId, OrderStatus.Placed),
                 Portions(entry.MenuItemId, OrderStatus.PickedUp),
                 Portions(entry.MenuItemId, OrderStatus.NoShow),
-                turnedAway.Where(row => row.MenuItemId == entry.MenuItemId).Sum(row => row.Portions)))
+                turnedAway.Where(row => row.MenuItemId == entry.MenuItemId).Sum(row => row.Portions),
+                NoShowValue(entry.MenuItemId)))
             .OrderBy(dish => dish.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }

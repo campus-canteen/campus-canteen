@@ -23,7 +23,8 @@ public sealed record DailyReport(Guid MenuId, DateOnly Date, IReadOnlyList<Daily
 /// One dish of the day. <paramref name="ToCollect"/>, <paramref name="PickedUp"/> and <paramref name="NoShow"/> are
 /// portions in orders that are <c>Placed</c>, <c>PickedUp</c> and <c>NoShow</c>; <paramref name="Name"/> is
 /// <c>null</c> when the dish no longer exists. <paramref name="TurnedAway"/> is the portions sold-out refusals asked for
-/// (R19), of students who did not get the dish that day after all.
+/// (R19), of students who did not get the dish that day after all. <paramref name="NoShowValue"/> is what the
+/// <c>NoShow</c> portions were ordered at, in RON: each line's quantity times its ordering-time price (R32).
 /// </summary>
 public sealed record DailyReportDish(
     Guid MenuItemId,
@@ -33,6 +34,7 @@ public sealed record DailyReportDish(
     int ToCollect,
     int PickedUp,
     int NoShow,
-    int TurnedAway);
+    int TurnedAway,
+    decimal NoShowValue);
 
 public sealed record DailyReportSlot(TimeOnly Start, TimeOnly End, int Capacity, int Booked);

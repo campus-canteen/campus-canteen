@@ -1,3 +1,4 @@
+using CampusCanteen.Api.Features.MenuItems.UpdateMenuItem;
 using CampusCanteen.Api.Features.Orders.PlaceOrder;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Infrastructure.Persistence.Repositories;
@@ -55,8 +56,8 @@ public sealed class EfDailyReportReaderTests : IAsyncLifetime, IDisposable
         report.Value.MenuId.Should().Be(menu.Id);
         report.Value.Date.Should().Be(Monday);
         report.Value.Dishes.Should().Equal(
-            new DailyReportDish(pasta.Id, "Pasta", 10, 8, ToCollect: 1, PickedUp: 0, NoShow: 1, TurnedAway: 0),
-            new DailyReportDish(soup.Id, "Tomato soup", 10, 8, ToCollect: 1, PickedUp: 1, NoShow: 0, TurnedAway: 10));
+            new DailyReportDish(pasta.Id, "Pasta", 10, 8, ToCollect: 1, PickedUp: 0, NoShow: 1, TurnedAway: 0, NoShowValue: 10m),
+            new DailyReportDish(soup.Id, "Tomato soup", 10, 8, ToCollect: 1, PickedUp: 1, NoShow: 0, TurnedAway: 10, NoShowValue: 0m));
         report.Value.Slots.Should().Equal(new DailyReportSlot(new TimeOnly(12, 0), new TimeOnly(12, 15), 20, 4));
         commands.Should().Be(3);
     }
@@ -72,8 +73,29 @@ public sealed class EfDailyReportReaderTests : IAsyncLifetime, IDisposable
 
         var (report, _) = await _factory.ReadAsync(db => new EfDailyReportReader(db).GetAsync(Monday));
 
-        report.Value.Dishes.Should().Equal(new DailyReportDish(soup.Id, "Tomato soup", 10, 10, 0, 0, 0, 0));
+        report.Value.Dishes.Should().Equal(new DailyReportDish(soup.Id, "Tomato soup", 10, 10, 0, 0, 0, 0, 0m));
         report.Value.Slots.Should().Equal(new DailyReportSlot(new TimeOnly(12, 0), new TimeOnly(12, 15), 20, 0));
+    }
+
+    [Fact]
+    [Trait("Rule", "R32")]
+    public async Task Given_ADishsPriceChangedAfterItsNoShowsWereOrdered_When_Reading_Then_TheNoShowValueKeepsTheOrderingTimePrices()
+    {
+        var soup = await _manager.CreateMenuItemAsync("Tomato soup", 12.50m);
+        await _manager.PublishMenuAsync(Monday, soup.Id);
+        var counter = await _factory.CreateClientAsAsync(AccountRole.CounterStaff);
+        var twoPortions = await (await _factory.CreateStudentAsync()).PostAsJsonAsync(ApiClientExtensions.Orders, Portions(Monday, soup.Id, 2));
+        var order = await twoPortions.Content.ReadFromJsonAsync<PlaceOrderResponse>();
+        await _manager.PutAsJsonAsync($"{ApiClientExtensions.MenuItems}/{soup.Id}", new UpdateMenuItemRequest("Tomato soup", "Soup", 20m, null));
+        var later = await (await _factory.CreateStudentAsync()).PlaceOrderAsync(Monday, soup.Id);
+        _factory.Clock.Advance(TimeSpan.FromHours(3));
+        await counter.MarkNoShowAsync(order!.Id);
+        await counter.MarkNoShowAsync(later.Id);
+
+        var (report, _) = await _factory.ReadAsync(db => new EfDailyReportReader(db).GetAsync(Monday));
+
+        // 2 × 12.50 at the old price, 1 × 20 at the new one.
+        report.Value.Dishes.Should().Equal(new DailyReportDish(soup.Id, "Tomato soup", 10, 7, 0, 0, NoShow: 3, 0, NoShowValue: 45m));
     }
 
     public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);
