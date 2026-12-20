@@ -70,9 +70,10 @@ describe('CounterPageComponent', () => {
   });
 
   afterEach(() => {
-    http.verify();
+    // The real timers first: if verify throws, the fake ones would leak into the worker's next specs.
     vi.useRealTimers();
     vi.restoreAllMocks();
+    http.verify();
   });
 
   it('given today\'s orders at 12:20, when loaded, then the day is named and the window being served comes first, marked Now', async () => {
