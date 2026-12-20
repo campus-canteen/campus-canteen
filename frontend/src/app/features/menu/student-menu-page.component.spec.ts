@@ -335,6 +335,23 @@ describe('StudentMenuPageComponent', () => {
       fixture.detectChanges();
     }
 
+    it('given the load failing, when opened to change an order, then only the load\'s message shows, not that the order cannot change', () => {
+      answerLoad(settings(), [today, tomorrow], [soup, pasta]);
+      fixture.componentRef.setInput('day', '2026-11-03');
+      fixture.componentRef.setInput('change', order.id);
+      fixture.detectChanges();
+      http.expectOne('/api/v1/canteen/settings').flush(settings());
+      http.expectOne(r => r.url === '/api/v1/daily-menus').flush({ items: [today, tomorrow] });
+      http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup, pasta] });
+
+      http.expectOne(r => r.url === '/api/v1/me/orders').flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(text()).toContain('The menus could not be loaded. Please try again.');
+      expect(text()).not.toContain('This order can no longer be changed');
+      expect(TestBed.inject(CartStore).changing()).toBeNull();
+    });
+
     it('given a placed order, when opened to change it, then the ticket holds its dishes and window and saves instead of placing', () => {
       openChange([order]);
 
@@ -466,6 +483,22 @@ describe('StudentMenuPageComponent', () => {
       vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
 
       expect(notice()).toBe('None of the dishes of your order of Tue 27 Oct can be ordered for Mon 2 Nov: they are not on its menu or none are left.');
+      expect(TestBed.inject(CartStore).count()).toBe(0);
+    });
+
+    it('given the load failing, when opened to order again, then only the load\'s message shows, not that the order was not found', () => {
+      answerLoad(settings(), [today, tomorrow], [soup, pasta, cake]);
+      fixture.componentRef.setInput('again', past.id);
+      fixture.detectChanges();
+      http.expectOne('/api/v1/canteen/settings').flush(settings());
+      http.expectOne(r => r.url === '/api/v1/daily-menus').flush({ items: [today, tomorrow] });
+      http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup, pasta, cake] });
+
+      http.expectOne(r => r.url === '/api/v1/me/orders').flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(text()).toContain('The menus could not be loaded. Please try again.');
+      expect(notice()).toBe('');
       expect(TestBed.inject(CartStore).count()).toBe(0);
     });
 

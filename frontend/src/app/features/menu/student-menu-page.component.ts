@@ -37,6 +37,8 @@ interface MenuPageData {
   menus: { items: DailyMenu[] };
   products: { items: Product[] };
   orders: StudentOrdersResponse;
+  /** True when the load failed: its banner says so, and no order is looked up to change or repeat. */
+  failed?: true;
 }
 
 /**
@@ -391,7 +393,7 @@ export class StudentMenuPageComponent {
       })),
       catchError((error: unknown) => {
         this.error.set(problemMessage(error, $localize`:@@menus.loadFailed:The menus could not be loaded. Please try again.`));
-        return of({ menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] }, orders: noOrders });
+        return of({ menus: { items: [] as DailyMenu[] }, products: { items: [] as Product[] }, orders: noOrders, failed: true as const });
       })
     );
   }
@@ -400,7 +402,7 @@ export class StudentMenuPageComponent {
    * Shows what `fetch` loaded: the day chosen, whose saved cart the cart loads (D60), then the change started, when the
    * order is still placed and its day is shown, or a past order's dishes put on the ticket (`orderAgain`).
    */
-  private show({ menus, products, orders }: MenuPageData, wanted: IsoDate | undefined, changeId?: Guid, againId?: Guid): void {
+  private show({ menus, products, orders, failed }: MenuPageData, wanted: IsoDate | undefined, changeId?: Guid, againId?: Guid): void {
     this.loading.set(false);
     this.menus.set(menus.items);
     this.products.set(products.items);
@@ -412,8 +414,9 @@ export class StudentMenuPageComponent {
     // Order again starts a new order: a change of another order in progress (kept by this tab only) is dropped.
     if (againId && this.cart.changing()) this.cart.reset();
     this.cart.forDate(date, this.dishes(), this.selectedMenu()?.slots ?? []);
-    if (changeId) this.startChange(orders.items.find(order => order.id === changeId), date);
-    if (againId) this.orderAgain(orders.items.find(order => order.id === againId), againDate);
+    // After a failed load the orders were never read: the load's banner stays, never "cannot be changed" or "not found".
+    if (changeId && !failed) this.startChange(orders.items.find(order => order.id === changeId), date);
+    if (againId && !failed) this.orderAgain(orders.items.find(order => order.id === againId), againDate);
     this.cart.keepPickupIn(this.selectedMenu()?.slots ?? []);
   }
 
