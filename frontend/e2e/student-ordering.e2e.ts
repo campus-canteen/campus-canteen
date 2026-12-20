@@ -32,8 +32,8 @@ test.describe('student ordering', () => {
     await expect(page.getByText('Allergens are entered by the canteen. If you have an allergy, check at the counter.')).toHaveCount(1);
     await expect(page.locator('[data-hero-portions]').getByText('of 2 portions left on this menu')).toBeVisible();
     await dishCard(page, soup.name).getByRole('button', { name: 'Add to cart' }).click();
-    await expect(dishCard(page, soup.name).getByRole('button')).toHaveText(/All portions in your cart/);
-    await expect(dishCard(page, soup.name).getByRole('button')).toBeDisabled();
+    await expect(dishCard(page, soup.name).locator('[data-add]')).toHaveText(/All portions in your cart/);
+    await expect(dishCard(page, soup.name).locator('[data-add]')).toBeDisabled();
     await openTicket(page);
     await expect(page.locator('cc-cart-panel').getByText(`Orders close at ${canteen.cutoff} on ${formatMenuDate(date)}.`)).toBeVisible();
     await page.locator('cc-cart-panel').getByRole('button', { name: /^12:15/ }).click();
@@ -101,7 +101,7 @@ test.describe('student ordering', () => {
     await page.getByRole('button', { name: `Today, ${formatMenuDate(canteen.today)}` }).click();
 
     await expect(page.getByText(`Ordering closed at ${canteen.orderCutoffLocal.slice(0, 5)}.`).first()).toBeVisible();
-    await expect(page.locator('cc-product-card').first().getByRole('button')).toBeDisabled();
+    await expect(page.locator('cc-product-card').first().locator('[data-add]')).toBeDisabled();
     await expectNoA11yViolations(page, 'the menu of a closed day');
   });
 });

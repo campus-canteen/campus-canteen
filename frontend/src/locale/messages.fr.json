@@ -1003,6 +1003,17 @@
     "menu.again.none": "Aucun plat de votre commande du {$from} ne peut être commandé pour le {$day} : ils ne sont pas à son menu ou il n’en reste plus.",
     "menu.again.added": "Les plats de votre commande du {$from} sont sur votre ticket pour le {$day} – vérifiez-les et choisissez un créneau de retrait.",
     "menu.again.missing": "Laissés de côté, absents de ce menu ou épuisés : {$names}.",
-    "menu.again.fewer": "Moins de portions que la dernière fois, autant qu’une commande peut en prendre : {$names}."
+    "menu.again.fewer": "Moins de portions que la dernière fois, autant qu’une commande peut en prendre : {$names}.",
+    "favourites.removeOf": "Retirer {$name} des favoris",
+    "favourites.loading": "Chargement de vos plats favoris.",
+    "favourites.empty": "Pas encore de plat favori. Ajoutez une étoile à un plat du menu et il s’y affichera en premier.",
+    "favourites.title": "Plats favoris",
+    "favourites.price": "Prix",
+    "favourites.notOffered": "Pas proposé en ce moment",
+    "favourites.loadFailed": "Vos plats favoris n’ont pas pu être chargés. Réessayez.",
+    "favourites.removeFailed": "Le plat n’a pas pu être retiré de vos favoris. Réessayez.",
+    "favourites.hint": "Le menu les affiche en premier dans leur groupe.",
+    "dish.favourite": "Favori",
+    "menu.starFailed": "Votre favori n’a pas pu être enregistré. Veuillez réessayer."
   }
 }

@@ -63,7 +63,7 @@ test.describe('languages', () => {
     await page.getByRole('button', { name: dayIn('ro', date) }).click();
     const card = page.locator('cc-product-card', { hasText: soup.name });
     await card.getByRole('button', { name: ro['dish.addToCart'] }).click();
-    await expect(card.getByRole('button')).toHaveText(ro['dish.allInCart']);
+    await expect(card.locator('[data-add]')).toHaveText(ro['dish.allInCart']);
 
     await profile(page).click();
     await switchTo(page, 'Français');
@@ -72,8 +72,8 @@ test.describe('languages', () => {
     await page.getByRole('navigation').filter({ visible: true }).getByRole('link', { name: /^Menu\b/ }).click();
     await page.getByRole('button', { name: dayIn('fr', date) }).click();
     // The portion is still in the cart after the reload: the card says so in French.
-    await expect(card.getByRole('button')).toHaveText(fr['dish.allInCart']);
-    await expect(card.getByRole('button')).toBeDisabled();
+    await expect(card.locator('[data-add]')).toHaveText(fr['dish.allInCart']);
+    await expect(card.locator('[data-add]')).toBeDisabled();
 
     await profile(page).click();
     await switchTo(page, 'English');

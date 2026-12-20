@@ -205,4 +205,56 @@ describe('ProductCardComponent', () => {
       expect(fixture.nativeElement.querySelector('[data-wait-error]').getAttribute('role')).toBe('alert');
     });
   });
+  describe('the star (R43)', () => {
+    const star = () => fixture.nativeElement.querySelector('[data-star]') as HTMLButtonElement;
+
+    it('given a dish not starred, when shown, then the star is unpressed, named Favourite and described by the dish', () => {
+      fixture.detectChanges();
+
+      expect(star().getAttribute('aria-pressed')).toBe('false');
+      expect(star().textContent!.trim()).toBe('Favourite');
+      expect(document.getElementById(star().getAttribute('aria-describedby')!)?.textContent).toContain('Tomato soup');
+    });
+
+    it('given a starred dish, when shown, then the star is pressed', () => {
+      fixture.componentRef.setInput('starred', true);
+
+      fixture.detectChanges();
+
+      expect(star().getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('given a closed day, when shown, then the star is still offered', () => {
+      fixture.componentRef.setInput('closed', true);
+
+      fixture.detectChanges();
+
+      expect(star().disabled).toBe(false);
+    });
+
+    it('given the star, when pressed, then it asks to toggle, and while busy it stays in place and ignores presses', () => {
+      let toggles = 0;
+      fixture.componentInstance.toggleStar.subscribe(() => toggles++);
+      fixture.detectChanges();
+
+      star().click();
+      fixture.componentRef.setInput('starBusy', true);
+      fixture.detectChanges();
+      star().click();
+
+      expect(toggles).toBe(1);
+      expect(star().getAttribute('aria-disabled')).toBe('true');
+      expect(star().disabled).toBe(false);
+    });
+
+    it('given a refusal, when shown, then it is an alert under the dish', () => {
+      fixture.componentRef.setInput('starError', 'Your favourite could not be saved.');
+
+      fixture.detectChanges();
+
+      const alert = fixture.nativeElement.querySelector('[data-star-error]');
+      expect(alert.getAttribute('role')).toBe('alert');
+      expect(alert.textContent).toContain('Your favourite could not be saved.');
+    });
+  });
 });
