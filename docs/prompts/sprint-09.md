@@ -33,3 +33,11 @@
 - **Result:** two SYNTHETIC databases of 26 weeks (seed 42; seed 99 with the exam dip in weeks 22 and 23) in a temporary folder, each backtested over the last 20 weeks with 20 SSA variants (windows 5, 7, 10, 14; automatic rank and ranks 1 to 4; series 60). The baseline wins on both: 24.7 against the best SSA's 36.7 (seed 42), 28.2 against 30.2 (seed 99). Its errors are in the weeks after a change of level (an exam dip starting or ending), where SSA is as far off. README §10.6 has run 2, the tables, a suggestion for D73 and the commands to reproduce it.
 - **Bad output:** none from the tools. The first summary given to M5 called the default SSA's 187.2 in seed 99's last week "SSA"; the best variant was 13.2 there, so the README names the variant for each number.
 - **Skill change:** `ml-forecasting` rule 17 records run 2 beside run 1.
+
+## 131 · 2026-12-20 · A review pass on `main`, and its one finding fixed
+
+- **Asked:** "let's do the review pass on main" (a review table on request, not the sprint-end entry, which is M1's), then "yeah fix it and open the PR".
+- **Skills:** `code-review` over the 42 code files changed since the Sprint 8 close (#204): the waste (#208), *Order again* (#212) and #213's specs; then `angular-frontend` and `frontend-testing` for the fix.
+- **Result:** one Minor finding (error handling): with `?again=`, a failed load answered with no orders, so the menu page said *This order could not be found* under the load's banner. Fixing it found the same flaw in the older `?change=` path, where the failed load's banner was replaced by *This order can no longer be changed*. `fetch` now marks a failed load (`failed`), and `show` looks up no order after one. Two specs, each failing without the fix; 1772 specs.
+- **Bad output, and where it came from:** the review was scoped to Sprint 9's changes, so it saw the `?again=` case and not the `?change=` one it copied; the fix's own reading found the second.
+- **Skill change:** none; `frontend-testing` *Context* has the new count.
