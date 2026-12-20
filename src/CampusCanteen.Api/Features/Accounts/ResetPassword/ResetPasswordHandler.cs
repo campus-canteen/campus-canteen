@@ -14,13 +14,14 @@ namespace CampusCanteen.Api.Features.Accounts.ResetPassword;
 /// password by R15 (400, whatever is stored). Then an unknown email, an account that is not a student and an
 /// account with no reset waiting all answer <c>Account.CodeWrong</c>, as a wrong code does, so the route reveals
 /// nothing. The code follows R24's rules; a wrong one is counted and that count saved although the answer is a failure.
-/// A right one sets the password (a new security stamp, so every session of the account ends, R26) and removes the
+/// A right one sets the password (a new security stamp, R26, and every session of the account removed, R44) and removes the
 /// reset, in one save. It does not sign in, but once saved it lifts the email's sign-in lock (R30, D62): the student
 /// has just shown they read the email's inbox. The lock on a client address stays.
 /// </summary>
 public sealed class ResetPasswordHandler(
     IAccountRepository accounts,
     IPendingPasswordResetRepository resets,
+    IAccountSessionRepository sessions,
     IPasswordHasher hasher,
     IUnitOfWork unitOfWork,
     CanteenClock clock,
@@ -80,6 +81,9 @@ public sealed class ResetPasswordHandler(
         {
             return removed;
         }
+
+        // R44: a new password ends every session of the account.
+        await sessions.RemoveForAccountAsync(account.Id, keep: null, cancellationToken);
 
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         if (saved.IsSuccess)

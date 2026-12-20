@@ -5,6 +5,7 @@ import { problemMessage } from '../../core/api/api-error';
 import { Profile } from '../../core/models/api.models';
 import { LanguageSwitchComponent } from '../../shared/ui/language-switch.component';
 import { ChangePasswordComponent } from '../shell/change-password.component';
+import { SessionsComponent } from './sessions.component';
 import { ProfileNameComponent } from './profile-name.component';
 
 /**
@@ -14,7 +15,7 @@ import { ProfileNameComponent } from './profile-name.component';
  */
 @Component({
   selector: 'cc-staff-profile-page',
-  imports: [ProfileNameComponent, LanguageSwitchComponent, ChangePasswordComponent],
+  imports: [ProfileNameComponent, LanguageSwitchComponent, ChangePasswordComponent, SessionsComponent],
   template: `
     <main class="mx-auto max-w-2xl px-4 py-6 md:px-8 md:py-10">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@profile.title">Profile</h1>
@@ -37,6 +38,11 @@ import { ProfileNameComponent } from './profile-name.component';
         <h2 id="profile-password-title" class="font-display text-xl font-bold text-fg" i18n="@@password.change">Change password</h2>
         <p class="mb-4 mt-1 text-sm text-fg-muted" i18n="@@me.passwordHint">Your other devices are signed out when it changes.</p>
         <cc-change-password />
+      </section>
+      <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="profile-sessions-title" data-sessions-section>
+        <h2 id="profile-sessions-title" class="font-display text-xl font-bold text-fg" i18n="@@sessions.title">Where you are signed in</h2>
+        <p class="mb-4 mt-1 text-sm text-fg-muted" i18n="@@sessions.hint">Sign out a device you no longer use, or every device at once.</p>
+        <cc-sessions />
       </section>
     </main>
   `

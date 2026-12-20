@@ -77,6 +77,14 @@ describe('MePageComponent', () => {
     expect(section.querySelector('cc-change-password')).not.toBeNull();
   });
 
+  it('given Me, when shown, then a Where you are signed in section follows Change password', () => {
+    const section = doc().querySelector('[data-sessions-section]')!;
+
+    expect(section.querySelector('h2')!.textContent!.trim()).toBe('Where you are signed in');
+    expect(section.querySelector('cc-sessions')).not.toBeNull();
+    expect(doc().querySelector('[aria-labelledby="password-title"]')!.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('given Me, when choosing Dark, then the theme is dark and Dark is pressed', () => {
     button('Dark').click();
     harness.detectChanges();

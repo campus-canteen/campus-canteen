@@ -16,7 +16,7 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220142406_AddFavourites";
+    public override string LastMigrationId => "20261220185412_AddSessions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -77,6 +77,31 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Accounts");
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Accounts.AccountSession", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Device")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("LastSeenAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("SignedInAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccountId");
+
+                b.ToTable("AccountSessions");
             });
 
         modelBuilder.Entity("CampusCanteen.Domain.Accounts.PendingPasswordReset", b =>
@@ -680,6 +705,15 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AtUtc");
 
                 b.ToTable("ForecastLogs");
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Accounts.AccountSession", b =>
+            {
+                b.HasOne("CampusCanteen.Domain.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("CampusCanteen.Domain.Accounts.PendingPasswordReset", b =>

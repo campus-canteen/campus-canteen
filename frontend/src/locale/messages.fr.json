@@ -1014,6 +1014,23 @@
     "favourites.removeFailed": "Le plat n’a pas pu être retiré de vos favoris. Réessayez.",
     "favourites.hint": "Le menu les affiche en premier dans leur groupe.",
     "dish.favourite": "Favori",
-    "menu.starFailed": "Votre favori n’a pas pu être enregistré. Veuillez réessayer."
+    "menu.starFailed": "Votre favori n’a pas pu être enregistré. Veuillez réessayer.",
+    "sessions.title": "Où vous êtes connecté",
+    "sessions.hint": "Déconnectez un appareil que vous n’utilisez plus, ou tous les appareils à la fois.",
+    "sessions.loading": "Chargement des appareils où vous êtes connecté.",
+    "sessions.loadFailed": "Les appareils où vous êtes connecté n’ont pas pu être chargés. Veuillez réessayer.",
+    "sessions.device": "Appareil",
+    "sessions.lastActive": "Dernière activité",
+    "sessions.signedIn": "Connecté {$INTERPOLATION}",
+    "sessions.thisDevice": "Cet appareil",
+    "sessions.signOut": "Déconnecter",
+    "sessions.signOutOf": "Déconnecter {$device}",
+    "sessions.unknownDevice": "Appareil inconnu",
+    "sessions.endFailed": "L’appareil n’a pas pu être déconnecté. Veuillez réessayer.",
+    "sessions.everywhere": "Se déconnecter partout",
+    "sessions.everywhereLeaving": "Déconnexion…",
+    "sessions.everywhereFailed": "La déconnexion partout a échoué. Veuillez réessayer.",
+    "error.Session.NotFound": "Cet appareil était déjà déconnecté.",
+    "signIn.everywhere": "Vous êtes déconnecté sur tous les appareils. Reconnectez-vous pour continuer ici."
   }
 }

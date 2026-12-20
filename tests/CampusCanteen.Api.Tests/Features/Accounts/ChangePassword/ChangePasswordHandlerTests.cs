@@ -14,12 +14,13 @@ public class ChangePasswordHandlerTests
     private readonly Account _student = AccountBuilder.With("ana@info.uaic.ro");
     private readonly Account _admin = AccountBuilder.With("admin@canteen.example", AccountRole.Administrator);
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeAccountSessionRepository _sessions = new();
     private readonly FakeAccountRepository _accounts;
     private readonly SignInThrottle _throttle = new(TestClock.MondayMorning(), Options.Create(new CanteenOptions()));
 
     public ChangePasswordHandlerTests() => _accounts = new(_student, _admin);
 
-    private ChangePasswordHandler Handler => new(_accounts, new FakePasswordHasher(), _unitOfWork, _throttle);
+    private ChangePasswordHandler Handler => new(_accounts, _sessions, new FakePasswordHasher(), _unitOfWork, _throttle);
 
     [Fact]
     [Trait("Rule", "R26")]
@@ -148,5 +149,35 @@ public class ChangePasswordHandlerTests
         {
             await Handler.HandleAsync(new ChangePasswordCommand(_student.Id, "wrong-password", NewPassword), CancellationToken.None);
         }
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_TwoSessions_When_ChangingThePasswordFromOne_Then_KeepsItAndRemovesTheOther()
+    {
+        var now = TestClock.MondayMorning().GetUtcNow().UtcDateTime;
+        var here = AccountSession.Start(_student.Id, "Edge · Windows", now).Value;
+        var phone = AccountSession.Start(_student.Id, "Safari · iPhone", now).Value;
+        _ = _sessions.AddAsync(here);
+        _ = _sessions.AddAsync(phone);
+
+        var result = await Handler.HandleAsync(
+            new ChangePasswordCommand(_student.Id, AccountBuilder.Password, NewPassword, here.Id), CancellationToken.None);
+
+        result.Value.SessionId.Should().Be(here.Id);
+        _sessions.Sessions.Should().ContainSingle().Which.Id.Should().Be(here.Id);
+        _unitOfWork.SaveCount.Should().Be(1);
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_AWrongCurrentPassword_When_Changing_Then_RemovesNoSession()
+    {
+        var other = AccountSession.Start(_student.Id, null, TestClock.MondayMorning().GetUtcNow().UtcDateTime).Value;
+        _ = _sessions.AddAsync(other);
+
+        await Handler.HandleAsync(new ChangePasswordCommand(_student.Id, "wrong-password", NewPassword), CancellationToken.None);
+
+        _sessions.Sessions.Should().ContainSingle();
     }
 }

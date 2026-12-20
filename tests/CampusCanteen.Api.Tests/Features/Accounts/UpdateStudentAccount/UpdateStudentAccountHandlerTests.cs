@@ -8,11 +8,12 @@ public class UpdateStudentAccountHandlerTests
     private readonly Account _student = AccountBuilder.With("ana@info.uaic.ro");
     private readonly Account _manager = AccountBuilder.With("manager@canteen.example", AccountRole.Manager);
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeAccountSessionRepository _sessions = new();
     private readonly FakeAccountRepository _accounts;
 
     public UpdateStudentAccountHandlerTests() => _accounts = new(_student, _manager);
 
-    private UpdateStudentAccountHandler Handler => new(_accounts, _unitOfWork);
+    private UpdateStudentAccountHandler Handler => new(_accounts, _sessions, _unitOfWork);
 
     [Fact]
     [Trait("Rule", "R18")]
@@ -83,5 +84,27 @@ public class UpdateStudentAccountHandlerTests
         var result = await Handler.HandleAsync(new UpdateStudentAccountCommand(_student.Id, false), CancellationToken.None);
 
         result.Error.Should().Be(ConcurrencyErrors.Conflict);
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_AStudentWithASession_When_Deactivating_Then_RemovesIt()
+    {
+        _ = _sessions.AddAsync(AccountSession.Start(_student.Id, null, TestClock.MondayMorning().GetUtcNow().UtcDateTime).Value);
+
+        await Handler.HandleAsync(new UpdateStudentAccountCommand(_student.Id, false), CancellationToken.None);
+
+        _sessions.Sessions.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_AStudentWithASession_When_Reactivating_Then_KeepsIt()
+    {
+        _ = _sessions.AddAsync(AccountSession.Start(_student.Id, null, TestClock.MondayMorning().GetUtcNow().UtcDateTime).Value);
+
+        await Handler.HandleAsync(new UpdateStudentAccountCommand(_student.Id, true), CancellationToken.None);
+
+        _sessions.Sessions.Should().ContainSingle();
     }
 }

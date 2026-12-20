@@ -19,6 +19,7 @@ public class ResetPasswordHandlerTests
     private readonly FakePendingPasswordResetRepository _resets = new();
     private readonly FakePasswordHasher _hasher = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeAccountSessionRepository _sessions = new();
     private readonly Account _student = AccountBuilder.With(Email);
     private readonly PendingPasswordReset _reset;
     private readonly SignInThrottle _throttle;
@@ -40,7 +41,7 @@ public class ResetPasswordHandlerTests
     }
 
     private ResetPasswordHandler Handler => new(
-        _accounts, _resets, _hasher, _unitOfWork, _clock.ToCanteenClock(),
+        _accounts, _resets, _sessions, _hasher, _unitOfWork, _clock.ToCanteenClock(),
         Options.Create(new StudentSignUpOptions { StudentEmailDomains = ["info.uaic.ro"] }),
         _throttle);
 
@@ -255,5 +256,29 @@ public class ResetPasswordHandlerTests
         var result = await Handler.HandleAsync(new ResetPasswordCommand(Email, Code, NewPassword), CancellationToken.None);
 
         result.Error.Code.Should().Be("Concurrency.Conflict");
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_TheRightCode_When_Resetting_Then_RemovesEverySessionOfTheAccount()
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        _ = _sessions.AddAsync(AccountSession.Start(_student.Id, null, now).Value);
+        _ = _sessions.AddAsync(AccountSession.Start(_student.Id, null, now).Value);
+
+        await Handler.HandleAsync(new ResetPasswordCommand(Email, Code, NewPassword), CancellationToken.None);
+
+        _sessions.Sessions.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_AWrongCode_When_Resetting_Then_RemovesNoSession()
+    {
+        _ = _sessions.AddAsync(AccountSession.Start(_student.Id, null, _clock.GetUtcNow().UtcDateTime).Value);
+
+        await Handler.HandleAsync(new ResetPasswordCommand(Email, "000000", NewPassword), CancellationToken.None);
+
+        _sessions.Sessions.Should().ContainSingle();
     }
 }

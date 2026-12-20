@@ -32,7 +32,7 @@ public class GetMyDataHandlerTests
         var orders = new FakeStudentOrdersReader(new StudentOrdersPage([order], 1));
         var wallets = new FakeWalletHistoryReader(new WalletHistoryPage(31m, [entry], 1));
         var handler = new GetMyDataHandler(
-            new FakeAccountRepository(_student), orders, new FakeCartRepository(cart), wallets, new FakeNotificationsReader(), new FakeWaitlistRepository(), new FakeFavouriteDishRepository(), _clock.ToCanteenClock());
+            new FakeAccountRepository(_student), orders, new FakeCartRepository(cart), wallets, new FakeNotificationsReader(), new FakeWaitlistRepository(), new FakeFavouriteDishRepository(), new FakeAccountSessionRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 
@@ -60,7 +60,7 @@ public class GetMyDataHandlerTests
     public async Task Given_AStudentWithNothingYet_When_Exporting_Then_TheListsAreEmptyAndTheBalanceZero()
     {
         var handler = new GetMyDataHandler(
-            new FakeAccountRepository(_student), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), new FakeFavouriteDishRepository(), _clock.ToCanteenClock());
+            new FakeAccountRepository(_student), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), new FakeFavouriteDishRepository(), new FakeAccountSessionRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 
@@ -78,7 +78,7 @@ public class GetMyDataHandlerTests
         var now = _clock.GetUtcNow().UtcDateTime;
         var favourites = new FakeFavouriteDishRepository(FavouriteDish.Star(_student.Id, _soup, now).Value);
         var handler = new GetMyDataHandler(
-            new FakeAccountRepository(_student), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), favourites, _clock.ToCanteenClock());
+            new FakeAccountRepository(_student), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), favourites, new FakeAccountSessionRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 
@@ -88,10 +88,27 @@ public class GetMyDataHandlerTests
     }
 
     [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_ASession_When_Exporting_Then_TheFileHoldsItsDeviceAndTimesOnly()
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var sessions = new FakeAccountSessionRepository(AccountSession.Start(_student.Id, "Edge · Windows", now).Value);
+        var handler = new GetMyDataHandler(
+            new FakeAccountRepository(_student), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), new FakeFavouriteDishRepository(), sessions, _clock.ToCanteenClock());
+
+        var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
+
+        var session = JsonElement.Parse(result.Value.ToBytes()).GetProperty("sessions")[0];
+        session.EnumerateObject().Select(property => property.Name).Should().Equal("device", "signedInAtUtc", "lastSeenAtUtc");
+        session.GetProperty("device").GetString().Should().Be("Edge · Windows");
+        session.GetProperty("signedInAtUtc").GetDateTime().Should().Be(now);
+    }
+
+    [Fact]
     public async Task Given_AnAccountGoneSinceTheSessionCheck_When_Exporting_Then_ReturnsNotFound()
     {
         var handler = new GetMyDataHandler(
-            new FakeAccountRepository(), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), new FakeFavouriteDishRepository(), _clock.ToCanteenClock());
+            new FakeAccountRepository(), new FakeStudentOrdersReader(), new FakeCartRepository(), new FakeWalletHistoryReader(), new FakeNotificationsReader(), new FakeWaitlistRepository(), new FakeFavouriteDishRepository(), new FakeAccountSessionRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 

@@ -12,6 +12,7 @@ import { ProfileNameComponent } from '../profile/profile-name.component';
 import { emailLanguageText } from '../profile/email-language';
 import { AccountCardComponent } from '../shell/account-card.component';
 import { ChangePasswordComponent } from '../shell/change-password.component';
+import { SessionsComponent } from '../profile/sessions.component';
 import { ThemeSwitchComponent } from '../shell/theme-switch.component';
 import { DeleteAccountComponent } from './delete-account.component';
 import { EmailNotificationsComponent } from './email-notifications.component';
@@ -29,7 +30,8 @@ import { MyDataComponent } from './my-data.component';
   selector: 'cc-me-page',
   imports: [
     RouterLink, IconComponent, AccountCardComponent, ChangePasswordComponent, ThemeSwitchComponent, LanguageSwitchComponent, ProfileNameComponent,
-    AllergenFilterComponent, MyDataComponent, DeleteAccountComponent, EmailNotificationsComponent, FavouriteDishesComponent
+    AllergenFilterComponent, MyDataComponent, DeleteAccountComponent, EmailNotificationsComponent, FavouriteDishesComponent,
+    SessionsComponent
   ],
   template: `
     <main class="mx-auto max-w-2xl px-4 py-8 md:px-8 md:py-12">
@@ -82,6 +84,11 @@ import { MyDataComponent } from './my-data.component';
         <h2 id="password-title" class="font-display text-xl font-bold text-fg" i18n="@@password.change">Change password</h2>
         <p class="mb-4 mt-1 text-sm text-fg-muted" i18n="@@me.passwordHint">Your other devices are signed out when it changes.</p>
         <cc-change-password />
+      </section>
+      <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="sessions-title" data-sessions-section>
+        <h2 id="sessions-title" class="font-display text-xl font-bold text-fg" i18n="@@sessions.title">Where you are signed in</h2>
+        <p class="mb-4 mt-1 text-sm text-fg-muted" i18n="@@sessions.hint">Sign out a device you no longer use, or every device at once.</p>
+        <cc-sessions />
       </section>
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="theme-title">
         <h2 id="theme-title" class="font-display text-xl font-bold text-fg" i18n="@@shell.theme">Theme</h2>

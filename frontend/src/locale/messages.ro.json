@@ -1014,6 +1014,23 @@
     "favourites.removeFailed": "Preparatul nu a putut fi eliminat din favorite. Încearcă din nou.",
     "favourites.hint": "Meniul le arată primele în grupa lor.",
     "dish.favourite": "Favorit",
-    "menu.starFailed": "Favoritul nu a putut fi salvat. Te rugăm să încerci din nou."
+    "menu.starFailed": "Favoritul nu a putut fi salvat. Te rugăm să încerci din nou.",
+    "sessions.title": "Unde ești conectat",
+    "sessions.hint": "Deconectează un dispozitiv pe care nu-l mai folosești sau toate dispozitivele deodată.",
+    "sessions.loading": "Se încarcă locurile în care ești conectat.",
+    "sessions.loadFailed": "Locurile în care ești conectat nu au putut fi încărcate. Te rugăm să încerci din nou.",
+    "sessions.device": "Dispozitiv",
+    "sessions.lastActive": "Ultima activitate",
+    "sessions.signedIn": "Conectat {$INTERPOLATION}",
+    "sessions.thisDevice": "Acest dispozitiv",
+    "sessions.signOut": "Deconectează",
+    "sessions.signOutOf": "Deconectează {$device}",
+    "sessions.unknownDevice": "Dispozitiv necunoscut",
+    "sessions.endFailed": "Dispozitivul nu a putut fi deconectat. Te rugăm să încerci din nou.",
+    "sessions.everywhere": "Deconectează-te peste tot",
+    "sessions.everywhereLeaving": "Se deconectează…",
+    "sessions.everywhereFailed": "Nu te-am putut deconecta peste tot. Te rugăm să încerci din nou.",
+    "error.Session.NotFound": "Dispozitivul era deja deconectat.",
+    "signIn.everywhere": "Ești deconectat de pe toate dispozitivele. Conectează-te din nou pentru a continua aici."
   }
 }

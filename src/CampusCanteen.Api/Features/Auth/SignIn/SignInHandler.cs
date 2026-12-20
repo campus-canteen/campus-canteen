@@ -1,3 +1,4 @@
+using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Accounts.Shared;
@@ -7,9 +8,9 @@ using CampusCanteen.Domain.Common;
 namespace CampusCanteen.Api.Features.Auth.SignIn;
 
 /// <summary>
-/// Checks an email and a password and returns the account they belong to, with its security stamp for the cookie (D42,
-/// D58). It changes nothing stored, so it has
-/// no unit of work; the endpoint issues the cookie. An unknown email, an empty field and a wrong password all give the
+/// Checks an email and a password and starts a session of the account they belong to (R44, D78), returning the account
+/// with its security stamp and session for the cookie (D42, D58); the endpoint issues the cookie. The account's expired
+/// sessions are removed in the same save. An unknown email, an empty field and a wrong password all give the
 /// same <c>Account.InvalidCredentials</c> (401), and so does a deactivated account (R18). An administrator also gives
 /// the code of its authenticator app; with the right password and a missing or wrong code the answer is
 /// <c>Account.CodeRequired</c> (401, R17), so the sign-in page knows to ask for it.
@@ -17,8 +18,14 @@ namespace CampusCanteen.Api.Features.Auth.SignIn;
 /// <c>Account.TooManySignIns</c> (429), the right password too, and nothing is checked or counted. Otherwise each of
 /// the refusals above counts one wrong sign-in, and a success clears the email's count.
 /// </summary>
-public sealed class SignInHandler(IAccountRepository accounts, IPasswordHasher hasher, TotpCodes totp, ISignInThrottle throttle)
-    : ICommandHandler<SignInCommand, SignedInAccount>
+public sealed class SignInHandler(
+    IAccountRepository accounts,
+    IPasswordHasher hasher,
+    TotpCodes totp,
+    ISignInThrottle throttle,
+    IAccountSessionRepository sessions,
+    IUnitOfWork unitOfWork,
+    CanteenClock clock) : ICommandHandler<SignInCommand, SignedInAccount>
 {
     public async Task<Result<SignedInAccount>> HandleAsync(SignInCommand command, CancellationToken cancellationToken)
     {
@@ -29,20 +36,31 @@ public sealed class SignInHandler(IAccountRepository accounts, IPasswordHasher h
             return AccountErrors.TooManySignIns(wait);
         }
 
-        var signedIn = await CheckAsync(command, cancellationToken);
-        if (signedIn.IsFailure)
+        var account = await CheckAsync(command, cancellationToken);
+        if (account.IsFailure)
         {
             throttle.Failed(command.Email, command.ClientAddress);
-        }
-        else
-        {
-            throttle.Clear(signedIn.Value.Account.Email);
+            return account.Error;
         }
 
-        return signedIn;
+        throttle.Clear(account.Value.Email);
+        return await StartSessionAsync(account.Value, command.Device, cancellationToken);
     }
 
-    private async Task<Result<SignedInAccount>> CheckAsync(SignInCommand command, CancellationToken cancellationToken)
+    private async Task<Result<SignedInAccount>> StartSessionAsync(Account account, string? device, CancellationToken cancellationToken)
+    {
+        var nowUtc = clock.UtcNow;
+
+        // The account was read from the store, so its id is not empty and Start cannot refuse it.
+        var session = AccountSession.Start(account.Id, device, nowUtc).Value;
+        await sessions.RemoveExpiredAsync(account.Id, nowUtc, cancellationToken);
+        await sessions.AddAsync(session, cancellationToken);
+
+        var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
+        return saved.IsSuccess ? SignedInAccount.From(account, session.Id) : saved.Error;
+    }
+
+    private async Task<Result<Account>> CheckAsync(SignInCommand command, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(command.Email) || string.IsNullOrEmpty(command.Password))
         {
@@ -61,6 +79,6 @@ public sealed class SignInHandler(IAccountRepository accounts, IPasswordHasher h
             return AccountErrors.CodeRequired;
         }
 
-        return SignedInAccount.From(account.Value);
+        return account.Value;
     }
 }

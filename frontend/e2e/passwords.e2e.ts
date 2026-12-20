@@ -146,7 +146,7 @@ test.describe('passwords', () => {
     await expect(change).toBeHidden();
 
     // The rail is still open (on a phone, its drawer): Sign out is in view.
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(/\/staff\/sign-in$/);
     await expectRefused(page, { email: person.email, password: reset });
     await fillSignIn(page, { email: person.email, password: own });

@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.Favourites;
 using CampusCanteen.Domain.MenuItems;
@@ -41,6 +42,7 @@ public sealed record GetMyDataResponse(string FileName, MyDataExport Data)
                 Notifications = data.Notifications.Items.Select(MyDataNotification.From).ToArray(),
                 Waitlist = data.Waitlist.Select(MyDataWaitlistEntry.From).ToArray(),
                 Favourites = data.Favourites.Select(MyDataFavourite.From).ToArray(),
+                Sessions = data.Sessions.Select(MyDataSession.From).ToArray(),
             });
     }
 
@@ -62,6 +64,9 @@ public sealed record MyDataExport(
 
     /// <summary>The starred dishes, newest first (R43).</summary>
     public IReadOnlyList<MyDataFavourite> Favourites { get; init; } = [];
+
+    /// <summary>The account's sessions, the last seen first (R44).</summary>
+    public IReadOnlyList<MyDataSession> Sessions { get; init; } = [];
 }
 
 public sealed record MyDataAccount(
@@ -158,5 +163,15 @@ public sealed record MyDataFavourite(Guid MenuItemId, DateTime StarredAtUtc)
     {
         ArgumentNullException.ThrowIfNull(favourite);
         return new(favourite.MenuItemId, favourite.CreatedAtUtc);
+    }
+}
+
+/// <summary>A sign-in of the account (R44): the device label, never more of the browser or its address.</summary>
+public sealed record MyDataSession(string? Device, DateTime SignedInAtUtc, DateTime LastSeenAtUtc)
+{
+    public static MyDataSession From(AccountSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return new(session.Device, session.SignedInAtUtc, session.LastSeenAtUtc);
     }
 }

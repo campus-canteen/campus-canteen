@@ -9,12 +9,16 @@ namespace CampusCanteen.Api.Features.Accounts.ChangePassword;
 /// <summary>
 /// Any signed-in account changes its own password, giving the current one first (R26, D58). The new password is
 /// checked first (R15, a 400 whatever is stored), then the current one (<c>Account.CurrentPasswordWrong</c>, 422). The
-/// account gets a new security stamp, so its other sessions end at their next request; the endpoint gives this session
-/// a cookie with the new stamp. An administrator's TOTP secret stays as it is. A wrong current password counts as a wrong
+/// account gets a new security stamp and its other sessions are removed (R44), so they end at their next request; the
+/// endpoint gives this session a cookie with the new stamp. An administrator's TOTP secret stays as it is. A wrong current password counts as a wrong
 /// sign-in for the account's email (R30): while that email is locked the password is not even checked, and a right one clears the count.
 /// </summary>
-public sealed class ChangePasswordHandler(IAccountRepository accounts, IPasswordHasher hasher, IUnitOfWork unitOfWork, ISignInThrottle throttle)
-    : ICommandHandler<ChangePasswordCommand, SignedInAccount>
+public sealed class ChangePasswordHandler(
+    IAccountRepository accounts,
+    IAccountSessionRepository sessions,
+    IPasswordHasher hasher,
+    IUnitOfWork unitOfWork,
+    ISignInThrottle throttle) : ICommandHandler<ChangePasswordCommand, SignedInAccount>
 {
     public async Task<Result<SignedInAccount>> HandleAsync(ChangePasswordCommand command, CancellationToken cancellationToken)
     {
@@ -55,7 +59,8 @@ public sealed class ChangePasswordHandler(IAccountRepository accounts, IPassword
             return updated.Error;
         }
 
+        await sessions.RemoveForAccountAsync(account.Value.Id, keep: command.SessionId, cancellationToken);
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
-        return saved.IsSuccess ? SignedInAccount.From(account.Value) : saved.Error;
+        return saved.IsSuccess ? SignedInAccount.From(account.Value, command.SessionId) : saved.Error;
     }
 }
