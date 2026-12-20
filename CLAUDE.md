@@ -39,7 +39,7 @@ M1 Iacob David-Gabriel (tech lead) · M2 Bîlu Melora-Cristiana · M3 Maftei Teo
 
 ## Workflow
 
-Branch from `main` (`feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`), Conventional Commits, PR with the template, 1 approval (M1 may merge their own PRs without one, D25), squash merge (README §13). Don't commit or push unless asked.
+Branch from `main` (`feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`), Conventional Commits, PR with the template, no approval required (everyone may merge their own PR after CI's steps pass, locally while hosted CI cannot run, D77), squash merge (README §13). Don't commit or push unless asked.
 
 ## Commands
 

@@ -1,6 +1,6 @@
 # ADR-025: M1 may merge their own pull requests without an approval
 
-- **Status:** Accepted (until M1 changes it)
+- **Status:** Superseded by [D77](077-everyone-may-merge-own-prs.md) (2026-12-20): everyone may merge their own PRs
 - **Date:** 2026-11-04 (Sprint 3)
 - **README:** §15 D25 · §13
 

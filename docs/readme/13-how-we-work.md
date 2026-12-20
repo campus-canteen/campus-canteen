@@ -11,16 +11,16 @@ flowchart LR
     C --> PR["Pull request<br/>template + rule IDs"]
     PR --> CI{"CI green?"}
     CI -- no --> C
-    CI -- yes --> RV{"1 approval from reviewer<br/>(M1 may merge own PRs, D25)"}
+    CI -- yes --> RV{"Review, optional<br/>(own PRs merge freely, D77)"}
     RV -- changes --> C
-    RV -- approved --> M["Squash merge<br/>to main"]
+    RV -- merge --> M["Squash merge<br/>to main"]
     M --> D["Issue Done"]
 ```
 
 - **Board:** [CampusCanteen project](https://github.com/users/IntCommandNew/projects/1) with columns *Backlog → Ready → In progress → In review → Done* (move your own cards; closed issues and merged PRs go to *Done* automatically); one milestone per sprint; labels `slice`, `crud`, `domain`, `ai`, `infra`, `test`, `skill`, `bug`, `docs`, `buffer`, `later`, `rule:R1`…`rule:R14`.
 - **Branches:** short-lived, from `main`: `feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`. Rebase on `main` before asking for review.
 - **Commits:** Conventional Commits (`feat(place-order): reserve portions with concurrency check`).
-- **`main` is protected:** PR only, 1 approval, stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. **CI is a required check:** a PR can be merged only when both CI jobs, `Build, test, Newman` and `Frontend build, specs, end to end` (§13, CI pipeline), have passed on it; the branch does not have to be up to date with `main` first. The rules do not apply to repository admins, so M1 (the only admin) may merge their own PR without an approval (D25); every other PR still needs one.
+- **`main` is protected:** PR only (no approval required since D77: everyone may merge their own PR; a review is welcome but optional), stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. **CI is not a required check for now (D77):** until the repository moves to an organization, GitHub lets a PR merge without its checks, because hosted CI cannot run until January. By agreement, the author runs CI's steps locally before merging (the two jobs below, `Build, test, Newman` and `Frontend build, specs, end to end`) and says so in the PR; once hosted CI runs again, a PR merges only when both jobs are green. The branch does not have to be up to date with `main` first.
 - **PR size:** aim for < 400 changed lines; a slice can be split into domain → handler → endpoint PRs.
 
 ## Repository configuration
