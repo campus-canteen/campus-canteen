@@ -59,6 +59,8 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
 
     public DbSet<FavouriteDish> FavouriteDishes => Set<FavouriteDish>();
 
+    public DbSet<AccountSession> AccountSessions => Set<AccountSession>();
+
     /// <summary>The forecast log (README §10.8, D37): telemetry, written by <c>EfForecastLog</c> only.</summary>
     public DbSet<ForecastLogEntry> ForecastLogs => Set<ForecastLogEntry>();
 

@@ -9,11 +9,12 @@ public class UpdateStaffAccountHandlerTests
     private readonly Account _student = AccountBuilder.With("ana@student.example");
     private readonly Account _admin = AccountBuilder.With("admin@canteen.example", AccountRole.Administrator);
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeAccountSessionRepository _sessions = new();
     private readonly FakeAccountRepository _accounts;
 
     public UpdateStaffAccountHandlerTests() => _accounts = new(_manager, _student, _admin);
 
-    private UpdateStaffAccountHandler Handler => new(_accounts, _unitOfWork);
+    private UpdateStaffAccountHandler Handler => new(_accounts, _sessions, _unitOfWork);
 
     [Fact]
     [Trait("Rule", "R18")]
@@ -108,5 +109,31 @@ public class UpdateStaffAccountHandlerTests
         var result = await Handler.HandleAsync(new UpdateStaffAccountCommand(_manager.Id, null, false), CancellationToken.None);
 
         result.Error.Code.Should().Be("Concurrency.Conflict");
+    }
+
+    [Theory]
+    [Trait("Rule", "R44")]
+    [InlineData("CounterStaff", null)]
+    [InlineData(null, false)]
+    public async Task Given_ARoleChangeOrADeactivation_When_Updating_Then_RemovesTheAccountsSessions(string? role, bool? isActive)
+    {
+        _ = _sessions.AddAsync(AccountSession.Start(_manager.Id, null, TestClock.MondayMorning().GetUtcNow().UtcDateTime).Value);
+
+        await Handler.HandleAsync(new UpdateStaffAccountCommand(_manager.Id, role, isActive), CancellationToken.None);
+
+        _sessions.Sessions.Should().BeEmpty();
+    }
+
+    [Theory]
+    [Trait("Rule", "R44")]
+    [InlineData("Manager", true)]
+    [InlineData(null, null)]
+    public async Task Given_TheSameRoleAndStillActive_When_Updating_Then_KeepsTheSessions(string? role, bool? isActive)
+    {
+        _ = _sessions.AddAsync(AccountSession.Start(_manager.Id, null, TestClock.MondayMorning().GetUtcNow().UtcDateTime).Value);
+
+        await Handler.HandleAsync(new UpdateStaffAccountCommand(_manager.Id, role, isActive), CancellationToken.None);
+
+        _sessions.Sessions.Should().ContainSingle();
     }
 }

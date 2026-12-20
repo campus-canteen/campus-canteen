@@ -19,6 +19,7 @@ const messages: Record<string, string> = {
   'Order.TooManyPortions': $localize`:@@error.Order.TooManyPortions:One order can take only part of each dish, so others can order it too. Take fewer portions of it and try again.`,
   'DailyMenu.SoldOut': $localize`:@@error.DailyMenu.SoldOut:One of the dishes sold out in the meantime. Check the portions left and try again.`,
   'Waitlist.NotSoldOut': $localize`:@@error.Waitlist.NotSoldOut:This dish has portions again: add it to your cart instead.`,
+  'Session.NotFound': $localize`:@@error.Session.NotFound:That device was already signed out.`,
   'DailyMenu.ItemNotOnMenu': $localize`:@@error.DailyMenu.ItemNotOnMenu:One of the dishes is not on this day’s menu any more.`,
   'DailyMenu.NotFound': $localize`:@@error.DailyMenu.NotFound:There is no menu published for this day.`,
   'DailyMenu.AlreadyPublished': $localize`:@@error.DailyMenu.AlreadyPublished:A menu is already published for this date.`,

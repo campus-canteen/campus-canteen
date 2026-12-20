@@ -24,18 +24,17 @@ public static class SignInEndpoint
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(request.ToCommand(httpContext.Connection.RemoteIpAddress?.ToString()), cancellationToken);
+        var result = await handler.HandleAsync(
+            request.ToCommand(httpContext.Connection.RemoteIpAddress?.ToString(), DeviceName.From(httpContext.Request.Headers.UserAgent)),
+            cancellationToken);
         if (result.IsFailure)
         {
             // R30's lock also gives the Retry-After header.
             return result.Error.ToProblem(httpContext.Response);
         }
 
-        // The one thing the handler cannot do: set the HTTP-only cookie on this response (ADR-042).
-        var account = result.Value.Account;
-        await httpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            AccountClaims.ToPrincipal(account.Id, Enum.Parse<AccountRole>(account.Role), result.Value.SecurityStamp));
-        return TypedResults.Ok(account);
+        // The one thing the handler cannot do: set the HTTP-only cookie on this response (ADR-042), with its session (R44).
+        await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, result.Value.ToPrincipal());
+        return TypedResults.Ok(result.Value.Account);
     }
 }

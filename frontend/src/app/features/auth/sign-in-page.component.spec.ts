@@ -366,6 +366,12 @@ describe('SignInPageComponent', () => {
     expect(doc().querySelector('[role="status"]')!.textContent).toContain('Your account is deleted. Your orders stay in the canteen’s records without your name.');
   });
 
+  it.each(['/sign-in', '/staff/sign-in'])('given %s after Sign out everywhere (R44), when shown, then it says every device is signed out', async path => {
+    harness = await RouterTestingHarness.create(`${path}?reason=everywhere`);
+
+    expect(doc().querySelector('[role="status"]')!.textContent).toContain('You are signed out on every device. Sign in again to continue here.');
+  });
+
   it('given the forgot password page set a new password, when shown, then it says to sign in with the new one', async () => {
     harness = await RouterTestingHarness.create('/sign-in?reason=reset');
 

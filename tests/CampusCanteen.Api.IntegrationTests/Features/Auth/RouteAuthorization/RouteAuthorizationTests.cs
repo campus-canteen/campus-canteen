@@ -26,6 +26,9 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("PUT", "/api/v1/me/password", AnyRole),
         ("GET", "/api/v1/me/profile", AnyRole),
         ("PUT", "/api/v1/me/profile", AnyRole),
+        ("GET", "/api/v1/me/sessions", AnyRole),
+        ("DELETE", $"/api/v1/me/sessions/{Id}", AnyRole),
+        ("DELETE", "/api/v1/me/sessions", AnyRole),
         ("GET", "/api/v1/me/data", nameof(AccountRole.Student)),
         ("DELETE", "/api/v1/me", nameof(AccountRole.Student)),
         ("GET", "/api/v1/menu-items", AnyRole),
@@ -186,7 +189,7 @@ public sealed class RouteAuthorizationTests : IDisposable
     };
 
     /// <summary>
-    /// Dishes, menus, orders, sign-ups, carts, password resets, dish ratings, wallets, notifications, waitlist entries and starred dishes: the rows a refused or empty request must not create (accounts are the test's own).
+    /// Dishes, menus, orders, sign-ups, carts, password resets, dish ratings, wallets, notifications, waitlist entries and starred dishes: the rows a refused or empty request must not create (accounts and their sessions, R44, are the test's own).
     /// </summary>
     private Task<int> StoredRowsAsync() => _factory.InDatabaseAsync(async db =>
         await db.MenuItems.CountAsync() + await db.DailyMenus.CountAsync() + await db.Orders.CountAsync()

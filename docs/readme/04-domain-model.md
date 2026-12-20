@@ -181,6 +181,7 @@ Domain methods never read configuration or the clock. The handler builds the ins
 | `Wallet` | `Wallet` | `WalletEntry` | one per student; entries only added; the balance is their sum and never below zero; a refund never more than the order's charge; a reference never used twice (R33, D66) |
 | `DishRating` | `DishRating` | – | one per order and dish, only on a picked-up order of its student, only within 7 days of its day (R31, D65); it refers to its order by id and never changes it |
 | `FavouriteDish` | `FavouriteDish` | – | one per student and dish (R43); it refers to the student and the dish by id; a dish of any state may be starred; it holds nothing and changes nothing else |
+| `AccountSession` | `AccountSession` | – | one per sign-in of an account (R44, D78); it refers to the account by id; its device at most 100 characters; ended after 14 days without activity, its activity recorded at most once an hour; it changes nothing else |
 
 Cross-aggregate rules (unique menu-item name, "a dish on a menu must exist and be active", "an item on a menu cannot be deleted", the cutoff lock) need data from more than one aggregate or the clock, so they are checked in the **handler**, never in the endpoint.
 

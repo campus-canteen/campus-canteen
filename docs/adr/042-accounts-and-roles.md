@@ -4,7 +4,7 @@
 - **Date:** 2026-11-23 (Sprint 5)
 - **README:** §15 D42 · §3 · §5 R16, R17, R18 · §7 · §8.5 · §12 Sprint 5
 - **Supersedes:** [ADR-010](010-student-identity-without-authentication.md)
-- **Amended by:** [ADR-053](053-student-email-verification.md) (students sign up only with a university email, and the account is added after a code sent to it is verified); [ADR-058](058-password-change-and-reset.md) (passwords changed by their owner and reset; a changed password ends every other session); [ADR-062](062-a-limit-on-wrong-sign-ins.md) (5 wrong sign-ins for one email in 15 minutes lock its sign-in, R30); [ADR-069](069-the-teachers-review-of-10-december.md) (F8: the seeded staff's passwords and the administrator's secret are generated per machine and per CI run, never committed, and an existing seeded account takes them at the next start)
+- **Amended by:** [ADR-053](053-student-email-verification.md) (students sign up only with a university email, and the account is added after a code sent to it is verified); [ADR-058](058-password-change-and-reset.md) (passwords changed by their owner and reset; a changed password ends every other session); [ADR-062](062-a-limit-on-wrong-sign-ins.md) (5 wrong sign-ins for one email in 15 minutes lock its sign-in, R30); [ADR-069](069-the-teachers-review-of-10-december.md) (F8: the seeded staff's passwords and the administrator's secret are generated per machine and per CI run, never committed, and an existing seeded account takes them at the next start); [ADR-078](078-stored-sessions-and-an-audit-log.md) (every sign-in is a stored session the cookie names, listed and ended by its account, R44)
 
 ## Context
 

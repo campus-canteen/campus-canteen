@@ -24,7 +24,11 @@ public class SignInHandlerTests
 
     public SignInHandlerTests() => _throttle = new SignInThrottle(_clock, Options.Create(new CanteenOptions()));
 
-    private SignInHandler Handler => new(_accounts, new FakePasswordHasher(), new TotpCodes(_clock), _throttle);
+    private readonly FakeAccountSessionRepository _sessions = new();
+    private readonly FakeUnitOfWork _unitOfWork = new();
+
+    private SignInHandler Handler =>
+        new(_accounts, new FakePasswordHasher(), new TotpCodes(_clock), _throttle, _sessions, _unitOfWork, _clock.ToCanteenClock());
 
     private async Task FailAsync(string email, int times, string? code = null)
     {
@@ -194,5 +198,59 @@ public class SignInHandlerTests
         var result = await Handler.HandleAsync(new SignInCommand("admin@canteen.example", AccountBuilder.Password, AdminCode, Address), CancellationToken.None);
 
         result.Error.Code.Should().Be("Account.TooManySignIns");
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_TheRightPassword_When_SigningIn_Then_StartsASessionWithTheDeviceAndSavesOnce()
+    {
+        var manager = (await _accounts.GetByEmailAsync("manager@canteen.example")).Value;
+
+        var result = await Handler.HandleAsync(
+            new SignInCommand("manager@canteen.example", AccountBuilder.Password, Device: "Edge · Windows"), CancellationToken.None);
+
+        var session = _sessions.Sessions.Should().ContainSingle().Subject;
+        session.AccountId.Should().Be(manager.Id);
+        session.Device.Should().Be("Edge · Windows");
+        session.SignedInAtUtc.Should().Be(_clock.GetUtcNow().UtcDateTime);
+        result.Value.SessionId.Should().Be(session.Id);
+        _unitOfWork.SaveCount.Should().Be(1);
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_AWrongPassword_When_SigningIn_Then_StartsNoSessionAndSavesNothing()
+    {
+        await Handler.HandleAsync(new SignInCommand("manager@canteen.example", "wrong-password"), CancellationToken.None);
+
+        _sessions.Sessions.Should().BeEmpty();
+        _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_AnExpiredAndAnOpenSession_When_SigningIn_Then_RemovesOnlyTheExpiredOne()
+    {
+        var manager = (await _accounts.GetByEmailAsync("manager@canteen.example")).Value;
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var expired = AccountSession.Start(manager.Id, null, now - AccountSession.IdleLimit).Value;
+        var open = AccountSession.Start(manager.Id, null, now - AccountSession.IdleLimit + TimeSpan.FromSeconds(1)).Value;
+        await _sessions.AddAsync(expired);
+        await _sessions.AddAsync(open);
+
+        await Handler.HandleAsync(new SignInCommand("manager@canteen.example", AccountBuilder.Password), CancellationToken.None);
+
+        _sessions.Sessions.Select(session => session.Id).Should().Contain(open.Id).And.NotContain(expired.Id).And.HaveCount(2);
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_TheSaveFails_When_SigningIn_Then_ReturnsItsError()
+    {
+        _unitOfWork.NextSaveError = ConcurrencyErrors.Conflict;
+
+        var result = await Handler.HandleAsync(new SignInCommand("manager@canteen.example", AccountBuilder.Password), CancellationToken.None);
+
+        result.Error.Code.Should().Be("Concurrency.Conflict");
     }
 }

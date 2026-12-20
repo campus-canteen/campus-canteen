@@ -74,6 +74,9 @@ public static class ApiClientExtensions
     /// <summary><c>GetMyFavourites</c> (route 61, R43); <c>StarDish</c> and <c>UnstarDish</c> (62, 63) add <c>/{menuItemId}</c>.</summary>
     public const string MyFavourites = "/api/v1/me/favourites";
 
+    /// <summary><c>GetMySessions</c> and <c>SignOutEverywhere</c> (routes 64, 66, R44); <c>EndMySession</c> (65) adds <c>/{id}</c>.</summary>
+    public const string MySessions = "/api/v1/me/sessions";
+
     /// <summary><c>GetMyData</c> (route 51, D68): the student's data as a JSON file.</summary>
     public const string MyData = "/api/v1/me/data";
 

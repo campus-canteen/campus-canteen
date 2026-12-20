@@ -11,11 +11,12 @@ public class ResetStaffPasswordHandlerTests
     private readonly Account _student = AccountBuilder.With("ana@info.uaic.ro");
     private readonly Account _admin = AccountBuilder.With("admin@canteen.example", AccountRole.Administrator);
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeAccountSessionRepository _sessions = new();
     private readonly FakeAccountRepository _accounts;
 
     public ResetStaffPasswordHandlerTests() => _accounts = new(_counter, _student, _admin);
 
-    private ResetStaffPasswordHandler Handler => new(_accounts, new FakePasswordHasher(), _unitOfWork);
+    private ResetStaffPasswordHandler Handler => new(_accounts, _sessions, new FakePasswordHasher(), _unitOfWork);
 
     [Fact]
     [Trait("Rule", "R26")]
@@ -75,5 +76,18 @@ public class ResetStaffPasswordHandlerTests
 
         result.Error.Code.Should().Be("Account.NotFound");
         _unitOfWork.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Rule", "R44")]
+    public async Task Given_AStaffAccountWithSessions_When_ResettingItsPassword_Then_RemovesEveryOneOfThem()
+    {
+        var now = TestClock.MondayMorning().GetUtcNow().UtcDateTime;
+        _ = _sessions.AddAsync(AccountSession.Start(_counter.Id, null, now).Value);
+        _ = _sessions.AddAsync(AccountSession.Start(_admin.Id, null, now).Value);
+
+        await Handler.HandleAsync(new ResetStaffPasswordCommand(_counter.Id, NewPassword), CancellationToken.None);
+
+        _sessions.Sessions.Should().ContainSingle().Which.AccountId.Should().Be(_admin.Id);
     }
 }

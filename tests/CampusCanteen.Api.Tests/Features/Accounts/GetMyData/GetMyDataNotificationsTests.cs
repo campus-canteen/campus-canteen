@@ -33,7 +33,7 @@ public class GetMyDataNotificationsTests
             notifications,
             waitlists,
             new FakeFavouriteDishRepository(),
-            _clock.ToCanteenClock());
+            new FakeAccountSessionRepository(), _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
 

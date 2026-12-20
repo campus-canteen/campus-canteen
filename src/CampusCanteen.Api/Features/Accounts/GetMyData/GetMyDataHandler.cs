@@ -25,6 +25,7 @@ public sealed class GetMyDataHandler(
     INotificationsReader notifications,
     IWaitlistRepository waitlists,
     IFavouriteDishRepository favourites,
+    IAccountSessionRepository sessions,
     CanteenClock clock) : IQueryHandler<GetMyDataQuery, GetMyDataResponse>
 {
     public async Task<Result<GetMyDataResponse>> HandleAsync(GetMyDataQuery query, CancellationToken cancellationToken)
@@ -47,6 +48,7 @@ public sealed class GetMyDataHandler(
             Notifications = await notifications.GetAsync(query.StudentId, 0, int.MaxValue, cancellationToken),
             Waitlist = await waitlists.GetForStudentAsync(query.StudentId, cancellationToken),
             Favourites = await favourites.GetForStudentAsync(query.StudentId, cancellationToken),
+            Sessions = await sessions.GetForAccountAsync(query.StudentId, cancellationToken),
         };
         return GetMyDataResponse.From(data, clock.UtcNow, clock.Today);
     }
@@ -63,4 +65,7 @@ public sealed record StudentData(Account Account, StudentOrdersPage Orders, IRea
 
     /// <summary>Every starred dish, newest first (R43).</summary>
     public IReadOnlyList<FavouriteDish> Favourites { get; init; } = [];
+
+    /// <summary>Every session of the account, the last seen first (R44).</summary>
+    public IReadOnlyList<AccountSession> Sessions { get; init; } = [];
 }

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6f1d0f5e-3b8e-4c5a-9a59-2c7f0c3b1a01",
     "name": "CampusCanteen API v1",
-    "description": "MenuItems, DailyMenus (with GetDailyMenu by date), Orders (with GetMyOrders), Reports, Canteen, Forecast, Accounts (a student's sign-up with a code, the staff accounts, passwords), Auth (sign in, me, sign out; the sign-in cookie is kept between requests), Authorization (401 and 403 per role), Carts, Wallets, Profile, Notifications and Spending (what a student paid).\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, students are signed up with a new email every run, and every folder that publishes a menu asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code. Conventions: the `postman-newman` skill.",
+    "description": "MenuItems, DailyMenus (with GetDailyMenu by date), Orders (with GetMyOrders), Reports, Canteen, Forecast, Accounts (a student's sign-up with a code, the staff accounts, passwords), Auth (sign in, me, sign out; the sign-in cookie is kept between requests), Authorization (401 and 403 per role), Carts, Wallets, Profile, Notifications, Spending (what a student paid), Favourites (starred dishes) and Sessions (where an account is signed in).\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, students are signed up with a new email every run, and every folder that publishes a menu asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code. Conventions: the `postman-newman` skill.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -452,6 +452,22 @@
     },
     {
       "key": "favOtherEmail",
+      "value": ""
+    },
+    {
+      "key": "sessOtherEmail",
+      "value": ""
+    },
+    {
+      "key": "sessOtherSessionId",
+      "value": ""
+    },
+    {
+      "key": "sessStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "sessComputerSessionId",
       "value": ""
     }
   ],
@@ -18035,6 +18051,475 @@
                 "method": "DELETE",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/me/favourites/00000000-0000-0000-0000-000000000000"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sessions",
+      "description": "R44 (Sprint 9 item 5, D78): a student signed up this run signs in on a computer and a phone, lists both, ends the computer's session, then signs out everywhere; another student's session is not found. Left out: the 14 days without activity and the hourly last-seen write (they need the clock), a copied cookie refused after its session ended, and the sessions a password change, reset, deactivation or role change ends: SessionsEndpointTests and EfAccountSessionRepositoryTests.",
+      "item": [
+        {
+          "name": "Setup",
+          "item": [
+            {
+              "name": "Setup - sign in as the other student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'sess.other.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
+                      "pm.collectionVariables.set('sessOtherEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sessOtherEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - read the other student's session",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('one session, this one', function () { pm.expect(pm.response.json().sessions.map(s => s.current)).to.eql([true]); });",
+                      "pm.collectionVariables.set('sessOtherSessionId', pm.response.json().sessions[0].id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions"
+              }
+            },
+            {
+              "name": "Setup - sign in as the sessions student on a computer",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'sess.student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
+                      "pm.collectionVariables.set('sessStudentEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "User-Agent",
+                    "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sessStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - sign in again as the sessions student on a phone",
+              "description": "The cookie now names the phone's session; the computer's stays stored, as a second device would keep it.",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "User-Agent",
+                    "value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sessStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetMySessions",
+          "item": [
+            {
+              "name": "List - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const sessions = pm.response.json().sessions;",
+                      "pm.test('both sign-ins, this one first', function () { pm.expect(sessions.map(s => s.current)).to.eql([true, false]); });",
+                      "pm.test('each device as browser and system', function () { pm.expect(sessions.map(s => s.device)).to.eql(['Safari · iPhone', 'Edge · Windows']); });",
+                      "pm.test('each session says when it signed in and was last active', function () {",
+                      "    sessions.forEach(s => pm.expect(Object.keys(s)).to.eql(['id', 'device', 'signedInAtUtc', 'lastSeenAtUtc', 'current']));",
+                      "    sessions.forEach(s => pm.expect(s.lastSeenAtUtc >= s.signedInAtUtc).to.eql(true));",
+                      "});",
+                      "pm.collectionVariables.set('sessComputerSessionId', sessions[1].id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions"
+              }
+            }
+          ]
+        },
+        {
+          "name": "EndMySession",
+          "item": [
+            {
+              "name": "End - another account's session -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Session.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Session.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions/{{sessOtherSessionId}}"
+              }
+            },
+            {
+              "name": "End - unknown session -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Session.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Session.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions/00000000-0000-0000-0000-000000000099"
+              }
+            },
+            {
+              "name": "End - not a GUID -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Request.UnknownRoute', function () { pm.expect(pm.response.json().code).to.eql('Request.UnknownRoute'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions/not-a-guid"
+              }
+            },
+            {
+              "name": "End - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions/{{sessComputerSessionId}}"
+              }
+            },
+            {
+              "name": "End - already ended -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is Session.NotFound', function () { pm.expect(pm.response.json().code).to.eql('Session.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions/{{sessComputerSessionId}}"
+              }
+            },
+            {
+              "name": "End - only this session is left",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('the phone alone', function () { pm.expect(pm.response.json().sessions.map(s => [s.device, s.current])).to.eql([['Safari · iPhone', true]]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions"
+              }
+            }
+          ]
+        },
+        {
+          "name": "SignOutEverywhere",
+          "item": [
+            {
+              "name": "Sign out everywhere - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions"
+              }
+            },
+            {
+              "name": "Sign out everywhere - this device is signed out too -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Auth.SignInRequired', function () { pm.expect(pm.response.json().code).to.eql('Auth.SignInRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions"
+              }
+            },
+            {
+              "name": "Sign out everywhere - signed out -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Auth.SignInRequired', function () { pm.expect(pm.response.json().code).to.eql('Auth.SignInRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions"
+              }
+            },
+            {
+              "name": "Sign out everywhere - sign in again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "User-Agent",
+                    "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sessStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Sign out everywhere - only the new sign-in is left",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('the new sign-in alone', function () { pm.expect(pm.response.json().sessions.map(s => [s.device, s.current])).to.eql([['Edge · Windows', true]]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/sessions"
               }
             }
           ]

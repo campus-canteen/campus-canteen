@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { StaffProfilePageComponent } from './staff-profile-page.component';
 import { SessionStore } from '../../core/state/session.store';
-import { account, profile } from '../../../testing/api-fakes';
+import { account, profile, settings } from '../../../testing/api-fakes';
 
 // The staff profile (D68): the name, the language saved to the account and the password; nothing a student has.
 describe('StaffProfilePageComponent', () => {
@@ -17,6 +17,9 @@ describe('StaffProfilePageComponent', () => {
     TestBed.inject(SessionStore).signedIn(account({ role: 'Manager', email: 'manager@canteen.example' }));
     fixture = TestBed.createComponent(StaffProfilePageComponent);
     fixture.detectChanges();
+    // Where the account is signed in loads itself (its own spec: sessions.component).
+    http.expectOne('/api/v1/canteen/settings').flush(settings());
+    http.expectOne('/api/v1/me/sessions').flush({ sessions: [] });
   });
 
   afterEach(() => http.verify());
@@ -31,6 +34,14 @@ describe('StaffProfilePageComponent', () => {
     expect(page().querySelectorAll('[data-language]').length).toBe(3);
     expect(page().querySelector('cc-change-password')).not.toBeNull();
     expect(page().querySelector('[data-open-delete], [data-download-data], [data-allergen]')).toBeNull();
+  });
+
+  it('given the staff profile, when shown, then it has the Where you are signed in section', () => {
+    const section = page().querySelector('[data-sessions-section]')!;
+
+    expect(section.querySelector('h2')!.textContent!.trim()).toBe('Where you are signed in');
+    expect(section.querySelector('cc-sessions')).not.toBeNull();
+    http.expectOne('/api/v1/me/profile').flush(profile({ role: 'Manager' }));
   });
 
   it('given the profile fails, when it answers, then the page says so', () => {

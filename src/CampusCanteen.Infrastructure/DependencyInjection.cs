@@ -59,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationsReader, EfNotificationsReader>();
         services.AddScoped<IWaitlistRepository, EfWaitlistRepository>();
         services.AddScoped<IFavouriteDishRepository, EfFavouriteDishRepository>();
+        services.AddScoped<IAccountSessionRepository, EfAccountSessionRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         // The demand forecast (README §8.4, D37, D45): the daily series and the menus' dishes over the D6 query, and the

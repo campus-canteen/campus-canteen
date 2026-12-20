@@ -492,6 +492,13 @@ export interface Waitlist { menuDate: IsoDate; menuItemIds: Guid[]; }
 export interface FavouriteDish { menuItemId: Guid; name: string; category: string; price: number; isActive: boolean; starredAtUtc: string; }
 /** The student's starred dishes, newest first (route 61). */
 export interface Favourites { items: FavouriteDish[]; }
+/**
+ * One sign-in of the account (route 64, R44): `device` the browser and system as the API named them (`Edge · Windows`),
+ * null when it could not tell; `current` the session this browser holds.
+ */
+export interface SignInSession { id: Guid; device: string | null; signedInAtUtc: string; lastSeenAtUtc: string; current: boolean; }
+/** The account's open sessions, this one first, then the last seen first (route 64). */
+export interface SignInSessions { sessions: SignInSession[]; }
 /** Route 52 (R37): the current password, so a session left open cannot delete the account. */
 export interface DeleteAccountRequest { password: string; }
 /** A student as the administrator sees it (R18 widened by D68, `StudentAccountResponse`). */

@@ -15,6 +15,7 @@ import { WalletsApiService } from './wallets-api.service';
 import { NotificationsApiService } from './notifications-api.service';
 import { WaitlistApiService } from './waitlist-api.service';
 import { FavouritesApiService } from './favourites-api.service';
+import { SessionsApiService } from './sessions-api.service';
 import { firstValueFrom } from 'rxjs';
 import { problemCode } from './api-error';
 
@@ -444,6 +445,24 @@ describe('API services', () => {
     TestBed.inject(FavouritesApiService).unstar('dish-1').subscribe();
 
     expect(http.expectOne('/api/v1/me/favourites/dish-1').request.method).toBe('DELETE');
+  });
+
+  it('given SessionsApiService, when reading, then it GETs /api/v1/me/sessions', () => {
+    TestBed.inject(SessionsApiService).getMine().subscribe();
+
+    expect(http.expectOne('/api/v1/me/sessions').request.method).toBe('GET');
+  });
+
+  it('given SessionsApiService, when ending one, then it DELETEs /api/v1/me/sessions/{id}', () => {
+    TestBed.inject(SessionsApiService).end('session-1').subscribe();
+
+    expect(http.expectOne('/api/v1/me/sessions/session-1').request.method).toBe('DELETE');
+  });
+
+  it('given SessionsApiService, when signing out everywhere, then it DELETEs /api/v1/me/sessions', () => {
+    TestBed.inject(SessionsApiService).signOutEverywhere().subscribe();
+
+    expect(http.expectOne('/api/v1/me/sessions').request.method).toBe('DELETE');
   });
 
   it('given WaitlistApiService, when reading a day, then it GETs /api/v1/me/waitlist with the date', () => {

@@ -7,10 +7,10 @@ namespace CampusCanteen.Api.Features.Accounts.UpdateStaffAccount;
 
 /// <summary>
 /// The administrator moves a staff account between manager and counter staff, deactivates it or reactivates it (R18).
-/// A student's or an administrator's id is <c>Account.NotFound</c>, as an unknown id. The account's open sessions end at
-/// their next request when it is deactivated or its role changes (<c>SessionCheck</c>).
+/// A student's or an administrator's id is <c>Account.NotFound</c>, as an unknown id. When it is deactivated or its role
+/// changes, the account's sessions are removed (R44), so they end at their next request.
 /// </summary>
-public sealed class UpdateStaffAccountHandler(IAccountRepository accounts, IUnitOfWork unitOfWork)
+public sealed class UpdateStaffAccountHandler(IAccountRepository accounts, IAccountSessionRepository sessions, IUnitOfWork unitOfWork)
     : ICommandHandler<UpdateStaffAccountCommand, StaffAccountResponse>
 {
     public async Task<Result<StaffAccountResponse>> HandleAsync(UpdateStaffAccountCommand command, CancellationToken cancellationToken)
@@ -36,6 +36,7 @@ public sealed class UpdateStaffAccountHandler(IAccountRepository accounts, IUnit
             return account.Error;
         }
 
+        var roleBefore = account.Value.Role;
         var changed = account.Value.ChangeStaff(role, command.IsActive);
         if (changed.IsFailure)
         {
@@ -46,6 +47,12 @@ public sealed class UpdateStaffAccountHandler(IAccountRepository accounts, IUnit
         if (updated.IsFailure)
         {
             return updated.Error;
+        }
+
+        // R44: a deactivated account, or one whose role changed, keeps no session.
+        if (!account.Value.IsActive || account.Value.Role != roleBefore)
+        {
+            await sessions.RemoveForAccountAsync(account.Value.Id, keep: null, cancellationToken);
         }
 
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -90,6 +90,6 @@ export async function signInThroughPage(page: Page, which: SignInPage, account: 
 export async function signOut(page: Page, where: 'student' | 'staff'): Promise<void> {
   if (where === 'student') await goTo(page, 'Me');
   else if (isPhone(page) || (page.viewportSize()?.width ?? 1600) < 1024) await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 }
