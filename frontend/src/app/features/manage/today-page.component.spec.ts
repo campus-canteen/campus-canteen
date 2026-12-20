@@ -70,8 +70,9 @@ describe('TodayPageComponent', () => {
   });
 
   afterEach(() => {
-    http.verify();
+    // The real timers first: if verify throws, the fake ones would leak into the worker's next specs.
     vi.useRealTimers();
+    http.verify();
   });
 
   it('given the settings answered and the report still loading, when the page is left, then the report\'s request is cancelled (MIN-04)', () => {
@@ -84,6 +85,23 @@ describe('TodayPageComponent', () => {
 
     expect(report.cancelled).toBe(true);
     expect(dishes.cancelled).toBe(true);
+  });
+
+  // The template reads these only while a report shows; read here before any answer, they must be empty, not throw, so
+  // a chart or table moved outside that block later still draws an empty state.
+  it('given nothing answered yet, when the page\'s figures are read, then every list is empty, no window is now and the split is all zero', async () => {
+    fixture.detectChanges();
+
+    const page = fixture.componentInstance;
+
+    expect(page.dishes()).toEqual([]);
+    expect(page.turnedAway()).toEqual([]);
+    expect(page.windows()).toEqual([]);
+    expect(page.nowWindow()).toBe(-1);
+    expect(page.lastWindowEnd()).toBe('');
+    expect(page.pickupOver()).toBe(false);
+    expect((page.splitSpec().options['series'] as { data: number[] }[]).map(series => series.data)).toEqual([[0], [0], [0], [0]]);
+    await answer(problem('DailyMenu.NotFound', 404));
   });
 
   it('given today open, when loaded, then it names the day and the time left to order from the API\'s clock', async () => {

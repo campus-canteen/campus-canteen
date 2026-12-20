@@ -42,8 +42,9 @@ describe('WalletPageComponent, back from the checkout page', () => {
 
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
-    http.verify();
+    // The real timers first: if verify throws, the fake ones would leak into the worker's next specs.
     vi.useRealTimers();
+    http.verify();
   });
 
   it('given a paid checkout, when the credit arrives a moment later, then the balance follows and the reads stop', () => {
