@@ -16,7 +16,7 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215172129_AddNotifications";
+    public override string LastMigrationId => "20261220142406_AddFavourites";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -299,6 +299,30 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("MenuDate", "MenuItemId", "StudentId");
 
                 b.ToTable("SoldOutRefusals");
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Favourites.FavouriteDish", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("MenuItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("StudentId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MenuItemId");
+
+                b.HasIndex("StudentId", "MenuItemId")
+                    .IsUnique();
+
+                b.ToTable("FavouriteDishes");
             });
 
         modelBuilder.Entity("CampusCanteen.Domain.MenuItems.MenuItem", b =>
@@ -696,6 +720,21 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("CampusCanteen.Domain.DailyMenus.DailyMenu", null)
                     .WithMany("Slots")
                     .HasForeignKey("DailyMenuId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Favourites.FavouriteDish", b =>
+            {
+                b.HasOne("CampusCanteen.Domain.MenuItems.MenuItem", null)
+                    .WithMany()
+                    .HasForeignKey("MenuItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("CampusCanteen.Domain.Accounts.Account", null)
+                    .WithMany()
+                    .HasForeignKey("StudentId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

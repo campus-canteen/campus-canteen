@@ -27,6 +27,9 @@ import { Component, input } from '@angular/core';
       @case ('download') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> }
       <!-- A bell: the student's notifications (D70). -->
       @case ('bell') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg> }
+      <!-- A star: a dish the student starred (R43), outlined or filled. -->
+      @case ('star') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"/></svg> }
+      @case ('star-filled') { <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"/></svg> }
       @case ('eye') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg> }
       @case ('eye-off') { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5c1.9 0 3.5-.6 4.9-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M4 4l16 16"/></svg> }
       <!-- A wallet: the student's prepaid money and the counter's top-up (D66). -->

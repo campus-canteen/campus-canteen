@@ -32,6 +32,7 @@ public class GetMyDataNotificationsTests
             new FakeWalletHistoryReader(),
             notifications,
             waitlists,
+            new FakeFavouriteDishRepository(),
             _clock.ToCanteenClock());
 
         var result = await handler.HandleAsync(new GetMyDataQuery(_student.Id), CancellationToken.None);
