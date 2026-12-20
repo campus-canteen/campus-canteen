@@ -18,14 +18,14 @@ import { DailyMenusApiService } from '../../core/api/daily-menus-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { WaitlistApiService } from '../../core/api/waitlist-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
-import { CartStore } from '../../core/state/cart.store';
+import { CartStore, OrderAgainResult } from '../../core/state/cart.store';
 import { WalletStore } from '../../core/state/wallet.store';
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { addDays, dayLabel, formatMenuDate, isClosed, orderDeadline } from '../../core/time/canteen-time';
 import { DailyMenu, Guid, IsoDate, Product, StudentOrder, StudentOrdersResponse } from '../../core/models/api.models';
 import { DAYS_AHEAD, dishesOf, portionsByCategory, servingLine } from './serving-line';
 import { hidesDish } from './allergen-filter';
-import { chooseMenuDate } from './choose-menu-date';
+import { chooseAgainDate, chooseMenuDate } from './choose-menu-date';
 import { AllergenFilterComponent } from './allergen-filter.component';
 import { MenuHeroComponent } from './menu-hero.component';
 
@@ -48,6 +48,8 @@ interface MenuPageData {
  * otherwise the cart's day, otherwise the first open one. The page opens on the hero band (`cc-menu-hero`, UI5): the
  * day, the cutoff ring and the portions left across the menu. `?change=<order id>` (Change order in My orders and on the
  * order's page) starts changing that placed order (R20): its day, its dishes in the ticket and its window chosen.
+ * `?again=<order id>` (*Order again* in My orders, Sprint 9 item 1) puts a past order's dishes on the ticket of the first
+ * open day without an order of the student (`chooseAgainDate`) and says what was left out or cut down.
  * Each pan shows its dish's description and allergens; the note above the serving line says, once, who entered them (D49).
  */
 @Component({
@@ -59,6 +61,10 @@ interface MenuPageData {
         <cc-menu-hero [heading]="menuDate() ? heading(menuDate()) : lunchMenus" [cutoff]="clock.day()?.cutoff ?? ''" [deadline]="deadline()"
           [today]="!!menuDate() && menuDate() === clock.day()?.today" [closed]="closed(menuDate())" [secondsToCutoff]="clock.secondsToCutoff()"
           [countdown]="clock.countdown()" [dayLabel]="menuDate() ? label(menuDate()) : ''" [portions]="portions()" [soldOut]="soldOut()" />
+
+        <div aria-live="polite">
+          @if (againNotice()) { <p role="status" class="mt-5 max-w-prose rounded border border-rim-strong bg-surface p-4 text-sm font-semibold leading-6 text-fg" data-again-notice>{{ againNotice() }}</p> }
+        </div>
 
         @if (loading()) {
           <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status" i18n="@@menus.loading">Loading the menus…</div>
@@ -181,6 +187,10 @@ export class StudentMenuPageComponent {
   readonly day = input('');
   /** `?change=<order id>`: the student's placed order to change (R20). */
   readonly change = input('');
+  /** `?again=<order id>`: the student's past order whose dishes go on the ticket again (Sprint 9 item 1). */
+  readonly again = input('');
+  /** What *Order again* did, in words; empty when the page was not opened for it or another day was chosen since. */
+  readonly againNotice = signal('');
   /** The search box, bound with [(ngModel)]. */
   readonly search = signal('');
   readonly filterOpen = signal(false);
@@ -247,11 +257,12 @@ export class StudentMenuPageComponent {
   constructor() {
     // The ticket's *Pay with* hint (D66): the balance as it is now, after any order or top-up since.
     this.wallet.load();
-    // Loads again when `?day=` or `?change=` changes while the page stays.
+    // Loads again when `?day=`, `?change=` or `?again=` changes while the page stays.
     effect(() => {
       const day = this.day();
       const change = this.change();
-      untracked(() => this.load(day || undefined, change || undefined));
+      const again = this.again();
+      untracked(() => this.load(day || undefined, change || undefined, again || undefined));
     });
     // The shown day's waitlist (D70): read again whenever another day is shown.
     effect(() => {
@@ -334,6 +345,7 @@ export class StudentMenuPageComponent {
     if (date === this.menuDate()) return;
     this.menuDate.set(date);
     this.checkoutError.set('');
+    this.againNotice.set('');
     this.cart.forDate(date, this.dishes(), this.selectedMenu()?.slots ?? []);
     this.cart.keepPickupIn(this.selectedMenu()?.slots ?? []);
   }
@@ -363,19 +375,19 @@ export class StudentMenuPageComponent {
    * `changeId` asks to change one, then shows them (`show`). It keeps `keepDate` (the asked day, else the cart's day)
    * when that is published; otherwise it chooses the first open day (`chooseMenuDate`).
    */
-  private load(keepDate?: IsoDate, changeId?: Guid): void {
+  private load(keepDate?: IsoDate, changeId?: Guid, againId?: Guid): void {
     const wanted = keepDate ?? (this.cart.date() || undefined);
-    this.fetch(changeId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(loaded => this.show(loaded, wanted, changeId));
+    this.fetch(changeId ?? againId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(loaded => this.show(loaded, wanted, changeId, againId));
   }
 
-  /** The menus from the canteen's today on, the dishes and, to change one, the student's orders; a failure says so and gives none. */
-  private fetch(changeId?: Guid): Observable<MenuPageData> {
+  /** The menus from the canteen's today on, the dishes and, to change or repeat one, the student's orders; a failure says so and gives none. */
+  private fetch(orderId?: Guid): Observable<MenuPageData> {
     const noOrders: StudentOrdersResponse = { items: [], page: 1, pageSize: 0, totalCount: 0 };
     return this.clock.load().pipe(
       switchMap(settings => forkJoin({
         menus: this.menusApi.getRange(settings.today, addDays(settings.today, DAYS_AHEAD)),
         products: this.productsApi.getProducts(),
-        orders: changeId ? this.ordersApi.getMyOrders() : of(noOrders)
+        orders: orderId ? this.ordersApi.getMyOrders() : of(noOrders)
       })),
       catchError((error: unknown) => {
         this.error.set(problemMessage(error, $localize`:@@menus.loadFailed:The menus could not be loaded. Please try again.`));
@@ -386,17 +398,41 @@ export class StudentMenuPageComponent {
 
   /**
    * Shows what `fetch` loaded: the day chosen, whose saved cart the cart loads (D60), then the change started, when the
-   * order is still placed and its day is shown.
+   * order is still placed and its day is shown, or a past order's dishes put on the ticket (`orderAgain`).
    */
-  private show({ menus, products, orders }: MenuPageData, wanted: IsoDate | undefined, changeId?: Guid): void {
+  private show({ menus, products, orders }: MenuPageData, wanted: IsoDate | undefined, changeId?: Guid, againId?: Guid): void {
     this.loading.set(false);
     this.menus.set(menus.items);
     this.products.set(products.items);
-    const date = chooseMenuDate(menus.items.map(menu => menu.date), wanted, day => this.closed(day));
+    const dates = menus.items.map(menu => menu.date);
+    const ordered = new Set(orders.items.filter(order => order.status === 'Placed').map(order => order.menuDate));
+    const againDate = againId ? chooseAgainDate(dates, wanted, day => this.closed(day), ordered) : '';
+    const date = againDate || chooseMenuDate(dates, wanted, day => this.closed(day));
     this.menuDate.set(date);
+    // Order again starts a new order: a change of another order in progress (kept by this tab only) is dropped.
+    if (againId && this.cart.changing()) this.cart.reset();
     this.cart.forDate(date, this.dishes(), this.selectedMenu()?.slots ?? []);
     if (changeId) this.startChange(orders.items.find(order => order.id === changeId), date);
+    if (againId) this.orderAgain(orders.items.find(order => order.id === againId), againDate);
     this.cart.keepPickupIn(this.selectedMenu()?.slots ?? []);
+  }
+
+  /**
+   * Puts `order`'s dishes on the ticket of `date` (Sprint 9 item 1) and says what happened. A hint only: an order not
+   * found, or no open day free of an order, is said; the API decides when the order is placed.
+   */
+  private orderAgain(order: StudentOrder | undefined, date: IsoDate): void {
+    this.againNotice.set('');
+    if (!order) {
+      this.againNotice.set($localize`:@@menu.again.notFound:This order could not be found. My orders lists the ones you can order again.`);
+      return;
+    }
+    if (!date) {
+      this.againNotice.set($localize`:@@menu.again.noDay:No menu day is open for orders without an order of yours, so nothing was added. Try again when the canteen publishes the next menu.`);
+      return;
+    }
+    this.cart.orderAgain(order, this.dishes()).pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(result => this.againNotice.set(againText(result, order.menuDate, date)));
   }
 
   /**
@@ -413,4 +449,23 @@ export class StudentMenuPageComponent {
     const left = this.cart.startChange(order, dishesOf(menu, this.products()));
     if (left) this.error.set($localize`:@@menu.dishGone:A dish of this order is no longer offered, so saving the change takes it off the order.`);
   }
+}
+
+/** What *Order again* did, in whole sentences: what was added and for which day, then what was left out or cut down. */
+export function againText(result: OrderAgainResult, orderDate: IsoDate, date: IsoDate): string {
+  const from = formatMenuDate(orderDate);
+  const day = formatMenuDate(date);
+  if (!result.added) {
+    return $localize`:@@menu.again.none:None of the dishes of your order of ${from}:from: can be ordered for ${day}:day:: they are not on its menu or none are left.`;
+  }
+  const sentences = [$localize`:@@menu.again.added:The dishes of your order of ${from}:from: are on your ticket for ${day}:day: – check them and choose a pickup window.`];
+  if (result.missing.length) {
+    const names = result.missing.join(', ');
+    sentences.push($localize`:@@menu.again.missing:Left out, not on this menu or none left: ${names}:names:.`);
+  }
+  if (result.fewer.length) {
+    const names = result.fewer.join(', ');
+    sentences.push($localize`:@@menu.again.fewer:Fewer portions than last time, as many as one order can take now: ${names}:names:.`);
+  }
+  return sentences.join(' ');
 }

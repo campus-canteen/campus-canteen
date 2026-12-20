@@ -12,7 +12,8 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
 
 /**
  * The student's orders, newest first (UC-08), with Change order (UC-20, R20) and Cancel order (UC-05, R2) while an order
- * can still be changed or cancelled. A table at every width (D51, UI4): day, pickup window, dishes, status and the
+ * can still be changed or cancelled, and Order again (Sprint 9 item 1) on any other: the menu's `?again=<id>` puts its
+ * dishes on the ticket of the next open day. A table at every width (D51, UI4): day, pickup window, dishes, status and the
  * actions, scrolling sideways on a phone with the day in view.
  */
 @Component({
@@ -62,6 +63,10 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
                       <div class="flex flex-nowrap justify-end gap-2">
                         <a ccButton variant="secondary" routerLink="/" [queryParams]="{ day: order.menuDate, change: order.id }" class="whitespace-nowrap no-underline" i18n="@@order.change">Change order</a>
                         <button (click)="cancel(order)" [disabled]="cancelling() === order.id" ccButton variant="danger" class="whitespace-nowrap">@if (cancelling() === order.id) { <ng-container i18n="@@orders.cancelling">Cancelling…</ng-container> } @else { <ng-container i18n="@@orders.cancel">Cancel order</ng-container> }</button>
+                      </div>
+                    } @else {
+                      <div class="flex justify-end">
+                        <a ccButton variant="secondary" routerLink="/" [queryParams]="{ again: order.id }" class="whitespace-nowrap no-underline" data-order-again i18n="@@orders.again">Order again</a>
                       </div>
                     }
                   </td>

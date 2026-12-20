@@ -996,6 +996,13 @@
     "today.wasteUnmarked": "Comenzile pe care ghișeul nu le-a marcat încă nu sunt numărate.",
     "today.wastePerDish": "Risipă pe preparat",
     "today.wasteLater": "Risipa apare aici după ce se termină ultimul interval de ridicare, la {$INTERPOLATION}.",
-    "today.wasteNoWindows": "Risipa apare aici după ce se termină intervalele de ridicare de azi."
+    "today.wasteNoWindows": "Risipa apare aici după ce se termină intervalele de ridicare de azi.",
+    "orders.again": "Comandă din nou",
+    "menu.again.notFound": "Comanda nu a fost găsită. Comenzile mele arată comenzile pe care le poți repeta.",
+    "menu.again.noDay": "Nicio zi de meniu nu e deschisă pentru comenzi fără o comandă de-a ta, așa că nu s-a adăugat nimic. Încearcă din nou după ce cantina publică meniul următor.",
+    "menu.again.none": "Niciun preparat din comanda ta din {$from} nu poate fi comandat pentru {$day}: nu sunt în meniul acelei zile sau nu mai au porții.",
+    "menu.again.added": "Preparatele comenzii tale din {$from} sunt pe bonul tău pentru {$day} – verifică-le și alege un interval de ridicare.",
+    "menu.again.missing": "Lăsate deoparte, nu sunt în acest meniu sau nu mai au porții: {$names}.",
+    "menu.again.fewer": "Mai puține porții decât data trecută, cât poate lua acum o comandă: {$names}."
   }
 }

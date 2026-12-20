@@ -394,6 +394,112 @@ describe('StudentMenuPageComponent', () => {
     });
   });
 
+  describe('?again= (Sprint 9 item 1)', () => {
+    const cake = product({ name: 'Cake', category: 'Dessert' });
+    const past = studentOrder({
+      id: 'past-order', menuDate: '2026-10-27', status: 'PickedUp',
+      lines: [
+        { menuItemId: soup.id, name: 'Tomato soup', quantity: 1, liked: null, unitPrice: 12.5 },
+        { menuItemId: pasta.id, name: 'Pasta', quantity: 1, liked: null, unitPrice: 20 }
+      ]
+    });
+    const notice = () => (fixture.nativeElement.querySelector('[data-again-notice]') as HTMLElement | null)?.textContent?.trim() ?? '';
+
+    /** Answers the first load, then opens `?again=` and answers the load it starts, with `orders`, and the day's saved cart. */
+    function openAgain(orders: ReturnType<typeof studentOrder>[], canteen = settings(), id = past.id): void {
+      answerLoad(canteen, [today, tomorrow], [soup, pasta, cake]);
+      fixture.componentRef.setInput('again', id);
+      fixture.detectChanges();
+      http.expectOne('/api/v1/canteen/settings').flush(canteen);
+      http.expectOne(r => r.url === '/api/v1/daily-menus').flush({ items: [today, tomorrow] });
+      http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup, pasta, cake] });
+      http.expectOne(r => r.url === '/api/v1/me/orders').flush({ items: orders, page: 1, pageSize: 20, totalCount: orders.length });
+      answerCarts();
+      fixture.detectChanges();
+    }
+
+    it('given a past order and today open, when opened to order it again, then today\'s ticket holds the dishes on today\'s menu and says so', () => {
+      openAgain([past]);
+
+      const cart = TestBed.inject(CartStore);
+      expect(fixture.componentInstance.menuDate()).toBe('2026-11-02');
+      expect(cart.quantityOf(soup.id)).toBe(1);
+      expect(cart.quantityOf(pasta.id)).toBe(0);
+      expect(notice()).toBe('The dishes of your order of Tue 27 Oct are on your ticket for Mon 2 Nov – check them and choose a pickup window. Left out, not on this menu or none left: Pasta.');
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      const save = http.expectOne(r => r.url === '/api/v1/cart' && r.method === 'PUT');
+      expect(save.request.body.lines).toEqual([{ menuItemId: soup.id, quantity: 1 }]);
+      save.flush(null);
+    });
+
+    it('given an order placed for today, when ordering again, then tomorrow is filled, capped at what one order may take', () => {
+      const placedToday = studentOrder({ id: 'today-order', menuDate: '2026-11-02', status: 'Placed' });
+      const big = { ...past, lines: [{ ...past.lines[0], quantity: 3 }, past.lines[1], { menuItemId: cake.id, name: 'Cake', quantity: 1, liked: null, unitPrice: 6 }] };
+
+      openAgain([placedToday, big]);
+
+      const cart = TestBed.inject(CartStore);
+      expect(fixture.componentInstance.menuDate()).toBe('2026-11-03');
+      expect(cart.quantityOf(soup.id)).toBe(2);
+      expect(cart.quantityOf(pasta.id)).toBe(1);
+      expect(notice()).toContain('on your ticket for Tue 3 Nov');
+      expect(notice()).toContain('Left out, not on this menu or none left: Cake.');
+      expect(notice()).toContain('Fewer portions than last time, as many as one order can take now: Tomato soup.');
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      http.expectOne(r => r.url === '/api/v1/cart' && r.method === 'PUT').flush(null);
+    });
+
+    it('given today closed and an order placed for tomorrow, when ordering again, then nothing is added and the page says why', () => {
+      const placedTomorrow = studentOrder({ id: 'tomorrow-order', menuDate: '2026-11-03', status: 'Placed' });
+
+      openAgain([placedTomorrow, past], settings({ todayOrdersClosed: true }));
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      expect(notice()).toContain('No menu day is open for orders without an order of yours');
+      expect(TestBed.inject(CartStore).count()).toBe(0);
+    });
+
+    it('given no dish of the order on the day\'s menu, when ordering again, then the page says none could be ordered', () => {
+      const cakeOnly = { ...past, lines: [{ menuItemId: cake.id, name: 'Cake', quantity: 1, liked: null, unitPrice: 6 }] };
+
+      openAgain([cakeOnly]);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      expect(notice()).toBe('None of the dishes of your order of Tue 27 Oct can be ordered for Mon 2 Nov: they are not on its menu or none are left.');
+      expect(TestBed.inject(CartStore).count()).toBe(0);
+    });
+
+    it('given an order the API does not list, when ordering it again, then the page says it could not be found', () => {
+      openAgain([past], settings(), 'unknown-order');
+
+      expect(notice()).toContain('This order could not be found.');
+      expect(TestBed.inject(CartStore).count()).toBe(0);
+    });
+
+    it('given a change of an order in progress, when ordering again, then the change is dropped for a new order', () => {
+      TestBed.inject(CartStore).startChange(studentOrder({ menuDate: '2026-11-03' }), []);
+
+      openAgain([past]);
+
+      expect(TestBed.inject(CartStore).changing()).toBeNull();
+      expect(TestBed.inject(CartStore).quantityOf(soup.id)).toBe(1);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      http.expectOne(r => r.url === '/api/v1/cart' && r.method === 'PUT').flush(null);
+    });
+
+    it('given the notice shown, when another day is chosen, then it goes', () => {
+      openAgain([past]);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      http.expectOne(r => r.url === '/api/v1/cart' && r.method === 'PUT').flush(null);
+
+      buttonWith('Tue 3 Nov').click();
+      answerCarts();
+      fixture.detectChanges();
+
+      expect(notice()).toBe('');
+    });
+  });
+
   describe('allergen filter (D49)', () => {
     const milkPasta = product({ ...pasta, allergens: ['Gluten', 'Milk'] });
     const eggCake = product({ id: 'cake', name: 'Egg cake', category: 'Dessert', allergens: ['Eggs', 'Milk'] });

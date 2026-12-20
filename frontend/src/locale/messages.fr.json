@@ -996,6 +996,13 @@
     "today.wasteUnmarked": "Les commandes que le comptoir n’a pas encore marquées ne sont pas comptées.",
     "today.wastePerDish": "Gaspillage par plat",
     "today.wasteLater": "Le gaspillage s’affiche ici une fois le dernier créneau de retrait terminé, à {$INTERPOLATION}.",
-    "today.wasteNoWindows": "Le gaspillage s’affiche ici une fois les créneaux de retrait d’aujourd’hui terminés."
+    "today.wasteNoWindows": "Le gaspillage s’affiche ici une fois les créneaux de retrait d’aujourd’hui terminés.",
+    "orders.again": "Recommander",
+    "menu.again.notFound": "Cette commande est introuvable. Mes commandes liste celles que vous pouvez recommander.",
+    "menu.again.noDay": "Aucun jour de menu n’est ouvert aux commandes sans commande de votre part : rien n’a été ajouté. Réessayez quand la cantine publiera le prochain menu.",
+    "menu.again.none": "Aucun plat de votre commande du {$from} ne peut être commandé pour le {$day} : ils ne sont pas à son menu ou il n’en reste plus.",
+    "menu.again.added": "Les plats de votre commande du {$from} sont sur votre ticket pour le {$day} – vérifiez-les et choisissez un créneau de retrait.",
+    "menu.again.missing": "Laissés de côté, absents de ce menu ou épuisés : {$names}.",
+    "menu.again.fewer": "Moins de portions que la dernière fois, autant qu’une commande peut en prendre : {$names}."
   }
 }

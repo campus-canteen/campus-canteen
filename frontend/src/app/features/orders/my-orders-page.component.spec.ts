@@ -167,4 +167,29 @@ describe('MyOrdersPageComponent', () => {
 
     expect(changeLinks().length).toBe(0);
   });
+
+  describe('Order again (Sprint 9 item 1)', () => {
+    const againLinks = () => Array.from(fixture.nativeElement.querySelectorAll('a[data-order-again]')) as HTMLAnchorElement[];
+
+    it('given an order that can no longer change, when loaded, then it links to the menu to order it again', () => {
+      answerLoad(settings(), [studentOrder({ id: 'past-order', menuDate: '2026-10-27', status: 'PickedUp' })]);
+
+      expect(againLinks().map(link => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([['Order again', '/?again=past-order']]);
+    });
+
+    it('given a placed order that can still change, when loaded, then it offers Change order, not Order again', () => {
+      answerLoad(settings(), [studentOrder({ menuDate: '2026-11-03' })]);
+
+      expect(againLinks().length).toBe(0);
+    });
+
+    it('given a cancelled order and a placed one after its cutoff, when loaded, then both can be ordered again', () => {
+      answerLoad(settings({ todayOrdersClosed: true }), [
+        studentOrder({ id: 'a', menuDate: '2026-11-03', status: 'Cancelled' }),
+        studentOrder({ id: 'b', menuDate: '2026-11-02' })
+      ]);
+
+      expect(againLinks().map(link => link.getAttribute('href'))).toEqual(['/?again=a', '/?again=b']);
+    });
+  });
 });

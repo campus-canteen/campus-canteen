@@ -1,4 +1,4 @@
-import { chooseMenuDate } from './choose-menu-date';
+import { chooseAgainDate, chooseMenuDate } from './choose-menu-date';
 
 describe('chooseMenuDate', () => {
   const dates = ['2026-12-14', '2026-12-15', '2026-12-16'];
@@ -32,5 +32,31 @@ describe('chooseMenuDate', () => {
     const date = chooseMenuDate([], '2026-12-14', () => false);
 
     expect(date).toBe('');
+  });
+});
+
+describe('chooseAgainDate (Sprint 9 item 1)', () => {
+  const dates = ['2026-12-14', '2026-12-15', '2026-12-16'];
+  const closedBefore = (day: string) => (date: string) => date < day;
+  const none = new Set<string>();
+
+  it('given the cart\'s day open and free, when choosing, then it is that day', () => {
+    expect(chooseAgainDate(dates, '2026-12-16', closedBefore('2026-12-14'), none)).toBe('2026-12-16');
+  });
+
+  it('given the cart\'s day closed, when choosing, then it is the first open day', () => {
+    expect(chooseAgainDate(dates, '2026-12-14', closedBefore('2026-12-15'), none)).toBe('2026-12-15');
+  });
+
+  it('given an order placed on the first open day, when choosing, then it is the next open day', () => {
+    expect(chooseAgainDate(dates, undefined, closedBefore('2026-12-14'), new Set(['2026-12-14']))).toBe('2026-12-15');
+  });
+
+  it('given the cart\'s day holds an order, when choosing, then another open day is chosen', () => {
+    expect(chooseAgainDate(dates, '2026-12-15', closedBefore('2026-12-14'), new Set(['2026-12-15']))).toBe('2026-12-14');
+  });
+
+  it('given every open day holds an order, when choosing, then there is none', () => {
+    expect(chooseAgainDate(dates, undefined, closedBefore('2026-12-16'), new Set(['2026-12-16']))).toBe('');
   });
 });
