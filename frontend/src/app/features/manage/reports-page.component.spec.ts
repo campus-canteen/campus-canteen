@@ -38,10 +38,10 @@ describe('ReportsPageComponent', () => {
     (fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).click();
   };
   const day = report({
-    date: '2026-11-02', portionsTotal: 25, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 4,
+    date: '2026-11-02', portionsTotal: 25, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 4, leftover: 22, wasted: 23, noShowValue: 10,
     dishes: [
-      { menuItemId: '0195d000-0000-7000-8000-000000000002', name: null, portionsTotal: 5, portionsLeft: 5, portionsOrdered: 0, toCollect: 0, pickedUp: 0, noShow: 0, turnedAway: 0 },
-      { menuItemId: SOUP, name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 4 }
+      { menuItemId: '0195d000-0000-7000-8000-000000000002', name: null, portionsTotal: 5, portionsLeft: 5, portionsOrdered: 0, toCollect: 0, pickedUp: 0, noShow: 0, turnedAway: 0, leftover: 5, wasted: 5, noShowValue: 0 },
+      { menuItemId: SOUP, name: 'Tomato soup', portionsTotal: 20, portionsLeft: 17, portionsOrdered: 3, toCollect: 1, pickedUp: 1, noShow: 1, turnedAway: 4, leftover: 17, wasted: 18, noShowValue: 10 }
     ],
     slots: [{ start: '12:15:00', end: '12:30:00', capacity: 20, booked: 20 }, { start: '12:00:00', end: '12:15:00', capacity: 20, booked: 3 }]
   });

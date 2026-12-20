@@ -40,10 +40,10 @@ describe('TodayPageComponent', () => {
   const offered = (section: string) => all(`[aria-labelledby="${section}"] [role="radio"]`).map(radio => radio.dataset['form']);
   const products: Product[] = [product({ id: SOUP, name: 'Tomato soup', category: 'Soup' }), product({ id: PASTA, name: 'Pasta', category: 'Main', price: 22 })];
   const today = report({
-    date: '2026-11-02', portionsTotal: 30, portionsOrdered: 12, toCollect: 7, pickedUp: 4, noShow: 1, turnedAway: 0,
+    date: '2026-11-02', portionsTotal: 30, portionsOrdered: 12, toCollect: 7, pickedUp: 4, noShow: 1, turnedAway: 0, leftover: 18, wasted: 19, noShowValue: 22,
     dishes: [
-      { menuItemId: PASTA, name: 'Pasta', portionsTotal: 10, portionsLeft: 0, portionsOrdered: 10, toCollect: 6, pickedUp: 3, noShow: 1, turnedAway: 0 },
-      { menuItemId: SOUP, name: 'Tomato soup', portionsTotal: 20, portionsLeft: 18, portionsOrdered: 2, toCollect: 1, pickedUp: 1, noShow: 0, turnedAway: 0 }
+      { menuItemId: PASTA, name: 'Pasta', portionsTotal: 10, portionsLeft: 0, portionsOrdered: 10, toCollect: 6, pickedUp: 3, noShow: 1, turnedAway: 0, leftover: 0, wasted: 1, noShowValue: 22 },
+      { menuItemId: SOUP, name: 'Tomato soup', portionsTotal: 20, portionsLeft: 18, portionsOrdered: 2, toCollect: 1, pickedUp: 1, noShow: 0, turnedAway: 0, leftover: 18, wasted: 18, noShowValue: 0 }
     ],
     slots: [{ start: '12:15:00', end: '12:30:00', capacity: 20, booked: 3 }, { start: '12:00:00', end: '12:15:00', capacity: 20, booked: 20 }]
   });
@@ -361,5 +361,54 @@ describe('TodayPageComponent', () => {
     vi.advanceTimersByTime(TODAY_REFRESH_MS);
 
     http.expectNone('/api/v1/canteen/settings');
+  });
+  describe('the waste (Sprint 9 item 2)', () => {
+    const waste = () => fixture.nativeElement.querySelector('[data-waste]') as HTMLElement;
+    const said = (selector: string) => (waste().querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    it('given the API\'s clock before the last pickup window ends, when loaded, then the waste waits with a note naming that time', async () => {
+      await answer(today);
+
+      expect(said('[data-waste-later]')).toBe('What was wasted shows here once the last pickup window ends, at 12:30.');
+      expect(waste().querySelector('[data-waste-sentence]')).toBeNull();
+      expect(waste().querySelector('table')).toBeNull();
+    });
+
+    it('given the API\'s clock at the end of the last pickup window, when loaded, then the waste shows', async () => {
+      await answer(today, { nowLocal: '12:30:00' });
+
+      expect(waste().querySelector('[data-waste-later]')).toBeNull();
+      expect(waste().querySelector('table[data-waste-dishes]')).not.toBeNull();
+    });
+
+    it('given the pickup over, when loaded, then it says the day\'s waste, its parts and what the no-shows were ordered at', async () => {
+      await answer(today, { nowLocal: '13:00:00' });
+
+      expect(said('[data-waste-sentence]')).toBe('Portions wasted today: 19 (18 left over, 1 not collected). The no-shows were ordered at 22.00 RON.');
+    });
+
+    it('given the pickup over, when loaded, then each dish of the line is a row with its leftover, no-shows, waste and their value', async () => {
+      await answer(today, { nowLocal: '13:00:00' });
+
+      expect(rows('data-waste-dishes')).toEqual(['Tomato soup 18 0 18 0.00\u00a0RON', 'Pasta 0 1 1 22.00\u00a0RON']);
+    });
+
+    it('given orders still to collect after the pickup, when loaded, then it says they are not counted', async () => {
+      await answer(today, { nowLocal: '13:00:00' });
+
+      expect(said('[data-waste-unmarked]')).toBe('Orders the counter has not marked yet are not counted.');
+    });
+
+    it('given every order marked, when loaded after the pickup, then there is no note about unmarked orders', async () => {
+      await answer({ ...today, toCollect: 0 }, { nowLocal: '13:00:00' });
+
+      expect(waste().querySelector('[data-waste-unmarked]')).toBeNull();
+    });
+
+    it('given a menu without pickup windows, when loaded, then the waste waits with a note and no time', async () => {
+      await answer({ ...today, slots: [] }, { nowLocal: '13:00:00' });
+
+      expect(said('[data-waste-later]')).toBe('What was wasted shows here once today’s pickup windows have ended.');
+    });
   });
 });

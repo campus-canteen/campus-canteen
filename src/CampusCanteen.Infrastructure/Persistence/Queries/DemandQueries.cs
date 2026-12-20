@@ -21,6 +21,7 @@ internal static class DemandQueries
             StudentId = order.StudentId,
             Status = order.Status,
             Quantity = line.Quantity,
+            UnitPrice = line.UnitPrice,
         };
 
     /// <summary>
@@ -45,4 +46,7 @@ internal sealed class DemandLine
     public OrderStatus Status { get; init; }
 
     public int Quantity { get; init; }
+
+    /// <summary>The line's ordering-time price per portion (R32), in RON.</summary>
+    public decimal UnitPrice { get; init; }
 }

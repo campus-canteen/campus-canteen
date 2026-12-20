@@ -6653,7 +6653,8 @@
                       "pm.test('day totals', function () { pm.expect([json.portionsTotal, json.portionsOrdered, json.pickedUp, json.noShow]).to.eql([1, 1, 0, 0]); });",
                       "pm.test('the sold-out refusal is turned-away demand (R19)', function () { pm.expect([dish.turnedAway, json.turnedAway]).to.eql([1, 1]); });",
                       "pm.test('the slot has one booking', function () { pm.expect([json.slots.length, json.slots[0].booked]).to.eql([1, 1]); });",
-                      "pm.test('no money taken: the orders are paid at the counter and not collected (D66)', function () { pm.expect(json.takings).to.eql({ takenWallet: 0, takenCounter: 0, refunded: 0, keptFromNoShows: 0 }); });"
+                      "pm.test('no money taken: the orders are paid at the counter and not collected (D66)', function () { pm.expect(json.takings).to.eql({ takenWallet: 0, takenCounter: 0, refunded: 0, keptFromNoShows: 0 }); });",
+                      "pm.test('no waste: the one portion cooked is ordered and still to collect', function () { pm.expect([dish.leftover, dish.wasted, dish.noShowValue, json.leftover, json.wasted, json.noShowValue]).to.eql([0, 0, 0, 0, 0, 0]); });"
                     ]
                   }
                 }
@@ -6775,7 +6776,8 @@
                       "  pm.expect(dish.ordered).to.eql(1);",
                       "});",
                       "pm.test('no dish has a rating, so no share (R31)', function () { pm.response.json().dishes.forEach(d => { pm.expect([d.thumbsUp, d.ratings, d.likedShare]).to.eql([0, 0, null]); }); });",
-                      "pm.test('takings per day and in the totals, none taken (D66)', function () { const none = { takenWallet: 0, takenCounter: 0, refunded: 0, keptFromNoShows: 0 }; pm.expect([body.days[0].takings, body.totals.takings]).to.eql([none, none]); });"
+                      "pm.test('takings per day and in the totals, none taken (D66)', function () { const none = { takenWallet: 0, takenCounter: 0, refunded: 0, keptFromNoShows: 0 }; pm.expect([body.days[0].takings, body.totals.takings]).to.eql([none, none]); });",
+                      "pm.test('no waste on the day, its dish or the totals', function () { const dish = body.dishes.find(d => d.menuItemId === dishId); pm.expect([body.days[0].leftover, body.days[0].wasted, body.days[0].noShowValue, dish.leftover, dish.wasted, dish.noShowValue]).to.eql([0, 0, 0, 0, 0, 0]); pm.expect([body.totals.leftover, body.totals.wasted, body.totals.wasteRate, body.totals.noShowValue]).to.eql([0, 0, 0, 0]); });"
                     ]
                   }
                 }
@@ -6797,7 +6799,7 @@
                       "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
                       "const body = pm.response.json();",
                       "pm.test('empty period returns empty lists and zero totals', function () {",
-                      "  pm.expect(body.totals).to.eql({ daysWithMenu: 0, cooked: 0, ordered: 0, pickedUp: 0, noShow: 0, turnedAway: 0, noShowRate: 0, takings: { takenWallet: 0, takenCounter: 0, refunded: 0, keptFromNoShows: 0 } });",
+                      "  pm.expect(body.totals).to.eql({ daysWithMenu: 0, cooked: 0, ordered: 0, pickedUp: 0, noShow: 0, turnedAway: 0, noShowRate: 0, leftover: 0, wasted: 0, wasteRate: 0, noShowValue: 0, takings: { takenWallet: 0, takenCounter: 0, refunded: 0, keptFromNoShows: 0 } });",
                       "  pm.expect(body.days).to.be.an('array').that.is.empty;",
                       "  pm.expect(body.dishes).to.be.an('array').that.is.empty;",
                       "});"

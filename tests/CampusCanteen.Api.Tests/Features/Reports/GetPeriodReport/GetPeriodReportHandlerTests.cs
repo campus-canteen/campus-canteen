@@ -15,12 +15,12 @@ public sealed class GetPeriodReportHandlerTests
 
     [Fact]
     [Trait("Rule", "R31")]
-    public async Task Given_TwoDaysAndTwoDishes_When_Reporting_Then_SumsTotalsRoundsRatesAndLeavesAnUnratedDishWithoutShare()
+    public async Task Given_TwoDaysAndTwoDishes_When_Reporting_Then_SumsTotalsRoundsRatesGivesTheWasteAndLeavesAnUnratedDishWithoutShare()
     {
-        var soup = new PeriodReportDish(Guid.CreateVersion7(), "Soup", "Soup", 2, 20, 9, 5, 2, 3, 2, 3);
-        var pasta = new PeriodReportDish(Guid.CreateVersion7(), "Pasta", "Main", 1, 10, 4, 2, 1, 0, 0, 0);
-        var day1 = new PeriodReportDay(Monday, 15, 7, 4, 2, 3);
-        var day2 = new PeriodReportDay(Monday.AddDays(1), 15, 6, 3, 1, 0);
+        var soup = new PeriodReportDish(Guid.CreateVersion7(), "Soup", "Soup", 2, 20, 9, 5, 2, 3, 2, 3, 9m);
+        var pasta = new PeriodReportDish(Guid.CreateVersion7(), "Pasta", "Main", 1, 10, 4, 2, 1, 0, 0, 0, 4.50m);
+        var day1 = new PeriodReportDay(Monday, 15, 7, 4, 2, 3, 9m);
+        var day2 = new PeriodReportDay(Monday.AddDays(1), 15, 6, 3, 1, 0, 4.50m);
         var reader = new FakePeriodReportReader(new PeriodReport([day1, day2], [pasta, soup]));
         var handler = new GetPeriodReportHandler(reader, new FakeTakingsReader());
 
@@ -30,13 +30,13 @@ public sealed class GetPeriodReportHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.From.Should().Be(Monday);
         result.Value.To.Should().Be(Monday.AddDays(6));
-        result.Value.Totals.Should().Be(new GetPeriodReportTotalsResponse(2, 30, 13, 7, 3, 3, 0.3, NoMoney));
+        result.Value.Totals.Should().Be(new GetPeriodReportTotalsResponse(2, 30, 13, 7, 3, 3, 0.3, 17, 20, 0.6667, 13.50m, NoMoney));
         result.Value.Days.Should().Equal(
-            new GetPeriodReportDayResponse(Monday, 15, 7, 4, 2, 3, NoMoney),
-            new GetPeriodReportDayResponse(Monday.AddDays(1), 15, 6, 3, 1, 0, NoMoney));
+            new GetPeriodReportDayResponse(Monday, 15, 7, 4, 2, 3, 8, 10, 9m, NoMoney),
+            new GetPeriodReportDayResponse(Monday.AddDays(1), 15, 6, 3, 1, 0, 9, 10, 4.50m, NoMoney));
         result.Value.Dishes.Should().Equal(
-            new GetPeriodReportDishResponse(pasta.MenuItemId, "Pasta", "Main", 1, 10, 4, 2, 1, 0, 0, 0, null),
-            new GetPeriodReportDishResponse(soup.MenuItemId, "Soup", "Soup", 2, 20, 9, 5, 2, 3, 2, 3, 0.6667));
+            new GetPeriodReportDishResponse(pasta.MenuItemId, "Pasta", "Main", 1, 10, 4, 2, 1, 0, 0, 0, null, 6, 7, 4.50m),
+            new GetPeriodReportDishResponse(soup.MenuItemId, "Soup", "Soup", 2, 20, 9, 5, 2, 3, 2, 3, 0.6667, 11, 13, 9m));
     }
 
     [Fact]
@@ -45,9 +45,9 @@ public sealed class GetPeriodReportHandlerTests
     {
         var days = new[]
         {
-            new PeriodReportDay(Monday, 10, 4, 2, 1, 0),
-            new PeriodReportDay(Monday.AddDays(1), 10, 4, 2, 1, 0),
-            new PeriodReportDay(Monday.AddDays(2), 10, 4, 2, 1, 0),
+            new PeriodReportDay(Monday, 10, 4, 2, 1, 0, 0m),
+            new PeriodReportDay(Monday.AddDays(1), 10, 4, 2, 1, 0, 0m),
+            new PeriodReportDay(Monday.AddDays(2), 10, 4, 2, 1, 0, 0m),
         };
         var takings = new FakeTakingsReader(
             new DayTakings(Monday, 20.50m, 10m, 5m, 6m),
@@ -67,13 +67,23 @@ public sealed class GetPeriodReportHandlerTests
     [Fact]
     public async Task Given_NothingPickedUpOrMissed_When_Reporting_Then_NoShowRateIsZero()
     {
-        var day = new PeriodReportDay(Monday, 10, 4, 0, 0, 2);
+        var day = new PeriodReportDay(Monday, 10, 4, 0, 0, 2, 0m);
         var handler = new GetPeriodReportHandler(new FakePeriodReportReader(new PeriodReport([day], [])), new FakeTakingsReader());
 
         var result = await handler.HandleAsync(new GetPeriodReportQuery(Monday, Monday), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Totals.NoShowRate.Should().Be(0d);
+    }
+
+    [Fact]
+    public async Task Given_NoMenuInThePeriod_When_Reporting_Then_TheWasteIsZero()
+    {
+        var handler = new GetPeriodReportHandler(new FakePeriodReportReader(), new FakeTakingsReader());
+
+        var result = await handler.HandleAsync(new GetPeriodReportQuery(Monday, Monday), CancellationToken.None);
+
+        result.Value.Totals.Should().BeEquivalentTo(new { Leftover = 0, Wasted = 0, WasteRate = 0d, NoShowValue = 0m });
     }
 
     [Fact]

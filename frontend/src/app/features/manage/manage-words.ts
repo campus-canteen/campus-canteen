@@ -10,6 +10,11 @@ export const MANAGE_WORDS = {
   pickedUp: $localize`:@@manage.pickedUp:Picked up`,
   noShow: $localize`:@@manage.noShow:No-show`,
   turnedAway: $localize`:@@manage.turnedAway:Turned away`,
+  /** Sprint 9 item 2: portions cooked that no order took; with the no-shows', the wasted portions. */
+  leftover: $localize`:@@manage.leftover:Leftover`,
+  wasted: $localize`:@@manage.wasted:Wasted`,
+  /** What the no-shows' portions were ordered at, in RON. */
+  noShowValue: $localize`:@@manage.noShowValue:No-show value`,
   left: $localize`:@@manage.left:Left`,
   cooked: $localize`:@@manage.cooked:Cooked`,
   booked: $localize`:@@manage.booked:Booked`,

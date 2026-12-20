@@ -26,7 +26,9 @@ const NUMBER_COLUMNS = [
   { key: 'ordered', label: MANAGE_WORDS.ordered },
   { key: 'pickedUp', label: MANAGE_WORDS.pickedUp },
   { key: 'noShow', label: MANAGE_WORDS.noShow },
-  { key: 'turnedAway', label: MANAGE_WORDS.turnedAway }
+  { key: 'turnedAway', label: MANAGE_WORDS.turnedAway },
+  { key: 'leftover', label: MANAGE_WORDS.leftover },
+  { key: 'wasted', label: MANAGE_WORDS.wasted }
 ] as const;
 
 const nameOf = (dish: PeriodReportDish) => dish.name || MANAGE_WORDS.unnamedDish;
@@ -50,6 +52,7 @@ const inRon = (label: string) => $localize`:@@takings.inRon:${label}:label: (RON
 const DAY_CSV: readonly CsvColumn<PeriodReportDay>[] = [
   { header: MANAGE_WORDS.date, value: day => day.date },
   ...NUMBER_COLUMNS.map(column => ({ header: column.label, value: (day: PeriodReportDay) => day[column.key] })),
+  { header: inRon(MANAGE_WORDS.noShowValue), value: day => day.noShowValue },
   ...MONEY_COLUMNS.map(column => ({ header: inRon(column.label), value: (day: PeriodReportDay) => day.takings[column.key] }))
 ];
 
@@ -58,6 +61,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
   { header: $localize`:@@dishes.category:Category`, value: dish => dish.category ?? '' },
   { header: DAYS_ON_MENU, value: dish => dish.daysOnMenu },
   ...NUMBER_COLUMNS.map(column => ({ header: column.label, value: (dish: PeriodReportDish) => dish[column.key] })),
+  { header: inRon(MANAGE_WORDS.noShowValue), value: dish => dish.noShowValue },
   // R31 (D65): the counts, so a spreadsheet can make its own share; 0 ratings is a dish nobody rated.
   { header: THUMBS_UP, value: dish => dish.thumbsUp },
   { header: RATINGS, value: dish => dish.ratings }
@@ -79,15 +83,17 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
   template: `
     <h2 class="font-display text-2xl font-bold text-fg">{{ span() }}</h2>
     @if (days().length) {
-      <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="The period in numbers" i18n-aria-label="@@period.inNumbers">
+      <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7" aria-label="The period in numbers" i18n-aria-label="@@period.inNumbers">
         <li><cc-kpi label="Days with a menu" i18n-label="@@period.daysWithMenu" [value]="totals().daysWithMenu" /></li>
         <li><cc-kpi label="Cooked" i18n-label="@@manage.cooked" [value]="totals().cooked" /></li>
         <li><cc-kpi label="Ordered" i18n-label="@@manage.ordered" [value]="totals().ordered" [of]="totals().cooked" [trend]="orderedTrend()" /></li>
         <li><cc-kpi label="Picked up" i18n-label="@@manage.pickedUp" [value]="totals().pickedUp" /></li>
         <li><cc-kpi label="No-show" i18n-label="@@manage.noShow" [value]="totals().noShow" /></li>
         <li><cc-kpi label="Turned away" i18n-label="@@manage.turnedAway" [value]="totals().turnedAway" /></li>
+        <li><cc-kpi label="Wasted" i18n-label="@@manage.wasted" [value]="totals().wasted" [of]="totals().cooked" /></li>
       </ul>
       <p class="mt-3 text-sm text-fg-muted" data-no-show-rate>{{ noShowSentence() }}</p>
+      <p class="mt-1 text-sm text-fg-muted" data-waste-rate>{{ wasteSentence() }}</p>
 
       <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="period-takings-heading" data-period-takings>
         <cc-takings [takings]="totals().takings" chartId="period-takings" headingId="period-takings-heading" [level]="3" what="period-takings" [from]="report().from" [to]="report().to" />
@@ -107,6 +113,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
               <tr>
                 <th scope="col" i18n="@@menus.csv.date">Date</th>
                 @for (column of columns; track column.key) { <th scope="col" class="whitespace-nowrap text-right">{{ column.label }}</th> }
+                <th scope="col" class="whitespace-nowrap text-right" i18n="@@manage.noShowValue">No-show value</th>
                 @for (column of moneyColumns; track column.key) { <th scope="col" class="whitespace-nowrap text-right">{{ column.label }}</th> }
               </tr>
             </thead>
@@ -115,6 +122,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
                 <tr>
                   <td class="whitespace-nowrap font-display">{{ format(day.date) }}</td>
                   @for (column of columns; track column.key) { <td class="cc-num">{{ day[column.key] }}</td> }
+                  <td class="cc-num whitespace-nowrap" data-no-show-value>{{ ron(day.noShowValue) }}</td>
                   @for (column of moneyColumns; track column.key) { <td class="cc-num whitespace-nowrap" [attr.data-money]="column.key">{{ ron(day.takings[column.key]) }}</td> }
                 </tr>
               }
@@ -135,6 +143,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
                 <th scope="col" i18n="@@dishes.category">Category</th>
                 <th scope="col" class="whitespace-nowrap text-right" i18n="@@period.daysOnMenu">Days on menu</th>
                 @for (column of columns; track column.key) { <th scope="col" class="whitespace-nowrap text-right">{{ column.label }}</th> }
+                <th scope="col" class="whitespace-nowrap text-right" i18n="@@manage.noShowValue">No-show value</th>
                 <th scope="col" class="whitespace-nowrap text-right" i18n="@@period.liked">Liked</th>
               </tr>
             </thead>
@@ -145,6 +154,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
                   <td class="whitespace-nowrap">{{ categoryLabel(dish.category ?? '') }}</td>
                   <td class="cc-num">{{ dish.daysOnMenu }}</td>
                   @for (column of columns; track column.key) { <td class="cc-num">{{ dish[column.key] }}</td> }
+                  <td class="cc-num whitespace-nowrap" data-no-show-value>{{ ron(dish.noShowValue) }}</td>
                   <td class="cc-num whitespace-nowrap" data-liked><cc-liked [share]="dish.likedShare" [ratings]="dish.ratings" /></td>
                 </tr>
               }
@@ -185,6 +195,17 @@ export class PeriodReportComponent {
     if (pickedUp + noShow === 0) return $localize`:@@period.noShowNone:No order was picked up or missed in this period yet.`;
     const percent = formatNumber(Math.round(noShowRate * 1000) / 10, this.locale, '1.0-1');
     return $localize`:@@period.noShowRate:${percent}:percent:\u00a0% of the portions picked up or missed were no-shows.`;
+  });
+
+  /**
+   * The waste (Sprint 9 item 2) in words: the API's waste rate, then its two parts and what the no-shows were ordered at.
+   * A day with a menu always cooked something, so there is no sentence for nothing cooked.
+   */
+  readonly wasteSentence = computed(() => {
+    const { wasteRate, leftover, noShow, noShowValue } = this.totals();
+    const percent = formatNumber(Math.round(wasteRate * 1000) / 10, this.locale, '1.0-1');
+    const value = formatRon(noShowValue, this.locale);
+    return $localize`:@@period.wasteRate:${percent}:percent:\u00a0% of the portions cooked were wasted (${leftover}:leftover: left over, ${noShow}:noShow: not collected). The no-shows were ordered at ${value}:value:.`;
   });
 
   /** *Columns* only up to PERIOD_COLUMNS_MAX_DAYS days with a menu; the form shown is the viewer's when offered. */

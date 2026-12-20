@@ -128,15 +128,17 @@ test.describe('publisher', () => {
     await expect(day.locator('td').first()).toHaveText(formatMenuDate(date));
     const periodDish = page.locator('table[data-period-dishes] tbody tr', { hasText: soup });
     // Nobody rated it (R31: no order of a published day can be picked up here), so Liked is a dash heard as Not rated.
-    await expect(periodDish.locator('td')).toHaveText([soup, 'Soup', '1', '3', '0', '0', '0', '0', '–Not rated']);
+    // Nobody ordered it either, so its 3 portions are leftover and wasted, with no no-show to price (Sprint 9 item 2).
+    await expect(periodDish.locator('td')).toHaveText([soup, 'Soup', '1', '3', '0', '0', '0', '0', '3', '3', /^0\.00\sRON$/, '–Not rated']);
+    await expect(page.locator('[data-waste-rate]')).toContainText('% of the portions cooked were wasted');
     await expectNoA11yViolations(page, 'Reports, a period');
     const periodDishes = await saveCsv(page, exportOf(page, 'Portions per dish over the period'));
     expect(periodDishes.name).toBe(`campuscanteen-period-dishes-${from}-${date}.csv`);
-    expect(periodDishes.lines[0]).toBe('﻿Dish,Category,Days on menu,Cooked,Ordered,Picked up,No-show,Turned away,Thumbs up,Ratings');
-    expect(periodDishes.lines).toContain(`${soup},Soup,1,3,0,0,0,0,0,0`);
+    expect(periodDishes.lines[0]).toBe('﻿Dish,Category,Days on menu,Cooked,Ordered,Picked up,No-show,Turned away,Leftover,Wasted,No-show value (RON),Thumbs up,Ratings');
+    expect(periodDishes.lines).toContain(`${soup},Soup,1,3,0,0,0,0,3,3,0,0,0`);
     const periodDays = await saveCsv(page, exportOf(page, 'Portions per day'));
     expect(periodDays.name).toBe(`campuscanteen-period-days-${from}-${date}.csv`);
-    expect(periodDays.lines[0]).toBe('﻿Date,Cooked,Ordered,Picked up,No-show,Turned away,' +
+    expect(periodDays.lines[0]).toBe('﻿Date,Cooked,Ordered,Picked up,No-show,Turned away,Leftover,Wasted,No-show value (RON),' +
       'From wallets (RON),At the counter (RON),Refunded to wallets (RON),Kept from no-shows (RON)');
     expect(periodDays.lines.some(line => line.startsWith(`${date},`))).toBe(true);
     const takings = await saveCsv(page, exportOf(page, 'Takings'));

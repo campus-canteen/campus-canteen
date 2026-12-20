@@ -168,6 +168,12 @@ export interface DailyReport {
   noShow: number;
   /** Portions sold-out refusals asked for (R19, D47): demand the day could not serve. */
   turnedAway: number;
+  /** Sprint 9 item 2: portions cooked that no order took (never below 0). */
+  leftover: number;
+  /** The leftover and the no-shows' portions: cooked and not eaten. */
+  wasted: number;
+  /** What the no-shows' portions were ordered at, in RON (each line at its ordering-time price, R32). */
+  noShowValue: number;
   dishes: DailyReportDish[];
   slots: DailyReportSlot[];
   /** The day's money in RON (D66); top-ups and payouts are not takings (R34). */
@@ -196,6 +202,12 @@ export interface DailyReportDish {
   pickedUp: number;
   noShow: number;
   turnedAway: number;
+  /** Sprint 9 item 2: portions cooked that no order took (never below 0). */
+  leftover: number;
+  /** The leftover and the no-shows' portions: cooked and not eaten. */
+  wasted: number;
+  /** What the no-shows' portions were ordered at, in RON (each line at its ordering-time price, R32). */
+  noShowValue: number;
 }
 
 export interface DailyReportSlot {
@@ -225,6 +237,14 @@ export interface PeriodReportTotals {
   turnedAway: number;
   /** No-shows of the orders picked up or missed, 0 to 1, rounded to 4 decimals by the API. */
   noShowRate: number;
+  /** Sprint 9 item 2: portions cooked that no order took (never below 0). */
+  leftover: number;
+  /** The leftover and the no-shows' portions: cooked and not eaten. */
+  wasted: number;
+  /** What the no-shows' portions were ordered at, in RON (each line at its ordering-time price, R32). */
+  noShowValue: number;
+  /** Wasted over cooked, 0 to 1, rounded to 4 decimals by the API; 0 when nothing was cooked. */
+  wasteRate: number;
   /** The days' takings summed (D66). */
   takings: Takings;
 }
@@ -236,6 +256,12 @@ export interface PeriodReportDay {
   pickedUp: number;
   noShow: number;
   turnedAway: number;
+  /** Sprint 9 item 2: portions cooked that no order took (never below 0). */
+  leftover: number;
+  /** The leftover and the no-shows' portions: cooked and not eaten. */
+  wasted: number;
+  /** What the no-shows' portions were ordered at, in RON (each line at its ordering-time price, R32). */
+  noShowValue: number;
   takings: Takings;
 }
 
@@ -254,6 +280,12 @@ export interface PeriodReportDish {
   ratings: number;
   /** The share of thumbs up (0 to 1, 4 decimals), `null` with no rating: shown as a dash, never 0 %. */
   likedShare: number | null;
+  /** Sprint 9 item 2: portions cooked that no order took (never below 0). */
+  leftover: number;
+  /** The leftover and the no-shows' portions: cooked and not eaten. */
+  wasted: number;
+  /** What the no-shows' portions were ordered at, in RON (each line at its ordering-time price, R32). */
+  noShowValue: number;
 }
 
 /** A wallet entry's kind (R33): top-ups and refunds bring money in, charges and payouts take it out. */

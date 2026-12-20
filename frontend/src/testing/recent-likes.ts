@@ -12,7 +12,8 @@ export const PERIOD_URL = '/api/v1/reports/period';
 export function ratedDish(menuItemId: string, likedShare: number | null, ratings: number): PeriodReportDish {
   return {
     menuItemId, name: 'Rated dish', category: 'Main', daysOnMenu: 1, cooked: 10, ordered: 5, pickedUp: 5, noShow: 0, turnedAway: 0,
-    thumbsUp: likedShare === null ? 0 : Math.round(likedShare * ratings), ratings, likedShare
+    thumbsUp: likedShare === null ? 0 : Math.round(likedShare * ratings), ratings, likedShare,
+    leftover: 5, wasted: 5, noShowValue: 0
   };
 }
 

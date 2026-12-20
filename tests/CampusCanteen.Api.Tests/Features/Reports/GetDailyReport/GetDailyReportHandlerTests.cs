@@ -10,10 +10,10 @@ public sealed class GetDailyReportHandlerTests
     private static readonly DateOnly Monday = new(2026, 11, 2);
 
     [Fact]
-    public async Task Given_TwoDishes_When_Reporting_Then_SumsTheDayAndCountsOrderedAsCollectPickedUpAndNoShow()
+    public async Task Given_TwoDishes_When_Reporting_Then_SumsTheDayCountsOrderedAsCollectPickedUpAndNoShowAndGivesTheWaste()
     {
-        var soup = new DailyReportDish(Guid.CreateVersion7(), "Soup", 10, 0, 3, 2, 1, 4);
-        var pasta = new DailyReportDish(Guid.CreateVersion7(), "Pasta", 5, 5, 0, 0, 0, 0);
+        var soup = new DailyReportDish(Guid.CreateVersion7(), "Soup", 10, 0, 3, 2, 1, 4, 12.50m);
+        var pasta = new DailyReportDish(Guid.CreateVersion7(), "Pasta", 5, 5, 0, 0, 0, 0, 0m);
         var slot = new DailyReportSlot(new TimeOnly(12, 0), new TimeOnly(12, 15), 20, 4);
         var report = new DailyReport(Guid.CreateVersion7(), Monday, [pasta, soup], [slot]);
         var handler = new GetDailyReportHandler(new FakeDailyReportReader(report), new FakeTakingsReader());
@@ -30,10 +30,13 @@ public sealed class GetDailyReportHandlerTests
             PickedUp = 2,
             NoShow = 1,
             TurnedAway = 4,
+            Leftover = 9,
+            Wasted = 10,
+            NoShowValue = 12.50m,
         });
         result.Value.Dishes.Should().Equal(
-            new GetDailyReportDishResponse(pasta.MenuItemId, "Pasta", 5, 5, 0, 0, 0, 0, 0),
-            new GetDailyReportDishResponse(soup.MenuItemId, "Soup", 10, 0, 6, 3, 2, 1, 4));
+            new GetDailyReportDishResponse(pasta.MenuItemId, "Pasta", 5, 5, 0, 0, 0, 0, 0, 5, 5, 0m),
+            new GetDailyReportDishResponse(soup.MenuItemId, "Soup", 10, 0, 6, 3, 2, 1, 4, 4, 5, 12.50m));
         result.Value.Slots.Should().Equal(new GetDailyReportSlotResponse(new TimeOnly(12, 0), new TimeOnly(12, 15), 20, 4));
         result.Value.Takings.Should().Be(new TakingsResponse(0m, 0m, 0m, 0m));
     }

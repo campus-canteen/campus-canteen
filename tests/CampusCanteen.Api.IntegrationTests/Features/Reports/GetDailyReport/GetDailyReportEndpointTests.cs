@@ -38,9 +38,10 @@ public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetDailyReportResponse>();
         body!.Dishes.Should().Equal(
-            new GetDailyReportDishResponse(pasta.Id, "Pasta", 10, 9, 1, 0, 0, 1, 0),
-            new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 8, 2, 1, 1, 0, 0));
+            new GetDailyReportDishResponse(pasta.Id, "Pasta", 10, 9, 1, 0, 0, 1, 0, 9, 10, 10m),
+            new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 8, 2, 1, 1, 0, 0, 8, 8, 0m));
         (body.PortionsTotal, body.PortionsOrdered, body.ToCollect, body.PickedUp, body.NoShow).Should().Be((20, 3, 1, 1, 1));
+        (body.Leftover, body.Wasted, body.NoShowValue).Should().Be((17, 18, 10m));
         body.Slots.Should().Equal(new GetDailyReportSlotResponse(new TimeOnly(12, 0), new TimeOnly(12, 15), 20, 3));
         var counted = await _factory.InDatabaseAsync(db => db.Orders
             .Where(order => order.MenuDate == Monday && order.Status != OrderStatus.Cancelled)
@@ -68,8 +69,8 @@ public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
 
         var body = await response.Content.ReadFromJsonAsync<GetDailyReportResponse>();
         body!.Dishes.Should().Equal(
-            new GetDailyReportDishResponse(pasta.Id, "Pasta", 10, 10, 0, 0, 0, 0, 0),
-            new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 8, 2, 2, 0, 0, 10));
+            new GetDailyReportDishResponse(pasta.Id, "Pasta", 10, 10, 0, 0, 0, 0, 0, 10, 10, 0m),
+            new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 8, 2, 2, 0, 0, 10, 8, 8, 0m));
         body.TurnedAway.Should().Be(10);
         (await _factory.InDatabaseAsync(db => db.SoldOutRefusals.CountAsync())).Should().Be(2);
     }
@@ -85,7 +86,7 @@ public sealed class GetDailyReportEndpointTests : IAsyncLifetime, IDisposable
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetDailyReportResponse>();
         body!.MenuId.Should().Be(menu.Id);
-        body.Dishes.Should().Equal(new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 10, 0, 0, 0, 0, 0));
+        body.Dishes.Should().Equal(new GetDailyReportDishResponse(soup.Id, "Tomato soup", 10, 10, 0, 0, 0, 0, 0, 10, 10, 0m));
         body.PortionsOrdered.Should().Be(0);
         (await _factory.InDatabaseAsync(db => db.Orders.CountAsync())).Should().Be(0);
     }

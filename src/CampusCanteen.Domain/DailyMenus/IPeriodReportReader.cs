@@ -19,7 +19,8 @@ public sealed record PeriodReport(IReadOnlyList<PeriodReportDay> Days, IReadOnly
 
 /// <summary>
 /// One day in the period. <paramref name="Ordered"/> counts portions in orders that are not cancelled (D6);
-/// <paramref name="TurnedAway"/> counts portions sold-out refusals asked for (R19).
+/// <paramref name="TurnedAway"/> counts portions sold-out refusals asked for (R19). <paramref name="NoShowValue"/> is what
+/// the <c>NoShow</c> portions were ordered at, in RON (each line at its ordering-time price, R32).
 /// </summary>
 public sealed record PeriodReportDay(
     DateOnly Date,
@@ -27,12 +28,13 @@ public sealed record PeriodReportDay(
     int Ordered,
     int PickedUp,
     int NoShow,
-    int TurnedAway);
+    int TurnedAway,
+    decimal NoShowValue);
 
 /// <summary>
 /// One dish across the period. <paramref name="Name"/> and <paramref name="Category"/> are <c>null</c> when the dish
 /// no longer exists. <paramref name="Ratings"/> counts the students' ratings of it (R31) on orders of the period's days,
-/// <paramref name="ThumbsUp"/> those of them that are thumbs up.
+/// <paramref name="ThumbsUp"/> those of them that are thumbs up. <paramref name="NoShowValue"/> is as the day's.
 /// </summary>
 public sealed record PeriodReportDish(
     Guid MenuItemId,
@@ -45,4 +47,5 @@ public sealed record PeriodReportDish(
     int NoShow,
     int TurnedAway,
     int ThumbsUp,
-    int Ratings);
+    int Ratings,
+    decimal NoShowValue);

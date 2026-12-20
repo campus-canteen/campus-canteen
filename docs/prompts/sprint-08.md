@@ -1,6 +1,6 @@
 # Skill log, Sprint 8
 
-*[The skill log](README.md) · entries 106 to 124 · the template for a new entry is in the [index](README.md)*
+*[The skill log](README.md) · entries 106 to 126 · the template for a new entry is in the [index](README.md)*
 
 ## 106 · 2026-12-12 · SYNTHETIC ratings in the seed (Sprint 8 item 3, step S1, R31, D65)
 

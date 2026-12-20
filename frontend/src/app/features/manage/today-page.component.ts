@@ -21,6 +21,7 @@ import { WINDOW_FORMS, windowChart } from './window-chart';
 import { MANAGE_WORDS, soldOutName } from './manage-words';
 import { categoryLabel } from '../../shared/ui/food';
 import { TakingsComponent } from './takings.component';
+import { RonPipe } from '../../shared/ui/ron.pipe';
 
 /** The forms of Today's split of the portions cooked (D54): one whole, so a donut or a pie too. */
 export const SPLIT_FORMS: readonly ChartForm[] = ['bar', 'donut', 'pie'];
@@ -36,6 +37,11 @@ const OTHER_CATEGORY = $localize`:@@today.otherCategory:Other`;
 /** A dish of today's line with what was ordered of it; a report carries no share of an order (R29). */
 interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
   portionsOrdered: number;
+  /** Sprint 9 item 2: cooked and left over (never ordered or cancelled), not collected, the two together, and what the no-shows were ordered at. */
+  leftover: number;
+  noShow: number;
+  wasted: number;
+  noShowValue: number;
 }
 
 /**
@@ -48,7 +54,7 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
  */
 @Component({
   selector: 'cc-today-page',
-  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent, ChartComponent, ChartChoiceComponent, KpiComponent, TakingsComponent],
+  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent, ChartComponent, ChartChoiceComponent, KpiComponent, TakingsComponent, RonPipe],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
@@ -167,6 +173,36 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
             }
           </section>
         </div>
+
+        <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="waste-heading" data-waste>
+          <h2 id="waste-heading" class="font-display text-xl font-bold text-fg" i18n="@@today.waste">Waste</h2>
+          @if (pickupOver()) {
+            <p class="mt-1 text-sm text-fg" data-waste-sentence i18n="@@today.wasteSentence">Portions wasted today: <span class="font-display font-semibold">{{ today.wasted }}</span> ({{ today.leftover }} left over, {{ today.noShow }} not collected). The no-shows were ordered at <span class="whitespace-nowrap font-display font-semibold">{{ today.noShowValue | ron }}</span>.</p>
+            @if (today.toCollect > 0) {
+              <p class="mt-1 text-sm text-fg-muted" data-waste-unmarked i18n="@@today.wasteUnmarked">Orders the counter has not marked yet are not counted.</p>
+            }
+            <cc-table-frame class="mt-4" label="Waste per dish" i18n-label="@@today.wastePerDish">
+              <table ccTable [stickyFirst]="true" data-waste-dishes>
+                <thead><tr><th scope="col" i18n="@@dishes.dish">Dish</th><th scope="col" class="text-right" i18n="@@manage.leftover">Leftover</th><th scope="col" class="text-right" i18n="@@manage.noShow">No-show</th><th scope="col" class="text-right" i18n="@@manage.wasted">Wasted</th><th scope="col" class="whitespace-nowrap text-right" i18n="@@manage.noShowValue">No-show value</th></tr></thead>
+                <tbody>
+                  @for (dish of line(); track dish.id) {
+                    <tr>
+                      <td class="min-w-[9rem]">{{ dish.name }}</td>
+                      <td class="cc-num">{{ dish.leftover }}</td>
+                      <td class="cc-num">{{ dish.noShow }}</td>
+                      <td class="cc-num">{{ dish.wasted }}</td>
+                      <td class="cc-num whitespace-nowrap">{{ dish.noShowValue | ron }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </cc-table-frame>
+          } @else if (lastWindowEnd(); as end) {
+            <p class="mt-1 text-sm text-fg-muted" data-waste-later i18n="@@today.wasteLater">What was wasted shows here once the last pickup window ends, at {{ end }}.</p>
+          } @else {
+            <p class="mt-1 text-sm text-fg-muted" data-waste-later i18n="@@today.wasteNoWindows">What was wasted shows here once today’s pickup windows have ended.</p>
+          }
+        </section>
       } @else if (loading()) {
         <p class="mt-8 text-sm text-fg-muted" i18n="@@counter.loading">Loading today’s orders.</p>
       }
@@ -205,7 +241,8 @@ export class TodayPageComponent {
         id: dish.menuItemId, name: dish.name ?? product?.name ?? MANAGE_WORDS.unnamedDish, category: product?.category ?? OTHER_CATEGORY,
         price: product?.price ?? 0, isActive: product?.isActive ?? true, description: product?.description ?? '',
         allergens: product?.allergens ?? [], portionsLeft: dish.portionsLeft, portionsTotal: dish.portionsTotal,
-        portionsOrdered: dish.portionsOrdered
+        portionsOrdered: dish.portionsOrdered, leftover: dish.leftover, noShow: dish.noShow, wasted: dish.wasted,
+        noShowValue: dish.noShowValue
       };
     });
   });
@@ -224,6 +261,18 @@ export class TodayPageComponent {
     const now = this.clock.nowSeconds();
     if (now === null) return -1;
     return this.windows().findIndex(window => secondsOfDay(window.start) <= now && now < secondsOfDay(window.end));
+  });
+
+  /** The end of today's last pickup window, "13:30", or '' with no window. */
+  readonly lastWindowEnd = computed(() => this.windows().at(-1)?.end.slice(0, 5) ?? '');
+  /**
+   * True once the API's clock is past the end of the last pickup window (Sprint 9 item 2): only then is what was not
+   * collected wasted, so the waste shows. False with no window or before the clock is read.
+   */
+  readonly pickupOver = computed(() => {
+    const now = this.clock.nowSeconds();
+    const last = this.windows().at(-1);
+    return now !== null && last !== undefined && now >= secondsOfDay(last.end);
   });
 
   /** The form each chart is shown in: the viewer's choice when the chart offers it now, else its default (D54). */

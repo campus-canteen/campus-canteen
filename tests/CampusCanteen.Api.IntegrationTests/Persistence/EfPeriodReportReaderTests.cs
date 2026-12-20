@@ -80,11 +80,11 @@ public sealed class EfPeriodReportReaderTests : IAsyncLifetime, IDisposable
         var (report, commands) = await _factory.ReadAsync(db => new EfPeriodReportReader(db).GetAsync(Monday, Tuesday));
 
         report.Days.Should().Equal(
-            new PeriodReportDay(Monday, Cooked: 20, Ordered: 3, PickedUp: 2, NoShow: 1, TurnedAway: 10),
-            new PeriodReportDay(Tuesday, Cooked: 10, Ordered: 2, PickedUp: 1, NoShow: 0, TurnedAway: 0));
+            new PeriodReportDay(Monday, Cooked: 20, Ordered: 3, PickedUp: 2, NoShow: 1, TurnedAway: 10, NoShowValue: 10m),
+            new PeriodReportDay(Tuesday, Cooked: 10, Ordered: 2, PickedUp: 1, NoShow: 0, TurnedAway: 0, NoShowValue: 0m));
         report.Dishes.Should().Equal(
-            new PeriodReportDish(pasta.Id, "Pasta", "Soup", DaysOnMenu: 1, Cooked: 10, Ordered: 1, PickedUp: 0, NoShow: 1, TurnedAway: 0, ThumbsUp: 0, Ratings: 0),
-            new PeriodReportDish(soup.Id, "Tomato soup", "Soup", DaysOnMenu: 2, Cooked: 20, Ordered: 4, PickedUp: 3, NoShow: 0, TurnedAway: 10, ThumbsUp: 2, Ratings: 3));
+            new PeriodReportDish(pasta.Id, "Pasta", "Soup", DaysOnMenu: 1, Cooked: 10, Ordered: 1, PickedUp: 0, NoShow: 1, TurnedAway: 0, ThumbsUp: 0, Ratings: 0, NoShowValue: 10m),
+            new PeriodReportDish(soup.Id, "Tomato soup", "Soup", DaysOnMenu: 2, Cooked: 20, Ordered: 4, PickedUp: 3, NoShow: 0, TurnedAway: 10, ThumbsUp: 2, Ratings: 3, NoShowValue: 0m));
         // Served dishes, demand, turned away, ratings: four (seven before step F4 read the days and the dishes apart).
         commands.Should().Be(4);
     }
@@ -98,8 +98,8 @@ public sealed class EfPeriodReportReaderTests : IAsyncLifetime, IDisposable
 
         var (report, _) = await _factory.ReadAsync(db => new EfPeriodReportReader(db).GetAsync(Monday, Wednesday));
 
-        report.Days.Should().Equal(new PeriodReportDay(Tuesday, 10, 0, 0, 0, 0));
-        report.Dishes.Should().Equal(new PeriodReportDish(soup.Id, "Tomato soup", "Soup", 1, 10, 0, 0, 0, 0, 0, 0));
+        report.Days.Should().Equal(new PeriodReportDay(Tuesday, 10, 0, 0, 0, 0, 0m));
+        report.Dishes.Should().Equal(new PeriodReportDish(soup.Id, "Tomato soup", "Soup", 1, 10, 0, 0, 0, 0, 0, 0, 0m));
     }
 
     public async Task InitializeAsync() => _manager = await _factory.CreateClientAsAsync(AccountRole.Manager);

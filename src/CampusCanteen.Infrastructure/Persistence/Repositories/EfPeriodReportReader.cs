@@ -8,7 +8,7 @@ namespace CampusCanteen.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// <see cref="IPeriodReportReader"/> as read-only projections in SQLite, one per figure: the dishes served on the
-/// period's menus with their cooked portions, the demand per day, dish and status and the portions turned away sold out
+/// period's menus with their cooked portions, the demand per day, dish and status (with the no-shows' value, R32) and the portions turned away sold out
 /// (<see cref="ReportQueries"/>, D6, R19), and the students' ratings per dish (R31). The days and the dishes are both
 /// built from those rows: four round trips, one for a period without a menu. No aggregate is tracked or materialised,
 /// and there is no loop over the days.
@@ -73,7 +73,8 @@ public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeri
                 demand.Where(row => row.MenuDate == day.Key).Sum(row => row.Portions),
                 demand.Where(row => row.MenuDate == day.Key && row.Status == OrderStatus.PickedUp).Sum(row => row.Portions),
                 demand.Where(row => row.MenuDate == day.Key && row.Status == OrderStatus.NoShow).Sum(row => row.Portions),
-                turnedAway.Where(row => row.MenuDate == day.Key).Sum(row => row.Portions)))
+                turnedAway.Where(row => row.MenuDate == day.Key).Sum(row => row.Portions),
+                demand.Where(row => row.MenuDate == day.Key && row.Status == OrderStatus.NoShow).Sum(row => row.Value)))
             .ToList();
 
     /// <summary>One row per dish served in the period, ordered by name.</summary>
@@ -95,7 +96,8 @@ public sealed class EfPeriodReportReader(CampusCanteenDbContext context) : IPeri
                 demand.Where(row => row.MenuItemId == dish.Key && row.Status == OrderStatus.NoShow).Sum(row => row.Portions),
                 turnedAway.Where(row => row.MenuItemId == dish.Key).Sum(row => row.Portions),
                 ratings.GetValueOrDefault(dish.Key)?.ThumbsUp ?? 0,
-                ratings.GetValueOrDefault(dish.Key)?.Ratings ?? 0))
+                ratings.GetValueOrDefault(dish.Key)?.Ratings ?? 0,
+                demand.Where(row => row.MenuItemId == dish.Key && row.Status == OrderStatus.NoShow).Sum(row => row.Value)))
             .OrderBy(dish => dish.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

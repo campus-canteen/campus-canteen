@@ -986,6 +986,16 @@
     "spending.empty": "Rien de payé sur cette période.",
     "spending.emptyHint": "Aucun déjeuner que vous avez payé ne tombe entre ces dates. Un déjeuner commandé pour un jour à venir compte ce jour-là\u00a0: choisissez un dernier jour plus tardif pour le voir.",
     "wallet.spendingLink": "Voir vos dépenses",
-    "me.spendingHint": "Par mois et par plat"
+    "me.spendingHint": "Par mois et par plat",
+    "manage.leftover": "Restes",
+    "manage.wasted": "Gaspillées",
+    "manage.noShowValue": "Valeur des non-retraits",
+    "period.wasteRate": "{$percent} % des portions cuisinées ont été gaspillées ({$leftover} restantes, {$noShow} non retirées). Les portions non retirées avaient été commandées pour {$value}.",
+    "today.waste": "Gaspillage",
+    "today.wasteSentence": "Portions gaspillées aujourd’hui : {$START_TAG_SPAN}{$INTERPOLATION}{$CLOSE_TAG_SPAN} ({$INTERPOLATION_1} restantes, {$INTERPOLATION_2} non retirées). Les portions non retirées avaient été commandées pour {$START_TAG_SPAN_1}{$INTERPOLATION_3}{$CLOSE_TAG_SPAN}.",
+    "today.wasteUnmarked": "Les commandes que le comptoir n’a pas encore marquées ne sont pas comptées.",
+    "today.wastePerDish": "Gaspillage par plat",
+    "today.wasteLater": "Le gaspillage s’affiche ici une fois le dernier créneau de retrait terminé, à {$INTERPOLATION}.",
+    "today.wasteNoWindows": "Le gaspillage s’affiche ici une fois les créneaux de retrait d’aujourd’hui terminés."
   }
 }
