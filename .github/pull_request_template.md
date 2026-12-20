@@ -24,6 +24,6 @@ Closes #
 - [ ] Integration test: at least one happy path and one failure, asserting status, body and database state
 - [ ] Postman: at least 3 requests (happy path, 404/400, edge case) plus every error code of the slice
 - [ ] The docs (`docs/readme/`, `docs/sprints/`) and the ADR updated if behaviour, a rule, a route or a decision changed
-- [ ] Reviewer is the one from the review ring ([README §2](../docs/readme/02-team.md))
+- [ ] Reviewed by the one from the review ring ([README §2](../docs/readme/02-team.md)), or merged without a review (optional since D77)
 
 <!-- Untick or strike what doesn't apply yet in this sprint and say why. -->
