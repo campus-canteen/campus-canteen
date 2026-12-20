@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { CART_KEY, CART_SAVE_DELAY_MS, CartStore } from './cart.store';
+import { CART_KEY, CART_SAVE_DELAY_MS, CartStore, OrderAgainResult } from './cart.store';
+import { MenuDish, StudentOrder } from '../models/api.models';
 import { useLanguage } from './language.store';
 import { dish, placedOrder, problem, slot, studentOrder } from '../../../testing/api-fakes';
 import { answerCart, loadCart } from '../../../testing/cart';
@@ -869,5 +870,119 @@ describe('CartStore', () => {
         expect(reloaded.date()).toBe('');
       });
     }
+  });
+
+  describe('ordering a past order again (Sprint 9 item 1)', () => {
+    const soup = dish({ id: 'soup', name: 'Tomato soup', portionsLeft: 10, maxPerOrder: 2 });
+    const pasta = dish({ id: 'pasta', name: 'Pasta', portionsLeft: 10, maxPerOrder: 2 });
+    const cake = dish({ id: 'cake', name: 'Cake', portionsLeft: 0, maxPerOrder: 2 });
+    const past = (lines: [string, string | null, number][]) => studentOrder({
+      id: 'past', menuDate: '2026-10-27', status: 'PickedUp',
+      lines: lines.map(([menuItemId, name, quantity]) => ({ menuItemId, name, quantity, liked: null, unitPrice: 10 }))
+    });
+    const results: OrderAgainResult[] = [];
+    const again = (order: StudentOrder, dishes: MenuDish[]) => cart.orderAgain(order, dishes).subscribe(result => results.push(result));
+
+    beforeEach(() => { results.length = 0; });
+
+    it('given the day\'s cart still loading, when ordering again, then nothing is added until the saved cart answers, and its dish stays', () => {
+      cart.forDate('2026-11-03', [soup, pasta]);
+      again(past([['pasta', 'Pasta', 1]]), [soup, pasta]);
+
+      expect(cart.count()).toBe(0);
+      answerCart(http, '2026-11-03', [{ menuItemId: 'soup', quantity: 1 }]);
+
+      expect(cart.quantityOf('soup')).toBe(1);
+      expect(cart.quantityOf('pasta')).toBe(1);
+      expect(results).toEqual([{ added: 1, missing: [], fewer: [] }]);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      saves()[0].flush(null);
+    });
+
+    it('given a dish already on the ticket, when ordering again, then it keeps the larger quantity and the whole cart is saved once', () => {
+      loadCart(cart, http, '2026-11-03', [[soup, 1], [pasta, 2]]);
+
+      again(past([['soup', 'Tomato soup', 2], ['pasta', 'Pasta', 1]]), [soup, pasta]);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      const [save] = saves();
+      expect(save.request.body.lines).toEqual([{ menuItemId: 'soup', quantity: 2 }, { menuItemId: 'pasta', quantity: 2 }]);
+      expect(save.request.body.date).toBe('2026-11-03');
+      save.flush(null);
+    });
+
+    it('given more than one order may take (R29), when ordering again, then the dish is capped and named as fewer', () => {
+      loadCart(cart, http, '2026-11-03');
+
+      again(past([['soup', 'Tomato soup', 3]]), [soup]);
+
+      expect(cart.quantityOf('soup')).toBe(2);
+      expect(results).toEqual([{ added: 1, missing: [], fewer: ['Tomato soup'] }]);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      saves()[0].flush(null);
+    });
+
+    it('given a dish off the day\'s menu, one sold out and one no longer named, when ordering again, then they are left out by name', () => {
+      loadCart(cart, http, '2026-11-03');
+
+      again(past([['soup', 'Tomato soup', 1], ['pasta', 'Pasta', 1], ['cake', 'Cake', 1], ['gone', null, 1]]), [soup, cake]);
+
+      expect(cart.quantityOf('soup')).toBe(1);
+      expect(results).toEqual([{ added: 1, missing: ['Pasta', 'Cake', 'Menu item'], fewer: [] }]);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      saves()[0].flush(null);
+    });
+
+    it('given a sold-out dish already on the saved ticket, when ordering again, then it stays and is named as fewer, not left out', () => {
+      loadCart(cart, http, '2026-11-03', [[cake, 1]]);
+
+      again(past([['cake', 'Cake', 2]]), [cake]);
+
+      expect(cart.quantityOf('cake')).toBe(1);
+      expect(results).toEqual([{ added: 1, missing: [], fewer: ['Cake'] }]);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      saves()[0].flush(null);
+    });
+
+    it('given no dish of the order can be added, when ordering again, then the cart is unchanged and nothing is saved', () => {
+      loadCart(cart, http, '2026-11-03', [[pasta, 1]]);
+
+      again(past([['cake', 'Cake', 1]]), [pasta, cake]);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+
+      expect(results).toEqual([{ added: 0, missing: ['Cake'], fewer: [] }]);
+      expect(cart.quantityOf('pasta')).toBe(1);
+      expect(saves().length).toBe(0);
+    });
+
+    it('given the saved cart could not be read, when ordering again, then the order\'s dishes are still added', () => {
+      cart.forDate('2026-11-03', [soup]);
+      again(past([['soup', 'Tomato soup', 1]]), [soup]);
+
+      const p = problem('Server.Error', 500);
+      http.expectOne(r => r.url === '/api/v1/cart').flush(p.body, p.init);
+
+      expect(cart.quantityOf('soup')).toBe(1);
+      vi.advanceTimersByTime(CART_SAVE_DELAY_MS);
+      saves()[0].flush(null);
+    });
+
+    it('given another day opened while the cart loads, when the first day answers, then nothing is added', () => {
+      cart.forDate('2026-11-03', [soup]);
+      again(past([['soup', 'Tomato soup', 1]]), [soup]);
+
+      cart.forDate('2026-11-04', [soup]);
+      answerCart(http, '2026-11-04');
+      answerCart(http, '2026-11-03');
+
+      expect(cart.count()).toBe(0);
+      expect(results).toEqual([]);
+    });
+
+    it('given no day, when ordering again, then nothing is added', () => {
+      again(past([['soup', 'Tomato soup', 1]]), [soup]);
+
+      expect(results).toEqual([]);
+    });
   });
 });

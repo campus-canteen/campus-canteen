@@ -37,6 +37,17 @@ export interface OrderChange {
 }
 
 /**
+ * What `orderAgain` did with a past order's dishes: how many of its dishes are now on the ticket, the names of those
+ * left out (not on the day's menu, or none left) and of those added with fewer portions than the order had (the
+ * portions left, or one order's share, R29).
+ */
+export interface OrderAgainResult {
+  added: number;
+  missing: string[];
+  fewer: string[];
+}
+
+/**
  * The student's cart for one menu day, with the pickup window chosen for it. It never holds more of a dish than the
  * portions left (R4). It lives at the root, so it survives moving between pages (the menu, the ticket).
  *
@@ -70,6 +81,8 @@ export class CartStore {
   private sending = false;
   /** True while no save is on its way or waiting for one, for `saveNow`. */
   private readonly idle = new BehaviorSubject(true);
+  /** The day whose saved cart has answered (or failed to), for `orderAgain`; empty while none has. */
+  private readonly loadedDate = new BehaviorSubject<IsoDate>('');
   /** The save waiting for the one being sent to answer. */
   private queued: SaveCartRequest | null = null;
 
@@ -204,24 +217,74 @@ export class CartStore {
     this.syncErrorState.set('');
     this.saidState.set('');
     this.fetchedDate = date;
+    this.loadedDate.next('');
     if (!date) return;
 
     const edits = this.edits;
     const answered = () => this.dateState() === date && this.edits === edits && !this.changeState();
+    const loaded = () => { if (this.dateState() === date) this.loadedDate.next(date); };
     this.cartsApi.getCart(date).subscribe({
+      // The saved cart first, then `loaded` (what `orderAgain` waits for), so the order's dishes join it, never replace it.
       next: cart => {
-        if (!answered()) return;
-        this.itemsState.set(cart.lines.flatMap(line => {
-          const dish = dishes.find(candidate => candidate.id === line.menuItemId);
-          return dish ? [{ product: dish, quantity: line.quantity }] : [];
-        }));
-        if (cart.pickupStart) this.pickupState.set(cart.pickupStart);
-        if (slots.length) this.keepPickupIn(slots);
+        if (answered()) {
+          this.itemsState.set(cart.lines.flatMap(line => {
+            const dish = dishes.find(candidate => candidate.id === line.menuItemId);
+            return dish ? [{ product: dish, quantity: line.quantity }] : [];
+          }));
+          if (cart.pickupStart) this.pickupState.set(cart.pickupStart);
+          if (slots.length) this.keepPickupIn(slots);
+        }
+        loaded();
       },
       error: (error: unknown) => {
         if (answered()) this.syncErrorState.set(problemMessage(error, $localize`:@@cart.loadFailed:Your saved ticket for this day could not be loaded, so it starts empty here. Reload the page to try again.`));
+        loaded();
       }
     });
+  }
+
+  /**
+   * Puts the dishes of a past `order` on the ticket of the cart's day (*Order again*), once that day's saved cart has
+   * loaded, so nothing already on it is lost: each dish gets the larger of its quantity there and the order's, never
+   * more than `limitOf` (the API's numbers). A dish not among `dishes` (the day's menu) or with no portion left is left
+   * out. Saved like any change (route 36); the API decides when the order is placed (R4, R11, R29).
+   */
+  orderAgain(order: StudentOrder, dishes: MenuDish[]): Observable<OrderAgainResult> {
+    const date = this.dateState();
+    return this.loadedDate.pipe(
+      filter(loaded => !!date && loaded === date && this.dateState() === date),
+      take(1),
+      map(() => this.fillAgain(order, dishes))
+    );
+  }
+
+  private fillAgain(order: StudentOrder, dishes: MenuDish[]): OrderAgainResult {
+    const missing: string[] = [];
+    const fewer: string[] = [];
+    let items = this.itemsState();
+    for (const line of order.lines) {
+      const dish = dishes.find(candidate => candidate.id === line.menuItemId);
+      const name = dish?.name ?? line.name ?? $localize`:@@order.menuItem:Menu item`;
+      const limit = dish ? this.limitOf(dish) : 0;
+      const current = items.find(item => item.product.id === dish?.id)?.quantity ?? 0;
+      // A dish already on the ticket stays on it, even with none left now: it is not left out, only perhaps fewer.
+      if (!dish || (limit <= 0 && !current)) {
+        missing.push(name);
+        continue;
+      }
+      const quantity = Math.max(current, Math.min(line.quantity, limit));
+      if (quantity < line.quantity) fewer.push(name);
+      items = current
+        ? items.map(item => item.product.id === dish.id ? { ...item, quantity } : item)
+        : [...items, { product: dish, quantity }];
+    }
+    const added = order.lines.length - missing.length;
+    if (added) {
+      this.itemsState.set(items);
+      this.saidState.set('');
+      this.changed();
+    }
+    return { added, missing, fewer };
   }
 
   /**
@@ -343,6 +406,7 @@ export class CartStore {
     this.clear();
     this.dateState.set('');
     this.fetchedDate = '';
+    this.loadedDate.next('');
   }
 
   /** The student changed the cart: a new order's cart is saved after the delay; a change of an order is not saved. */
