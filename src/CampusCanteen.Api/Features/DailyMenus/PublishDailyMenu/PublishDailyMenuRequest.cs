@@ -7,8 +7,9 @@ public sealed record PublishDailyMenuRequest(
     IReadOnlyList<MenuEntryRequest>? Entries,
     IReadOnlyList<PickupSlotRequest>? Slots)
 {
-    public PublishDailyMenuCommand ToCommand() => new(
+    public PublishDailyMenuCommand ToCommand(Guid byAccountId) => new(
         Date,
         (Entries ?? []).Select(entry => entry.ToDomain()).ToList(),
-        (Slots ?? []).Select(slot => slot.ToDomain()).ToList());
+        (Slots ?? []).Select(slot => slot.ToDomain()).ToList())
+    { ByAccountId = byAccountId };
 }

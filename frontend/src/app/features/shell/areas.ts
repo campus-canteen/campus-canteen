@@ -42,6 +42,7 @@ export const STAFF_AREAS: Readonly<Record<StaffArea, { title: string; nav: reado
     nav: [
       { path: '/admin', label: $localize`:@@nav.staffAccounts:Staff accounts`, icon: 'user', exact: true },
       { path: '/admin/students', label: $localize`:@@nav.students:Students`, icon: 'list' },
+      { path: '/admin/audit', label: $localize`:@@nav.audit:Audit log`, icon: 'shield' },
       profileOf('admin')
     ]
   }

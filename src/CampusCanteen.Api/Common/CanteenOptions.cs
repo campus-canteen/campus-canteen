@@ -72,6 +72,10 @@ public sealed class CanteenOptions
     [Range(1, 100)]
     public int NotificationsPageSize { get; init; } = 20;
 
+    /// <summary>How many entries one page of <c>GetAuditLog</c> holds (R45).</summary>
+    [Range(1, 100)]
+    public int AuditLogPageSize { get; init; } = 50;
+
     /// <summary>Days with no service besides weekends (README §10.3): the forecast's working-day calendar skips them.</summary>
     public IReadOnlyList<DateOnly> Holidays { get; init; } = [];
 }

@@ -139,6 +139,7 @@ flowchart LR
 | UC-42 | Wait for a sold-out dish of an open day, see which dishes I wait for, stop waiting; be told when it is back (Sprint 8, D70) | Student | `JoinWaitlist`, `GetMyWaitlist`, `LeaveWaitlist` | R16, R41 | M1 |
 | UC-43 | Star a dish on the menu so it shows first, see my favourite dishes in Me, unstar one (Sprint 9 item 1) | Student | `GetMyFavourites`, `StarDish`, `UnstarDish` | R16, R43 | M5 |
 | UC-44 | See where my account is signed in, sign out another device, or sign out everywhere, this device too (Sprint 9 item 5, D78) | Everyone | `GetMySessions`, `EndMySession`, `SignOutEverywhere` | R16, R44 | M5 |
+| UC-45 | Read what staff did in a period, newest first, and export it as CSV (Sprint 9 item 5, D78) | Administrator | `GetAuditLog`, `ExportAuditLog` | R16, R45 | M5 |
 
 ## 6.3 Detailed use case: UC-04 Place order (the critical one)
 

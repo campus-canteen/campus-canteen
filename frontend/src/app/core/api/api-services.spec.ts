@@ -16,6 +16,7 @@ import { NotificationsApiService } from './notifications-api.service';
 import { WaitlistApiService } from './waitlist-api.service';
 import { FavouritesApiService } from './favourites-api.service';
 import { SessionsApiService } from './sessions-api.service';
+import { AuditApiService } from './audit-api.service';
 import { firstValueFrom } from 'rxjs';
 import { problemCode } from './api-error';
 
@@ -463,6 +464,49 @@ describe('API services', () => {
     TestBed.inject(SessionsApiService).signOutEverywhere().subscribe();
 
     expect(http.expectOne('/api/v1/me/sessions').request.method).toBe('DELETE');
+  });
+
+  it('given AuditApiService, when reading a page, then it GETs /api/v1/audit with the period and the page', () => {
+    TestBed.inject(AuditApiService).getLog('2026-11-01', '2026-11-30', 2).subscribe();
+
+    const request = http.expectOne(r => r.url === '/api/v1/audit').request;
+    expect(request.method).toBe('GET');
+    expect(request.params.get('from')).toBe('2026-11-01');
+    expect(request.params.get('to')).toBe('2026-11-30');
+    expect(request.params.get('page')).toBe('2');
+  });
+
+  it('given AuditApiService, when exporting, then it GETs /api/v1/audit/export for the period and names the file as the API does', async () => {
+    const answer = firstValueFrom(TestBed.inject(AuditApiService).export('2026-11-01', '2026-11-30'));
+
+    const request = http.expectOne(r => r.url === '/api/v1/audit/export');
+    request.flush(new Blob(['\ufeffId\r\n'], { type: 'text/csv' }), { headers: { 'Content-Disposition': 'attachment; filename=campuscanteen-audit-log-2026-11-01-2026-11-30.csv' } });
+    const file = await answer;
+
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('from')).toBe('2026-11-01');
+    expect(request.request.params.get('to')).toBe('2026-11-30');
+    expect(request.request.responseType).toBe('blob');
+    expect(file.fileName).toBe('campuscanteen-audit-log-2026-11-01-2026-11-30.csv');
+  });
+
+  it('given the audit export without a Content-Disposition or a body, when it arrives, then the file is named from the dates and empty', async () => {
+    const answer = firstValueFrom(TestBed.inject(AuditApiService).export('2026-11-01', '2026-11-30'));
+
+    http.expectOne(r => r.url === '/api/v1/audit/export').flush(null);
+    const file = await answer;
+
+    expect(file.fileName).toBe('campuscanteen-audit-log-2026-11-01-2026-11-30.csv');
+    expect(file.blob.size).toBe(0);
+  });
+
+  it('given the audit export refused, when it fails, then the error carries the problem\'s code', async () => {
+    const answer = firstValueFrom(TestBed.inject(AuditApiService).export('2026-12-02', '2026-12-01')).catch((error: unknown) => error);
+
+    http.expectOne(r => r.url === '/api/v1/audit/export')
+      .flush(new Blob([JSON.stringify({ code: 'Audit.InvalidPeriod' })]), { status: 400, statusText: 'Bad Request' });
+
+    expect(problemCode(await answer)).toBe('Audit.InvalidPeriod');
   });
 
   it('given WaitlistApiService, when reading a day, then it GETs /api/v1/me/waitlist with the date', () => {

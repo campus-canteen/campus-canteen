@@ -1,3 +1,5 @@
+using System.Security.Claims;
+
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
@@ -17,10 +19,11 @@ public static class ResetStaffPasswordEndpoint
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
         ResetStaffPasswordRequest request,
+        ClaimsPrincipal user,
         ICommandHandler<ResetStaffPasswordCommand> handler,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(request.ToCommand(id), cancellationToken);
+        var result = await handler.HandleAsync(request.ToCommand(id, user.AccountId()), cancellationToken);
         return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToProblem();
     }
 }

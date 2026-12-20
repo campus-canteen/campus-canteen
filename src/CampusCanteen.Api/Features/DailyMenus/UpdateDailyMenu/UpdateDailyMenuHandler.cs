@@ -1,7 +1,11 @@
+using System.Globalization;
+
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
+using CampusCanteen.Api.Features.Audit.Shared;
 using CampusCanteen.Api.Features.DailyMenus.Shared;
 using CampusCanteen.Api.Features.Waitlists.Shared;
+using CampusCanteen.Domain.Audit;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.MenuItems;
@@ -13,12 +17,13 @@ namespace CampusCanteen.Api.Features.DailyMenus.UpdateDailyMenu;
 /// <summary>
 /// Changes a menu's dishes and slots. R14: locked once the order cutoff of its date has passed, and never below what is
 /// ordered (domain). R9: dishes newly added to the menu must exist and be active; dishes already on it may stay.
-/// A sold-out dish given more portions tells the students waiting for it, in the same save (D70).
+/// A sold-out dish given more portions tells the students waiting for it, in the same save (D70), as the audit entry (R45).
 /// </summary>
 public sealed class UpdateDailyMenuHandler(
     IDailyMenuRepository dailyMenus,
     IMenuItemRepository menuItems,
     WaitlistNotifier waitlist,
+    AuditTrail audit,
     IUnitOfWork unitOfWork,
     CanteenClock clock,
     IOptions<CanteenOptions> options) : ICommandHandler<UpdateDailyMenuCommand, UpdateDailyMenuResponse>
@@ -53,6 +58,12 @@ public sealed class UpdateDailyMenuHandler(
         }
 
         await waitlist.NotifyDishesBackAsync(menu.Value, soldOut, clock.UtcNow, cancellationToken);
+        await audit.RecordAsync(
+            new NewAuditEntry(command.ByAccountId, AuditAction.MenuChanged, menu.Value.Id)
+            {
+                TargetLabel = menu.Value.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            },
+            cancellationToken);
         return await SaveAsync(menu.Value, cancellationToken);
     }
 

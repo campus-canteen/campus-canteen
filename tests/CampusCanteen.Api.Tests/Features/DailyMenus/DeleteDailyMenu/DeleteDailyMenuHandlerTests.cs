@@ -16,7 +16,7 @@ public class DeleteDailyMenuHandlerTests
         var unitOfWork = new FakeUnitOfWork();
         var handler = Handler(dailyMenus, unitOfWork, TestClock.MondayMorning());
 
-        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(menu.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(menu.Id) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         dailyMenus.Menus.Should().BeEmpty();
@@ -28,7 +28,7 @@ public class DeleteDailyMenuHandlerTests
     {
         var handler = Handler(new FakeDailyMenuRepository(), new FakeUnitOfWork(), TestClock.MondayMorning());
 
-        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(Guid.CreateVersion7()), CancellationToken.None);
+        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(Guid.CreateVersion7()) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("DailyMenu.NotFound");
     }
@@ -43,7 +43,7 @@ public class DeleteDailyMenuHandlerTests
         clock.Advance(TimeSpan.FromHours(1));
         var handler = Handler(dailyMenus, new FakeUnitOfWork(), clock);
 
-        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(menu.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(menu.Id) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("DailyMenu.Locked");
         dailyMenus.Menus.Should().ContainSingle();
@@ -58,7 +58,7 @@ public class DeleteDailyMenuHandlerTests
         var dailyMenus = new FakeDailyMenuRepository(menu);
         var handler = Handler(dailyMenus, new FakeUnitOfWork(), TestClock.MondayMorning());
 
-        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(menu.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(menu.Id) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("DailyMenu.InUse");
         dailyMenus.Menus.Should().ContainSingle();
@@ -72,7 +72,7 @@ public class DeleteDailyMenuHandlerTests
         var unitOfWork = new FakeUnitOfWork();
         var handler = Handler(dailyMenus, unitOfWork, TestClock.MondayMorning());
 
-        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(menu.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(menu.Id) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("Concurrency.Conflict");
         unitOfWork.SaveCount.Should().Be(0);
@@ -86,7 +86,7 @@ public class DeleteDailyMenuHandlerTests
         var unitOfWork = new FakeUnitOfWork { NextSaveError = ConcurrencyErrors.Conflict };
         var handler = Handler(new FakeDailyMenuRepository(menu), unitOfWork, TestClock.MondayMorning());
 
-        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(menu.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new DeleteDailyMenuCommand(menu.Id) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("Concurrency.Conflict");
     }
@@ -102,5 +102,5 @@ public class DeleteDailyMenuHandlerTests
     }
 
     private static DeleteDailyMenuHandler Handler(FakeDailyMenuRepository dailyMenus, FakeUnitOfWork unitOfWork, TestClock clock) =>
-        new(dailyMenus, unitOfWork, clock.ToCanteenClock());
+        new(dailyMenus, TestAudit.Trail(), unitOfWork, clock.ToCanteenClock());
 }

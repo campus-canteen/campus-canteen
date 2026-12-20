@@ -7,8 +7,9 @@ public sealed record UpdateDailyMenuRequest(
     IReadOnlyList<MenuEntryRequest>? Entries,
     IReadOnlyList<PickupSlotRequest>? Slots)
 {
-    public UpdateDailyMenuCommand ToCommand(Guid id) => new(
+    public UpdateDailyMenuCommand ToCommand(Guid id, Guid byAccountId) => new(
         id,
         (Entries ?? []).Select(entry => entry.ToDomain()).ToList(),
-        (Slots ?? []).Select(slot => slot.ToDomain()).ToList());
+        (Slots ?? []).Select(slot => slot.ToDomain()).ToList())
+    { ByAccountId = byAccountId };
 }

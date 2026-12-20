@@ -1,6 +1,6 @@
 // Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
 import {
-  Account, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product,
+  Account, AuditEntry, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product,
   Profile, StaffAccount, StudentAccount, StudentOrder, StudentSpending,
   Takings, Wallet, WalletEntry, WalletMove, NotificationsPage, StudentNotification
 } from '../app/core/models/api.models';
@@ -195,6 +195,16 @@ export function profile(overrides: Partial<Profile> = {}): Profile {
 /** A student as the administrator sees it (SYNTHETIC); active unless overridden. */
 export function studentAccount(overrides: Partial<StudentAccount> = {}): StudentAccount {
   return { id: id('0195f200'), email: 'ana.pop@info.uaic.ro', name: 'Ana Pop (SYNTHETIC)', isActive: true, ...overrides };
+}
+
+/** A staff action (R45): the manager added Tomato soup (SYNTHETIC) at 12.50 RON on Mon 2 Nov at 09:15, unless overridden. */
+export function auditEntry(overrides: Partial<AuditEntry> = {}): AuditEntry {
+  return {
+    id: id('0195a0d1'), atUtc: '2026-11-02T07:15:00Z',
+    actor: { id: id('0195a0d2'), name: 'Maria Manager (SYNTHETIC)', email: 'manager@canteen.example' },
+    action: 'DishCreated', target: { id: id('0195a0d3'), label: 'Tomato soup (SYNTHETIC)', email: null },
+    amount: 12.5, previousAmount: null, role: null, isActive: null, ...overrides
+  };
 }
 
 /** A notification (D70): a dish back for Tue 3 Nov, unread, unless overridden. */

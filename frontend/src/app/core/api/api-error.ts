@@ -89,6 +89,8 @@ const messages: Record<string, string> = {
   'Order.PaymentInvalid': $localize`:@@error.Order.PaymentInvalid:Choose how to pay: from your wallet or at the counter.`,
   'Wallet.NotFound': $localize`:@@error.Wallet.NotFound:Your wallet could not be found. Pay at the counter, or ask the counter staff.`,
   'Wallet.Empty': $localize`:@@error.Wallet.Empty:This wallet holds nothing, so there is nothing to pay out.`,
+  // R45 (routes 67, 68). Audit.InvalidPeriod names the longest period, which the API sets: it is in `numbered`.
+  'Audit.InvalidPage': $localize`:@@error.Audit.InvalidPage:That page of the audit log does not exist. Press Show to start from the first page.`,
   'Payment.Unavailable': $localize`:@@error.Payment.Unavailable:Card payments are not available now. Try again in a few minutes, or top up at the counter.`
 };
 
@@ -123,6 +125,12 @@ const numbered: Record<string, (numbers: number[]) => string | null> = {
     one: $localize`:@@error.Report.PeriodTooLong.one:A report period covers at most ${max}:max: day. Pick a shorter one.`,
     few: $localize`:@@error.Report.PeriodTooLong.few:A report period covers at most ${max}:max: days. Pick a shorter one.`,
     other: $localize`:@@error.Report.PeriodTooLong.other:A report period covers at most ${max}:max: days. Pick a shorter one.`
+  })),
+  // R45: a missing, reversed or too long period is one code; the longest period is the API's.
+  'Audit.InvalidPeriod': ([max]) => (max === undefined ? null : plural(max, {
+    one: $localize`:@@error.Audit.InvalidPeriod.one:Choose a first and a last day, the first on or before the last, at most ${max}:max: day in all.`,
+    few: $localize`:@@error.Audit.InvalidPeriod.few:Choose a first and a last day, the first on or before the last, at most ${max}:max: days in all.`,
+    other: $localize`:@@error.Audit.InvalidPeriod.other:Choose a first and a last day, the first on or before the last, at most ${max}:max: days in all.`
   })),
   // R38: the longest period of the student's spending is the API's.
   'Spending.PeriodTooLong': ([max]) => (max === undefined ? null : plural(max, {

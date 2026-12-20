@@ -133,6 +133,7 @@ public sealed class PayOutWalletHandlerTests
         new(
             new FakeAccountRepository(_student, AccountBuilder.With("counter@canteen.example", AccountRole.CounterStaff)),
             wallets,
+            TestAudit.Trail(),
             _unitOfWork,
             _clock.ToCanteenClock());
 }

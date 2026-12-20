@@ -505,3 +505,18 @@ export interface DeleteAccountRequest { password: string; }
 export interface StudentAccount { id: Guid; email: string; name: string; isActive: boolean; }
 /** One page of students (route 53), by name then email; `totalCount` counts every match of the search. */
 export interface StudentAccountsPage { students: StudentAccount[]; page: number; pageSize: number; totalCount: number; }
+/** Every staff action the audit log keeps (R45, D78), as the API names it. */
+export type AuditAction = 'DishCreated' | 'DishChanged' | 'DishDeactivated' | 'DishReactivated' | 'DishDeleted'
+  | 'MenuPublished' | 'MenuChanged' | 'MenuDeleted' | 'StaffCreated' | 'StaffChanged' | 'StaffPasswordReset'
+  | 'StudentDeactivated' | 'StudentReactivated' | 'WalletToppedUp' | 'WalletPaidOut';
+/** The staff account that acted; `name` and `email` are null once it is deleted (R37). */
+export interface AuditActor { id: Guid; name: string | null; email: string | null; }
+/** What was acted on: a dish's or menu's `label` copied then (a menu's is its date), an account's `email` read now. */
+export interface AuditTarget { id: Guid | null; label: string | null; email: string | null; }
+/** One staff action (`AuditEntryResponse`): the action's own values only, the others null. */
+export interface AuditEntry {
+  id: Guid; atUtc: string; actor: AuditActor; action: AuditAction; target: AuditTarget;
+  amount: number | null; previousAmount: number | null; role: StaffRole | null; isActive: boolean | null;
+}
+/** One page of a period's staff actions, newest first (route 67); `totalCount` counts the whole period. */
+export interface AuditLogPage { from: IsoDate; to: IsoDate; entries: AuditEntry[]; page: number; pageSize: number; totalCount: number; }

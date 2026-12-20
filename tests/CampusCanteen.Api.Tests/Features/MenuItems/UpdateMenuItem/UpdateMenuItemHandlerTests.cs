@@ -10,9 +10,9 @@ public class UpdateMenuItemHandlerTests
     {
         var soup = MenuItemBuilder.Active("Tomato soup");
         var unitOfWork = new FakeUnitOfWork();
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), unitOfWork);
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "Lentil soup", "Starter", 13m, null), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "Lentil soup", "Starter", 13m, null) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Value.Name.Should().Be("Lentil soup");
         soup.Category.Should().Be("Starter");
@@ -26,9 +26,9 @@ public class UpdateMenuItemHandlerTests
     public async Task Given_NoDescriptionOrAllergens_When_Updating_Then_KeepsTheDishOwn()
     {
         var pie = MenuItem.Create("Apple pie", "Dessert", Price.Create(7m).Value, description: "Apples", allergens: Allergens.Gluten).Value;
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), new FakeUnitOfWork());
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), TestAudit.Trail(), new FakeUnitOfWork());
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Apple pie", "Dessert", 8m, null), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Apple pie", "Dessert", 8m, null) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Value.Description.Should().Be("Apples");
         result.Value.Allergens.Should().Equal("Gluten");
@@ -41,8 +41,8 @@ public class UpdateMenuItemHandlerTests
     public async Task Given_NewDescriptionAndAllergens_When_Updating_Then_ReplacesThem()
     {
         var pie = MenuItem.Create("Apple pie", "Dessert", Price.Create(7m).Value, description: "Apples", allergens: Allergens.Gluten).Value;
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), new FakeUnitOfWork());
-        var command = new UpdateMenuItemCommand(pie.Id, "Apple pie", "Dessert", 7m, null, " Apples and cinnamon ", ["Milk", "eggs"]);
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), TestAudit.Trail(), new FakeUnitOfWork());
+        var command = new UpdateMenuItemCommand(pie.Id, "Apple pie", "Dessert", 7m, null, " Apples and cinnamon ", ["Milk", "eggs"]) { ByAccountId = TestAudit.Actor };
 
         var result = await handler.HandleAsync(command, CancellationToken.None);
 
@@ -57,9 +57,9 @@ public class UpdateMenuItemHandlerTests
     public async Task Given_EmptyDescriptionAndAllergens_When_Updating_Then_ClearsThem()
     {
         var pie = MenuItem.Create("Apple pie", "Dessert", Price.Create(7m).Value, description: "Apples", allergens: Allergens.Gluten).Value;
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), new FakeUnitOfWork());
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), TestAudit.Trail(), new FakeUnitOfWork());
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Apple pie", "Dessert", 7m, null, string.Empty, []), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Apple pie", "Dessert", 7m, null, string.Empty, []) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Value.Description.Should().BeEmpty();
         result.Value.Allergens.Should().BeEmpty();
@@ -72,9 +72,9 @@ public class UpdateMenuItemHandlerTests
     {
         var pie = MenuItem.Create("Apple pie", "Dessert", Price.Create(7m).Value, allergens: Allergens.Gluten).Value;
         var unitOfWork = new FakeUnitOfWork();
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), unitOfWork);
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Pie", "Dessert", 9m, false, null, ["Cinnamon"]), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Pie", "Dessert", 9m, false, null, ["Cinnamon"]) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("MenuItem.UnknownAllergen");
         pie.Name.Should().Be("Apple pie");
@@ -89,9 +89,9 @@ public class UpdateMenuItemHandlerTests
     {
         var pie = MenuItem.Create("Apple pie", "Dessert", Price.Create(7m).Value, description: "Apples").Value;
         var unitOfWork = new FakeUnitOfWork();
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), unitOfWork);
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(pie), TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Pie", "Dessert", 9m, false, new string('a', 301)), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pie.Id, "Pie", "Dessert", 9m, false, new string('a', 301)) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("MenuItem.DescriptionTooLong");
         pie.Name.Should().Be("Apple pie");
@@ -103,9 +103,9 @@ public class UpdateMenuItemHandlerTests
     [Fact]
     public async Task Given_UnknownId_When_Updating_Then_ReturnsNotFound()
     {
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(), new FakeUnitOfWork());
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(), TestAudit.Trail(), new FakeUnitOfWork());
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(Guid.CreateVersion7(), "Soup", "Soup", 10m, null), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(Guid.CreateVersion7(), "Soup", "Soup", 10m, null) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("MenuItem.NotFound");
     }
@@ -116,9 +116,9 @@ public class UpdateMenuItemHandlerTests
     {
         var soup = MenuItemBuilder.Active("Tomato soup");
         var unitOfWork = new FakeUnitOfWork();
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), unitOfWork);
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "Tomato soup", "Soup", -1m, null), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "Tomato soup", "Soup", -1m, null) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("MenuItem.InvalidPrice");
         soup.Price.Amount.Should().Be(10m);
@@ -132,9 +132,9 @@ public class UpdateMenuItemHandlerTests
         var soup = MenuItemBuilder.Active("Tomato soup");
         var pasta = MenuItemBuilder.Active("Pasta");
         var unitOfWork = new FakeUnitOfWork();
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup, pasta), unitOfWork);
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup, pasta), TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pasta.Id, "tomato SOUP", "Soup", 99m, false), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(pasta.Id, "tomato SOUP", "Soup", 99m, false) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("MenuItem.DuplicateName");
         pasta.Name.Should().Be("Pasta");
@@ -148,9 +148,9 @@ public class UpdateMenuItemHandlerTests
     public async Task Given_ItsOwnNameInOtherCase_When_Renaming_Then_Succeeds()
     {
         var soup = MenuItemBuilder.Active("Tomato soup");
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), new FakeUnitOfWork());
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), TestAudit.Trail(), new FakeUnitOfWork());
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "TOMATO soup", "Soup", 10m, null), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "TOMATO soup", "Soup", 10m, null) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Value.Name.Should().Be("TOMATO soup");
     }
@@ -162,9 +162,9 @@ public class UpdateMenuItemHandlerTests
     public async Task Given_NoName_When_Updating_Then_ReturnsNameRequiredAndKeepsTheDish(string? name)
     {
         var soup = MenuItemBuilder.Active("Tomato soup");
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), new FakeUnitOfWork());
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), TestAudit.Trail(), new FakeUnitOfWork());
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, name, "Soup", 10m, null), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, name, "Soup", 10m, null) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("MenuItem.NameRequired");
         soup.Name.Should().Be("Tomato soup");
@@ -178,9 +178,9 @@ public class UpdateMenuItemHandlerTests
     public async Task Given_ActiveDish_When_UpdatingWithActiveFlag_Then_AppliesItOnlyWhenGiven(bool? isActive, bool expected)
     {
         var soup = MenuItemBuilder.Active("Tomato soup");
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), new FakeUnitOfWork());
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), TestAudit.Trail(), new FakeUnitOfWork());
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "Tomato soup", "Soup", 10m, isActive), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "Tomato soup", "Soup", 10m, isActive) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Value.IsActive.Should().Be(expected);
     }
@@ -191,9 +191,9 @@ public class UpdateMenuItemHandlerTests
         var soup = MenuItemBuilder.Active("Tomato soup");
         var menuItems = new FakeMenuItemRepository(soup) { NextUpdateError = ConcurrencyErrors.Conflict };
         var unitOfWork = new FakeUnitOfWork();
-        var handler = new UpdateMenuItemHandler(menuItems, unitOfWork);
+        var handler = new UpdateMenuItemHandler(menuItems, TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "Tomato soup", "Soup", 11m, null), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "Tomato soup", "Soup", 11m, null) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("Concurrency.Conflict");
         unitOfWork.SaveCount.Should().Be(0);
@@ -205,9 +205,9 @@ public class UpdateMenuItemHandlerTests
     {
         var soup = MenuItemBuilder.Active("Tomato soup");
         var unitOfWork = new FakeUnitOfWork { NextSaveError = ConcurrencyErrors.Conflict };
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), unitOfWork);
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(soup), TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "Tomato soup", "Soup", 11m, null), CancellationToken.None);
+        var result = await handler.HandleAsync(new UpdateMenuItemCommand(soup.Id, "Tomato soup", "Soup", 11m, null) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("Concurrency.Conflict");
     }
@@ -215,7 +215,7 @@ public class UpdateMenuItemHandlerTests
     [Fact]
     public async Task Given_NullCommand_When_Updating_Then_Throws()
     {
-        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(), new FakeUnitOfWork());
+        var handler = new UpdateMenuItemHandler(new FakeMenuItemRepository(), TestAudit.Trail(), new FakeUnitOfWork());
 
         var update = () => handler.HandleAsync(null!, CancellationToken.None);
 
