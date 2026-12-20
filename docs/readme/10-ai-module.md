@@ -94,6 +94,7 @@ Parameters, as Spike A ([§16](16-verify-before-building.md)) settled them:
 | Run | Data | Model MAE | Baseline MAE | Winner | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 1 · 11 Nov 2026, `ssa-w10` (window 10, series 60, ML.NET's automatic rank) | SYNTHETIC, seed 42: 129 working days (13 May to 10 Nov 2026); the last 6 weeks, 27 forecast days | **39.5** | **17.4** | Baseline | SSA forecast an almost flat line (about 424 a day): it smoothed the weekday pattern away. The API kept `Ai:Provider = Baseline`; the Sprint 5 sweep is below |
+| 2 · 20 Dec 2026, the best of 20 SSA variants per seed (windows 5, 7, 10, 14 × automatic rank and ranks 1 to 4, series 60) | SYNTHETIC, seeds 42 and 99: 128 working days each (22 Jun to 18 Dec 2026); the last 20 weeks, 98 forecast days | **36.7** (seed 42, `ssa-w10-s60-rauto`) · **30.2** (seed 99, `ssa-w7-s60-r4`) | **24.7** · **28.2** | Baseline | The backtest over 20 weeks instead of 6 (Sprint 9 item 3's evidence); details below. `Ai:Provider` stays `Baseline`; which model is served is D73's |
 
 **Tuning sweep (24 Nov 2026, SYNTHETIC; item 3, by M5, rank re-run by M1).** Two databases of 129 working days each (26 May to 23 Nov 2026); each backtest covers the last six weeks (26 forecast days). Seed 42 keeps the default exam dip in weeks 5 and 6; seed 99 moves the dip (factor 0.65) to weeks 22 and 23, a regime change inside the evaluated range. Each variant is fitted with windows 5, 7, 10 and 14, series lengths 28 and 60, and ML.NET's automatic rank or ranks 1 to 4.
 
@@ -125,6 +126,27 @@ dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6 --windows 5,7,10,
 The history ends the working day before the seed runs, so another day gives other dates and slightly other numbers.
 
 **Decision from the sweep (D44):** no variant beats the seasonal-naive baseline on either seed. The closest are `ssa-w10-s60-rauto` on seed 42 (20.6 vs 19.3) and `ssa-w7-s60-r4` on seed 99 (73.4 vs 64.0). The API keeps `Ai:Provider = Baseline` and the defaults (window 10, series 60, automatic rank). These are SYNTHETIC results, not a claim about real canteen demand: the generator's demand is a weekly shape times noise, which "the same weekday last week" captures by construction.
+
+**Longer backtest (20 Dec 2026, SYNTHETIC; Sprint 9 item 3's evidence, by M5).** The same sweep as above over the last **20** weeks (the Evaluate tool's most) instead of 6, on two new databases of 26 weeks: 128 working days each (22 Jun to 18 Dec 2026), 98 forecast days. Seed 42 keeps the exam dip in weeks 5 and 6, just before the first evaluated week; seed 99 has it in weeks 22 and 23 (16 to 27 Nov), inside the range. Series length was not swept again (60 only), since it changed nothing above.
+
+| Seed (SYNTHETIC) | Best SSA | Default SSA (`ssa-w10-s60-rauto`) | Baseline |
+| --- | ---: | ---: | ---: |
+| 42, dip in weeks 5–6 | 36.7 (`ssa-w10-s60-rauto`) | 36.7 | **24.7** |
+| 99, dip in weeks 22–23 | 30.2 (`ssa-w7-s60-r4`) | 41.7 | **28.2** |
+
+- **The baseline still wins on both seeds.** Over 20 weeks the gap grows on seed 42 (20.6 against 19.3 over 6 weeks) and narrows on seed 99 (73.4 against 64.0); the databases differ (other dates, seeded on another day), so the two sweeps are compared by their verdicts, not their numbers. By weekday (Monday to Friday): seed 42, `ssa-w10-s60-rauto` 39.1, 46.8, 33.3, 31.5, 33.5 vs 27.1, 31.3, 21.3, 22.9, 21.1; seed 99, `ssa-w7-s60-r4` 42.7, 32.7, 29.8, 26.9, 19.4 vs 38.6, 33.9, 29.4, 21.4, 18.4 (SSA wins only Tuesday on seed 99, by one portion).
+- **Where the baseline fails is a change of level.** It copies the last week, so the week after a dip starts or ends is off by the dip: seed 42's first evaluated week (3 Aug, right after the dip) by 141.6 a day; seed 99's first dip week (16 Nov) by 143.8, and the two weeks after it by 92.0 and 95.2 (the week of 30 Nov has three working days, so the last five working days still reach into the dip). SSA is as far off in those weeks (seed 42: 148.2; seed 99: 147.0, 94.0, 103.0 for the best variant) and recovers later: with the default settings, seed 99's last week is off by 187.2 against the baseline's 15.6.
+- **SSA's best settings are not stable:** the best variant differs per seed, and a poor rank is two to five times the baseline's error (seed 42, `ssa-w5-s60-r4`: 144.0).
+- **For D73 (M1's decision, not made here):** on this evidence SSA should not be served. A third seasonal model has room only where the baseline fails, a short change of level: one that looks at more than one past week of the same weekday (a median of the last three or four, say) would not copy a one-week dip. A suggestion for the decision, untested.
+
+Reproduce (PowerShell from the repository root; each seed about 3 minutes, each sweep a few minutes):
+
+```powershell
+dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 42 --db "$env:TEMP\campus-canteen-eval-seed42.db"
+dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 99 --exam-weeks 22,23 --db "$env:TEMP\campus-canteen-eval-seed99.db"
+dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 20 --windows 5,7,10,14 --series-lengths 60 --ranks auto,1,2,3,4 --db "$env:TEMP\campus-canteen-eval-seed42.db"
+dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 20 --windows 5,7,10,14 --series-lengths 60 --ranks auto,1,2,3,4 --db "$env:TEMP\campus-canteen-eval-seed99.db"
+```
 
 How to read it: MAE is the average number of portions a forecast was off by, per day; lower is better. Each week is forecast from every working day before it, as the API would have answered the weekend before. The Evaluate tool accepts one variant (`--window 7 --series 28 --rank 3`) or a Cartesian sweep (`--windows 5,7,10,14 --series-lengths 28,60 --ranks auto,1,2,3,4`; a rank must be below every window swept). It always compares variants with the seasonal-naive baseline on the same forecast weeks; its table reports overall and weekday MAE, then a verdict for every SSA variant, then the portions turned away sold out (R19) from the first evaluated week on, and on how many days: the actuals leave them out (D47), so a week with many is read with that in mind. The SYNTHETIC history has none (the Seed tool sizes stock from the orders it plans).
 
