@@ -37,7 +37,7 @@ const OTHER_CATEGORY = $localize`:@@today.otherCategory:Other`;
 /** A dish of today's line with what was ordered of it; a report carries no share of an order (R29). */
 interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
   portionsOrdered: number;
-  /** Sprint 9 item 2: cooked and never ordered, not collected, the two together, and what the no-shows were ordered at. */
+  /** Sprint 9 item 2: cooked and left over (never ordered or cancelled), not collected, the two together, and what the no-shows were ordered at. */
   leftover: number;
   noShow: number;
   wasted: number;
@@ -177,7 +177,7 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
         <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="waste-heading" data-waste>
           <h2 id="waste-heading" class="font-display text-xl font-bold text-fg" i18n="@@today.waste">Waste</h2>
           @if (pickupOver()) {
-            <p class="mt-1 text-sm text-fg" data-waste-sentence i18n="@@today.wasteSentence">Portions wasted today: <span class="font-display font-semibold">{{ today.wasted }}</span> ({{ today.leftover }} never ordered, {{ today.noShow }} not collected). The no-shows were ordered at <span class="whitespace-nowrap font-display font-semibold">{{ today.noShowValue | ron }}</span>.</p>
+            <p class="mt-1 text-sm text-fg" data-waste-sentence i18n="@@today.wasteSentence">Portions wasted today: <span class="font-display font-semibold">{{ today.wasted }}</span> ({{ today.leftover }} left over, {{ today.noShow }} not collected). The no-shows were ordered at <span class="whitespace-nowrap font-display font-semibold">{{ today.noShowValue | ron }}</span>.</p>
             @if (today.toCollect > 0) {
               <p class="mt-1 text-sm text-fg-muted" data-waste-unmarked i18n="@@today.wasteUnmarked">Orders the counter has not marked yet are not counted.</p>
             }

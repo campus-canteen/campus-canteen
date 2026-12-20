@@ -384,7 +384,7 @@ describe('TodayPageComponent', () => {
     it('given the pickup over, when loaded, then it says the day\'s waste, its parts and what the no-shows were ordered at', async () => {
       await answer(today, { nowLocal: '13:00:00' });
 
-      expect(said('[data-waste-sentence]')).toBe('Portions wasted today: 19 (18 never ordered, 1 not collected). The no-shows were ordered at 22.00 RON.');
+      expect(said('[data-waste-sentence]')).toBe('Portions wasted today: 19 (18 left over, 1 not collected). The no-shows were ordered at 22.00 RON.');
     });
 
     it('given the pickup over, when loaded, then each dish of the line is a row with its leftover, no-shows, waste and their value', async () => {

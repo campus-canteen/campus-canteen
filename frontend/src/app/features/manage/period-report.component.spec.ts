@@ -57,7 +57,7 @@ describe('PeriodReportComponent', () => {
     show();
 
     expect(fixture.nativeElement.querySelector('[data-waste-rate]').textContent).toBe(
-      '37.8\u00a0% of the portions cooked were wasted (15 never ordered, 2 not collected). The no-shows were ordered at 25.00\u00a0RON.');
+      '37.8\u00a0% of the portions cooked were wasted (15 left over, 2 not collected). The no-shows were ordered at 25.00\u00a0RON.');
   });
 
   it('given nothing picked up or missed yet, when shown, then the rate is not said as 0 %', () => {

@@ -205,7 +205,7 @@ export class PeriodReportComponent {
     const { wasteRate, leftover, noShow, noShowValue } = this.totals();
     const percent = formatNumber(Math.round(wasteRate * 1000) / 10, this.locale, '1.0-1');
     const value = formatRon(noShowValue, this.locale);
-    return $localize`:@@period.wasteRate:${percent}:percent:\u00a0% of the portions cooked were wasted (${leftover}:leftover: never ordered, ${noShow}:noShow: not collected). The no-shows were ordered at ${value}:value:.`;
+    return $localize`:@@period.wasteRate:${percent}:percent:\u00a0% of the portions cooked were wasted (${leftover}:leftover: left over, ${noShow}:noShow: not collected). The no-shows were ordered at ${value}:value:.`;
   });
 
   /** *Columns* only up to PERIOD_COLUMNS_MAX_DAYS days with a menu; the form shown is the viewer's when offered. */
