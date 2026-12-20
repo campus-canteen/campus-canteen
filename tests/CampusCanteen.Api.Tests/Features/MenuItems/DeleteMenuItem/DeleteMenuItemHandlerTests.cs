@@ -14,9 +14,9 @@ public class DeleteMenuItemHandlerTests
         var menuItems = new FakeMenuItemRepository(soup);
         var dailyMenus = new FakeDailyMenuRepository(DailyMenuBuilder.On(Tomorrow, soup.Id));
         var unitOfWork = new FakeUnitOfWork();
-        var handler = new DeleteMenuItemHandler(menuItems, dailyMenus, unitOfWork);
+        var handler = new DeleteMenuItemHandler(menuItems, dailyMenus, TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new DeleteMenuItemCommand(soup.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new DeleteMenuItemCommand(soup.Id) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("MenuItem.InUse");
         menuItems.Items.Should().ContainSingle();
@@ -30,9 +30,9 @@ public class DeleteMenuItemHandlerTests
         var soup = MenuItemBuilder.Active("Tomato soup");
         var menuItems = new FakeMenuItemRepository(soup);
         var unitOfWork = new FakeUnitOfWork();
-        var handler = new DeleteMenuItemHandler(menuItems, new FakeDailyMenuRepository(), unitOfWork);
+        var handler = new DeleteMenuItemHandler(menuItems, new FakeDailyMenuRepository(), TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new DeleteMenuItemCommand(soup.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new DeleteMenuItemCommand(soup.Id) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         menuItems.Items.Should().BeEmpty();
@@ -43,9 +43,9 @@ public class DeleteMenuItemHandlerTests
     public async Task Given_UnknownId_When_Deleting_Then_ReturnsNotFoundAndDoesNotSave()
     {
         var unitOfWork = new FakeUnitOfWork();
-        var handler = new DeleteMenuItemHandler(new FakeMenuItemRepository(), new FakeDailyMenuRepository(), unitOfWork);
+        var handler = new DeleteMenuItemHandler(new FakeMenuItemRepository(), new FakeDailyMenuRepository(), TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new DeleteMenuItemCommand(Guid.CreateVersion7()), CancellationToken.None);
+        var result = await handler.HandleAsync(new DeleteMenuItemCommand(Guid.CreateVersion7()) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("MenuItem.NotFound");
         unitOfWork.SaveCount.Should().Be(0);
@@ -57,9 +57,9 @@ public class DeleteMenuItemHandlerTests
     {
         var soup = MenuItemBuilder.Active("Tomato soup");
         var unitOfWork = new FakeUnitOfWork { NextSaveError = ConcurrencyErrors.Conflict };
-        var handler = new DeleteMenuItemHandler(new FakeMenuItemRepository(soup), new FakeDailyMenuRepository(), unitOfWork);
+        var handler = new DeleteMenuItemHandler(new FakeMenuItemRepository(soup), new FakeDailyMenuRepository(), TestAudit.Trail(), unitOfWork);
 
-        var result = await handler.HandleAsync(new DeleteMenuItemCommand(soup.Id), CancellationToken.None);
+        var result = await handler.HandleAsync(new DeleteMenuItemCommand(soup.Id) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("Concurrency.Conflict");
     }
@@ -67,7 +67,7 @@ public class DeleteMenuItemHandlerTests
     [Fact]
     public async Task Given_NullCommand_When_Deleting_Then_Throws()
     {
-        var handler = new DeleteMenuItemHandler(new FakeMenuItemRepository(), new FakeDailyMenuRepository(), new FakeUnitOfWork());
+        var handler = new DeleteMenuItemHandler(new FakeMenuItemRepository(), new FakeDailyMenuRepository(), TestAudit.Trail(), new FakeUnitOfWork());
 
         var delete = () => handler.HandleAsync(null!, CancellationToken.None);
 

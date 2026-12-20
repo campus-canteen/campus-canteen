@@ -1,15 +1,18 @@
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Accounts.Shared;
+using CampusCanteen.Api.Features.Audit.Shared;
 using CampusCanteen.Domain.Accounts;
+using CampusCanteen.Domain.Audit;
 using CampusCanteen.Domain.Common;
 
 namespace CampusCanteen.Api.Features.Accounts.CreateStaffAccount;
 
 /// <summary>
 /// The administrator makes a canteen manager or counter staff account (R18), active from the start. R15: one account
-/// per email, students included. The administrator gives the first password and tells it to the person.
+/// per email, students included. The administrator gives the first password and tells it to the person. The audit log
+/// keeps the role (R45); the email is read from the account when the log is read.
 /// </summary>
-public sealed class CreateStaffAccountHandler(IAccountRepository accounts, IPasswordHasher hasher, IUnitOfWork unitOfWork)
+public sealed class CreateStaffAccountHandler(IAccountRepository accounts, IPasswordHasher hasher, AuditTrail audit, IUnitOfWork unitOfWork)
     : ICommandHandler<CreateStaffAccountCommand, StaffAccountResponse>
 {
     public async Task<Result<StaffAccountResponse>> HandleAsync(CreateStaffAccountCommand command, CancellationToken cancellationToken)
@@ -42,6 +45,9 @@ public sealed class CreateStaffAccountHandler(IAccountRepository accounts, IPass
             return added.Error;
         }
 
+        await audit.RecordAsync(
+            new NewAuditEntry(command.ByAccountId, AuditAction.StaffCreated, account.Id) { Role = account.Role, IsActive = account.IsActive },
+            cancellationToken);
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         return saved.IsSuccess ? StaffAccountResponse.From(account) : saved.Error;
     }

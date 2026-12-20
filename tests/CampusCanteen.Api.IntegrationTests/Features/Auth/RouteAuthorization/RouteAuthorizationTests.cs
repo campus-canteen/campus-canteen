@@ -48,6 +48,8 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("GET", "/api/v1/menu/forecast/accuracy?days=10", nameof(AccountRole.Manager)),
         ("GET", "/api/menu/forecast?days=5", nameof(AccountRole.Manager)),
         ("GET", "/api/v1/forecast/logs?from=2026-11-02&to=2026-11-02", nameof(AccountRole.Administrator)),
+        ("GET", "/api/v1/audit?from=2026-11-02&to=2026-11-02", nameof(AccountRole.Administrator)),
+        ("GET", "/api/v1/audit/export?from=2026-11-02&to=2026-11-02", nameof(AccountRole.Administrator)),
         ("POST", "/api/v1/orders", nameof(AccountRole.Student)),
         ("PUT", $"/api/v1/orders/{Id}", nameof(AccountRole.Student)),
         ("POST", $"/api/v1/orders/{Id}/cancel", nameof(AccountRole.Student)),
@@ -195,5 +197,6 @@ public sealed class RouteAuthorizationTests : IDisposable
         await db.MenuItems.CountAsync() + await db.DailyMenus.CountAsync() + await db.Orders.CountAsync()
         + await db.PendingRegistrations.CountAsync() + await db.Carts.CountAsync() + await db.PendingPasswordResets.CountAsync()
         + await db.DishRatings.CountAsync() + await db.Wallets.CountAsync()
-        + await db.Notifications.CountAsync() + await db.WaitlistEntries.CountAsync() + await db.FavouriteDishes.CountAsync());
+        + await db.Notifications.CountAsync() + await db.WaitlistEntries.CountAsync() + await db.FavouriteDishes.CountAsync()
+        + await db.AuditEntries.CountAsync());
 }

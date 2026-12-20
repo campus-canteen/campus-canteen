@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6f1d0f5e-3b8e-4c5a-9a59-2c7f0c3b1a01",
     "name": "CampusCanteen API v1",
-    "description": "MenuItems, DailyMenus (with GetDailyMenu by date), Orders (with GetMyOrders), Reports, Canteen, Forecast, Accounts (a student's sign-up with a code, the staff accounts, passwords), Auth (sign in, me, sign out; the sign-in cookie is kept between requests), Authorization (401 and 403 per role), Carts, Wallets, Profile, Notifications, Spending (what a student paid), Favourites (starred dishes) and Sessions (where an account is signed in).\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, students are signed up with a new email every run, and every folder that publishes a menu asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code. Conventions: the `postman-newman` skill.",
+    "description": "MenuItems, DailyMenus (with GetDailyMenu by date), Orders (with GetMyOrders), Reports, Canteen, Forecast, Accounts (a student's sign-up with a code, the staff accounts, passwords), Auth (sign in, me, sign out; the sign-in cookie is kept between requests), Authorization (401 and 403 per role), Carts, Wallets, Profile, Notifications, Spending (what a student paid), Favourites (starred dishes), Sessions (where an account is signed in) and Audit (what staff did).\n\nRun it against a running API (`dotnet run --project src/CampusCanteen.Api`) with the `CampusCanteen local` environment, in the Postman runner or with Newman (README §17). The whole collection, or any single top-level folder, can be run repeatedly against the same API: dish names carry a per-run id, students are signed up with a new email every run, and every folder that publishes a menu asks the API for the latest published menu and takes the days after it.\n\nEach slice has its own folder with a happy path, a 404/400 and at least one more edge case, plus one request for every error code the slice can return. A collection-level test checks that every error is `application/problem+json` with a `code`; requests that expect a specific error also assert that code. Conventions: the `postman-newman` skill.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -468,6 +468,22 @@
     },
     {
       "key": "sessComputerSessionId",
+      "value": ""
+    },
+    {
+      "key": "audToday",
+      "value": ""
+    },
+    {
+      "key": "audDishName",
+      "value": ""
+    },
+    {
+      "key": "audDishId",
+      "value": ""
+    },
+    {
+      "key": "audStudentEmail",
       "value": ""
     }
   ],
@@ -18520,6 +18536,605 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/me/sessions"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Audit",
+      "description": "R45 (Sprint 9 item 5, D78): the manager creates a dish and changes its price, counter staff top up a student signed up this run, then the administrator reads today's log (newest first, so this folder's entries lead page 1) and exports it; every refusal of routes 67 and 68. Left out: the entries of every other staff action, a deleted student's entry, exact paging and the period's bounds (they need the clock or a fresh database): GetAuditLogEndpointTests, ExportAuditLogEndpointTests and EfAuditLogReaderTests.",
+      "item": [
+        {
+          "name": "Setup",
+          "item": [
+            {
+              "name": "Setup - read the canteen's today",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.collectionVariables.set('audToday', pm.response.json().today);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/canteen/settings"
+              }
+            },
+            {
+              "name": "Setup - sign in as the manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - create a dish",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('audDishName', 'Audit soup ' + Date.now().toString(36) + ' (SYNTHETIC)');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('audDishId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/menu-items",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"{{audDishName}}\",\n  \"category\": \"Soup\",\n  \"price\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - change its price",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/menu-items/{{audDishId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"{{audDishName}}\",\n  \"category\": \"Soup\",\n  \"price\": 12.5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - sign in as counter staff",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is CounterStaff', function () { pm.expect(pm.response.json().role).to.eql('CounterStaff'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{counterEmail}}\",\n  \"password\": \"{{counterPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - top up a new student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'aud.student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
+                      "pm.collectionVariables.set('audStudentEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/wallets/top-ups",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{audStudentEmail}}\",\n  \"amount\": 7.5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - sign in as the administrator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Administrator', function () { pm.expect(pm.response.json().role).to.eql('Administrator'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"code\": \"{{adminCode}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetAuditLog",
+          "item": [
+            {
+              "name": "Read - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const log = pm.response.json();",
+                      "pm.test('the period, a page and its count', function () {",
+                      "    pm.expect(Object.keys(log)).to.eql(['from', 'to', 'entries', 'page', 'pageSize', 'totalCount']);",
+                      "    pm.expect([log.from, log.to, log.page]).to.eql([pm.collectionVariables.get('audToday'), pm.collectionVariables.get('audToday'), 1]);",
+                      "    pm.expect(log.totalCount).to.be.at.least(3);",
+                      "});",
+                      "pm.test('each entry says when, who, what, to what and its values', function () {",
+                      "    log.entries.forEach(e => pm.expect(Object.keys(e)).to.eql(['id', 'atUtc', 'actor', 'action', 'target', 'amount', 'previousAmount', 'role', 'isActive']));",
+                      "});",
+                      "pm.test('newest first', function () { const at = log.entries.map(e => Date.parse(e.atUtc)); at.slice(1).forEach((t, i) => pm.expect(t).to.be.at.most(at[i])); });",
+                      "const mine = pm.response.json().entries.filter(e => e.target.id === pm.collectionVariables.get('audDishId'));",
+                      "pm.test(\"the dish's change, then its creation, by the manager\", function () {",
+                      "    pm.expect(mine.map(e => [e.action, e.target.label, e.amount, e.previousAmount])).to.eql([",
+                      "        ['DishChanged', pm.collectionVariables.get('audDishName'), 12.5, 10],",
+                      "        ['DishCreated', pm.collectionVariables.get('audDishName'), 10, null]]);",
+                      "    mine.forEach(e => pm.expect(e.actor.email).to.eql(pm.variables.get('managerEmail')));",
+                      "});",
+                      "const topUp = log.entries.find(e => e.action === 'WalletToppedUp' && e.target.email === pm.collectionVariables.get('audStudentEmail'));",
+                      "pm.test('the top-up, by counter staff, with the student\\'s email and the amount', function () {",
+                      "    pm.expect(topUp.actor.email).to.eql(pm.variables.get('counterEmail'));",
+                      "    pm.expect([topUp.target.label, topUp.amount]).to.eql([null, 7.5]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit?from={{audToday}}&to={{audToday}}"
+              }
+            },
+            {
+              "name": "Read - a second page",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('page 2 of the same count', function () { pm.expect(pm.response.json().page).to.eql(2); pm.expect(pm.response.json().totalCount).to.be.at.least(3); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit?from={{audToday}}&to={{audToday}}&page=2"
+              }
+            },
+            {
+              "name": "Read - a period with nothing",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('no entries', function () { pm.expect(pm.response.json().entries).to.eql([]); pm.expect(pm.response.json().totalCount).to.eql(0); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit?from=2000-01-01&to=2000-01-31"
+              }
+            },
+            {
+              "name": "Read - no period -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Audit.InvalidPeriod', function () { pm.expect(pm.response.json().code).to.eql('Audit.InvalidPeriod'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit"
+              }
+            },
+            {
+              "name": "Read - reversed period -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Audit.InvalidPeriod', function () { pm.expect(pm.response.json().code).to.eql('Audit.InvalidPeriod'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit?from=2000-01-02&to=2000-01-01"
+              }
+            },
+            {
+              "name": "Read - more than 366 days -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Audit.InvalidPeriod', function () { pm.expect(pm.response.json().code).to.eql('Audit.InvalidPeriod'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit?from=2000-01-01&to=2001-01-01"
+              }
+            },
+            {
+              "name": "Read - page 0 -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Audit.InvalidPage', function () { pm.expect(pm.response.json().code).to.eql('Audit.InvalidPage'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit?from={{audToday}}&to={{audToday}}&page=0"
+              }
+            }
+          ]
+        },
+        {
+          "name": "ExportAuditLog",
+          "item": [
+            {
+              "name": "Export - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('a CSV file to save', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.eql('text/csv; charset=utf-8');",
+                      "    pm.expect(pm.response.headers.get('Content-Disposition')).to.include('campuscanteen-audit-log-' + pm.collectionVariables.get('audToday'));",
+                      "});",
+                      "const lines = pm.response.text().replace(/^\\uFEFF/, '').split('\\r\\n');",
+                      "pm.test('the header first', function () { pm.expect(lines[0]).to.eql('Id,AtUtc,Action,ActorId,ActorName,ActorEmail,TargetId,TargetLabel,TargetEmail,Amount,PreviousAmount,Role,IsActive'); });",
+                      "pm.test(\"the dish's change with both prices\", function () {",
+                      "    const row = lines.find(l => l.includes(',DishChanged,') && l.includes(pm.collectionVariables.get('audDishId')));",
+                      "    pm.expect(row).to.include(',12.50,10.00,,');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit/export?from={{audToday}}&to={{audToday}}"
+              }
+            },
+            {
+              "name": "Export - no period -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Audit.InvalidPeriod', function () { pm.expect(pm.response.json().code).to.eql('Audit.InvalidPeriod'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit/export?from=2000-01-01"
+              }
+            },
+            {
+              "name": "Export - sign in as the manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Export - the manager -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                      "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit/export?from={{audToday}}&to={{audToday}}"
+              }
+            },
+            {
+              "name": "Read - the manager -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                      "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit?from={{audToday}}&to={{audToday}}"
+              }
+            },
+            {
+              "name": "Export - sign out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/auth/sign-out"
+              }
+            },
+            {
+              "name": "Export - signed out -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                      "pm.test('error code is Auth.SignInRequired', function () { pm.expect(pm.response.json().code).to.eql('Auth.SignInRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/audit/export?from={{audToday}}&to={{audToday}}"
               }
             }
           ]

@@ -1,3 +1,5 @@
+using System.Security.Claims;
+
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
@@ -16,10 +18,11 @@ public static class DeleteMenuItemEndpoint
 
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         [AsParameters] DeleteMenuItemRequest request,
+        ClaimsPrincipal user,
         ICommandHandler<DeleteMenuItemCommand> handler,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);
+        var result = await handler.HandleAsync(request.ToCommand(user.AccountId()), cancellationToken);
 
         return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToProblem();
     }

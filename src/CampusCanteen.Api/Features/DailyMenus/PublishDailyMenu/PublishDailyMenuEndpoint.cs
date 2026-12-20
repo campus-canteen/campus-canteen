@@ -1,3 +1,5 @@
+using System.Security.Claims;
+
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Auth;
 using CampusCanteen.Api.Common.Cqrs;
@@ -17,10 +19,11 @@ public static class PublishDailyMenuEndpoint
 
     private static async Task<Results<CreatedAtRoute<PublishDailyMenuResponse>, ProblemHttpResult>> HandleAsync(
         PublishDailyMenuRequest request,
+        ClaimsPrincipal user,
         ICommandHandler<PublishDailyMenuCommand, PublishDailyMenuResponse> handler,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);
+        var result = await handler.HandleAsync(request.ToCommand(user.AccountId()), cancellationToken);
 
         return result.IsSuccess ? TypedResults.CreatedAtRoute(result.Value, GetDailyMenuByIdEndpoint.Name, new { id = result.Value.Id }) : result.Error.ToProblem();
     }

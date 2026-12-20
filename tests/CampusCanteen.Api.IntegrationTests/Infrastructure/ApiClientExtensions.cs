@@ -77,6 +77,12 @@ public static class ApiClientExtensions
     /// <summary><c>GetMySessions</c> and <c>SignOutEverywhere</c> (routes 64, 66, R44); <c>EndMySession</c> (65) adds <c>/{id}</c>.</summary>
     public const string MySessions = "/api/v1/me/sessions";
 
+    /// <summary><c>GetAuditLog</c> (route 67, R45): one page of the audit log for a period.</summary>
+    public static string AuditLog(DateOnly from, DateOnly to, int page = 1) => $"/api/v1/audit?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&page={page}";
+
+    /// <summary><c>ExportAuditLog</c> (route 68, R45): the audit log of a period as a CSV file.</summary>
+    public static string AuditExport(DateOnly from, DateOnly to) => $"/api/v1/audit/export?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+
     /// <summary><c>GetMyData</c> (route 51, D68): the student's data as a JSON file.</summary>
     public const string MyData = "/api/v1/me/data";
 

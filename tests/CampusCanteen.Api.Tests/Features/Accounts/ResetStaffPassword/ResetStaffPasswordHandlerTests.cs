@@ -11,12 +11,13 @@ public class ResetStaffPasswordHandlerTests
     private readonly Account _student = AccountBuilder.With("ana@info.uaic.ro");
     private readonly Account _admin = AccountBuilder.With("admin@canteen.example", AccountRole.Administrator);
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeAuditLogRepository _audit = new();
     private readonly FakeAccountSessionRepository _sessions = new();
     private readonly FakeAccountRepository _accounts;
 
     public ResetStaffPasswordHandlerTests() => _accounts = new(_counter, _student, _admin);
 
-    private ResetStaffPasswordHandler Handler => new(_accounts, _sessions, new FakePasswordHasher(), _unitOfWork);
+    private ResetStaffPasswordHandler Handler => new(_accounts, _sessions, new FakePasswordHasher(), TestAudit.Trail(_audit), _unitOfWork);
 
     [Fact]
     [Trait("Rule", "R26")]
@@ -24,7 +25,7 @@ public class ResetStaffPasswordHandlerTests
     {
         var stamp = _counter.SecurityStamp;
 
-        var result = await Handler.HandleAsync(new ResetStaffPasswordCommand(_counter.Id, NewPassword), CancellationToken.None);
+        var result = await Handler.HandleAsync(new ResetStaffPasswordCommand(_counter.Id, NewPassword) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         _counter.PasswordHash.Should().Be(FakePasswordHasher.Prefix + NewPassword);
@@ -40,7 +41,7 @@ public class ResetStaffPasswordHandlerTests
     {
         var account = _accounts.Accounts.Single(a => a.Email == email);
 
-        var result = await Handler.HandleAsync(new ResetStaffPasswordCommand(account.Id, NewPassword), CancellationToken.None);
+        var result = await Handler.HandleAsync(new ResetStaffPasswordCommand(account.Id, NewPassword) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("Account.NotFound");
         account.PasswordHash.Should().Be(FakePasswordHasher.Prefix + AccountBuilder.Password);
@@ -51,7 +52,7 @@ public class ResetStaffPasswordHandlerTests
     [Trait("Rule", "R18")]
     public async Task Given_AnUnknownId_When_ResettingAPassword_Then_ReturnsNotFound()
     {
-        var result = await Handler.HandleAsync(new ResetStaffPasswordCommand(Guid.CreateVersion7(), NewPassword), CancellationToken.None);
+        var result = await Handler.HandleAsync(new ResetStaffPasswordCommand(Guid.CreateVersion7(), NewPassword) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("Account.NotFound");
     }
@@ -62,7 +63,7 @@ public class ResetStaffPasswordHandlerTests
     [InlineData("short", "Account.PasswordTooShort")]
     public async Task Given_APasswordR15Refuses_When_Resetting_Then_ReturnsItsErrorWhateverIsStored(string? password, string code)
     {
-        var result = await Handler.HandleAsync(new ResetStaffPasswordCommand(Guid.CreateVersion7(), password), CancellationToken.None);
+        var result = await Handler.HandleAsync(new ResetStaffPasswordCommand(Guid.CreateVersion7(), password) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be(code);
     }
@@ -72,7 +73,7 @@ public class ResetStaffPasswordHandlerTests
     {
         _accounts.NextUpdateError = AccountErrors.NotFound(_counter.Id);
 
-        var result = await Handler.HandleAsync(new ResetStaffPasswordCommand(_counter.Id, NewPassword), CancellationToken.None);
+        var result = await Handler.HandleAsync(new ResetStaffPasswordCommand(_counter.Id, NewPassword) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         result.Error.Code.Should().Be("Account.NotFound");
         _unitOfWork.SaveCount.Should().Be(0);
@@ -86,7 +87,7 @@ public class ResetStaffPasswordHandlerTests
         _ = _sessions.AddAsync(AccountSession.Start(_counter.Id, null, now).Value);
         _ = _sessions.AddAsync(AccountSession.Start(_admin.Id, null, now).Value);
 
-        await Handler.HandleAsync(new ResetStaffPasswordCommand(_counter.Id, NewPassword), CancellationToken.None);
+        await Handler.HandleAsync(new ResetStaffPasswordCommand(_counter.Id, NewPassword) { ByAccountId = TestAudit.Actor }, CancellationToken.None);
 
         _sessions.Sessions.Should().ContainSingle().Which.AccountId.Should().Be(_admin.Id);
     }

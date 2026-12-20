@@ -1,7 +1,9 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
+using CampusCanteen.Api.Features.Audit.Shared;
 using CampusCanteen.Api.Features.Wallets.Shared;
 using CampusCanteen.Domain.Accounts;
+using CampusCanteen.Domain.Audit;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.Wallets;
 
@@ -10,11 +12,13 @@ namespace CampusCanteen.Api.Features.Wallets.TopUpWallet;
 /// <summary>
 /// Counter staff credit cash to a student's wallet (D66): the request first (the email's shape, then 1 to 500 RON), then
 /// the student by email, then the top-up, which opens the student's first wallet if there is none. One save; a lost race
-/// (an order spending from the same wallet, or a first wallet opened meanwhile) is retried once (R5, D1).
+/// (an order spending from the same wallet, or a first wallet opened meanwhile) is retried once (R5, D1). The audit log keeps
+/// the amount (R45).
 /// </summary>
 public sealed class TopUpWalletHandler(
     IAccountRepository accounts,
     IWalletRepository wallets,
+    AuditTrail audit,
     IUnitOfWork unitOfWork,
     CanteenClock clock) : ICommandHandler<TopUpWalletCommand, TopUpWalletResponse>
 {
@@ -67,6 +71,9 @@ public sealed class TopUpWalletHandler(
             return stored.Error;
         }
 
+        await audit.RecordAsync(
+            new NewAuditEntry(command.ByAccountId, AuditAction.WalletToppedUp, student.Value.Id) { Amount = command.Amount },
+            cancellationToken);
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         return saved.IsSuccess ? TopUpWalletResponse.From(student.Value, wallet) : saved.Error;
     }

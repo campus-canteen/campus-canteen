@@ -1,4 +1,5 @@
 using CampusCanteen.Domain.Accounts;
+using CampusCanteen.Domain.Audit;
 using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.DailyMenus;
 using CampusCanteen.Domain.Favourites;
@@ -60,6 +61,9 @@ public sealed class CampusCanteenDbContext(DbContextOptions<CampusCanteenDbConte
     public DbSet<FavouriteDish> FavouriteDishes => Set<FavouriteDish>();
 
     public DbSet<AccountSession> AccountSessions => Set<AccountSession>();
+
+    /// <summary>The audit log of staff actions (R45, D78): only ever added.</summary>
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     /// <summary>The forecast log (README §10.8, D37): telemetry, written by <c>EfForecastLog</c> only.</summary>
     public DbSet<ForecastLogEntry> ForecastLogs => Set<ForecastLogEntry>();

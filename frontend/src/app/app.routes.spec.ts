@@ -48,6 +48,7 @@ describe('app routes', () => {
     ['/counter/profile', 'CounterStaff', 'cc-staff-shell', 'cc-staff-profile-page'],
     ['/admin', 'Administrator', 'cc-staff-shell', 'cc-staff-accounts-page'],
     ['/admin/students', 'Administrator', 'cc-staff-shell', 'cc-students-page'],
+    ['/admin/audit', 'Administrator', 'cc-staff-shell', 'cc-audit-page'],
     ['/admin/profile', 'Administrator', 'cc-staff-shell', 'cc-staff-profile-page']
   ] as const)('given the URL %s and a %s signed in, when opened, then %s shows %s', async (path, role, shell, page) => {
     signedInAs(role);

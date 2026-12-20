@@ -66,6 +66,17 @@ public sealed class FakeMenuItemRepository(params MenuItem[] items) : IMenuItemR
         return Task.FromResult(_items.Contains(item) ? Result<MenuItem>.Success(item) : MenuItemErrors.NotFound(item.Id));
     }
 
-    public Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_items.RemoveAll(item => item.Id == id) > 0 ? Result.Success() : MenuItemErrors.NotFound(id));
+    /// <summary>Fails the next delete with this error (a dish another request deleted after it was read).</summary>
+    public Error? NextDeleteError { get; set; }
+
+    public Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (NextDeleteError is { } error)
+        {
+            NextDeleteError = null;
+            return Task.FromResult(Result.Failure(error));
+        }
+
+        return Task.FromResult(_items.RemoveAll(item => item.Id == id) > 0 ? Result.Success() : MenuItemErrors.NotFound(id));
+    }
 }

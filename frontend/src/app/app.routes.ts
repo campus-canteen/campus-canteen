@@ -51,6 +51,7 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', title: title($localize`:@@route.staffAccounts:Staff accounts`), loadComponent: () => import('./features/admin/staff-accounts-page.component').then(m => m.StaffAccountsPageComponent) },
       { path: 'students', title: title($localize`:@@route.students:Students`), loadComponent: () => import('./features/admin/students-page.component').then(m => m.StudentsPageComponent) },
+      { path: 'audit', title: title($localize`:@@route.audit:Audit log`), loadComponent: () => import('./features/admin/audit-page.component').then(m => m.AuditPageComponent) },
       staffProfile
     ]
   },

@@ -134,13 +134,14 @@ test.describe('accessibility', () => {
     await scanRoutes(page, [{ url: '/counter', ready: '[data-updated]' }, { url: '/counter/profile', ready: 'input[name="name"]' }]);
   });
 
-  test('administrator → the staff accounts, students and profile pages pass in each language', async ({ page }) => {
+  test('administrator → the staff accounts, students, audit log and profile pages pass in each language', async ({ page }) => {
     await signInThroughPage(page, 'admin', { ...staff.admin, code: totpCode(staff.admin.totpSecret) });
     await expect(page).toHaveURL(/\/admin$/);
 
     await scanRoutes(page, [
       { url: '/admin', ready: 'table[data-staff] tbody tr' },
       { url: '/admin/students', ready: '[data-student-count]' },
+      { url: '/admin/audit', ready: '[data-audit-count]' },
       { url: '/admin/profile', ready: 'input[name="name"]' }
     ]);
   });

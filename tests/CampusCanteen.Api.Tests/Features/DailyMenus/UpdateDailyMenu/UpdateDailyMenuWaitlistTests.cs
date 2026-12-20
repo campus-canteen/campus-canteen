@@ -27,10 +27,11 @@ public sealed class UpdateDailyMenuWaitlistTests
             new FakeDailyMenuRepository(menu),
             new FakeMenuItemRepository(_soup),
             TestWaitlist.Notifier(waitlists, _notifications, _soup),
+            TestAudit.Trail(),
             _unitOfWork,
             _clock.ToCanteenClock(),
             TestCanteenOptions.Default);
-        var command = new UpdateDailyMenuCommand(menu.Id, [new NewMenuEntry(_soup.Id, 15)], [DailyMenuBuilder.Slot()]);
+        var command = new UpdateDailyMenuCommand(menu.Id, [new NewMenuEntry(_soup.Id, 15)], [DailyMenuBuilder.Slot()]) { ByAccountId = TestAudit.Actor };
 
         var result = await handler.HandleAsync(command, CancellationToken.None);
 

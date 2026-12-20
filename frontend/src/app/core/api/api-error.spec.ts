@@ -141,6 +141,35 @@ describe('problemMessage', () => {
       }
     });
   });
+
+  // The audit log (routes 67, 68, R45): one code for a missing, reversed or too long period, with the API's limit.
+  describe('the audit period', () => {
+    const invalid = (detail?: string) => problemMessage(httpError(400, { code: 'Audit.InvalidPeriod', detail }), 'fallback');
+
+    it('given the API\'s detail with its limit, when making the message, then it is the UI\'s with that limit', () => {
+      const message = invalid("Give 'from' and 'to' (yyyy-MM-dd), 'from' not after 'to', at most 366 days.");
+
+      expect(message).toBe('Choose a first and a last day, the first on or before the last, at most 366 days in all.');
+    });
+
+    it('given a limit of one day, when making the message, then the day is singular', () => {
+      const message = invalid('At most 1 days.');
+
+      expect(message).toBe('Choose a first and a last day, the first on or before the last, at most 1 day in all.');
+    });
+
+    it('given a detail without its limit, when making the message, then it is the API\'s detail', () => {
+      const message = invalid('The period is wrong.');
+
+      expect(message).toBe('The period is wrong.');
+    });
+
+    it('given Audit.InvalidPage, when making the message, then it says to start from the first page', () => {
+      const message = problemMessage(httpError(400, { code: 'Audit.InvalidPage', detail: 'raw' }), 'fallback');
+
+      expect(message).toBe('That page of the audit log does not exist. Press Show to start from the first page.');
+    });
+  });
 });
 
 describe('historyShortfall', () => {

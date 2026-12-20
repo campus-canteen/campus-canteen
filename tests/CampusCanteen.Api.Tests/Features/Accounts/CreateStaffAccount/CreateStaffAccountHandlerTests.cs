@@ -8,12 +8,13 @@ public class CreateStaffAccountHandlerTests
     private readonly FakeAccountRepository _accounts = new(AccountBuilder.With("ana@student.example"));
     private readonly FakePasswordHasher _hasher = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeAuditLogRepository _audit = new();
 
-    private CreateStaffAccountHandler Handler => new(_accounts, _hasher, _unitOfWork);
+    private CreateStaffAccountHandler Handler => new(_accounts, _hasher, TestAudit.Trail(_audit), _unitOfWork);
 
     private static CreateStaffAccountCommand Command(
         string? email = "Cook@Canteen.Example", string? password = "first-password", string? role = "CounterStaff") =>
-        new(email, " Ion Cook ", password, role);
+        new(email, " Ion Cook ", password, role) { ByAccountId = TestAudit.Actor };
 
     [Fact]
     [Trait("Rule", "R18")]

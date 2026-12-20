@@ -182,6 +182,7 @@ Domain methods never read configuration or the clock. The handler builds the ins
 | `DishRating` | `DishRating` | – | one per order and dish, only on a picked-up order of its student, only within 7 days of its day (R31, D65); it refers to its order by id and never changes it |
 | `FavouriteDish` | `FavouriteDish` | – | one per student and dish (R43); it refers to the student and the dish by id; a dish of any state may be starred; it holds nothing and changes nothing else |
 | `AccountSession` | `AccountSession` | – | one per sign-in of an account (R44, D78); it refers to the account by id; its device at most 100 characters; ended after 14 days without activity, its activity recorded at most once an hour; it changes nothing else |
+| `AuditEntry` | `AuditEntry` | – | one per staff action (R45, D78), written in the action's own save and never changed or deleted; it refers to the staff account and to what was acted on by id, with no foreign key, so it outlives a deleted account; a dish's name or a menu's date is copied as its label (at most 200 characters); it holds only its action's values (an amount, the old price, a role, a state) |
 
 Cross-aggregate rules (unique menu-item name, "a dish on a menu must exist and be active", "an item on a menu cannot be deleted", the cutoff lock) need data from more than one aggregate or the clock, so they are checked in the **handler**, never in the endpoint.
 

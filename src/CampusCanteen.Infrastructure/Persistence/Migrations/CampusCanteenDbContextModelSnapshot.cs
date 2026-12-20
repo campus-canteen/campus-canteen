@@ -16,7 +16,7 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220185412_AddSessions";
+    public override string LastMigrationId => "20261220201219_AddAuditLog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -180,6 +180,46 @@ partial class CampusCanteenDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("PendingRegistrations");
+            });
+
+        modelBuilder.Entity("CampusCanteen.Domain.Audit.AuditEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Action")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("ActorId")
+                    .HasColumnType("TEXT");
+
+                b.Property<decimal?>("Amount")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("AtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool?>("IsActive")
+                    .HasColumnType("INTEGER");
+
+                b.Property<decimal?>("PreviousAmount")
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("Role")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("TargetId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TargetLabel")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AtUtc");
+
+                b.ToTable("AuditEntries");
             });
 
         modelBuilder.Entity("CampusCanteen.Domain.Carts.Cart", b =>

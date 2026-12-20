@@ -1,7 +1,9 @@
 using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
+using CampusCanteen.Api.Features.Audit.Shared;
 using CampusCanteen.Api.Features.Wallets.Shared;
 using CampusCanteen.Domain.Accounts;
+using CampusCanteen.Domain.Audit;
 using CampusCanteen.Domain.Common;
 using CampusCanteen.Domain.Wallets;
 
@@ -10,11 +12,13 @@ namespace CampusCanteen.Api.Features.Wallets.PayOutWallet;
 /// <summary>
 /// Counter staff pay a student's whole balance out in cash, leaving the wallet at zero (D66, before an account is deleted,
 /// D68): the email's shape first, then the student by email, then the payout. A student with no wallet, or an empty one,
-/// is <c>Wallet.Empty</c>. One save; a lost race (an order spending from the same wallet) is retried once (R5, D1).
+/// is <c>Wallet.Empty</c>. One save; a lost race (an order spending from the same wallet) is retried once (R5, D1). The audit
+/// log keeps the amount paid out (R45).
 /// </summary>
 public sealed class PayOutWalletHandler(
     IAccountRepository accounts,
     IWalletRepository wallets,
+    AuditTrail audit,
     IUnitOfWork unitOfWork,
     CanteenClock clock) : ICommandHandler<PayOutWalletCommand, PayOutWalletResponse>
 {
@@ -53,6 +57,7 @@ public sealed class PayOutWalletHandler(
             return WalletErrors.Empty;
         }
 
+        var amount = wallet.Value.Balance;
         var paidOut = wallet.Value.PayOut(command.ByAccountId, clock.UtcNow);
         if (paidOut.IsFailure)
         {
@@ -65,6 +70,9 @@ public sealed class PayOutWalletHandler(
             return stored.Error;
         }
 
+        await audit.RecordAsync(
+            new NewAuditEntry(command.ByAccountId, AuditAction.WalletPaidOut, student.Value.Id) { Amount = amount },
+            cancellationToken);
         var saved = await unitOfWork.SaveChangesAsync(cancellationToken);
         return saved.IsSuccess ? PayOutWalletResponse.From(student.Value, wallet.Value) : saved.Error;
     }
