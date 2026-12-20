@@ -24,7 +24,7 @@
 **Deliverables**
 
 - [ ] Order again and favourites (item 1): the rule, the routes, M1's migration, tests and Postman requests; the button on *My orders* and the star on the menu, with specs and an end-to-end flow
-- [ ] Waste and leftovers (item 2): the read interface, the report's and *Today*'s columns, the CSV, with tests and specs
+- [x] Waste and leftovers (item 2): the read interface, the report's and *Today*'s columns, the CSV, with tests and specs (#208, merged 20 Dec)
 - [ ] A forecast chosen on evidence (item 3, D73): the comparison in Evaluate, the served model decided, the backtest chart, §10 updated
 - [ ] Email that does not expire (item 4, D74): the decision, the implementation, §17 updated, the weekly renewal gone
 - [ ] Staff security (item 5): sessions and *Sign out everywhere*, the audit log and its page, M1's migration, tests and specs
