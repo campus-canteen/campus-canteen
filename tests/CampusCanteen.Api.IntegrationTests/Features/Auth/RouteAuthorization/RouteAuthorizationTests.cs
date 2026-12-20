@@ -57,6 +57,9 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("GET", "/api/v1/me/waitlist?date=2026-11-02", nameof(AccountRole.Student)),
         ("PUT", "/api/v1/me/waitlist", nameof(AccountRole.Student)),
         ("DELETE", $"/api/v1/me/waitlist?date=2026-11-02&menuItemId={Id}", nameof(AccountRole.Student)),
+        ("GET", "/api/v1/me/favourites", nameof(AccountRole.Student)),
+        ("PUT", $"/api/v1/me/favourites/{Id}", nameof(AccountRole.Student)),
+        ("DELETE", $"/api/v1/me/favourites/{Id}", nameof(AccountRole.Student)),
         ("PUT", $"/api/v1/orders/{Id}/ratings", nameof(AccountRole.Student)),
         ("GET", "/api/v1/cart?date=2026-11-02", nameof(AccountRole.Student)),
         ("PUT", "/api/v1/cart", nameof(AccountRole.Student)),
@@ -183,11 +186,11 @@ public sealed class RouteAuthorizationTests : IDisposable
     };
 
     /// <summary>
-    /// Dishes, menus, orders, sign-ups, carts, password resets, dish ratings and wallets: the rows a refused or empty request must not create (accounts are the test's own).
+    /// Dishes, menus, orders, sign-ups, carts, password resets, dish ratings, wallets, notifications, waitlist entries and starred dishes: the rows a refused or empty request must not create (accounts are the test's own).
     /// </summary>
     private Task<int> StoredRowsAsync() => _factory.InDatabaseAsync(async db =>
         await db.MenuItems.CountAsync() + await db.DailyMenus.CountAsync() + await db.Orders.CountAsync()
         + await db.PendingRegistrations.CountAsync() + await db.Carts.CountAsync() + await db.PendingPasswordResets.CountAsync()
         + await db.DishRatings.CountAsync() + await db.Wallets.CountAsync()
-        + await db.Notifications.CountAsync() + await db.WaitlistEntries.CountAsync());
+        + await db.Notifications.CountAsync() + await db.WaitlistEntries.CountAsync() + await db.FavouriteDishes.CountAsync());
 }

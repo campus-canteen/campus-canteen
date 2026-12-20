@@ -437,6 +437,22 @@
     {
       "key": "spendingOrderId",
       "value": ""
+    },
+    {
+      "key": "favDishId",
+      "value": ""
+    },
+    {
+      "key": "favOtherDishId",
+      "value": ""
+    },
+    {
+      "key": "favStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "favOtherEmail",
+      "value": ""
     }
   ],
   "item": [
@@ -17454,6 +17470,571 @@
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/me/spending?from=2000-01-01&to=2000-01-31",
                 "description": "Last, since it leaves the run signed out."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Favourites",
+      "description": "R43 (Sprint 9 item 1): a student signed up this run stars two dishes made this run, reads them back, and unstars one. Left out: Concurrency.Conflict (two stars of one dish at once), retried once by StarDish and tested in StarDishHandlerTests and EfFavouriteDishRepositoryTests; the stars going with a deleted dish or account, in FavouritesEndpointTests and EfFavouriteDishRepositoryTests.",
+      "item": [
+        {
+          "name": "Setup",
+          "item": [
+            {
+              "name": "Setup - sign in as the manager",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Manager', function () { pm.expect(pm.response.json().role).to.eql('Manager'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - create the favourites soup",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get('runId')) { pm.collectionVariables.set('runId', Date.now().toString(36)); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('favDishId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/menu-items",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Favourites soup {{runId}}\",\n  \"category\": \"Soup\",\n  \"price\": 11\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - create the favourites cake",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('favOtherDishId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/menu-items",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Favourites cake {{runId}}\",\n  \"category\": \"Dessert\",\n  \"price\": 7.5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - sign in as the favourites student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'fav.student.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
+                      "pm.collectionVariables.set('favStudentEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{favStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "StarDish",
+          "item": [
+            {
+              "name": "Star - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites/{{favDishId}}"
+              }
+            },
+            {
+              "name": "Star - again changes nothing",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites/{{favDishId}}",
+                "description": "Starring a starred dish is the same 204 and adds no second star (the list below holds the soup once)."
+              }
+            },
+            {
+              "name": "Star - a second dish",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites/{{favOtherDishId}}"
+              }
+            },
+            {
+              "name": "Star - unknown dish -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                      "pm.test('error code is MenuItem.NotFound', function () { pm.expect(pm.response.json().code).to.eql('MenuItem.NotFound'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites/00000000-0000-0000-0000-000000000099"
+              }
+            },
+            {
+              "name": "Star - the empty id -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Favourite.MenuItemRequired', function () { pm.expect(pm.response.json().code).to.eql('Favourite.MenuItemRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites/00000000-0000-0000-0000-000000000000"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GetMyFavourites",
+          "item": [
+            {
+              "name": "List - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "const items = pm.response.json().items;",
+                      "pm.test('both dishes, newest first, each once', function () { pm.expect(items.map(i => i.menuItemId)).to.eql([pm.collectionVariables.get('favOtherDishId'), pm.collectionVariables.get('favDishId')]); });",
+                      "pm.test('the dish as stored', function () {",
+                      "    pm.expect(items[0].name).to.eql('Favourites cake ' + pm.collectionVariables.get('runId'));",
+                      "    pm.expect(items[0].category).to.eql('Dessert');",
+                      "    pm.expect(items[0].price).to.eql(7.5);",
+                      "    pm.expect(items[0].isActive).to.eql(true);",
+                      "    pm.expect(items[0].starredAtUtc).to.be.a('string');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites"
+              }
+            },
+            {
+              "name": "Setup - sign in as another student",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// A new student every run, with a university email (R23): signing up does not sign in, the request itself does.",
+                      "const email = 'fav.other.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '@info.uaic.ro';",
+                      "pm.collectionVariables.set('favOtherEmail', email);",
+                      "const body = { email: email, name: 'Postman Student (SYNTHETIC)', password: 'student-pass-2026' };",
+                      "// Sign-up with a code (R23, R24, D53): ask for it, read it back from the Development mailbox, verify it.",
+                      "const api = pm.variables.replaceIn('{{baseUrl}}') + '/api/v1';",
+                      "const post = (path, data, expected, next) => pm.sendRequest({ url: api + path, method: 'POST', header: { 'Content-Type': 'application/json' }, body: { mode: 'raw', raw: JSON.stringify(data) } }, (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== expected) { throw new Error('POST ' + path + ' returned ' + res.code); }",
+                      "    next(res);",
+                      "});",
+                      "post('/accounts/register/code', body, 202, () => pm.sendRequest(api + '/dev/mail/latest-code?to=' + encodeURIComponent(body.email), (err, res) => {",
+                      "    if (err) { throw err; }",
+                      "    if (res.code !== 200) { throw new Error('reading the code returned ' + res.code); }",
+                      "    post('/accounts/register/verify', { email: body.email, code: res.json().code }, 201, () => {});",
+                      "}));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{favOtherEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "List - another student has none",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('no stars of the first student', function () { pm.expect(pm.response.json().items).to.eql([]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites"
+              }
+            },
+            {
+              "name": "Setup - sign in as counter staff",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is CounterStaff', function () { pm.expect(pm.response.json().role).to.eql('CounterStaff'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{counterEmail}}\",\n  \"password\": \"{{counterPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "List - counter staff -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                      "pm.test('error code is Auth.Forbidden', function () { pm.expect(pm.response.json().code).to.eql('Auth.Forbidden'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites"
+              }
+            },
+            {
+              "name": "Setup - sign in as the favourites student again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('role is Student', function () { pm.expect(pm.response.json().role).to.eql('Student'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/auth/sign-in",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{favStudentEmail}}\",\n  \"password\": \"student-pass-2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "UnstarDish",
+          "item": [
+            {
+              "name": "Unstar - happy path",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites/{{favDishId}}"
+              }
+            },
+            {
+              "name": "Unstar - the list holds the other dish only",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                      "pm.test('only the cake is left', function () { pm.expect(pm.response.json().items.map(i => i.menuItemId)).to.eql([pm.collectionVariables.get('favOtherDishId')]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites"
+              }
+            },
+            {
+              "name": "Unstar - not starred changes nothing",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites/{{favDishId}}"
+              }
+            },
+            {
+              "name": "Unstar - the empty id -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Favourite.MenuItemRequired', function () { pm.expect(pm.response.json().code).to.eql('Favourite.MenuItemRequired'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/me/favourites/00000000-0000-0000-0000-000000000000"
               }
             }
           ]

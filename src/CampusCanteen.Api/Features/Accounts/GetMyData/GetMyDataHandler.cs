@@ -3,6 +3,7 @@ using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Carts;
 using CampusCanteen.Domain.Common;
+using CampusCanteen.Domain.Favourites;
 using CampusCanteen.Domain.Notifications;
 using CampusCanteen.Domain.Orders;
 using CampusCanteen.Domain.Waitlists;
@@ -13,7 +14,7 @@ namespace CampusCanteen.Api.Features.Accounts.GetMyData;
 /// <summary>
 /// Download my data (D68): everything stored about the signed-in student, as one JSON file. The account (never its
 /// password hash), every order with its lines, prices and the student's rating of each dish, the carts, and the wallet
-/// with its whole ledger, the notifications and the waitlists (D70). It reads through the readers the student's own pages
+/// with its whole ledger, the notifications and the waitlists (D70), and the starred dishes (R43). It reads through the readers the student's own pages
 /// use, every row at once.
 /// </summary>
 public sealed class GetMyDataHandler(
@@ -23,6 +24,7 @@ public sealed class GetMyDataHandler(
     IWalletHistoryReader wallets,
     INotificationsReader notifications,
     IWaitlistRepository waitlists,
+    IFavouriteDishRepository favourites,
     CanteenClock clock) : IQueryHandler<GetMyDataQuery, GetMyDataResponse>
 {
     public async Task<Result<GetMyDataResponse>> HandleAsync(GetMyDataQuery query, CancellationToken cancellationToken)
@@ -44,6 +46,7 @@ public sealed class GetMyDataHandler(
         {
             Notifications = await notifications.GetAsync(query.StudentId, 0, int.MaxValue, cancellationToken),
             Waitlist = await waitlists.GetForStudentAsync(query.StudentId, cancellationToken),
+            Favourites = await favourites.GetForStudentAsync(query.StudentId, cancellationToken),
         };
         return GetMyDataResponse.From(data, clock.UtcNow, clock.Today);
     }
@@ -57,4 +60,7 @@ public sealed record StudentData(Account Account, StudentOrdersPage Orders, IRea
 
     /// <summary>Every waitlist entry (D70).</summary>
     public IReadOnlyList<WaitlistEntry> Waitlist { get; init; } = [];
+
+    /// <summary>Every starred dish, newest first (R43).</summary>
+    public IReadOnlyList<FavouriteDish> Favourites { get; init; } = [];
 }

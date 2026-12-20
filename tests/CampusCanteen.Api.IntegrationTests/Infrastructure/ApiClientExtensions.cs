@@ -71,6 +71,9 @@ public static class ApiClientExtensions
     /// <summary><c>GetMyWaitlist</c>, <c>JoinWaitlist</c> and <c>LeaveWaitlist</c> (routes 58 to 60, D70).</summary>
     public const string MyWaitlist = "/api/v1/me/waitlist";
 
+    /// <summary><c>GetMyFavourites</c> (route 61, R43); <c>StarDish</c> and <c>UnstarDish</c> (62, 63) add <c>/{menuItemId}</c>.</summary>
+    public const string MyFavourites = "/api/v1/me/favourites";
+
     /// <summary><c>GetMyData</c> (route 51, D68): the student's data as a JSON file.</summary>
     public const string MyData = "/api/v1/me/data";
 
