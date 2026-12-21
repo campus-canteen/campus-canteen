@@ -118,7 +118,7 @@ function publishedText(date: string, count: number): string {
         <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@menus.publishedIntro">From today to 14 days ahead, as students see them. A menu can be changed until its day closes for orders, and deleted only while nobody has ordered from it. Any menu can be copied to a free day.</p>
         <form class="mt-4 flex flex-wrap items-end gap-2" (ngSubmit)="loadPast()">
           <cc-field label="Copy from a past day" i18n-label="@@menus.copyFromPast" class="w-52"><input ccInput type="date" name="past-date" [max]="yesterday()" [(ngModel)]="pastDate"></cc-field>
-          <button ccButton variant="secondary" type="submit" [disabled]="!pastDate() || pastLoading()" i18n="@@menus.showMenu">Show menu</button>
+          <button ccButton variant="secondary" type="submit" [disabled]="!pastDate() || !today() || pastLoading()" i18n="@@menus.showMenu">Show menu</button>
         </form>
         <div aria-live="polite">@if (bannerAt() === 'menus') { <ng-container [ngTemplateOutlet]="banner" /> }</div>
         <cc-published-menus [menus]="menus()" [products]="products()" [day]="clock.day()" [loading]="menusLoading()" [busy]="deleting()" [defaultWindows]="windows()" [defaultPortions]="portions()" [defaultCapacity]="capacity()"
@@ -273,8 +273,10 @@ export class MenusPageComponent {
   /** Loads a past day's menu to copy; a day without one is the API's `DailyMenu.NotFound`, said above the list. */
   loadPast(): void {
     const date = this.pastDate();
-    if (!date) return;
-    if (date >= this.today()) {
+    const today = this.today();
+    // Until the API's today is known, no day can be called past or not (D31): `date >= ''` would turn every day away.
+    if (!date || !today) return;
+    if (date >= today) {
       this.notify('', $localize`:@@menus.pastNotPast:Menus from today on are in the list below: copy them from there.`, 'menus');
       return;
     }

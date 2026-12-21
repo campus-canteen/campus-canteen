@@ -340,6 +340,26 @@ describe('MenusPageComponent', () => {
         expect(showMenu().disabled).toBe(false);
       });
 
+      it('given the canteen clock not answered yet, when a past day is typed, then Show menu waits for it and nothing is turned away', async () => {
+        fixture = TestBed.createComponent(MenusPageComponent);
+        const clock = http.expectOne('/api/v1/canteen/settings');
+        await fixture.whenStable();
+
+        await typePast('2025-09-28');
+        page().loadPast();
+        await fixture.whenStable();
+
+        expect(showMenu().disabled).toBe(true);
+        http.expectNone(r => r.url.startsWith('/api/v1/daily-menus/by-date/'));
+        expect(menusAlert()).toBeNull();
+        clock.flush(settings({ today: '2026-11-02' }));
+        answerMenus();
+        http.expectOne(r => r.url === '/api/v1/menu-items').flush({ items: [soup, pasta] });
+        http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
+        await fixture.whenStable();
+        expect(showMenu().disabled).toBe(false);
+      });
+
       it('given today or a later day typed, when Show menu is clicked, then nothing is sent and it points to the list', async () => {
         await open();
 
