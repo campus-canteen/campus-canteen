@@ -14,7 +14,7 @@ public sealed class EvaluateOptionsTests
             SettingsPath = Path.Combine("src", "CampusCanteen.Api", "appsettings.json"),
         });
         options!.Variants.Should().ContainSingle().Which.Should().Be(new SsaOptions());
-        options.MedianWeeks.Should().Equal(3);
+        options.MedianWeeks.Should().Equal(5);
     }
 
     [Fact]

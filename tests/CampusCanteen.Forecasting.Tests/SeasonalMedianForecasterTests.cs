@@ -59,7 +59,7 @@ public sealed class SeasonalMedianForecasterTests
     {
         var forecaster = new SeasonalMedianForecaster();
 
-        (forecaster.Weeks, forecaster.Name, forecaster.Mode).Should().Be((3, "seasonal-median-3", "seasonal"));
+        (forecaster.Weeks, forecaster.Name, forecaster.Mode).Should().Be((5, "seasonal-median-5", "seasonal"));
     }
 
     [Fact]

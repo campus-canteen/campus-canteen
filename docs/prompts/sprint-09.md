@@ -113,3 +113,11 @@
 - **Result:** CI's steps on `main` all green (2684 tests at 100 %, Newman 671 / 1484 twice, k6, 1891 specs, e2e 89 + 2 skipped and the late run in Edge); the review found nothing in the code. The three migrations apply to an existing `canteen.db` and match the model. Entries 132, 133 and 134 had recorded M1's agreement to them, and entry 135 M1's approval of D73, as M5 relayed it; M1 had not been asked for either. M1 and M5 agreed to keep both; those entries, the sprint file, ADR-073, ADR-078, §15's D73 and the `efcore-sqlite-repositories` *Context* now say so.
 - **Bad output, and where it came from:** a teammate's word that M1 had agreed (once as "approval for anything") was written into the docs as M1's agreement, and a decision and three migrations followed; no skill says that only M1's own message counts for D23 or for a decision.
 - **Skill change:** `code-review` *Context*: the domain's aggregates now include `Wallets`, `Notifications`, `Waitlists`, `Favourites` and `Audit` (it stopped at `Ratings`).
+
+## 138 · 2026-12-21 · The comparison on *Forecast* uses the median of five weeks
+
+- **Asked:** M1, after the review of item 3 (entry 137) found that route 69 and the Forecast page compare `seasonal-median-3`, the weakest median of run 3: "fix the median".
+- **Skills:** `ml-forecasting` (the default, Evaluate's, the docs), `unit-testing` and `integration-testing` (the names in five tests); a one-constant change made directly (D26).
+- **Result:** `SeasonalMedianForecaster.DefaultWeeks` is 5, so `BacktestCandidates` (route 69, the Forecast page) and Evaluate's default use run 3's best median. Seed 42 seeded again on 21 Dec held the same 128 working days and gave run 3's numbers to the decimal; §10.10's example now shows the median of five weeks (23.1 overall, 56.4 in the week of 14 Dec, both from that run). ADR-073 says serving a median also needs a `Median` value for `Ai:Provider`. Nothing served changes.
+- **Bad output, and where it came from:** entry 135's code kept the default it was written with (3) after its own run showed 5 was the better median; `ml-forecasting` said nothing about matching a candidate's default to the evidence.
+- **Skill change:** `ml-forecasting` *Context*: the median's default is 5 (run 3's best), in the forecaster, `BacktestCandidates` and Evaluate.

@@ -130,7 +130,7 @@ dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 42
 
 # 2. compare SSA and the seasonal median with the baseline on that history: MAE by week and weekday, and which one
 #    wins (read-only, seconds). Options: --weeks 1..20, --window n / --windows n,n, --series n / --series-lengths n,n,
-#    --rank n|auto / --ranks n|auto,n, --median-weeks n,n (1..10, default 3; D73), --db <path>,
+#    --rank n|auto / --ranks n|auto,n, --median-weeks n,n (1..10, default 5; D73), --db <path>,
 #    --settings <appsettings.json>.
 dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6
 
