@@ -26,7 +26,7 @@
 
 - [x] Order again and favourites (item 1): the rule, the routes, the migration (made by M5 with M1's agreement), tests and Postman requests; the button on *My orders* and the star on the menu, with specs and an end-to-end flow (#212 and #216, merged 20 Dec)
 - [x] Waste and leftovers (item 2): the read interface, the report's and *Today*'s columns, the CSV, with tests and specs (#208, merged 20 Dec)
-- [ ] A forecast chosen on evidence (item 3, D73): the comparison in Evaluate, the served model decided, the backtest chart, §10 updated
+- [x] A forecast chosen on evidence (item 3, D73): the comparison in Evaluate, the served model decided (the baseline stays), the backtest chart, §10 updated (#214 and #221, merged 21 Dec)
 - [ ] Email that does not expire (item 4, D74): the decision, the implementation, §17 updated, the weekly renewal gone
 - [x] Staff security (item 5): sessions and *Sign out everywhere*, the audit log and its page, the migrations (made by M5 with M1's agreement), tests and specs (#218 and #219, merged 20 Dec)
 - [ ] Hosting (item 6, D75): the decision, the deploy, the smoke test, the backup, §17 and §18
