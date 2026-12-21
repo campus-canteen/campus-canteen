@@ -57,6 +57,7 @@ public sealed class ExportAuditLogEndpointTests : IAsyncLifetime, IDisposable
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.ReadProblemCodeAsync()).Should().Be("Audit.InvalidPeriod");
+        (await _factory.InDatabaseAsync(db => db.AuditEntries.CountAsync())).Should().Be(0);
     }
 
     public void Dispose() => _factory.Dispose();

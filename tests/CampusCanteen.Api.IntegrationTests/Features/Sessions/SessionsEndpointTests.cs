@@ -87,6 +87,7 @@ public sealed class SessionsEndpointTests : IAsyncLifetime, IDisposable
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.ReadProblemCodeAsync()).Should().Be("Session.NotFound");
         (await _phone.GetAsync(ApiClientExtensions.Me)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await StoredSessionsAsync()).Select(session => session.Id).Should().Contain(phone).And.HaveCount(2);
     }
 
     [Fact]
