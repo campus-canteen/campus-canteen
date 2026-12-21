@@ -1069,6 +1069,24 @@
     "audit.studentDeactivated": "A dezactivat contul de student pentru {$email}.",
     "audit.studentReactivated": "A reactivat contul de student pentru {$email}.",
     "audit.walletToppedUp": "A alimentat portofelul pentru {$email} cu {$amount}.",
-    "audit.walletPaidOut": "A plătit {$amount} din portofelul pentru {$email}."
+    "audit.walletPaidOut": "A plătit {$amount} din portofelul pentru {$email}.",
+    "backtest.weekOf": "Săptămâna din",
+    "backtest.days": "Zile",
+    "backtest.chart": "Porțiile pe zi cu care s-a abătut fiecare prognozator, săptămână de săptămână",
+    "backtest.inNumbers": "Abaterea fiecărui prognozator, în porții pe zi",
+    "backtest.served": "Folosit acum",
+    "backtest.weeksChecked": "Săptămâni comparate",
+    "backtest.table": "Abaterea fiecărui prognozator pe săptămână",
+    "backtest.hint": "Fiecare număr arată cu câte porții pe zi s-a abătut în medie un prognozator în acea săptămână; mai puțin e mai bine.",
+    "backtest.servedBest": "Prognozatorul folosit acum s-a abătut cel mai puțin în aceste săptămâni.",
+    "backtest.otherBest": "{$name} s-a abătut cel mai puțin în aceste săptămâni, cu {$mae} porții pe zi. Prognozatorul folosit se schimbă doar când altul bate referința în evaluarea mai lungă, așa că aceste săptămâni singure nu îl schimbă.",
+    "forecast.mode.median.one": "Mediană: aceeași zi a săptămânii trecute",
+    "forecast.mode.median.few": "Mediană: aceeași zi din ultimele {$weeks} săptămâni",
+    "forecast.mode.median.other": "Mediană: aceeași zi din ultimele {$weeks} de săptămâni",
+    "backtest.heading": "Care prognozator greșește cel mai puțin",
+    "backtest.intro": "Ultimele săptămâni cu comenzi, fiecare prognozată cum ar fi fost din comenzile de dinainte, de fiecare prognozator comparat: cel folosit acum, referința și celelalte cântărite de cantină.",
+    "backtest.short": "Încă nu sunt destule săptămâni cu comenzi ca să-i comparăm.",
+    "backtest.loading": "Se compară prognozatorii pe săptămânile trecute.",
+    "backtest.loadFailed": "Comparația prognozatorilor nu a putut fi încărcată."
   }
 }

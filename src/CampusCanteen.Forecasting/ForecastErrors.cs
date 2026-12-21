@@ -14,6 +14,12 @@ public static class ForecastErrors
         "Forecast.InvalidAccuracyDays",
         $"days must be between {MinAccuracyDays} and {MaxAccuracyDays}.");
 
+    public const int MaxBacktestWeeks = 20;
+
+    public static readonly Error InvalidBacktestWeeks = Error.Validation(
+        "Forecast.InvalidBacktestWeeks",
+        $"weeks must be between 1 and {MaxBacktestWeeks}.");
+
     public static readonly Error InvalidDays = Error.Validation(
         "Forecast.InvalidDays", $"days must be between 1 and {MaxDays}.");
 

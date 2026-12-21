@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-24 (Sprint 5, item 3; by M5, rank re-run by M1)
 - **README:** §15 D44 · §10.4 · §10.6
+- **Amended by:** [D73](073-forecast-chosen-on-evidence.md) (20 Dec 2026): the rule for being served covers any candidate, over 20 weeks on both seeds
 
 ## Context
 
@@ -33,3 +34,7 @@ All results and the commands to reproduce them are in README §10.6.
 - A test proves a fixed rank changes the forecast, so a setting ML.NET silently ignores cannot pass again.
 - The result is about the labelled SYNTHETIC data, whose demand is a weekly shape the baseline captures by construction; it is not a claim about real canteen demand.
 - No migration or schema change.
+
+## Amended by D73 (Sprint 9)
+
+The acceptance rule now names any candidate, not SSA alone: SSA, the seasonal median added by D73, or a later model replaces the baseline only if it beats it over Evaluate's last 20 weeks on both SYNTHETIC seeds. Run 3 (§10.6) kept the baseline. The settings above and this ADR's results stand.

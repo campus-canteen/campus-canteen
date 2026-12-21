@@ -54,7 +54,8 @@ const messages: Record<string, string> = {
   'MenuItem.UnknownAllergen': $localize`:@@error.MenuItem.UnknownAllergen:One of the allergens is not on the list of 14. Reload the page and choose them again.`,
   // The length codes (Account.NameTooLong, Account.PasswordTooShort, Account.PasswordTooLong) keep the API's detail:
   // it names the limit, which is the API's to set (R15). So does Forecast.InvalidLogRange (the longest log download),
-  // Forecast.InvalidAccuracyDays (how many days the accuracy checks)
+  // Forecast.InvalidAccuracyDays (how many days the accuracy checks), Forecast.InvalidBacktestWeeks (how many weeks the
+  // backtest compares, D73)
   // and MenuItem.DescriptionTooLong (the longest dish description, R21). Account.EmailDomainNotAllowed names the
   // university domains a student signs up with and Account.CodeResendTooSoon the seconds to wait: both are the API's (R23, R24).
   'Account.InvalidCredentials': $localize`:@@error.Account.InvalidCredentials:That email and password do not match an account. Check both and try again.`,

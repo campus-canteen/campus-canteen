@@ -74,8 +74,8 @@ internal static class Report
         var baselineMae = matchedBaseline.Average(prediction => prediction.Error);
         var line = $"{model.Result.Forecaster} MAE {modelMae.ToString("F1", Invariant)} vs {baseline.Result.Forecaster} MAE {baselineMae.ToString("F1", Invariant)} portions/day: ";
         return modelMae < baselineMae
-            ? line + $"{model.Result.Forecaster} beats the baseline, so it may be served (Ai:Provider = MlNet)."
-            : line + $"{model.Result.Forecaster} does not beat the baseline, so the API keeps serving the baseline (Ai:Provider = Baseline).";
+            ? line + $"{model.Result.Forecaster} beats the baseline, so it may be served (D73)."
+            : line + $"{model.Result.Forecaster} does not beat the baseline, so it is not served (D73).";
     }
 
     private sealed record Evaluation(BacktestResult Result, Prediction[] Predictions);

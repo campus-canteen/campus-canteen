@@ -2,6 +2,7 @@ using CampusCanteen.Api.Common;
 using CampusCanteen.Api.Common.Cqrs;
 using CampusCanteen.Api.Features.Forecast.GetDemandForecast;
 using CampusCanteen.Api.Features.Forecast.GetForecastAccuracy;
+using CampusCanteen.Api.Features.Forecast.GetForecastBacktest;
 using CampusCanteen.Api.Features.Forecast.GetForecastLog;
 using CampusCanteen.Forecasting;
 
@@ -13,7 +14,7 @@ public static class ForecastHandlers
 {
     /// <summary>
     /// The forecast's handler and its parts (README §8.3): the forecaster <c>Ai:Provider</c> picks, the baseline it
-    /// falls back to, the working-day calendar from <c>Canteen:Holidays</c>, and this machine for the log (D37).
+    /// falls back to, the candidates the backtest compares (D73), the working-day calendar from <c>Canteen:Holidays</c>, and this machine for the log (D37).
     /// </summary>
     public static IServiceCollection AddForecastHandlers(this IServiceCollection services)
     {
@@ -45,11 +46,21 @@ public static class ForecastHandlers
                 _ => provider.GetRequiredService<SeasonalNaiveForecaster>(),
             };
         });
+        services.AddSingleton(provider =>
+        {
+            var aiOptions = provider.GetRequiredService<IOptions<AiOptions>>().Value;
+            return new BacktestCandidates(
+            [
+                new SsaDemandForecaster(new SsaOptions(aiOptions.WindowSize, aiOptions.SeriesLength, aiOptions.Rank)),
+                new SeasonalMedianForecaster(),
+            ]);
+        });
         services.AddSingleton(provider => new WorkingDayCalendar(provider.GetRequiredService<IOptions<CanteenOptions>>().Value.Holidays));
         services.AddSingleton(provider => HostInfo.Capture(provider.GetRequiredService<IOptions<AiOptions>>().Value.HostLabel));
 
         services.AddScoped<IQueryHandler<GetDemandForecastQuery, GetDemandForecastResponse>, GetDemandForecastHandler>();
         services.AddScoped<IQueryHandler<GetForecastAccuracyQuery, GetForecastAccuracyResponse>, GetForecastAccuracyHandler>();
+        services.AddScoped<IQueryHandler<GetForecastBacktestQuery, GetForecastBacktestResponse>, GetForecastBacktestHandler>();
         services.AddScoped<IQueryHandler<GetForecastLogQuery, GetForecastLogResponse>, GetForecastLogHandler>();
         return services;
     }

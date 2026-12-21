@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
-import { DemandForecast, ForecastAccuracy, IsoDate } from '../models/api.models';
+import { DemandForecast, ForecastAccuracy, ForecastBacktest, IsoDate } from '../models/api.models';
 import { attachmentName, csvFileName } from '../export/csv';
 import { withProblemFromBlob } from './api-error';
 
@@ -29,6 +29,16 @@ export class ForecastApiService {
   getAccuracy(days = 10): Observable<ForecastAccuracy> {
     return this.http.get<ForecastAccuracy>('/api/v1/menu/forecast/accuracy', {
       params: new HttpParams().set('days', days)
+    });
+  }
+
+  /**
+   * The forecasters compared over the last `weeks` calendar weeks (route 69, D73; 1..20, the API's 6 by default): each
+   * candidate's error by week and overall, the served one first.
+   */
+  getBacktest(weeks = 6): Observable<ForecastBacktest> {
+    return this.http.get<ForecastBacktest>('/api/v1/menu/forecast/backtest', {
+      params: new HttpParams().set('weeks', weeks)
     });
   }
 

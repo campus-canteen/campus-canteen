@@ -14,6 +14,25 @@ public sealed class EvaluateOptionsTests
             SettingsPath = Path.Combine("src", "CampusCanteen.Api", "appsettings.json"),
         });
         options!.Variants.Should().ContainSingle().Which.Should().Be(new SsaOptions());
+        options.MedianWeeks.Should().Equal(3);
+    }
+
+    [Fact]
+    public void Given_MedianWeeks_When_Parsing_Then_ComparesAMedianForEach()
+    {
+        var options = EvaluateOptions.Parse(["--median-weeks", "2, 3,5"]);
+
+        options!.MedianWeeks.Should().Equal(2, 3, 5);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("11")]
+    [InlineData("3,x")]
+    [InlineData("3,3")]
+    public void Given_InvalidMedianWeeks_When_Parsing_Then_ReturnsNull(string weeks)
+    {
+        EvaluateOptions.Parse(["--median-weeks", weeks]).Should().BeNull();
     }
 
     [Fact]

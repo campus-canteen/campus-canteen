@@ -28,6 +28,7 @@ flowchart LR
         UC22(["UC-22 View period report"])
         UC10(["UC-10 Get demand forecast"])
         UC23(["UC-23 Check forecast accuracy"])
+        UC46(["UC-46 Compare the forecasters on past weeks"])
         UC19(["UC-19 View the day's orders at the counter"])
         UC31(["UC-31 Rate the dishes of a picked-up order"])
         UC32(["UC-32 View my wallet"])
@@ -54,6 +55,7 @@ flowchart LR
     MGR --- UC10
     MGR --- UC22
     MGR --- UC23
+    MGR --- UC46
     STU --- UC3
     STU --- UC4
     STU --- UC5
@@ -140,6 +142,7 @@ flowchart LR
 | UC-43 | Star a dish on the menu so it shows first, see my favourite dishes in Me, unstar one (Sprint 9 item 1) | Student | `GetMyFavourites`, `StarDish`, `UnstarDish` | R16, R43 | M5 |
 | UC-44 | See where my account is signed in, sign out another device, or sign out everywhere, this device too (Sprint 9 item 5, D78) | Everyone | `GetMySessions`, `EndMySession`, `SignOutEverywhere` | R16, R44 | M5 |
 | UC-45 | Read what staff did in a period, newest first, and export it as CSV (Sprint 9 item 5, D78) | Administrator | `GetAuditLog`, `ExportAuditLog` | R16, R45 | M5 |
+| UC-46 | Compare the forecaster served with the baseline and the other candidates, week by week over past weeks (Sprint 9 item 3, D73) | Manager | `GetForecastBacktest` | R10 | M5 |
 
 ## 6.3 Detailed use case: UC-04 Place order (the critical one)
 

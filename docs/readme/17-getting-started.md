@@ -128,16 +128,17 @@ dotnet test
 #    has menus: stop the API and delete canteen.db first.
 dotnet run --project tools/CampusCanteen.Seed -- --weeks 26 --seed 42
 
-# 2. compare SSA with the baseline on that history: MAE by week and weekday, and which one wins (read-only, seconds).
-#    Options: --weeks 1..20, --window n / --windows n,n, --series n / --series-lengths n,n,
-#    --rank n|auto / --ranks n|auto,n, --db <path>, --settings <appsettings.json>.
+# 2. compare SSA and the seasonal median with the baseline on that history: MAE by week and weekday, and which one
+#    wins (read-only, seconds). Options: --weeks 1..20, --window n / --windows n,n, --series n / --series-lengths n,n,
+#    --rank n|auto / --ranks n|auto,n, --median-weeks n,n (1..10, default 3; D73), --db <path>,
+#    --settings <appsettings.json>.
 dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6
 
 # 3. run the API (it fits SSA on the current data at every forecast request, D36)
 dotnet run --project src/CampusCanteen.Api
 ```
 
-**Configuration** (`src/CampusCanteen.Api/appsettings.json`). `Ai:Provider` is `MlNet` (SSA), `Baseline` or `Fake`; the committed value stays `Baseline` after the Sprint 5 sweep (D44, §10.6), and `Ai__Provider=MlNet` in the environment tries SSA locally. `Ai:WindowSize`, `Ai:SeriesLength` and nullable `Ai:Rank` configure the SSA variant and are validated at startup; `Ai:HistoryWorkingDays` must be at least twice the window plus one. `Ai:HostLabel` names your machine in the forecast log (§10.8), so set it to something like "M1 laptop". `CanteenOptions` binds every `Canteen` key and validates them at startup, so a bad value stops the API before it serves: `TimeZone` must be a time-zone id known to the machine, `OrdersPageSize` is 1..100, `PickupWindowMinutes` 1..180, `MaxOrdersPerWindow` 1..1000, `MaxShareOfDishPercent` 1..100 (R29, D61), `SignInFailuresPerEmail` 1..100, `SignInFailuresPerAddress` 1..10000 and `SignInLockMinutes` 1..1440 (R30, D62; `appsettings.Development.json` raises the address's count to 500, since Newman and the end-to-end tests fail sign-ins on purpose, all from `localhost`, and 50 would lock it after a few runs), and `PickupEndLocal` must come after `PickupStartLocal` by a whole number of windows (D3). The pickup keys are the defaults the manager's Menus page builds a new menu's slots from; the Seed tool keeps its own 12 windows from 12:00, part of its SYNTHETIC model.
+**Configuration** (`src/CampusCanteen.Api/appsettings.json`). `Ai:Provider` is `MlNet` (SSA), `Baseline` or `Fake`; the committed value stays `Baseline` after the Sprint 5 sweep and Sprint 9's three candidates (D44, D73, §10.6), and `Ai__Provider=MlNet` in the environment tries SSA locally. `Ai:WindowSize`, `Ai:SeriesLength` and nullable `Ai:Rank` configure the SSA variant and are validated at startup; `Ai:HistoryWorkingDays` must be at least twice the window plus one. `Ai:HostLabel` names your machine in the forecast log (§10.8), so set it to something like "M1 laptop". `CanteenOptions` binds every `Canteen` key and validates them at startup, so a bad value stops the API before it serves: `TimeZone` must be a time-zone id known to the machine, `OrdersPageSize` is 1..100, `PickupWindowMinutes` 1..180, `MaxOrdersPerWindow` 1..1000, `MaxShareOfDishPercent` 1..100 (R29, D61), `SignInFailuresPerEmail` 1..100, `SignInFailuresPerAddress` 1..10000 and `SignInLockMinutes` 1..1440 (R30, D62; `appsettings.Development.json` raises the address's count to 500, since Newman and the end-to-end tests fail sign-ins on purpose, all from `localhost`, and 50 would lock it after a few runs), and `PickupEndLocal` must come after `PickupStartLocal` by a whole number of windows (D3). The pickup keys are the defaults the manager's Menus page builds a new menu's slots from; the Seed tool keeps its own 12 windows from 12:00, part of its SYNTHETIC model.
 
 ```json
 {

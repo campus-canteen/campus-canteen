@@ -430,6 +430,33 @@ export interface ForecastAccuracyDay {
   baseline: number;
 }
 
+/**
+ * `GET /api/v1/menu/forecast/backtest?weeks=` (route 69, README §10.6, D73): the last `weeks` calendar weeks of the
+ * history, each forecast from every working day before it by every candidate, the served one first and the baseline
+ * among them. Only the weeks every candidate forecast are kept; the errors come unrounded. Display only (R10).
+ */
+export interface ForecastBacktest {
+  /** The forecaster `Ai:Provider` serves now (`seasonal-naive` while the baseline is served, D73). */
+  served: string;
+  /** Each candidate's mean absolute error over the kept weeks, the served one first. */
+  models: BacktestError[];
+  /** Oldest first; each week's errors in the models' order. */
+  weeks: BacktestWeek[];
+}
+
+export interface BacktestError {
+  model: string;
+  mae: number;
+}
+
+export interface BacktestWeek {
+  /** The week's Monday. */
+  weekOf: IsoDate;
+  /** Its working days forecast (fewer than 5 in a holiday week). */
+  days: number;
+  errors: BacktestError[];
+}
+
 /** The four roles of D42, by the name the API returns. */
 export type AccountRole = 'Student' | 'Manager' | 'CounterStaff' | 'Administrator';
 

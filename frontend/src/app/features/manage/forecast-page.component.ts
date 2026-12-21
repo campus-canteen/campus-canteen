@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ForecastApiService } from '../../core/api/forecast-api.service';
 import { historyShortfall, problemCode, problemMessage } from '../../core/api/api-error';
-import { DemandForecast, ForecastAccuracy, ForecastDay, ForecastDish, Guid, IsoDate } from '../../core/models/api.models';
+import { DemandForecast, ForecastAccuracy, ForecastBacktest, ForecastDay, ForecastDish, Guid, IsoDate } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { formatMenuDate } from '../../core/time/canteen-time';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
@@ -18,6 +18,7 @@ import { ACCURACY_FORMS } from './forecast-accuracy.component';
 /** The forms of the days ahead (D54): columns with whiskers first, the default, or a line with the range as a band. */
 export const FORECAST_DAY_FORMS: readonly ChartForm[] = ['columns', 'line'];
 import { ForecastAccuracyComponent } from './forecast-accuracy.component';
+import { BACKTEST_FORMS, ForecastBacktestComponent } from './forecast-backtest.component';
 import { MODE_LABELS } from './forecast-labels';
 import { MANAGE_WORDS, dateSpan, rangeText } from './manage-words';
 import { LikedComponent } from './liked.component';
@@ -54,14 +55,15 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
  * The AI module's answer for the kitchen (UC-10, README §10; D51, step UI3): the total portions for each of the next
  * 5 working days as columns with the likely range as whiskers and as a table, then *Per dish*, one table of the
  * published menus' dishes by day (D45), with which forecaster answered and the history it read; then *How accurate it
- * has been* (route 31, D52, step FA2), loaded on its own so either answer shows without the other. Every table exports
+ * has been* (route 31, D52, step FA2) and *Which forecaster misses least* (route 69, D73, Sprint 9 item 3), each loaded
+ * on its own so every answer shows without the others. Every table exports
  * as CSV. A suggestion only: it never fills in a form or changes stock (R10); the manager sets the portions in Menus.
  * *Per dish* shows each dish's liked share over the last 30 days beside its name (Sprint 8 item 4, `recentLikes`, route
  * 30): a display only, the forecast's numbers never use it (R10, README §10); not in the export.
  */
 @Component({
   selector: 'cc-forecast-page',
-  imports: [RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent, LikedComponent],
+  imports: [RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent, ForecastBacktestComponent, LikedComponent],
   template: `
     <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
       <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.forecast">Forecast</h1>
@@ -166,6 +168,26 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
           <p class="mt-4 text-sm text-fg-muted" i18n="@@accuracy.loading">Checking the forecast against past orders.</p>
         }
       </section>
+
+      <section aria-labelledby="backtest-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" data-backtest>
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 id="backtest-heading" class="font-display text-2xl font-bold text-fg" i18n="@@backtest.heading">Which forecaster misses least</h2>
+          @if (backtest()) { <cc-chart-choice chartId="forecast-backtest" [forms]="backtestForms" /> }
+        </div>
+        <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@backtest.intro">The last weeks with orders, each forecast the way it would have been from the orders before it, by every forecaster compared: the one served now, the baseline and the others the canteen weighed.</p>
+        @if (backtestError()) {
+          <p role="alert" class="mt-4 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ backtestError() }}</p>
+        } @else if (backtestShort()) {
+          <div class="mt-4 rounded border border-dashed border-rim-strong p-6" data-backtest-short>
+            <p class="font-display text-xl font-bold text-fg" i18n="@@backtest.short">Not enough weeks with orders to compare yet.</p>
+            <p class="mt-1 text-sm text-fg-muted">{{ backtestShort() }}</p>
+          </div>
+        } @else if (backtest(); as compared) {
+          <cc-forecast-backtest [backtest]="compared" />
+        } @else {
+          <p class="mt-4 text-sm text-fg-muted" i18n="@@backtest.loading">Comparing the forecasters on past weeks.</p>
+        }
+      </section>
     </main>
   `
 })
@@ -175,6 +197,7 @@ export class ForecastPageComponent {
   private readonly choices = inject(ChartChoiceStore);
   protected readonly dayForms = FORECAST_DAY_FORMS;
   protected readonly accuracyForms = ACCURACY_FORMS;
+  protected readonly backtestForms = BACKTEST_FORMS;
   readonly forecast = signal<DemandForecast | null>(null);
   /** The last 30 days' ratings per dish (route 30); empty until it answers or when it fails. */
   readonly likes = recentLikes();
@@ -183,6 +206,10 @@ export class ForecastPageComponent {
   readonly accuracyError = signal('');
   /** The API's reason when there are too few days with orders to check (`Forecast.NotEnoughHistory`): an empty state. */
   readonly accuracyShort = signal('');
+  /** The forecasters compared on past weeks (route 69, D73), with its own states like the accuracy's. */
+  readonly backtest = signal<ForecastBacktest | null>(null);
+  readonly backtestError = signal('');
+  readonly backtestShort = signal('');
   readonly modeLabel = computed(() => {
     const result = this.forecast();
     return result ? MODE_LABELS[result.mode] : '';
@@ -254,6 +281,12 @@ export class ForecastPageComponent {
       error: (error: unknown) => (problemCode(error) === 'Forecast.NotEnoughHistory'
         ? this.accuracyShort.set(historyShortfall(error))
         : this.accuracyError.set(problemMessage(error, $localize`:@@accuracy.loadFailed:How accurate the forecast has been could not be loaded.`)))
+    });
+    api.getBacktest().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: backtest => this.backtest.set(backtest),
+      error: (error: unknown) => (problemCode(error) === 'Forecast.NotEnoughHistory'
+        ? this.backtestShort.set(historyShortfall(error))
+        : this.backtestError.set(problemMessage(error, $localize`:@@backtest.loadFailed:The forecasters' comparison could not be loaded.`)))
     });
   }
 

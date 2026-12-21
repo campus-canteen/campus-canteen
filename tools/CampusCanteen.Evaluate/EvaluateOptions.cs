@@ -5,8 +5,9 @@ using CampusCanteen.Forecasting;
 namespace CampusCanteen.Evaluate;
 
 /// <summary>
-/// The command line: backtest duration and paths, plus a single SSA variant or a sweep of variant settings. Paths are
-/// relative to the current folder, so the defaults work from the repository root (README §17).
+/// The command line: backtest duration and paths, a single SSA variant or a sweep of variant settings, and the weeks
+/// each seasonal median looks back (D73). Paths are relative to the current folder, so the defaults work from the
+/// repository root (README §17).
 /// </summary>
 internal sealed record EvaluateOptions(
     int Weeks,
@@ -14,20 +15,28 @@ internal sealed record EvaluateOptions(
     string SettingsPath,
     IReadOnlyList<SsaOptions> Variants)
 {
+    /// <summary>The longest look-back a seasonal median may take.</summary>
+    public const int MaxMedianWeeks = 10;
+
+    /// <summary>The seasonal medians to compare, by the weeks each looks back (D73); the served one's by default.</summary>
+    public IReadOnlyList<int> MedianWeeks { get; init; } = [SeasonalMedianForecaster.DefaultWeeks];
+
     public const string Usage =
         "Usage: dotnet run --project tools/CampusCanteen.Evaluate -- [--weeks 1..20 (6)] " +
         "[--db path (src/CampusCanteen.Api/canteen.db)] [--settings path (src/CampusCanteen.Api/appsettings.json)] " +
-        "[--window n | --windows n,n] [--series n | --series-lengths n,n] [--rank n|auto | --ranks n|auto,n]";
+        "[--window n | --windows n,n] [--series n | --series-lengths n,n] [--rank n|auto | --ranks n|auto,n] " +
+        "[--median-weeks n,n (3; each 1..10)]";
 
     private static readonly HashSet<string> SupportedFlags =
-        ["--weeks", "--db", "--settings", "--window", "--windows", "--series", "--series-lengths", "--rank", "--ranks"];
+        ["--weeks", "--db", "--settings", "--window", "--windows", "--series", "--series-lengths", "--rank", "--ranks", "--median-weeks"];
 
     public static EvaluateOptions? Parse(IReadOnlyList<string> args)
     {
         var values = ParseValues(args);
         var weeks = values is null ? null : ParseWeeks(values);
         var variants = values is null ? null : ParseVariants(values);
-        if (values is null || weeks is null || variants is null)
+        var medianWeeks = values is null ? null : ParseMedianWeeks(values);
+        if (values is null || weeks is null || variants is null || medianWeeks is null)
         {
             return null;
         }
@@ -36,7 +45,10 @@ internal sealed record EvaluateOptions(
             weeks.Value,
             values.GetValueOrDefault("--db", Path.Combine("src", "CampusCanteen.Api", "canteen.db")),
             values.GetValueOrDefault("--settings", Path.Combine("src", "CampusCanteen.Api", "appsettings.json")),
-            variants);
+            variants)
+        {
+            MedianWeeks = medianWeeks,
+        };
     }
 
     private static Dictionary<string, string>? ParseValues(IReadOnlyList<string> args)
@@ -86,6 +98,27 @@ internal sealed record EvaluateOptions(
             .ToArray();
 
         return variants;
+    }
+
+    private static int[]? ParseMedianWeeks(Dictionary<string, string> values)
+    {
+        if (!values.TryGetValue("--median-weeks", out var text))
+        {
+            return [SeasonalMedianForecaster.DefaultWeeks];
+        }
+
+        var weeks = new List<int>();
+        foreach (var token in text.Split(',', StringSplitOptions.TrimEntries))
+        {
+            if (!int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var week) || week is < 1 or > MaxMedianWeeks)
+            {
+                return null;
+            }
+
+            weeks.Add(week);
+        }
+
+        return weeks.Distinct().Count() == weeks.Count ? [.. weeks] : null;
     }
 
     private static bool AreValidVariants(int[] windows, int[] seriesLengths, int?[] ranks) =>
