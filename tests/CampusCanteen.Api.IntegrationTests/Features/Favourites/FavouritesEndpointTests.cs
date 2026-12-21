@@ -105,6 +105,7 @@ public sealed class FavouritesEndpointTests : IAsyncLifetime, IDisposable
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.ReadProblemCodeAsync()).Should().Be("Favourite.MenuItemRequired");
+        (await _factory.InDatabaseAsync(db => db.FavouriteDishes.CountAsync())).Should().Be(0);
     }
 
     [Fact]

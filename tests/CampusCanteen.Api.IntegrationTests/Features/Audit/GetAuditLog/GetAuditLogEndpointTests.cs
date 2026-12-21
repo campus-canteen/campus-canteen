@@ -76,6 +76,7 @@ public sealed class GetAuditLogEndpointTests : IAsyncLifetime, IDisposable
         change.Target.Label.Should().Be("Tomato soup");
         change.Amount.Should().Be(12.5m);
         change.PreviousAmount.Should().Be(10m);
+        (await _factory.InDatabaseAsync(db => db.AuditEntries.CountAsync())).Should().Be(log.TotalCount);
     }
 
     [Fact]
@@ -98,6 +99,7 @@ public sealed class GetAuditLogEndpointTests : IAsyncLifetime, IDisposable
         after.Entries.Select(entry => entry.Target.Id).Should().Equal(me.Id, me.Id);
         after.Entries.Select(entry => entry.Target.Email).Should().Equal(null, null);
         after.Entries.Select(entry => entry.Amount).Should().Equal(5m, 5m);
+        (await _factory.InDatabaseAsync(db => db.AuditEntries.CountAsync(entry => entry.TargetId == me.Id))).Should().Be(2);
     }
 
     [Fact]
@@ -118,6 +120,7 @@ public sealed class GetAuditLogEndpointTests : IAsyncLifetime, IDisposable
         log.Page.Should().Be(2);
         log.PageSize.Should().Be(2);
         log.TotalCount.Should().Be(3);
+        (await factory.InDatabaseAsync(db => db.AuditEntries.CountAsync())).Should().Be(3);
     }
 
     [Fact]
@@ -141,6 +144,7 @@ public sealed class GetAuditLogEndpointTests : IAsyncLifetime, IDisposable
 
         log.Entries.Should().BeEmpty();
         log.TotalCount.Should().Be(0);
+        (await _factory.InDatabaseAsync(db => db.AuditEntries.CountAsync())).Should().Be(1);
     }
 
     [Fact]
@@ -201,6 +205,7 @@ public sealed class GetAuditLogEndpointTests : IAsyncLifetime, IDisposable
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.ReadProblemCodeAsync()).Should().Be("Audit.InvalidPage");
+        (await _factory.InDatabaseAsync(db => db.AuditEntries.CountAsync())).Should().Be(0);
     }
 
     public void Dispose() => _factory.Dispose();
