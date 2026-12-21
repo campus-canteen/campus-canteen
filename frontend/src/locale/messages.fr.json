@@ -1069,6 +1069,24 @@
     "audit.studentDeactivated": "Compte étudiant désactivé pour {$email}.",
     "audit.studentReactivated": "Compte étudiant réactivé pour {$email}.",
     "audit.walletToppedUp": "Porte-monnaie rechargé de {$amount} pour {$email}.",
-    "audit.walletPaidOut": "Porte-monnaie vidé de {$amount} pour {$email}."
+    "audit.walletPaidOut": "Porte-monnaie vidé de {$amount} pour {$email}.",
+    "backtest.weekOf": "Semaine du",
+    "backtest.days": "Jours",
+    "backtest.chart": "Portions par jour d’écart de chaque prévisionniste, semaine après semaine",
+    "backtest.inNumbers": "L’écart de chaque prévisionniste, en portions par jour",
+    "backtest.served": "Utilisé actuellement",
+    "backtest.weeksChecked": "Semaines comparées",
+    "backtest.table": "L’écart de chaque prévisionniste par semaine",
+    "backtest.hint": "Chaque nombre indique de combien de portions par jour un prévisionniste s’est écarté en moyenne cette semaine-là ; plus bas, c’est mieux.",
+    "backtest.servedBest": "Le prévisionniste utilisé actuellement s’est le moins écarté sur ces semaines.",
+    "backtest.otherBest": "{$name} s’est le moins écarté sur ces semaines, de {$mae} portions par jour. Le prévisionniste utilisé ne change que lorsqu’un autre bat la référence sur l’évaluation plus longue : ces semaines seules ne le changent donc pas.",
+    "forecast.mode.median.one": "Médiane : le même jour la semaine dernière",
+    "forecast.mode.median.few": "Médiane : le même jour sur les {$weeks} dernières semaines",
+    "forecast.mode.median.other": "Médiane : le même jour sur les {$weeks} dernières semaines",
+    "backtest.heading": "Quel prévisionniste se trompe le moins",
+    "backtest.intro": "Les dernières semaines avec des commandes, chacune prévue comme elle l’aurait été à partir des commandes d’avant, par chaque prévisionniste comparé : celui utilisé actuellement, la référence et les autres envisagés par la cantine.",
+    "backtest.short": "Pas encore assez de semaines avec des commandes pour les comparer.",
+    "backtest.loading": "Comparaison des prévisionnistes sur les semaines passées.",
+    "backtest.loadFailed": "La comparaison des prévisionnistes n’a pas pu être chargée."
   }
 }

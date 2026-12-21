@@ -3,10 +3,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { ForecastPageComponent } from './forecast-page.component';
-import { DemandForecast, ForecastAccuracy } from '../../core/models/api.models';
+import { DemandForecast, ForecastAccuracy, ForecastBacktest } from '../../core/models/api.models';
 import { SAVE_FILE } from '../../core/export/csv';
 import { CHART_FACTORY, ChartHandle } from '../../shared/ui/charts/echarts';
-import { forecast, forecastAccuracy, problem, settings } from '../../../testing/api-fakes';
+import { forecast, forecastAccuracy, forecastBacktest, problem, settings } from '../../../testing/api-fakes';
 import { answerRecentLikes, drainRecentLikes, ratedDish } from '../../../testing/recent-likes';
 
 const PIE = { menuItemId: 'pie', name: 'Apple pie', portions: 150, lower: 131, upper: 172 };
@@ -14,7 +14,9 @@ const SOUP = { menuItemId: 'soup', name: 'Tomato soup', portions: 250, lower: 21
 
 // The forecast page (UC-10, UI3): the next working days as columns with whiskers and as a table, Per dish as one
 // table of dishes by day (D45), each exported as CSV, which forecaster answered, the note (R10); then how accurate it
-// has been (route 31, D52, FA2), loaded on its own: its content is ForecastAccuracyComponent's spec, its states are here.
+// has been (route 31, D52, FA2) and which forecaster misses least (route 69, D73), each loaded on its own: their content
+// is ForecastAccuracyComponent's and ForecastBacktestComponent's specs, their states are here. A spec that is not about
+// the backtest leaves its request to the afterEach, which answers it as an empty state.
 describe('ForecastPageComponent', () => {
   let fixture: ComponentFixture<ForecastPageComponent>;
   let http: HttpTestingController;
@@ -37,6 +39,13 @@ describe('ForecastPageComponent', () => {
     if ('init' in body) request.flush(body.body, body.init); else request.flush(body);
     await fixture.whenStable();
   };
+  const backtestSection = () => fixture.nativeElement.querySelector('section[data-backtest]') as HTMLElement;
+  const answerBacktest = async (body: ForecastBacktest | { body: object | null; init: object } = forecastBacktest()) => {
+    const request = http.expectOne(r => r.url === '/api/v1/menu/forecast/backtest');
+    expect(request.request.params.get('weeks')).toBe('6');
+    if ('init' in body) request.flush(body.body, body.init); else request.flush(body);
+    await fixture.whenStable();
+  };
   const exportButton = (table: string) => all('cc-table-frame').find(frame => frame.querySelector(`table[${table}]`))!.querySelector('cc-export-csv button') as HTMLButtonElement;
 
   beforeEach(() => {
@@ -56,6 +65,9 @@ describe('ForecastPageComponent', () => {
 
   afterEach(() => {
     drainRecentLikes(http);
+    const shortfall = problem('Forecast.NotEnoughHistory', 422);
+    http.match(r => r.url === '/api/v1/menu/forecast/backtest').filter(request => !request.cancelled)
+      .forEach(request => request.flush(shortfall.body, shortfall.init));
     http.verify();
   });
 
@@ -238,6 +250,47 @@ describe('ForecastPageComponent', () => {
     expect(accuracySection().querySelector('cc-forecast-accuracy')).not.toBeNull();
   });
 
+  it('given nothing yet, when opened, then the backtest section says it is comparing', () => {
+    expect(backtestSection().querySelector('h2')!.textContent).toBe('Which forecaster misses least');
+    expect(words(backtestSection())).toContain('Comparing the forecasters on past weeks.');
+    http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
+    http.expectOne(r => r.url === '/api/v1/menu/forecast/accuracy').flush(forecastAccuracy());
+  });
+
+  it('given the backtest, when loaded, then its section shows the forecasters compared', async () => {
+    await answer(forecast());
+    await answerBacktest();
+
+    expect(backtestSection().querySelector('cc-forecast-backtest')).not.toBeNull();
+    expect(words(backtestSection().querySelector('[data-backtest-summary]')!)).toBe('The forecaster served now missed least over these weeks.');
+  });
+
+  it('given too few weeks with orders to compare, when loaded, then the backtest is an empty state with the API\'s count', async () => {
+    await answer(forecast());
+    await answerBacktest(problem('Forecast.NotEnoughHistory', 422, 'The forecast needs at least 10 working days of orders; there are 5.'));
+
+    expect(words(backtestSection().querySelector('[data-backtest-short]')!)).toBe('Not enough weeks with orders to compare yet. It needs at least 10 working days with orders; so far: 5.');
+    expect(backtestSection().querySelector('[role="alert"]')).toBeNull();
+    expect(backtestSection().querySelector('cc-forecast-backtest')).toBeNull();
+  });
+
+  it('given the backtest refused otherwise, when loaded, then its section says so and the accuracy still shows', async () => {
+    await answer(forecast());
+    await answerBacktest({ body: null, init: { status: 500, statusText: 'Server Error' } });
+
+    expect(backtestSection().querySelector('[role="alert"]')!.textContent).toBe('The forecasters\' comparison could not be loaded.');
+    expect(accuracySection().querySelector('cc-forecast-accuracy')).not.toBeNull();
+  });
+
+  it('given the forecast and the accuracy refused, when the backtest loads, then the backtest still shows', async () => {
+    const refused = problem('Forecast.NotEnoughHistory', 422);
+    http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(refused.body, refused.init);
+    await answerAccuracy(refused);
+    await answerBacktest();
+
+    expect(backtestSection().querySelector('cc-forecast-backtest')).not.toBeNull();
+  });
+
   describe('each chart\'s form, the viewer\'s (D54, CH3)', () => {
     const choose = (section: string, form: string) => {
       (fixture.nativeElement.querySelector(`[aria-labelledby="${section}"] [data-form="${form}"]`) as HTMLButtonElement).click();
@@ -251,6 +304,13 @@ describe('ForecastPageComponent', () => {
 
       expect(offered('chart-heading')).toEqual(['columns', 'line']);
       expect(offered('accuracy-heading')).toEqual(['lines', 'columns', 'difference']);
+    });
+
+    it('given the backtest, when loaded, then it offers lines or columns', async () => {
+      await answer(forecast());
+      await answerBacktest();
+
+      expect(offered('backtest-heading')).toEqual(['lines', 'columns']);
     });
 
     it('given an SSA forecast, when Line is chosen, then the days are a line whose likely range is a band, said as the columns say it', async () => {

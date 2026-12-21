@@ -158,6 +158,9 @@ describe('forecasterLabel', () => {
     ['ssa-w10', 'SSA model (ML.NET)'],
     ['seasonal-naive', 'Baseline: the same weekday last week'],
     ['fake', 'Test forecaster'],
+    ['seasonal-median-3', 'Median: the same weekday over the last 3 weeks'],
+    ['seasonal-median-1', 'Median: the same weekday last week'],
+    ['seasonal-median-x', 'seasonal-median-x'],
     ['holt-winters', 'holt-winters']
   ];
   for (const [model, label] of cases) {

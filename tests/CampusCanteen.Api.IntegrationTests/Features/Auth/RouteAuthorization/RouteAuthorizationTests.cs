@@ -46,6 +46,7 @@ public sealed class RouteAuthorizationTests : IDisposable
         ("GET", "/api/v1/reports/period?from=2026-11-02&to=2026-11-02", nameof(AccountRole.Manager)),
         ("GET", "/api/v1/menu/forecast?days=5", nameof(AccountRole.Manager)),
         ("GET", "/api/v1/menu/forecast/accuracy?days=10", nameof(AccountRole.Manager)),
+        ("GET", "/api/v1/menu/forecast/backtest?weeks=6", nameof(AccountRole.Manager)),
         ("GET", "/api/menu/forecast?days=5", nameof(AccountRole.Manager)),
         ("GET", "/api/v1/forecast/logs?from=2026-11-02&to=2026-11-02", nameof(AccountRole.Administrator)),
         ("GET", "/api/v1/audit?from=2026-11-02&to=2026-11-02", nameof(AccountRole.Administrator)),

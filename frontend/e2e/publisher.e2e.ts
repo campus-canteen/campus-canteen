@@ -168,6 +168,10 @@ test.describe('publisher', () => {
     const accuracy = page.getByRole('region', { name: 'How accurate it has been' });
     await expect(accuracy.getByText('Not enough days with orders to check it yet.', { exact: true })
       .or(accuracy.getByText(/^One working day ahead, the forecast was off by/))).toBeVisible();
+    // Which forecaster misses least (route 69, D73) answers on its own too: the empty state, else the verdict in words.
+    const backtest = page.getByRole('region', { name: 'Which forecaster misses least' });
+    await expect(backtest.getByText('Not enough weeks with orders to compare yet.', { exact: true })
+      .or(backtest.getByText(/missed least over these weeks/))).toBeVisible();
     await expectNoA11yViolations(page, 'Forecast as the API answered');
 
     await goToStaffPage(page, 'Manager', 'Dishes');

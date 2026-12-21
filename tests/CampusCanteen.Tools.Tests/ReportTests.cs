@@ -33,7 +33,7 @@ public sealed partial class ReportTests
             "Thursday - -",
             "Friday - -",
             "",
-            "ssa MAE 3.0 vs seasonal-naive MAE 10.0 portions/day: ssa beats the baseline, so it may be served (Ai:Provider = MlNet).");
+            "ssa MAE 3.0 vs seasonal-naive MAE 10.0 portions/day: ssa beats the baseline, so it may be served (D73).");
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed partial class ReportTests
         var lines = Printed(ssa, baseline);
 
         lines[^1].Should().Be(
-            "ssa MAE 10.0 vs seasonal-naive MAE 10.0 portions/day: ssa does not beat the baseline, so the API keeps serving the baseline (Ai:Provider = Baseline).");
+            "ssa MAE 10.0 vs seasonal-naive MAE 10.0 portions/day: ssa does not beat the baseline, so it is not served (D73).");
     }
 
     [Fact]

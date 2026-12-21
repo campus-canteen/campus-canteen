@@ -1,5 +1,5 @@
-// Evaluate tool (README §10.6, §17, ml-forecasting skill): is SSA better than "the same weekday last week" on this
-// canteen's history? A rolling backtest with the very forecasters and series the API uses. Read-only. From the repo root:
+// Evaluate tool (README §10.6, §17, ml-forecasting skill): does SSA or a seasonal median beat "the same weekday last
+// week" on this canteen's history (D73)? A rolling backtest with the very forecasters and series the API uses. Read-only. From the repo root:
 //   dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 6
 using System.Globalization;
 
@@ -54,6 +54,7 @@ var label = synthetic ? "SYNTHETIC data" : "real data";
 IDemandForecaster[] forecasters =
 [
     .. options.Variants.Select(variant => new SsaDemandForecaster(variant)),
+    .. options.MedianWeeks.Select(weeks => new SeasonalMedianForecaster(weeks)),
     new SeasonalNaiveForecaster(),
 ];
 var results = forecasters.Select(forecaster => Backtest.Run(dates, series.Values, options.Weeks, forecaster)).ToArray();

@@ -1,6 +1,6 @@
 // Builders for the API's records in specs (frontend-testing skill): valid defaults, override what the test is about.
 import {
-  Account, AuditEntry, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product,
+  Account, AuditEntry, CanteenSettings, DailyMenu, DailyReport, DayOrder, DemandForecast, ForecastAccuracy, ForecastBacktest, MenuDish, MenuEntry, PeriodReport, PickupSlot, PlaceOrderResponse, Product,
   Profile, StaffAccount, StudentAccount, StudentOrder, StudentSpending,
   Takings, Wallet, WalletEntry, WalletMove, NotificationsPage, StudentNotification
 } from '../app/core/models/api.models';
@@ -167,6 +167,26 @@ export function forecastAccuracy(overrides: Partial<ForecastAccuracy> = {}): For
       { date: '2026-10-28', ordered: 150, forecast: 140, baseline: 140 },
       { date: '2026-10-29', ordered: 160, forecast: 163, baseline: 163 },
       { date: '2026-10-30', ordered: 140, forecast: 146, baseline: 146 }
+    ],
+    ...overrides
+  };
+}
+
+/**
+ * The forecasters compared over two weeks (route 69, D73): the baseline served and first, then SSA and the median,
+ * the errors unrounded as the API sends them.
+ */
+export function forecastBacktest(overrides: Partial<ForecastBacktest> = {}): ForecastBacktest {
+  return {
+    served: 'seasonal-naive',
+    models: [
+      { model: 'seasonal-naive', mae: 24.66 },
+      { model: 'ssa-w10-s60-rauto', mae: 36.71 },
+      { model: 'seasonal-median-3', mae: 31.24 }
+    ],
+    weeks: [
+      { weekOf: '2026-10-19', days: 5, errors: [{ model: 'seasonal-naive', mae: 20 }, { model: 'ssa-w10-s60-rauto', mae: 30.4 }, { model: 'seasonal-median-3', mae: 25.25 }] },
+      { weekOf: '2026-10-26', days: 4, errors: [{ model: 'seasonal-naive', mae: 30 }, { model: 'ssa-w10-s60-rauto', mae: 44 }, { model: 'seasonal-median-3', mae: 38.5 }] }
     ],
     ...overrides
   };

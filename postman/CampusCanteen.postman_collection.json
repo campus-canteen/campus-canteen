@@ -7007,7 +7007,7 @@
     },
     {
       "name": "Forecast",
-      "description": "GetDemandForecast (UC-10, README §10, D36): GET /api/v1/menu/forecast and the brief's own route /api/menu/forecast. Read-only, needs no setup. Its answer depends on the database's finished working days with orders and on the real clock: on a fresh database (CI) there is no history, so the first request accepts 200 (and checks the forecast) or 422 Forecast.NotEnoughHistory; the exact numbers are tested in the integration tests (GetDemandForecastEndpointTests). With history, each day's published menu is checked to split the day (D45). Every request writes one ForecastLogs row (D37). GetForecastLog then downloads the log as the administrator (CSV, D51): 403 for the manager, the file, and every Forecast.InvalidLogRange. GetForecastAccuracy (D52) is Manager-only at /api/v1/menu/forecast/accuracy (not on the brief alias): a one-working-day-ahead backtest over the latest ordered working days, with MAE and MAPE for the answering forecaster and the baseline; no rows is 422 Forecast.NotEnoughHistory, and days outside 5..20 is 400 Forecast.InvalidAccuracyDays.",
+      "description": "GetDemandForecast (UC-10, README §10, D36): GET /api/v1/menu/forecast and the brief's own route /api/menu/forecast. Read-only, needs no setup. Its answer depends on the database's finished working days with orders and on the real clock: on a fresh database (CI) there is no history, so the first request accepts 200 (and checks the forecast) or 422 Forecast.NotEnoughHistory; the exact numbers are tested in the integration tests (GetDemandForecastEndpointTests). With history, each day's published menu is checked to split the day (D45). Every request writes one ForecastLogs row (D37). GetForecastLog then downloads the log as the administrator (CSV, D51): 403 for the manager, the file, and every Forecast.InvalidLogRange. GetForecastAccuracy (D52) is Manager-only at /api/v1/menu/forecast/accuracy (not on the brief alias): a one-working-day-ahead backtest over the latest ordered working days, with MAE and MAPE for the answering forecaster and the baseline; no rows is 422 Forecast.NotEnoughHistory, and days outside 5..20 is 400 Forecast.InvalidAccuracyDays. GetForecastBacktest (D73), Manager-only at /api/v1/menu/forecast/backtest: the candidates' weekly errors; 422 without two weeks of history, 400 Forecast.InvalidBacktestWeeks outside 1..20.",
       "item": [
         {
           "name": "Setup",
@@ -7257,6 +7257,114 @@
                 "url": "{{baseUrl}}/api/v1/menu/forecast/accuracy?days=21"
               },
               "description": "The accuracy window accepts 5 through 20 ordered working days."
+            }
+          ]
+        },
+        {
+          "name": "GetForecastBacktest",
+          "description": "The weekly backtest behind the served forecaster (D73): the last weeks (default 6, 1..20), each forecast from the working days before it by the served forecaster, SSA with the configured settings, the seasonal median and the baseline. Data-dependent: a fresh database returns 422 Forecast.NotEnoughHistory; fixed values, a candidate left out and the raw JSON are the integration tests' (GetForecastBacktestEndpointTests).",
+          "item": [
+            {
+              "name": "Backtest - happy path, or no history yet -> 422",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200 or 422', function () { pm.expect(pm.response.code).to.be.oneOf([200, 422]); });",
+                      "if (pm.response.code === 200) {",
+                      "  const body = pm.response.json();",
+                      "  pm.test('the served forecaster comes first, then the other candidates, each once', function () {",
+                      "    pm.expect(body.served).to.be.a('string').and.not.empty;",
+                      "    pm.expect(body.models[0].model).to.eql(body.served);",
+                      "    const names = body.models.map(function (model) { return model.model; });",
+                      "    pm.expect(names).to.include('seasonal-naive');",
+                      "    pm.expect(new Set(names).size).to.eql(names.length);",
+                      "    body.models.forEach(function (model) { pm.expect(model.mae).to.be.a('number').and.to.be.at.least(0); });",
+                      "  });",
+                      "  pm.test('at most six weeks, oldest first, each with every candidate', function () {",
+                      "    pm.expect(body.weeks.length).to.be.within(1, 6);",
+                      "    body.weeks.forEach(function (week, index) {",
+                      "      pm.expect(week.weekOf).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                      "      if (index > 0) { pm.expect(week.weekOf > body.weeks[index - 1].weekOf).to.be.true; }",
+                      "      pm.expect(week.days).to.be.within(1, 5);",
+                      "      pm.expect(week.errors.map(function (error) { return error.model; })).to.eql(body.models.map(function (model) { return model.model; }));",
+                      "    });",
+                      "  });",
+                      "} else {",
+                      "  pm.test('error code is Forecast.NotEnoughHistory', function () { pm.expect(pm.response.json().code).to.eql('Forecast.NotEnoughHistory'); });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast/backtest"
+              },
+              "description": "Uses the default weeks=6. Asserts the response when two weeks can be compared, or the expected business error on a fresh database."
+            },
+            {
+              "name": "Backtest - no weeks -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Forecast.InvalidBacktestWeeks', function () { pm.expect(pm.response.json().code).to.eql('Forecast.InvalidBacktestWeeks'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast/backtest?weeks=0"
+              }
+            },
+            {
+              "name": "Backtest - more than twenty weeks -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Forecast.InvalidBacktestWeeks', function () { pm.expect(pm.response.json().code).to.eql('Forecast.InvalidBacktestWeeks'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast/backtest?weeks=21"
+              }
+            },
+            {
+              "name": "Backtest - weeks not a number -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                      "pm.test('error code is Request.Malformed', function () { pm.expect(pm.response.json().code).to.eql('Request.Malformed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/menu/forecast/backtest?weeks=six"
+              }
             }
           ]
         },

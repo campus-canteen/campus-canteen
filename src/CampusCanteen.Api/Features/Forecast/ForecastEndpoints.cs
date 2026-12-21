@@ -1,5 +1,6 @@
 using CampusCanteen.Api.Features.Forecast.GetDemandForecast;
 using CampusCanteen.Api.Features.Forecast.GetForecastAccuracy;
+using CampusCanteen.Api.Features.Forecast.GetForecastBacktest;
 using CampusCanteen.Api.Features.Forecast.GetForecastLog;
 
 namespace CampusCanteen.Api.Features.Forecast;
@@ -32,12 +33,13 @@ public static class ForecastEndpoints
         return app;
     }
 
-    /// <summary>The manager-only backtest route is deliberately mapped on <c>/api/v1</c>, never the brief's alias.</summary>
+    /// <summary>The manager-only accuracy and backtest routes (D52, D73) are mapped on <c>/api/v1</c>, never the brief's alias.</summary>
     public static IEndpointRouteBuilder MapForecastAccuracyEndpoint(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/menu").WithTags("Forecast");
 
         GetForecastAccuracyEndpoint.Map(group);
+        GetForecastBacktestEndpoint.Map(group);
 
         return app;
     }

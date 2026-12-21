@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-01 (Sprint 6, FA1)
 - **README:** §6 UC-23 · §7 route 31 · §10.9 · §12 Sprint 6 · §15 D52
+- **Amended by:** [D73](073-forecast-chosen-on-evidence.md) (20 Dec 2026): a second view, every candidate week by week
 
 ## Context
 
@@ -23,3 +24,7 @@ The weekly Evaluate and one-day API evaluation call one shared, pure backtest im
 - The API and Evaluate cannot drift in their backtest-origin, forecast-rounding or error-handling logic.
 - The accuracy endpoint has no persistence change, migration, frontend contract or `/api` alias.
 - Unit tests cover weekly compatibility, one-day origins, the zero-order MAPE rule, fallback and insufficient history; integration tests cover the HTTP contract, read-only behavior and manager-only authorization. Postman covers the data-dependent success/no-history branch and every reachable validation code.
+
+## Amended by D73 (Sprint 9)
+
+Route 31 is unchanged. Beside it, route 69 (`GET /api/v1/menu/forecast/backtest?weeks=6`, §10.10) shows the manager every candidate (the served forecaster, SSA, the seasonal median and the baseline) week by week, with Evaluate's weekly backtest instead of one day ahead, so the Forecast page shows why the served forecaster is served.
