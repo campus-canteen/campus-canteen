@@ -11,7 +11,7 @@ flowchart LR
     C --> PR["Pull request<br/>template + rule IDs"]
     PR --> CI{"CI green?"}
     CI -- no --> C
-    CI -- yes --> RV{"Review, optional<br/>(own PRs merge freely, D77)"}
+    CI -- yes --> RV{"Review<br/>1 approval from the ring (D79)"}
     RV -- changes --> C
     RV -- merge --> M["Squash merge<br/>to main"]
     M --> D["Issue Done"]
@@ -20,7 +20,7 @@ flowchart LR
 - **Board:** [CampusCanteen project](https://github.com/users/IntCommandNew/projects/1) with columns *Backlog → Ready → In progress → In review → Done* (move your own cards; closed issues and merged PRs go to *Done* automatically); one milestone per sprint; labels `slice`, `crud`, `domain`, `ai`, `infra`, `test`, `skill`, `bug`, `docs`, `buffer`, `later`, `rule:R1`…`rule:R14`.
 - **Branches:** short-lived, from `main`: `feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`. Rebase on `main` before asking for review.
 - **Commits:** Conventional Commits (`feat(place-order): reserve portions with concurrency check`).
-- **`main` is protected:** PR only (no approval required since D77: everyone may merge their own PR; a review is welcome but optional), stale approvals dismissed on new commits, conversations resolved, linear history, no force-push, no deletion. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. **CI is not a required check for now (D77):** until the repository moves to an organization, GitHub lets a PR merge without its checks, because hosted CI cannot run until January. By agreement, the author runs CI's steps locally before merging (the two jobs below, `Build, test, Newman` and `Frontend build, specs, end to end`) and says so in the PR; once hosted CI runs again, a PR merges only when both jobs are green. The branch does not have to be up to date with `main` first. **From the move to the organization `campus-canteen` (D79, Sprint 9 item 8)** a ruleset replaces this: both CI jobs required and one approval from the review ring (§2), with M1 and M5 able to bypass.
+- **`main` is protected** (D79): the repository is public in the organization `campus-canteen` (owners M1 and M5), and the ruleset `main (D79)` asks for a PR (no direct push), **one approval** from the review ring (§2), dismissed by a new commit, conversations resolved, linear history, no force-push, no deletion, and **both CI jobs green** (`Build, test, Newman` and `Frontend build, specs, end to end`). Organization owners (M1 and M5) may bypass it, for what cannot wait for a review. Squash merge is the only merge method, the squash commit uses the PR title and description, and merged branches are deleted automatically. The branch does not have to be up to date with `main` first. Hosted CI is free on a public repository (standard runners), so it runs on every PR. Secret scanning with push protection and Dependabot alerts are on.
 - **PR size:** aim for < 400 changed lines; a slice can be split into domain → handler → endpoint PRs.
 
 ## Repository configuration
@@ -108,7 +108,7 @@ Runs on every pull request to `main` and on every push to `main` (and by hand, *
 
 **Mutation testing (`.github/workflows/mutation.yml`, D71)** runs on its own schedule (Monday `04:00 UTC`) and by hand (*Run workflow*), never in a pull request's CI (`ubuntu-latest`, `timeout-minutes: 30`): `actions/checkout@v7`, `actions/setup-dotnet@v6` (`global.json`), `dotnet tool restore`, then `dotnet stryker` in `tests/CampusCanteen.Domain.Tests` and `tests/CampusCanteen.Api.Tests`. Both Markdown reports are appended to the run's summary page and the HTML reports are uploaded as the `mutation-report` artifact for 7 days (D34).
 
-**Artifacts and logs (D34).** Storage for a private repository's artifacts is limited, so nothing is kept long:
+**Artifacts and logs (D34).** The short lifetimes were set while the repository was private and its artifact storage was limited; they stay, so nothing is kept long:
 
 | What | Kept |
 | --- | --- |
@@ -117,7 +117,7 @@ Runs on every pull request to `main` and on every push to `main` (and by hand, *
 | `playwright-report` (only when the frontend job fails) | 5 days |
 | Any other artifact, and every run log | 14 days (repository setting *Settings → Actions → General → Artifact and log retention*) |
 
-GitHub deletes an artifact when it expires, so space frees itself. Delete one sooner by hand from the run's page, or with `gh api -X DELETE repos/IntCommandNew/campus-canteen/actions/artifacts/<id>`. The npm cache is Actions *cache*, not artifact storage: GitHub evicts it on its own after 7 days unused.
+GitHub deletes an artifact when it expires, so space frees itself. Delete one sooner by hand from the run's page, or with `gh api -X DELETE repos/campus-canteen/campus-canteen/actions/artifacts/<id>`. The npm cache is Actions *cache*, not artifact storage: GitHub evicts it on its own after 7 days unused.
 
 Tests run in the default Debug configuration, as on our laptops, so the coverage CI measures is the coverage we measure. Building the same checks locally: README §17.
 
