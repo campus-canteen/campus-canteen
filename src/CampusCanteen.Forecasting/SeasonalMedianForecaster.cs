@@ -10,8 +10,11 @@ namespace CampusCanteen.Forecasting;
 /// </summary>
 public sealed class SeasonalMedianForecaster : IDemandForecaster
 {
-    /// <summary>How many weeks the median looks back by default: the API's candidate and Evaluate's (D73).</summary>
-    public const int DefaultWeeks = 3;
+    /// <summary>
+    /// How many weeks the median looks back by default: the API's candidate and Evaluate's (D73). Five, the best median of
+    /// §10.6 run 3 on both SYNTHETIC seeds.
+    /// </summary>
+    public const int DefaultWeeks = 5;
 
     public SeasonalMedianForecaster(int weeks = DefaultWeeks)
     {

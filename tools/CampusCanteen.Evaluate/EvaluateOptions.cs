@@ -25,7 +25,7 @@ internal sealed record EvaluateOptions(
         "Usage: dotnet run --project tools/CampusCanteen.Evaluate -- [--weeks 1..20 (6)] " +
         "[--db path (src/CampusCanteen.Api/canteen.db)] [--settings path (src/CampusCanteen.Api/appsettings.json)] " +
         "[--window n | --windows n,n] [--series n | --series-lengths n,n] [--rank n|auto | --ranks n|auto,n] " +
-        "[--median-weeks n,n (3; each 1..10)]";
+        "[--median-weeks n,n (5; each 1..10)]";
 
     private static readonly HashSet<string> SupportedFlags =
         ["--weeks", "--db", "--settings", "--window", "--windows", "--series", "--series-lengths", "--rank", "--ranks", "--median-weeks"];

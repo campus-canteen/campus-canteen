@@ -149,7 +149,7 @@ dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 20 --windows 5,7,10
 dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 20 --windows 5,7,10,14 --series-lengths 60 --ranks auto,1,2,3,4 --db "$env:TEMP\campus-canteen-eval-seed99.db"
 ```
 
-**Three candidates (run 3, 20 Dec 2026, SYNTHETIC; Sprint 9 item 3, D73, by M5).** D73 adds a third model to the comparison, `SeasonalMedianForecaster` (`seasonal-median-<n>`): each step is the **median** of the same weekday over the last *n* finished weeks (the mean of the middle two for an even *n*; fewer weeks while the history is shorter; at least 5 days), its likely range the lowest and highest of those values. Run 2's evidence suggested it: one week's dip or spike moves a median of three weeks or more far less than it moves "the same weekday last week". Evaluate compares it with `--median-weeks` (default 3). Two databases seeded as run 2's (the same seeds on the same day, so the same history: the SSA rows match run 2 to the decimal), the last 20 weeks (98 forecast days):
+**Three candidates (run 3, 20 Dec 2026, SYNTHETIC; Sprint 9 item 3, D73, by M5).** D73 adds a third model to the comparison, `SeasonalMedianForecaster` (`seasonal-median-<n>`): each step is the **median** of the same weekday over the last *n* finished weeks (the mean of the middle two for an even *n*; fewer weeks while the history is shorter; at least 5 days), its likely range the lowest and highest of those values. Run 2's evidence suggested it: one week's dip or spike moves a median of three weeks or more far less than it moves "the same weekday last week". Evaluate compares it with `--median-weeks` (default 5, run 3's best; it was 3 for this run). Two databases seeded as run 2's (the same seeds on the same day, so the same history: the SSA rows match run 2 to the decimal), the last 20 weeks (98 forecast days):
 
 | Model (SYNTHETIC) | Seed 42, dip in weeks 5–6 | Seed 99, dip in weeks 22–23 |
 | --- | ---: | ---: |
@@ -158,9 +158,9 @@ dotnet run --project tools/CampusCanteen.Evaluate -- --weeks 20 --windows 5,7,10
 | `ssa-w10-s60-rauto` (the default) | 36.7 | 41.7 |
 | `ssa-w10-s60-r4` | 59.5 | 36.6 |
 | `seasonal-median-2` | 25.9 | 33.6 |
-| `seasonal-median-3` (the API's candidate) | 31.2 | 39.6 |
+| `seasonal-median-3` | 31.2 | 39.6 |
 | `seasonal-median-4` | 28.6 | 35.4 |
-| `seasonal-median-5` | **23.1** | 32.1 |
+| `seasonal-median-5` (the API's candidate since 21 Dec) | **23.1** | 32.1 |
 | `seasonal-naive` (the baseline) | 24.7 | **28.2** |
 
 MAE in portions a day over the 20 weeks, lower is better; the SSA rows are run 2's, to the decimal. By weekday (Monday to Friday), the best median against the baseline: seed 42, `seasonal-median-5` 22.9, 30.2, 18.6, 20.8, 23.4 vs 27.1, 31.3, 21.3, 22.9, 21.1; seed 99, 40.7, 37.8, 30.9, 25.8, 25.9 vs 38.6, 33.9, 29.4, 21.4, 18.4.
@@ -218,7 +218,7 @@ MAE is the mean absolute difference in portions. MAPE is the mean absolute perce
 
 ## 10.10 Comparing the forecasters on past weeks (D73, Sprint 9 item 3)
 
-The manager can call `GET /api/v1/menu/forecast/backtest?weeks=6` (route 69, UC-46); it is not mapped on the brief's `/api` alias. `weeks` defaults to 6 and accepts 1–20. The handler reads the same D6 series as the forecast (`IDemandSeriesSource`, `ForecastPlan.Series`, the working-day calendar) and runs Evaluate's weekly backtest (`Backtest.Run`) for every **candidate**: the forecaster `Ai:Provider` serves, SSA with the API's settings (`Ai:WindowSize`, `Ai:SeriesLength`, `Ai:Rank`), the seasonal median of 3 weeks and the seasonal-naive baseline, each once by name (`BacktestCandidates`, a DI singleton). `BacktestComparison.Of` keeps the candidates that forecast anything and only the weeks **every one of them** forecast, so all are scored on the same days, then gives each its MAE over those weeks and per week:
+The manager can call `GET /api/v1/menu/forecast/backtest?weeks=6` (route 69, UC-46); it is not mapped on the brief's `/api` alias. `weeks` defaults to 6 and accepts 1–20. The handler reads the same D6 series as the forecast (`IDemandSeriesSource`, `ForecastPlan.Series`, the working-day calendar) and runs Evaluate's weekly backtest (`Backtest.Run`) for every **candidate**: the forecaster `Ai:Provider` serves, SSA with the API's settings (`Ai:WindowSize`, `Ai:SeriesLength`, `Ai:Rank`), the seasonal median of 5 weeks and the seasonal-naive baseline, each once by name (`BacktestCandidates`, a DI singleton). `BacktestComparison.Of` keeps the candidates that forecast anything and only the weeks **every one of them** forecast, so all are scored on the same days, then gives each its MAE over those weeks and per week:
 
 ```json
 {
@@ -226,15 +226,15 @@ The manager can call `GET /api/v1/menu/forecast/backtest?weeks=6` (route 69, UC-
   "models": [
     { "model": "seasonal-naive", "mae": 24.7 },
     { "model": "ssa-w10-s60-rauto", "mae": 36.7 },
-    { "model": "seasonal-median-3", "mae": 31.2 }
+    { "model": "seasonal-median-5", "mae": 23.1 }
   ],
   "weeks": [
     { "weekOf": "2026-12-14", "days": 5, "errors": [
-      { "model": "seasonal-naive", "mae": 18.6 }, { "model": "ssa-w10-s60-rauto", "mae": 66 }, { "model": "seasonal-median-3", "mae": 43.2 } ] }
+      { "model": "seasonal-naive", "mae": 18.6 }, { "model": "ssa-w10-s60-rauto", "mae": 66 }, { "model": "seasonal-median-5", "mae": 56.4 } ] }
   ]
 }
 ```
 
-The served forecaster comes first, `weeks` oldest first and each week's `errors` in the models' order. The errors are unrounded. A request outside 1–20 returns `400 Forecast.InvalidBacktestWeeks`; fewer than 10 working days of history, or no week every candidate forecast, returns `422 Forecast.NotEnoughHistory`. The query is read-only and writes no `ForecastLogs` row (R10). On the SYNTHETIC seed 42, `weeks=20` gave the numbers of §10.6 run 3 for the three models the API compares (24.7, 36.7, 31.2).
+The served forecaster comes first, `weeks` oldest first and each week's `errors` in the models' order. The errors are unrounded. A request outside 1–20 returns `400 Forecast.InvalidBacktestWeeks`; fewer than 10 working days of history, or no week every candidate forecast, returns `422 Forecast.NotEnoughHistory`. The query is read-only and writes no `ForecastLogs` row (R10). On the SYNTHETIC seed 42, `weeks=20` gave the numbers of §10.6 run 3 for the three models the API compares (24.7, 36.7, 23.1; re-run by M1 on 21 Dec, after the median's default became 5 weeks, on a seed 42 database seeded that day, which held the same 128 working days and gave run 3's numbers to the decimal).
 
 It shows the evidence; it does not decide. Which forecaster is served is D73's rule over Evaluate's 20 weeks on two seeds (§10.6), so a few weeks in which another candidate missed less change nothing, and the Forecast page says so (§8.5). The comparison is on the **daily total**: the per-dish split (D45) shares out whichever total is served, so it follows the choice instead of making one.

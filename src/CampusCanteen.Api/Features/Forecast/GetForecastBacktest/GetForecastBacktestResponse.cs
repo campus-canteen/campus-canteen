@@ -23,7 +23,7 @@ public sealed record GetForecastBacktestResponse(
     }
 }
 
-/// <summary>One forecaster's error, by its name (<c>seasonal-naive</c>, <c>seasonal-median-3</c>, <c>ssa-w10-s60-rauto</c>).</summary>
+/// <summary>One forecaster's error, by its name (<c>seasonal-naive</c>, <c>seasonal-median-5</c>, <c>ssa-w10-s60-rauto</c>).</summary>
 public sealed record BacktestErrorResponse(string Model, double Mae)
 {
     public static BacktestErrorResponse From(ForecasterError error)

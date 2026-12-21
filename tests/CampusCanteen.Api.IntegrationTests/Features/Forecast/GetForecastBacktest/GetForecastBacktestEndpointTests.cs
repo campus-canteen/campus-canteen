@@ -29,7 +29,7 @@ public sealed class GetForecastBacktestEndpointTests : IAsyncLifetime, IDisposab
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetForecastBacktestResponse>();
         body!.Served.Should().Be("seasonal-naive");
-        body.Models.Select(model => (model.Model, model.Mae)).Should().Equal(("seasonal-naive", 0d), ("seasonal-median-3", 0d));
+        body.Models.Select(model => (model.Model, model.Mae)).Should().Equal(("seasonal-naive", 0d), ("seasonal-median-5", 0d));
         body.Weeks.Select(week => (week.WeekOf, week.Days)).Should().Equal((Monday.AddDays(7), 5), (Monday.AddDays(14), 5));
         (await _factory.InDatabaseAsync(db => db.Orders.AsNoTracking().CountAsync())).Should().Be(45);
         (await _factory.InDatabaseAsync(db => db.ForecastLogs.AsNoTracking().CountAsync())).Should().Be(0);
@@ -49,7 +49,7 @@ public sealed class GetForecastBacktestEndpointTests : IAsyncLifetime, IDisposab
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<GetForecastBacktestResponse>();
         body!.Served.Should().Be("ssa-w10-s60-rauto");
-        body.Models.Select(model => model.Model).Should().Equal("ssa-w10-s60-rauto", "seasonal-median-3", "seasonal-naive");
+        body.Models.Select(model => model.Model).Should().Equal("ssa-w10-s60-rauto", "seasonal-median-5", "seasonal-naive");
         body.Weeks.Select(week => week.WeekOf).Should().Equal(Monday.AddDays(35));
         (await _factory.InDatabaseAsync(db => db.Orders.AsNoTracking().CountAsync())).Should().Be(90);
         (await _factory.InDatabaseAsync(db => db.ForecastLogs.AsNoTracking().CountAsync())).Should().Be(0);

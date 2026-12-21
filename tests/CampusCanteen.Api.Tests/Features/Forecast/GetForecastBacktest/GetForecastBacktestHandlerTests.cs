@@ -27,12 +27,12 @@ public sealed class GetForecastBacktestHandlerTests
 
         result.Value.Served.Should().Be("fake");
         result.Value.Models.Select(model => (model.Model, model.Mae)).Should().Equal(
-            ("fake", 180), ("seasonal-median-3", 70), ("seasonal-naive", 70));
+            ("fake", 180), ("seasonal-median-5", 70), ("seasonal-naive", 70));
         result.Value.Weeks.Should().ContainSingle();
         result.Value.Weeks[0].WeekOf.Should().Be(new DateOnly(2026, 10, 26));
         result.Value.Weeks[0].Days.Should().Be(5);
         result.Value.Weeks[0].Errors.Select(error => (error.Model, error.Mae)).Should().Equal(
-            ("fake", 180), ("seasonal-median-3", 70), ("seasonal-naive", 70));
+            ("fake", 180), ("seasonal-median-5", 70), ("seasonal-naive", 70));
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class GetForecastBacktestHandlerTests
         var result = await handler.HandleAsync(new GetForecastBacktestQuery(6), CancellationToken.None);
 
         result.Value.Served.Should().Be("seasonal-naive");
-        result.Value.Models.Select(model => model.Model).Should().Equal("seasonal-naive", "seasonal-median-3");
+        result.Value.Models.Select(model => model.Model).Should().Equal("seasonal-naive", "seasonal-median-5");
     }
 
     [Fact]

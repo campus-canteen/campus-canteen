@@ -105,3 +105,11 @@
 - **Result:** not the test's fault. `MenusPageComponent.loadPast` compared the typed day with `today()`, which is `''` until `GET /canteen/settings` answers, and `date >= ''` is always true, so a click that beat the answer showed *Menus from today on are in the list below* for a day 400 days back. *Show menu* now waits for `today()` and `loadPast` returns while it is empty; a new spec types a past day before the clock answers (it fails without the fix). 1891 specs, lint, build and the translation check clean; the publisher flow 6 of 6 in Edge, then the whole end-to-end run.
 - **Bad output, and where it came from:** CP1's page, written with `angular-frontend`, whose rule 2 said what needs the clock waits for it but not that a comparison with the API's today is such a thing.
 - **Skill change:** `angular-frontend` rule 2: **before** "anything that needs them stays disabled until it loads"; **after** the same, plus that a check against the API's today waits for it too, with this case. README §11: 1891 specs.
+
+## 138 · 2026-12-21 · The comparison on *Forecast* uses the median of five weeks
+
+- **Asked:** M1, after the review of item 3 (entry 137) found that route 69 and the Forecast page compare `seasonal-median-3`, the weakest median of run 3: "fix the median".
+- **Skills:** `ml-forecasting` (the default, Evaluate's, the docs), `unit-testing` and `integration-testing` (the names in five tests); a one-constant change made directly (D26).
+- **Result:** `SeasonalMedianForecaster.DefaultWeeks` is 5, so `BacktestCandidates` (route 69, the Forecast page) and Evaluate's default use run 3's best median. Seed 42 seeded again on 21 Dec held the same 128 working days and gave run 3's numbers to the decimal; §10.10's example now shows the median of five weeks (23.1 overall, 56.4 in the week of 14 Dec, both from that run). ADR-073 says serving a median also needs a `Median` value for `Ai:Provider`. Nothing served changes.
+- **Bad output, and where it came from:** entry 135's code kept the default it was written with (3) after its own run showed 5 was the better median; `ml-forecasting` said nothing about matching a candidate's default to the evidence.
+- **Skill change:** `ml-forecasting` *Context*: the median's default is 5 (run 3's best), in the forecaster, `BacktestCandidates` and Evaluate.
