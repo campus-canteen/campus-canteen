@@ -97,3 +97,11 @@
   - Running the `GetForecastBacktest` Postman subfolder alone failed eight assertions with 401: the sign-in is the `Forecast` folder's Setup, so a subfolder is never run alone (the skill already says *top-level* folder).
   - A background seed command reported exit 1 after both databases were seeded; the failing part was the command after them, not the seed.
 - **Skill change:** `ml-forecasting` rule 9 and rule 17: D73's rule for being served (any candidate, 20 weeks, both seeds) and the `--median-weeks` flag; `frontend-testing` *Context*: `forecastBacktest()` and the two spec pitfalls above. The *Context* of `cqrs`, `unit-testing` (68 handlers), `integration-testing` (1075 tests, 303 matrix cases), `postman-newman` (572 items, 671 requests, 1484 assertions), `angular-frontend` and `frontend-testing` (1890 specs) updated.
+
+## 136 · 2026-12-21 · The menu copy test's flake: a past day judged before the clock answered
+
+- **Asked:** "yeah fix the flaky menu copy test", after the publisher flow's *a menu copied to a free day* failed on #224's run and on `main` (1 run in 3 or 4).
+- **Skills:** `angular-frontend` (the Menus page), `frontend-testing` (the spec).
+- **Result:** not the test's fault. `MenusPageComponent.loadPast` compared the typed day with `today()`, which is `''` until `GET /canteen/settings` answers, and `date >= ''` is always true, so a click that beat the answer showed *Menus from today on are in the list below* for a day 400 days back. *Show menu* now waits for `today()` and `loadPast` returns while it is empty; a new spec types a past day before the clock answers (it fails without the fix). 1891 specs, lint, build and the translation check clean; the publisher flow 6 of 6 in Edge, then the whole end-to-end run.
+- **Bad output, and where it came from:** CP1's page, written with `angular-frontend`, whose rule 2 said what needs the clock waits for it but not that a comparison with the API's today is such a thing.
+- **Skill change:** `angular-frontend` rule 2: **before** "anything that needs them stays disabled until it loads"; **after** the same, plus that a check against the API's today waits for it too, with this case. README §11: 1891 specs.
