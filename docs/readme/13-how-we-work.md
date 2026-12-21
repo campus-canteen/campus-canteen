@@ -47,7 +47,7 @@ flowchart LR
 | `tests/.editorconfig` | Test-only analyzer exceptions, each with its reason (CA1707 off: the `Given_When_Then` names need underscores) |
 | `tests/coverage.runsettings` | Coverage scope: the domain and the handlers (§11) |
 | `tests/Shared/TestClock.cs` | The one `TestClock`, linked into clock-using test projects with `<Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />` |
-| `.config/dotnet-tools.json` | Local tools: ReportGenerator 5.6.1, `dotnet-ef` 11.0.0 and `dotnet-stryker` 5.2.0 (`dotnet tool restore`); ReportGenerator and `dotnet-ef` run only on the .NET versions they ship for (`rollForward: false`), so they move with the SDK (D50) |
+| `.config/dotnet-tools.json` | Local tools: ReportGenerator 5.6.3, `dotnet-ef` 11.0.0 and `dotnet-stryker` 5.2.0 (`dotnet tool restore`); ReportGenerator and `dotnet-ef` run only on the .NET versions they ship for (`rollForward: false`), so they move with the SDK (D50) |
 | `frontend/package.json`, `frontend/package-lock.json` | The frontend's scripts (`npm start`: dev server with the `/api` proxy; `npm run build`: production build; `npm test`, `npm run e2e`) and its dependencies (Angular 22, D32), pinned by the lock file (`npm ci`) |
 | `frontend/tsconfig*.json` | TypeScript strict, and Angular's `strictTemplates`: every template binding is type-checked at build time |
 | `frontend/eslint.config.mjs` | ESLint (D69): angular-eslint's recommended rules for TypeScript and templates with its accessibility rules, and typescript-eslint's; `npm run lint` passes with no error and no warning, and CI runs it |
