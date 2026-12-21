@@ -1,6 +1,6 @@
 # ADR-077: Everyone may merge their own pull requests
 
-- **Status:** Superseded by [D79](079-the-repository-in-an-organization.md) (decided 2026-12-21), once the repository is transferred to the organization; until then this decision applies
+- **Status:** Superseded by [D79](079-the-repository-in-an-organization.md) (2026-12-21, the repository transferred to the organization): one approval and both CI jobs required again
 - **Date:** 2026-12-20 (Sprint 9)
 - **README:** §15 D77 · §13 · §2
 - **Supersedes:** [D25](025-m1-may-merge-own-prs.md)

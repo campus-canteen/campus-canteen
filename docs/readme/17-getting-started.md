@@ -116,7 +116,7 @@ Each run writes its HTML and Markdown reports under `StrykerOutput/` (gitignored
 ## Full setup
 
 ```bash
-git clone https://github.com/IntCommandNew/campus-canteen.git
+git clone https://github.com/campus-canteen/campus-canteen.git
 cd campus-canteen
 
 dotnet build

@@ -39,7 +39,7 @@ M1 Iacob David-Gabriel (tech lead) · M2 Bîlu Melora-Cristiana · M3 Maftei Teo
 
 ## Workflow
 
-Branch from `main` (`feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`), Conventional Commits, PR with the template, no approval required (everyone may merge their own PR after CI's steps pass, locally while hosted CI cannot run, D77), squash merge (README §13). From the move to the organization (D79): both CI jobs and one approval from the review ring are required, and only M1 and M5 may bypass. Don't commit or push unless asked.
+Branch from `main` (`feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>`, `docs/<topic>`), Conventional Commits, PR with the template, both CI jobs green and one approval from the review ring, squash merge (README §13, D79); only M1 and M5, the organization's owners, may bypass. Don't commit or push unless asked.
 
 ## Commands
 

@@ -1,6 +1,6 @@
 # ADR-079: The repository moves to an organization
 
-- **Status:** Accepted (in force from the transfer; until then [D77](077-everyone-may-merge-own-prs.md) applies)
+- **Status:** Accepted, in force since 2026-12-21 (the repository transferred and public; the ruleset `main (D79)` active)
 - **Date:** 2026-12-21 (Sprint 9, item 8)
 - **README:** §15 D79 · §13 · §2 · §12 Sprint 9 item 8
 - **Supersedes:** [D77](077-everyone-may-merge-own-prs.md), once the transfer is done
