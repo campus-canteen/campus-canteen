@@ -33,7 +33,7 @@ Until now a sign-in was only a cookie (D42): encrypted, 14 days with sliding exp
 - Every signed-in request reads one more row by primary key, and writes one at most once an hour per session.
 - A session ended elsewhere answers 401 at its next request, and the UI's interceptor opens the sign-in page with *Your sign-in has ended*, as for an expired cookie.
 - Signing out one device no longer needs a password change; *Sign out everywhere* is one tap, and also signs out this device, so the person signs in again where they are.
-- Two migrations, one per part (`AddSessions`, then `AddAuditLog`: the `AuditEntries` table with an index on `AtUtc`), made by M5 with M1's agreement.
+- Two migrations, one per part (`AddSessions`, then `AddAuditLog`: the `AuditEntries` table with an index on `AtUtc`), made by M5 without asking M1 first (only M1 makes migrations, D23); M1 reviewed them on 21 Dec, found them sound and kept them with M5.
 - Twelve handlers take the acting account and write one more row in their save; nothing else they do changes. `DeleteMenuItem` now reads the dish before deleting it, for its name.
 - The log grows for good: a row per staff action is small, and a canteen's staff act a few hundred times a week, so it needs no cleaning in the project's lifetime.
 - Rejected for the audit log: writing it outside the action's save (an entry for an action that then failed, or an action with no entry), the email copied into the entry (personal data kept after R37's deletion), and text in the entry (it would be in one language).

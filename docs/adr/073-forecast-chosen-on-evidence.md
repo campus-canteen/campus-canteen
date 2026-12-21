@@ -1,7 +1,7 @@
 # ADR-073: The forecast served is chosen on evidence
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (Sprint 9, item 3; by M5 with M1's go, as M5 relayed it on 20 Dec 2026)
+- **Date:** 2026-12-20 (Sprint 9, item 3; by M5 without asking M1 first; M1 reviewed it on 21 Dec 2026 and kept it with M5)
 - **README:** §15 D73 · §10.6 · §10.10 · §7 route 69 · §6 UC-46 · §12 Sprint 9
 - **Amends:** [D44](044-ssa-tuning-and-provider-choice.md) (who may be served) · [D52](052-forecast-accuracy.md) (what the manager sees of the evidence)
 
