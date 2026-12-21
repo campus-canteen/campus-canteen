@@ -51,6 +51,8 @@ public sealed class GetForecastBacktestEndpointTests : IAsyncLifetime, IDisposab
         body!.Served.Should().Be("ssa-w10-s60-rauto");
         body.Models.Select(model => model.Model).Should().Equal("ssa-w10-s60-rauto", "seasonal-median-3", "seasonal-naive");
         body.Weeks.Select(week => week.WeekOf).Should().Equal(Monday.AddDays(35));
+        (await _factory.InDatabaseAsync(db => db.Orders.AsNoTracking().CountAsync())).Should().Be(90);
+        (await _factory.InDatabaseAsync(db => db.ForecastLogs.AsNoTracking().CountAsync())).Should().Be(0);
     }
 
     [Fact]
@@ -68,6 +70,8 @@ public sealed class GetForecastBacktestEndpointTests : IAsyncLifetime, IDisposab
         week.EnumerateObject().Select(property => property.Name).Should().Equal("weekOf", "days", "errors");
         week.GetProperty("weekOf").GetString().Should().Be("2026-11-16");
         week.GetProperty("errors")[0].GetProperty("mae").GetDouble().Should().Be(0);
+        (await _factory.InDatabaseAsync(db => db.Orders.AsNoTracking().CountAsync())).Should().Be(45);
+        (await _factory.InDatabaseAsync(db => db.ForecastLogs.AsNoTracking().CountAsync())).Should().Be(0);
     }
 
     [Fact]
