@@ -14,7 +14,7 @@
 
 Rules of thumb:
 
-- **Review ring:** M1 ↔ M3, M2 → M4 → M5 → M2. Everyone reviews exactly one person and is reviewed by exactly one person; since D77 a review is optional, and the ring says whom to ask.
+- **Review ring:** M1 ↔ M3, M2 → M4 → M5 → M2. Everyone reviews exactly one person and is reviewed by exactly one person; since D77 a review is optional, and the ring says whom to ask; from the move to the organization (D79) one approval from the ring is required again (M1 and M5 may bypass).
 - **Bus factor 2:** the reviewer of a slice must be able to take it over if the owner is unavailable.
 - **M1 owns migrations:** nobody else adds a migration; you open an issue with the model change and M1 generates it. This avoids the classic five-people-five-migrations merge conflict.
 - **M5 does not wait for real data:** the synthetic seed lets the AI stream run in parallel with the business slices.
