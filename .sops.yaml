@@ -1,0 +1,8 @@
+# Who can read the shared development secrets (D76, README §17). Public keys only: a private key never comes here.
+# After a change to this list, someone who can already decrypt runs: sops updatekeys secrets/dev.enc.env
+# The path rule accepts / and \ because sops sees Windows paths on Windows.
+creation_rules:
+  - path_regex: secrets[/\\].*\.enc\.env$
+    # M1
+    age: >-
+      age1pd6uwg5k2tpx4ymmf00lyz9mtg96gd2gcs4jxuxdt8u6ec0accxqxtz56e

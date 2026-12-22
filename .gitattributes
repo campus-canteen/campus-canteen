@@ -12,6 +12,9 @@
 # Shell scripts (Claude Code hooks) must keep LF, also on Windows checkouts.
 *.sh      text eol=lf
 
+# Encrypted secrets (D76): the same bytes on every machine.
+*.enc.env text eol=lf
+
 *.png     binary
 *.jpg     binary
 *.pdf     binary

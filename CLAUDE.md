@@ -44,6 +44,7 @@ Branch from `main` (`feat/<slice>`, `fix/<issue>`, `test/<topic>`, `skill/<name>
 ## Commands
 
 - Development credentials, once per machine (D69): `dotnet run --project tools/CampusCanteen.Seed -- --dev-accounts` writes `.dev-accounts.json` and `.dev-accounts.postman_globals.json` (gitignored; the API in Development, the e2e tests and Newman's `-g` read them); never print their values
+- Shared secrets (real email, Stripe's test mode; D76): `tools/with-secrets.sh dotnet run --project src/CampusCanteen.Api --launch-profile http-live-mail` (or `http-stripe`); never decrypt `secrets/dev.enc.env` to the screen or print a value
 - Build: `dotnet build`
 - Test: `dotnet test`
 - Run API: `dotnet run --project src/CampusCanteen.Api`
