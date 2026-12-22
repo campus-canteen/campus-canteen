@@ -1,6 +1,6 @@
 # CampusCanteen CI (README §13): every pull request to main, and main itself after a merge.
 # Two jobs in parallel, the same checks we run locally:
-# - API: build (warnings and complexity above 10 are errors), code style, no system clock in src/, every test with the
+# - API: build (warnings and complexity above 10 are errors), code style, shared secrets encrypted (D76), no system clock in src/, every test with the
 #   100 % coverage gate on domain and handlers, the Postman collection in Newman against a running API twice, and the
 #   k6 order-rush HTTP load test against that same API (D72).
 # - Frontend: npm ci, the production build, the Vitest specs and the Playwright end-to-end tests (they start their own
@@ -68,6 +68,19 @@ jobs:
 
       - name: Code style
         run: dotnet format --verify-no-changes --no-restore
+
+      - name: Every shared secret is encrypted (D76)
+        # Prints file and line number only: this log is public, and the line may hold the secret. Needs no key.
+        run: |
+          status=0
+          bad=$(grep -HnvE '^(#ENC\[AES256_GCM,.*|[A-Za-z0-9_]+=ENC\[AES256_GCM,.*|sops_[A-Za-z0-9_]+=.*|)$' secrets/*.enc.env) || status=$?
+          if [ "$status" -eq 0 ]; then
+            cut -d: -f1,2 <<< "$bad"
+            echo "::error::A secret is not encrypted: replace it at its source, then encrypt the file with sops (README §17)."
+            exit 1
+          elif [ "$status" -ne 1 ]; then
+            exit "$status"
+          fi
 
       - name: No system clock in src/
         run: |

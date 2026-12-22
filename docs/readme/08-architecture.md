@@ -139,6 +139,7 @@ campus-canteen/
 │   │   └── Persistence/                # CampusCanteenDbContext, Configurations/, Migrations/ (M1's, D23), Repositories/Ef*Repository and Ef*Reader, Queries/DemandQueries (D6; TurnedAway, D47) and ReportQueries (the day and period reports' shared counts, F4), EfDemandSeriesSource and EfDishDemandSource (D45), EfForecastLogReader (the log's CSV, D51), EfUnitOfWork, EfForecastLog (D37), EfSoldOutLog (R19, D47)
 │   └── CampusCanteen.Forecasting/      # IDemandForecaster, IDemandSeriesSource, IDishDemandSource and DishShares (D45), WorkingDayCalendar, ForecastPlan, shared Backtest (Evaluate and D52) and BacktestComparison (the candidates on the same weeks, D73), SsaDemandForecaster (ML.NET), baseline, seasonal median (D73) and fake forecasters, ForecastErrors, IForecastLog and IForecastLogReader, HostInfo
 ├── tools/
+│   ├── with-secrets.sh                 # runs a command with the shared development secrets in its environment (D76, §17)
 │   ├── CampusCanteen.Seed/             # SYNTHETIC order history through the domain (Program, SeedOptions, SeedCalendar, SyntheticDemand, SyntheticRatings, Seeder)
 │   └── CampusCanteen.Evaluate/         # rolling backtest: SSA vs baseline MAE by week and weekday (Program, EvaluateOptions, Report; shared Backtest is in Forecasting)
 ├── tests/                              # tests are grouped by project; source folders are mirrored where applicable
@@ -153,6 +154,8 @@ campus-canteen/
 │                                       #   and three vendor copies: frontend-design (Anthropic's, Apache 2.0),
 │                                       #   impeccable (Apache 2.0, without its scripts/) and ux-designer (MIT)
 ├── postman/                            # collection + environment
+├── secrets/                            # dev.enc.env: the shared development secrets, values encrypted (SOPS + age, D76); its README
+├── .sops.yaml                          # the public keys that can decrypt secrets/ (D76)
 ├── load/                               # k6 HTTP load test: order-rush.js (R4, R33, D72)
 ├── coverage/                           # local coverage output, gitignored (D46): raw/, report/ (§17), ci/
 ├── README.md                           # the front page: what it is, quick start, team, the chapters (D69, F9)
@@ -168,7 +171,7 @@ campus-canteen/
 ├── PROMPTS.md                          # a pointer to the skill log, docs/prompts/ (D26)
 ├── THIRD-PARTY-NOTICES.md              # licence of the redistributed Intel OpenMP runtime (D40)
 ├── REVIEW.md                           # code-review skill output, one entry per sprint end (D26)
-├── .github/workflows/ci.yml            # build, style, clock check, tests + 100 % coverage gate, Newman, k6 (§13)
+├── .github/workflows/ci.yml            # build, style, encrypted secrets and clock checks, tests + 100 % coverage gate, Newman, k6 (§13)
 └── .github/workflows/mutation.yml      # weekly and manual Stryker.NET run on domain and handlers (§11, §13, D71)
 ```
 
