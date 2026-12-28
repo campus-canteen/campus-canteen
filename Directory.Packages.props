@@ -13,11 +13,11 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Every Microsoft.* package of the 11.0 line stays on one patch version (11.0.0 = installed runtime, D50). -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
     <!-- Design time only, for `dotnet ef migrations add` (M1 runs it, D23); referenced by CampusCanteen.Api. -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <!-- EF Core Design's Roslyn asks for System.Composition 10.0.1, the .NET 10 line: pinned to 11.0.0 (D50), design time only. -->
     <PackageVersion Include="System.Composition" Version="11.0.0" />
     <PackageVersion Include="System.Composition.AttributedModel" Version="11.0.0" />
@@ -43,11 +43,11 @@
   <ItemGroup>
     <!-- Email (D55): MailKit (MIT) sends through SMTP, with MimeKit.Core for the message; it replaced System.Net.Mail.SmtpClient,
          which Microsoft does not recommend for new code. -->
-    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="MailKit" Version="5.1.0" />
   </ItemGroup>
   <ItemGroup>
     <!-- Card top-ups (D67): Stripe's own library (Apache 2.0), for Checkout in test mode and the webhook's signature. -->
-    <PackageVersion Include="Stripe.net" Version="53.2.0" />
+    <PackageVersion Include="Stripe.net" Version="53.2.1" />
     <!-- Stripe.net asks for 10.0.0, the .NET 10 line: pinned to the .NET 11 line (D50); never referenced directly. -->
     <PackageVersion Include="System.Configuration.ConfigurationManager" Version="11.0.0" />
   </ItemGroup>
@@ -57,10 +57,10 @@
     <!-- Tests (unit-testing skill): versions checked together on net11.0. No mocking library. -->
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <!-- Integration tests: same patch as EF Core and the installed runtime (11.0.0). -->
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <!-- Integration tests of the SMTP adapter (D55): a real SMTP server in the test process (MIT). -->
     <PackageVersion Include="SmtpServer" Version="11.1.0" />
   </ItemGroup>
