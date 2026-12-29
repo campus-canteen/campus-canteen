@@ -107,7 +107,7 @@ public sealed class EmailOptionsTests
 
         var problems = options.Problems();
 
-        problems.Should().HaveCount(3).And.OnlyContain(problem => problem.Contains("user secrets", StringComparison.Ordinal));
+        problems.Should().HaveCount(3).And.OnlyContain(problem => problem.Contains("tools/with-secrets.sh", StringComparison.Ordinal));
         problems.Should().Contain(problem => problem.StartsWith("Email:Gmail:ClientId", StringComparison.Ordinal))
             .And.Contain(problem => problem.StartsWith("Email:Gmail:ClientSecret", StringComparison.Ordinal))
             .And.Contain(problem => problem.StartsWith("Email:Gmail:RefreshToken", StringComparison.Ordinal));

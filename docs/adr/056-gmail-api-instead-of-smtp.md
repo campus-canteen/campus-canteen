@@ -1,6 +1,6 @@
 # ADR-056: The sign-up code leaves through Gmail's API, not SMTP
 
-- **Status:** Accepted
+- **Status:** Accepted; where the credentials are kept is amended by [ADR-076](076-shared-development-secrets.md)
 - **Date:** 2026-12-02 (Sprint 6, item 13)
 - **README:** §15 D56 · §12 Sprint 6 (item 13) · §17
 - **Amends:** [ADR-055](055-real-email-through-mailkit-and-a-team-gmail-account.md) (how the email reaches the team Gmail account)

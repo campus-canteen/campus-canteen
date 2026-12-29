@@ -31,7 +31,7 @@
 - [ ] Email that does not expire (item 4, D74): the decision, the implementation, §17 updated, the weekly renewal gone
 - [x] Staff security (item 5): sessions and *Sign out everywhere*, the audit log and its page, the migrations (made by M5 without asking M1 first; M1 reviewed them on 21 Dec and kept them with M5), tests and specs (#218 and #219, merged 20 Dec)
 - [ ] Hosting (item 6, D75): the decision, the deploy, the smoke test, the backup, §17 and §18
-- [ ] Shared development secrets (item 7, D76): the decision, the encrypted file with every teammate's key, the script that runs the API with it, §17 updated
+- [x] Shared development secrets (item 7, D76): the decision, the encrypted file with every teammate's key (all four confirmed that they can decrypt it), the script that runs the API with it, §17 updated (#233, #236 and #237, merged 29 Dec)
 - [x] The repository in an organization (item 8, D79): the decision (#230), the history check (clean), the transfer, the members and public (M1, 21 Dec), the ruleset and secret scanning, CI back (green on #231), the links updated (#232, merged 21 Dec)
 - [ ] Sprint-end `code-review` entry in `REVIEW.md` and the `fix/` PR for its findings (last)
 

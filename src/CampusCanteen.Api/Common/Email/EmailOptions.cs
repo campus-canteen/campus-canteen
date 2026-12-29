@@ -126,8 +126,8 @@ public sealed class SmtpSettings
 }
 
 /// <summary>
-/// <c>Email:Gmail</c> (D56): the OAuth client and the refresh token of the team account (user secrets, never a committed
-/// file), and Google's two addresses, settings only so the tests can answer for Google.
+/// <c>Email:Gmail</c> (D56): the OAuth client and the refresh token of the team account (the shared secrets, D76),
+/// and Google's two addresses, settings only so the tests can answer for Google.
 /// </summary>
 public sealed class GmailSettings
 {
@@ -146,7 +146,7 @@ public sealed class GmailSettings
 
     internal IEnumerable<string> Problems()
     {
-        const string Secrets = " (put it in user secrets, README §17)";
+        const string Secrets = " (run the API with tools/with-secrets.sh, README §17)";
         if (string.IsNullOrWhiteSpace(ClientId))
         {
             yield return "Email:Gmail:ClientId is missing" + Secrets + ".";

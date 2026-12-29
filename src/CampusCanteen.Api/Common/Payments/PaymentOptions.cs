@@ -14,8 +14,8 @@ public enum PaymentMode
 }
 
 /// <summary>
-/// The <c>Stripe</c> section (D67). The two keys come from user secrets, never a committed file. Checked at startup
-/// (<see cref="Problems"/>).
+/// The <c>Stripe</c> section (D67). The secret key is in the shared secrets (D76), the webhook secret in each
+/// person's user secrets. Checked at startup (<see cref="Problems"/>).
 /// </summary>
 public sealed class PaymentOptions
 {
@@ -68,19 +68,20 @@ public sealed class PaymentOptions
 
     private IEnumerable<string> KeyProblems()
     {
-        const string Secrets = " (put it in user secrets, README §17)";
+        const string Shared = " (run the API with tools/with-secrets.sh, README §17)";
+        const string Own = " (put your own in user secrets, README §17)";
         if (string.IsNullOrWhiteSpace(SecretKey))
         {
-            yield return "Stripe:SecretKey is missing" + Secrets + ".";
+            yield return "Stripe:SecretKey is missing" + Shared + ".";
         }
         else if (!StartsWithAny(SecretKey, TestKeys) && !StartsWithAny(SecretKey, LiveKeys))
         {
-            yield return "Stripe:SecretKey is not a secret test key (sk_test_...)" + Secrets + ".";
+            yield return "Stripe:SecretKey is not a secret test key (sk_test_...)" + Shared + ".";
         }
 
         if (!StartsWithAny(WebhookSecret, "whsec_"))
         {
-            yield return "Stripe:WebhookSecret is missing or is not a webhook secret (whsec_...)" + Secrets + ".";
+            yield return "Stripe:WebhookSecret is missing or is not a webhook secret (whsec_...)" + Own + ".";
         }
     }
 

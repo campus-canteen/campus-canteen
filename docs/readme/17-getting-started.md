@@ -17,7 +17,7 @@
      2. Make your key, in PowerShell: `mkdir "$env:APPDATA\sops\age"`, then `age-keygen -pq=false -o "$env:APPDATA\sops\age\keys.txt"`. `sops` looks for it there. That file is private: never send it, and never copy it into the repository.
      3. Send M1 the public key it printed (the line starting with `age1`). It goes into `.sops.yaml`; once that PR is merged and you have pulled, you can decrypt.
 
-     `tools/with-secrets.sh <command>` (Git Bash) runs a command with the values in its environment, where they win over your user secrets; no decrypted copy is written. To change one value, in Git Bash from the repository root, paste it after the first command (nothing is shown) and press Enter:
+     `tools/with-secrets.sh <command>` (Git Bash) runs a command with the values in its environment, where they win over your user secrets; no decrypted copy is written. In PowerShell or `cmd`, from the repository root, `sops exec-env secrets/dev.enc.env "<command>"` does the same, for example `sops exec-env secrets/dev.enc.env "dotnet run --project src/CampusCanteen.Api --launch-profile http-live-mail"`. Without either, the `http-live-mail` and `http-stripe` profiles do not start, and the log names what is missing. If you stored these values in user secrets before, remove them (`dotnet user-secrets remove "<name>" --project src/CampusCanteen.Api`), all but `Stripe:WebhookSecret`. To change one value, in Git Bash from the repository root, paste it after the first command (nothing is shown) and press Enter:
 
      ```bash
      read -rs value
