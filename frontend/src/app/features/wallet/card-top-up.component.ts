@@ -22,7 +22,7 @@ export const LEAVE_FOR = new InjectionToken<(url: string) => void>('LEAVE_FOR', 
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective],
   template: `
     <section class="mt-6 rounded-lg border border-rim bg-surface p-6" aria-labelledby="card-title">
-      <h2 id="card-title" class="font-display text-2xl font-bold text-fg" i18n="@@card.title">Top up by card</h2>
+      <h2 id="card-title" class="font-display text-section font-bold text-fg" i18n="@@card.title">Top up by card</h2>
       <p class="mt-2 max-w-prose text-sm leading-6 text-fg-muted" i18n="@@card.hint">You pay on Stripe’s own page, so the canteen never sees your card. This is a test mode: only test cards work, and no real money moves.</p>
       <form class="mt-4 grid max-w-sm gap-4" (ngSubmit)="pay()">
         <cc-field label="Amount in RON" i18n-label="@@desk.amount" [error]="amountError()">

@@ -56,10 +56,10 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
   selector: 'cc-today-page',
   imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent, ChartComponent, ChartChoiceComponent, KpiComponent, TakingsComponent, RonPipe],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
+    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.today">Today</h1>
+          <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.today">Today</h1>
           @if (clock.day(); as day) {
             <p class="mt-2 text-base text-fg-muted">
               @if (clock.countdown()) { <ng-container i18n="@@today.introOpen"><span class="font-display font-semibold text-fg">{{ format(day.today) }}</span>. Students can order for another <span class="whitespace-nowrap font-display font-semibold text-fg">{{ clock.countdown() }}</span>, until {{ day.cutoff }}.</ng-container> }
@@ -76,13 +76,13 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
       @if (error()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
 
       @if (noMenu()) {
-        <div class="mt-8 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
+        <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
           <p class="font-display text-xl font-bold text-fg" i18n="@@counter.noMenu">No menu is published for today.</p>
           <p class="mt-1 max-w-prose text-sm text-fg-muted" i18n="@@today.noMenuHint">Students see nothing to order until there is one. Publish today’s menu, or a later day’s, in Menus.</p>
           <a ccButton routerLink="/manage/menus" class="mt-5 no-underline" i18n="@@today.goToMenus">Go to Menus</a>
         </div>
       } @else if (report(); as today) {
-        <ul class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="Today in numbers" i18n-aria-label="@@today.inNumbers">
+        <ul class="cc-kpis mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="Today in numbers" i18n-aria-label="@@today.inNumbers">
           <li class="col-span-2 sm:col-span-1"><cc-kpi label="Ordered" i18n-label="@@manage.ordered" pulse [value]="today.portionsOrdered" [of]="today.portionsTotal" /></li>
           <li><cc-kpi label="To collect" i18n-label="@@manage.toCollect" pulse [value]="today.toCollect" /></li>
           <li><cc-kpi label="Picked up" i18n-label="@@manage.pickedUp" pulse [value]="today.pickedUp" /></li>
@@ -90,23 +90,23 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
           <li><cc-kpi label="Turned away" i18n-label="@@manage.turnedAway" pulse [value]="today.turnedAway" /></li>
         </ul>
 
-        <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="split-heading">
+        <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="split-heading">
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <h2 id="split-heading" class="font-display text-xl font-bold text-fg" i18n="@@today.portionsCooked">Portions cooked</h2>
+            <h2 id="split-heading" class="font-display text-section font-bold text-fg" i18n="@@today.portionsCooked">Portions cooked</h2>
             <cc-chart-choice chartId="today-split" [forms]="splitForms" />
           </div>
           <p class="mt-1 text-sm text-fg-muted" i18n="@@today.splitHint">Each portion cooked today, by where it stands.</p>
           <cc-chart class="mt-4" [spec]="splitSpec()" />
         </section>
 
-        <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="takings-heading" data-today-takings>
+        <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="takings-heading" data-today-takings>
           <cc-takings [takings]="today.takings" chartId="today-takings" headingId="takings-heading" what="today-takings" [from]="today.date" />
         </section>
 
         <div class="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="line-heading">
+          <section class="rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="line-heading">
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 id="line-heading" class="font-display text-xl font-bold text-fg" i18n="@@manage.portionsPerDish">Portions per dish</h2>
+              <h2 id="line-heading" class="font-display text-section font-bold text-fg" i18n="@@manage.portionsPerDish">Portions per dish</h2>
               @if (line().length) { <cc-chart-choice chartId="today-dishes" [forms]="dishForms()" /> }
             </div>
             @if (soldOut().length) {
@@ -142,9 +142,9 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
             }
           </section>
 
-          <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="windows-heading">
+          <section class="rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="windows-heading">
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 id="windows-heading" class="font-display text-xl font-bold text-fg" i18n="@@manage.pickupWindows">Pickup windows</h2>
+              <h2 id="windows-heading" class="font-display text-section font-bold text-fg" i18n="@@manage.pickupWindows">Pickup windows</h2>
               @if (windows().length) { <cc-chart-choice chartId="today-windows" [forms]="windowForms" /> }
             </div>
             <p class="mt-1 text-sm text-fg-muted" i18n="@@manage.windowsHint">Orders booked in each window, of its places.</p>
@@ -174,8 +174,8 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
           </section>
         </div>
 
-        <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="waste-heading" data-waste>
-          <h2 id="waste-heading" class="font-display text-xl font-bold text-fg" i18n="@@today.waste">Waste</h2>
+        <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="waste-heading" data-waste>
+          <h2 id="waste-heading" class="font-display text-section font-bold text-fg" i18n="@@today.waste">Waste</h2>
           @if (pickupOver()) {
             <p class="mt-1 text-sm text-fg" data-waste-sentence i18n="@@today.wasteSentence">Portions wasted today: <span class="font-display font-semibold">{{ today.wasted }}</span> ({{ today.leftover }} left over, {{ today.noShow }} not collected). The no-shows were ordered at <span class="whitespace-nowrap font-display font-semibold">{{ today.noShowValue | ron }}</span>.</p>
             @if (today.toCollect > 0) {

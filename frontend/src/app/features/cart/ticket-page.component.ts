@@ -27,7 +27,7 @@ import { dishesOf } from '../menu/serving-line';
   imports: [RouterLink, ButtonComponent, CartPanelComponent],
   template: `
     <main class="mx-auto max-w-xl px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:pb-10">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@ticket.title">Your ticket</h1>
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@ticket.title">Your ticket</h1>
       @if (loading() && cart.date()) {
         <div class="mt-6 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status" i18n="@@ticket.loading">Loading the pickup windows…</div>
       } @else if (cart.items().length === 0 && !cart.changing()) {

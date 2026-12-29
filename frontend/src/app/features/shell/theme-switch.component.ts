@@ -8,11 +8,11 @@ import { ThemeChoice, ThemeStore } from '../../core/state/theme.store';
 @Component({
   selector: 'cc-theme-switch',
   template: `
-    <div class="flex flex-wrap gap-1" role="group" aria-label="Theme" i18n-aria-label="@@shell.theme">
+    <div class="flex flex-wrap gap-0.5 rounded border border-rim bg-sunken p-0.5" role="group" aria-label="Theme" i18n-aria-label="@@shell.theme">
       @for (option of themes; track option.value) {
         <button (click)="theme.choice.set(option.value)" [attr.aria-pressed]="theme.choice() === option.value"
-          class="min-h-tap grow whitespace-nowrap rounded border px-2 text-sm font-semibold transition-colors duration-quick ease-out"
-          [class]="theme.choice() === option.value ? 'border-action bg-action text-on-action' : 'border-rim-strong text-fg hover:bg-sunken'">{{ option.label }}</button>
+          class="min-h-[calc(var(--tap)-.375rem)] grow whitespace-nowrap rounded-sm border px-2 text-sm font-semibold transition-colors duration-quick ease-out"
+          [class]="theme.choice() === option.value ? 'border-rim-strong bg-surface text-fg' : 'border-transparent text-fg-muted hover:text-fg'">{{ option.label }}</button>
       }
     </div>
   `

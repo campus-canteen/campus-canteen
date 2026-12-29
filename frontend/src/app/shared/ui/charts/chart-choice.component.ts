@@ -36,13 +36,12 @@ let nextId = 0;
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span class="whitespace-nowrap text-sm text-fg-muted" [id]="labelId" i18n="@@chart.showAs">Show as</span>
         <!-- The frame does not clip (the segments' ends are rounded instead): the focus ring is drawn outside its segment. -->
-        <div class="inline-flex rounded border border-rim-strong" role="radiogroup" [attr.aria-labelledby]="labelId">
-          @for (form of forms(); track form; let first = $first, last = $last) {
+        <div class="inline-flex gap-0.5 rounded border border-rim bg-sunken p-0.5" role="radiogroup" [attr.aria-labelledby]="labelId">
+          @for (form of forms(); track form) {
             <button type="button" role="radio" [attr.aria-checked]="form === current()" [tabindex]="form === current() ? 0 : -1"
                     [attr.title]="formLabel(form)" [attr.data-form]="form" (click)="choose(form)" (keydown)="onKey($event)"
-                    [class]="'relative inline-flex h-tap items-center gap-2 px-3 text-sm font-semibold transition-colors duration-quick ease-out focus-visible:z-10 ' +
-                      (first ? 'rounded-l-[3px] ' : 'border-l border-rim-strong ') + (last ? 'rounded-r-[3px] ' : '') +
-                      (form === current() ? 'bg-action text-on-action' : 'bg-surface text-fg hover:bg-sunken')">
+                    [class]="'relative inline-flex h-[calc(var(--tap)-.375rem)] items-center gap-1.5 rounded-sm border px-2.5 text-sm font-semibold transition-colors duration-quick ease-out focus-visible:z-10 ' +
+                      (form === current() ? 'border-rim-strong bg-surface text-fg' : 'border-transparent text-fg-muted hover:text-fg')">
               <cc-icon [name]="icon(form)" />
               <span [class]="form === current() ? '' : 'cc-form-name'">{{ formLabel(form) }}</span>
             </button>

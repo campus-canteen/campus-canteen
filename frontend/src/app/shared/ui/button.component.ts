@@ -1,17 +1,22 @@
 import { Component, computed, input } from '@angular/core';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
-export type ButtonSize = 'md' | 'lg';
+export type ButtonSize = 'sm' | 'md' | 'lg';
 
-const BASE = 'inline-flex min-h-tap items-center justify-center gap-2 rounded font-semibold transition-colors duration-quick ease-out ' +
+const BASE = 'inline-flex items-center justify-center gap-2 rounded font-semibold transition-colors duration-quick ease-out ' +
   'disabled:border-rim disabled:bg-sunken disabled:text-fg-muted';
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'border border-action bg-action text-on-action hover:bg-action/85',
-  secondary: 'border border-rim-strong bg-surface text-fg hover:bg-sunken',
+  secondary: 'border border-rim-strong/60 bg-surface text-fg hover:bg-sunken',
   quiet: 'border border-transparent text-fg hover:bg-sunken disabled:bg-transparent disabled:border-transparent',
-  danger: 'border border-danger bg-surface text-danger hover:bg-danger-soft'
+  danger: 'border border-danger/50 bg-surface text-danger hover:bg-danger-soft'
 };
-const SIZES: Record<ButtonSize, string> = { md: 'px-4 text-sm', lg: 'h-14 px-6 text-base font-display font-bold' };
+const SIZES: Record<ButtonSize, string> = {
+  /** A row's actions in a table: 28 px with a mouse, a finger's 44 px on touch. */
+  sm: 'min-h-tap-sm px-2.5 text-sm',
+  md: 'min-h-tap px-3.5 text-sm',
+  lg: 'h-tap-lg px-5 text-base font-display font-bold'
+};
 
 /**
  * The one button (D43): `<button ccButton>` keeps the native element, so `type`, `disabled` and the focus ring stay the

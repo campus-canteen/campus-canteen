@@ -37,18 +37,27 @@ module.exports = {
       /** The ticket's QR code (D64): dark on light in both themes, so a camera reads it. */
       qr: { ink: token('qr-ink'), paper: token('qr-paper') }
     },
-    /** Tight radii, as on a gastronorm pan: 4 px for pans, chips and controls, 8 px for panels. */
-    borderRadius: { none: '0', sm: '2px', DEFAULT: '4px', md: '6px', lg: '8px', full: '9999px' },
-    boxShadow: { none: 'none', lift: 'var(--lift)' },
+    /** Tight radii, as on a gastronorm pan: 3 px for pans, chips and controls, 4 px for panels. */
+    borderRadius: { none: '0', sm: '2px', DEFAULT: '3px', lg: '4px', full: '9999px' },
+    /** `current` is the current page's 2 px mark at the edge of its row in the staff rail. */
+    boxShadow: { none: 'none', lift: 'var(--lift)', current: 'inset 2px 0 0 rgb(var(--action))' },
     fontFamily: {
       display: ['"Archivo Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       sans: ['"Public Sans Variable"', 'ui-sans-serif', 'system-ui', 'sans-serif']
     },
     extend: {
-      /** 44 px: the smallest touch target (WCAG 2.2 AA, D43). */
-      height: { tap: '2.75rem' },
-      minHeight: { tap: '2.75rem' },
-      minWidth: { tap: '2.75rem' },
+      /** A control's height: 44 px for a finger, 36 px on a wide screen with a mouse (styles.css, --tap). */
+      height: { tap: 'var(--tap)', 'tap-lg': 'calc(var(--tap) + .5rem)' },
+      width: { tap: 'var(--tap)' },
+      minHeight: { tap: 'var(--tap)', 'tap-sm': 'var(--tap-sm)' },
+      minWidth: { tap: 'var(--tap)' },
+      /** Sizes that follow the same switch: the page's title, a section's, a figure, and the text typed in a field. */
+      fontSize: {
+        page: ['var(--text-page)', { lineHeight: '1.15' }],
+        section: ['var(--text-section)', { lineHeight: '1.3' }],
+        figure: ['var(--text-figure)', { lineHeight: '1.1' }],
+        control: ['var(--text-control)', { lineHeight: '1.5rem' }]
+      },
       /**
        * Motion (D43, D51): quick feedback, base for a control's change, reveal for what arrives, count for a number
        * counting up; one confident ease-out. The values are styles.css's --motion-* and shared/ui/motion.ts's MOTION;
@@ -59,7 +68,7 @@ module.exports = {
       /**
        * reveal: what arrives. print (UI5): the order's ticket slides down out of the counter's slot when an order is
        * placed or changed, its clip widening past the panel so the lift shadow shows at the end. pulse-once (UI5): a
-       * number that changed on a live page, a ring in the action colour that widens from the tile and fades, once.
+       * number that changed on a live page, a ring in the action colour inside the tile's edge that fades, once.
        */
       keyframes: {
         reveal: { from: { opacity: '0', transform: 'translateY(6px)' }, to: { opacity: '1', transform: 'none' } },
@@ -68,8 +77,8 @@ module.exports = {
           to: { clipPath: 'inset(-3rem -3rem -3rem -3rem)', transform: 'none' }
         },
         'pulse-once': {
-          from: { boxShadow: '0 0 0 0 rgb(var(--action) / .45)' },
-          to: { boxShadow: '0 0 0 10px rgb(var(--action) / 0)' }
+          from: { boxShadow: 'inset 0 0 0 2px rgb(var(--action) / .6)' },
+          to: { boxShadow: 'inset 0 0 0 2px rgb(var(--action) / 0)' }
         }
       },
       animation: {

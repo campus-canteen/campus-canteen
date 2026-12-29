@@ -49,7 +49,7 @@ function fieldOf(code: string): Field | null {
   imports: [FormsModule, RouterLink, AuthFrameComponent, ButtonComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective],
   template: `
     <cc-auth-frame>
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">@if (step() === 'details') {<ng-container i18n="@@register.heading">Create an account</ng-container>} @else {<ng-container i18n="@@register.checkEmail">Check your email</ng-container>}</h1>
+      <h1 class="font-display text-page font-bold text-fg">@if (step() === 'details') {<ng-container i18n="@@register.heading">Create an account</ng-container>} @else {<ng-container i18n="@@register.checkEmail">Check your email</ng-container>}</h1>
       @if (step() === 'details') {
         <p class="mt-2 text-base text-fg-muted" i18n="@@register.lede">For students, with a university email. Canteen staff get their account from the administrator.</p>
       } @else {
@@ -58,7 +58,7 @@ function fieldOf(code: string): Field | null {
       }
 
       @if (step() === 'details') {
-        <form (ngSubmit)="sendCode()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 md:p-6">
+        <form (ngSubmit)="sendCode()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 lg:p-5">
           @if (error()) {
             <div role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger">{{ error() }}</div>
           }
@@ -79,7 +79,7 @@ function fieldOf(code: string): Field | null {
           <button ccButton size="lg" type="submit" [disabled]="busy() || !complete()">@if (busy()) {<ng-container i18n="@@register.sending">Sending the code</ng-container>} @else {<ng-container i18n="@@register.sendCode">Send code</ng-container>}</button>
         </form>
       } @else {
-        <form (ngSubmit)="verify()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 md:p-6">
+        <form (ngSubmit)="verify()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 lg:p-5">
           @if (error()) {
             <div role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger">{{ error() }}</div>
           } @else if (notice()) {

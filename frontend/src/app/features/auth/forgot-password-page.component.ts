@@ -45,7 +45,7 @@ function fieldOf(code: string): Field | null {
   imports: [FormsModule, RouterLink, AuthFrameComponent, ButtonComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective],
   template: `
     <cc-auth-frame>
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">@if (step() === 'email') {<ng-container i18n="@@forgot.heading">Forgot your password?</ng-container>} @else {<ng-container i18n="@@register.checkEmail">Check your email</ng-container>}</h1>
+      <h1 class="font-display text-page font-bold text-fg">@if (step() === 'email') {<ng-container i18n="@@forgot.heading">Forgot your password?</ng-container>} @else {<ng-container i18n="@@register.checkEmail">Check your email</ng-container>}</h1>
       @if (step() === 'email') {
         <p class="mt-2 text-base text-fg-muted" i18n="@@forgot.lede">Enter the email you signed up with. We send a 6-digit code to set a new password. Canteen staff ask the administrator instead.</p>
       } @else {
@@ -54,7 +54,7 @@ function fieldOf(code: string): Field | null {
       }
 
       @if (step() === 'email') {
-        <form (ngSubmit)="sendCode()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 md:p-6">
+        <form (ngSubmit)="sendCode()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 lg:p-5">
           @if (error()) {
             <div role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger">{{ error() }}</div>
           }
@@ -64,7 +64,7 @@ function fieldOf(code: string): Field | null {
           <button ccButton size="lg" type="submit" [disabled]="busy() || email().trim() === ''">@if (busy()) {<ng-container i18n="@@register.sending">Sending the code</ng-container>} @else {<ng-container i18n="@@register.sendCode">Send code</ng-container>}</button>
         </form>
       } @else {
-        <form (ngSubmit)="reset()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 md:p-6">
+        <form (ngSubmit)="reset()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 lg:p-5">
           @if (error()) {
             <div role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger">{{ error() }}</div>
           } @else if (notice()) {

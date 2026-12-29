@@ -40,26 +40,26 @@ const READ_AGAIN_TIMES = 5;
   selector: 'cc-wallet-page',
   imports: [RouterLink, ButtonComponent, CardTopUpComponent, RonPipe, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-10">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@wallet.title">Wallet</h1>
+    <main class="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-8">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@wallet.title">Wallet</h1>
       <div aria-live="polite">
         @if (error()) { <div role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
         @if (returned() === 'done') { <div role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" data-returned i18n="@@wallet.cardDone">Payment done. Your balance shows it within seconds.</div> }
         @if (returned() === 'cancelled') { <div role="status" class="mt-8 rounded border border-rim bg-surface p-4 text-sm font-semibold text-fg" data-returned i18n="@@wallet.cardCancelled">Payment cancelled. Nothing was paid.</div> }
       </div>
       @if (wallet(); as current) {
-        <section class="mt-8 rounded-lg border border-rim bg-surface p-6" aria-labelledby="balance-title" data-balance>
+        <section class="mt-6 rounded-lg border border-rim bg-surface p-6" aria-labelledby="balance-title" data-balance>
           <h2 id="balance-title" class="text-sm font-semibold text-fg-muted" i18n="@@wallet.balance">Balance</h2>
           <!-- The link beside the balance wraps under it on a phone; its name never says the page's own name. -->
           <div class="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-            <p class="font-display text-5xl font-bold leading-none text-fg">{{ current.balance | ron }}</p>
+            <p class="font-display text-figure font-bold text-fg">{{ current.balance | ron }}</p>
             <a routerLink="/spending" class="flex min-h-tap items-center text-sm font-semibold text-fg underline underline-offset-2" data-spending-link i18n="@@wallet.spendingLink">See what you spent</a>
           </div>
           <p class="mt-4 max-w-prose text-sm leading-6 text-fg-muted" i18n="@@wallet.topUpHint">Top it up with cash at the counter: staff need your email. Choose <span class="font-semibold text-fg">My wallet</span> under <span class="font-semibold text-fg">Pay with</span> on your ticket to pay from it.</p>
         </section>
         <cc-card-top-up />
 
-        <h2 class="mt-10 font-display text-2xl font-bold text-fg" id="history-title" tabindex="-1" i18n="@@wallet.history">History</h2>
+        <h2 class="mt-10 font-display text-section font-bold text-fg" id="history-title" tabindex="-1" i18n="@@wallet.history">History</h2>
         @if (current.entries.length) {
           <cc-table-frame class="mt-4" label="History" i18n-label="@@wallet.history">
             <!-- Two columns, the time under what happened: with one of its own, the amount was out of view on a phone. -->

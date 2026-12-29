@@ -19,8 +19,8 @@ export class ChipComponent {
   readonly pressed = input(false);
   readonly tone = input<FoodTone | null>(null);
   readonly classes = computed(() =>
-    'inline-flex min-h-tap items-center gap-2 rounded border px-4 text-sm font-semibold transition-colors duration-quick ease-out ' +
-    (this.pressed() ? 'border-action bg-action text-on-action' : 'border-rim-strong bg-surface text-fg hover:bg-sunken'));
+    'inline-flex min-h-tap items-center gap-2 rounded border px-3 text-sm font-semibold transition-colors duration-quick ease-out ' +
+    (this.pressed() ? 'border-action bg-action text-on-action' : 'border-rim-strong/60 bg-surface text-fg hover:bg-sunken'));
 
   mark(tone: FoodTone): string {
     return `${FOOD_FILL[tone]}${this.pressed() ? ' ring-1 ring-on-action' : ''}`;

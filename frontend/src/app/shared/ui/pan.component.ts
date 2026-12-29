@@ -36,14 +36,14 @@ export function panState(left: number, total: number): PanState {
   imports: [RonPipe],
   template: `
     <article class="flex h-full flex-col rounded border border-rim bg-surface" [attr.data-state]="state()">
-      <div class="flex items-center gap-2 border-b border-rim px-4 py-2">
+      <div class="flex items-center gap-2 border-b border-rim px-4 py-1.5">
         <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill()" aria-hidden="true"></span>
         <p class="text-sm text-fg-muted">{{ categoryText() }}</p>
       </div>
-      <div class="flex flex-1 flex-col gap-4 p-4">
+      <div class="flex flex-1 flex-col gap-3 p-4">
         <div>
-          <h3 [id]="nameId" class="font-display text-lg font-bold leading-snug text-fg">{{ name() }}</h3>
-          <p class="mt-1 font-display text-base text-fg">{{ price() | ron }}</p>
+          <h3 [id]="nameId" class="font-display text-base font-bold leading-snug text-fg">{{ name() }}</h3>
+          <p class="mt-0.5 font-display text-sm text-fg">{{ price() | ron }}</p>
           @if (description()) {
             <p [id]="descriptionId" class="mt-2 text-sm text-fg-muted" [class.line-clamp-1]="long() && !expanded()" data-pan-description>{{ description() }}</p>
             @if (long()) {
@@ -63,10 +63,10 @@ export function panState(left: number, total: number): PanState {
         </div>
         <div class="mt-auto">
           <div role="meter" aria-label="Portions left" i18n-aria-label="@@pan.portionsLeft" [attr.aria-valuenow]="shownLeft()" aria-valuemin="0" [attr.aria-valuemax]="total()"
-            [attr.aria-valuetext]="label()" class="h-3 overflow-hidden rounded-sm bg-sunken" [class.hatch]="state() === 'soldout'">
+            [attr.aria-valuetext]="label()" class="h-1.5 overflow-hidden rounded-sm bg-sunken" [class.hatch]="state() === 'soldout'">
             <div class="h-full transition-[width] duration-reveal ease-out" [class]="fill()" [style.width.%]="shownPercent()" data-pan-fill></div>
           </div>
-          <p class="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 font-display text-base">
+          <p class="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 font-display text-sm">
             <span class="font-bold" [class]="state() === 'soldout' ? 'text-soldout' : 'text-fg'">{{ label() }}</span>
             <span class="text-sm text-fg-muted" i18n="@@pan.of">of {{ total() }}</span>
           </p>

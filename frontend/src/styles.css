@@ -108,6 +108,14 @@
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Density: sized for a finger by default; on a wide screen with a mouse, controls, titles and figures are smaller, so a
+   working page shows more of its work. A touch laptop or tablet (coarse pointer) keeps the finger's sizes, and a field
+   keeps 16 px text there, below which iOS zooms the page. 36 px is over WCAG 2.2 AA's 24 px (2.5.8). */
+:root { --tap: 2.75rem; --tap-sm: 2.75rem; --text-page: 1.875rem; --text-section: 1.25rem; --text-figure: 2rem; --text-control: 1rem; }
+@media (min-width: 1024px) and (pointer: fine) {
+  :root { --tap: 2.25rem; --tap-sm: 1.75rem; --text-page: 1.75rem; --text-section: 1.125rem; --text-figure: 1.75rem; --text-control: .875rem; }
+}
+
 * { box-sizing: border-box; }
 body { margin: 0; background: rgb(var(--canvas)); }
 /* The sticky top bar and, on a phone, the fixed bottom bar never cover what is scrolled to or focused (WCAG 2.4.11). */
@@ -166,7 +174,7 @@ h1[tabindex="-1"]:focus-visible { outline: none; }
   .cc-table { @apply w-full border-separate border-spacing-0 text-left text-sm text-fg; }
   .cc-table caption { @apply px-3 pb-2 pt-3 text-left font-display text-lg font-bold; }
   .cc-table th { @apply sticky top-0 z-10 whitespace-nowrap border-b border-rim-strong bg-surface px-3 py-2 align-middle font-semibold text-fg-muted; }
-  .cc-table td { @apply border-b border-rim bg-surface px-3 py-2 align-top; }
+  .cc-table td { @apply border-b border-rim/60 bg-surface px-3 py-2 align-top; }
   .cc-table tbody:last-child tr:last-child td { @apply border-b-0; }
   .cc-table .cc-num { @apply whitespace-nowrap text-right font-display; }
   .cc-table-sticky-first th:first-child, .cc-table-sticky-first td:first-child { @apply sticky left-0 border-r border-r-rim; }
@@ -178,6 +186,10 @@ h1[tabindex="-1"]:focus-visible { outline: none; }
   .cc-table tr[data-found] > td { @apply bg-sunken; box-shadow: inset 0 2px 0 rgb(var(--action)), inset 0 -2px 0 rgb(var(--action)); }
   .cc-table tr[data-found] > td:first-child { box-shadow: inset 2px 2px 0 rgb(var(--action)), inset 0 -2px 0 rgb(var(--action)); }
   .cc-table tr[data-found] > td:last-child { box-shadow: inset -2px 2px 0 rgb(var(--action)), inset 0 -2px 0 rgb(var(--action)); }
+  /* The numbers of a page in one strip (KPI tiles): one frame, hairlines between the tiles. Each tile draws its right and
+     bottom line and the frame clips the outer ones, so a last row that is not full leaves no filled gap. */
+  .cc-kpis { @apply overflow-hidden rounded border border-rim bg-surface; }
+  .cc-kpis > li { box-shadow: 1px 0 0 rgb(var(--rim)), 0 1px 0 rgb(var(--rim)); }
   .cc-expanded-body { @apply sticky left-3; width: calc(100cqw - 1.5rem); }
 }
 

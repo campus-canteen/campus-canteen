@@ -19,7 +19,7 @@ export type DeltaSense = 'up-good' | 'up-bad' | 'neutral';
  * arrives, at once under reduced motion), an optional "of N", an optional change against a named point ("+3 since
  * 10:00"), signed so it reads without colour and coloured by whether that direction is good, and an optional
  * sparkline. Screen readers get the final number only, never the count. On a live page (`pulse`, Today) a number that
- * changes after it first showed pulses once, a ring that widens and fades from the tile (D51), never under reduced
+ * changes after it first showed pulses once, a ring inside its edge that fades (D51), never under reduced
  * motion. With `money` the figure is an amount in RON, written as every price is ("37,75 RON"): it counts up in whole
  * RON and ends on the exact amount, which is what a screen reader gets.
  */
@@ -27,11 +27,11 @@ export type DeltaSense = 'up-good' | 'up-bad' | 'neutral';
   selector: 'cc-kpi',
   imports: [ChartComponent],
   template: `
-    <div class="flex h-full flex-col gap-1 rounded border border-rim bg-surface p-4" [class.animate-pulse-once]="pulsing()"
+    <div class="flex h-full flex-col gap-1 px-4 py-3" [class.animate-pulse-once]="pulsing()"
       [attr.data-pulse]="pulsing() ? '' : null" (animationend)="pulsing.set(false)">
       <p class="text-sm font-semibold text-fg-muted">{{ label() }}</p>
       <p class="flex flex-wrap items-baseline gap-x-2 font-display text-fg">
-        <span class="text-4xl font-bold leading-none" aria-hidden="true" data-kpi-value>{{ figure(shown()) }}</span>
+        <span class="text-figure font-bold" aria-hidden="true" data-kpi-value>{{ figure(shown()) }}</span>
         <span class="sr-only">{{ figure(value()) }}</span>
         @if (of() !== null) { <span class="text-base font-semibold text-fg-muted" i18n="@@kpi.of">of {{ number(of()!) }}</span> }
       </p>

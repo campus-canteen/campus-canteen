@@ -17,33 +17,53 @@ import { ProfileNameComponent } from './profile-name.component';
   selector: 'cc-staff-profile-page',
   imports: [ProfileNameComponent, LanguageSwitchComponent, ChangePasswordComponent, SessionsComponent],
   template: `
-    <main class="mx-auto max-w-2xl px-4 py-6 md:px-8 md:py-10">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@profile.title">Profile</h1>
-      <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="profile-name-title">
-        <h2 id="profile-name-title" class="font-display text-xl font-bold text-fg" i18n="@@me.account">Account</h2>
-        @if (profile(); as current) {
-          <cc-profile-name class="mt-3" [profile]="current" (saved)="profile.set($event)" />
-        } @else if (loadError()) {
-          <p role="alert" class="mt-3 text-sm font-semibold text-danger">{{ loadError() }}</p>
-        } @else {
-          <p class="mt-3 text-sm text-fg-muted" i18n="@@profile.loading">Loading your profile.</p>
-        }
-      </section>
-      <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="profile-language-title">
-        <h2 id="profile-language-title" class="font-display text-xl font-bold text-fg" i18n="@@language.title">Language</h2>
-        <p class="mb-3 mt-1 text-sm text-fg-muted" i18n="@@profile.languageHint">Saved to your account. Changing it reloads the page.</p>
-        <cc-language-switch (saved)="profile.set($event)" />
-      </section>
-      <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="profile-password-title">
-        <h2 id="profile-password-title" class="font-display text-xl font-bold text-fg" i18n="@@password.change">Change password</h2>
-        <p class="mb-4 mt-1 text-sm text-fg-muted" i18n="@@me.passwordHint">Your other devices are signed out when it changes.</p>
-        <cc-change-password />
-      </section>
-      <section class="mt-8 rounded-lg border border-rim bg-surface p-4" aria-labelledby="profile-sessions-title" data-sessions-section>
-        <h2 id="profile-sessions-title" class="font-display text-xl font-bold text-fg" i18n="@@sessions.title">Where you are signed in</h2>
-        <p class="mb-4 mt-1 text-sm text-fg-muted" i18n="@@sessions.hint">Sign out a device you no longer use, or every device at once.</p>
-        <cc-sessions />
-      </section>
+    <main class="mx-auto max-w-4xl px-4 py-6 md:px-8 md:py-8">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@profile.title">Profile</h1>
+      <div class="mt-6 divide-y divide-rim rounded-lg border border-rim bg-surface">
+        <section class="p-4 lg:p-5 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8" aria-labelledby="profile-name-title">
+          <div>
+            <h2 id="profile-name-title" class="font-display text-section font-bold text-fg" i18n="@@me.account">Account</h2>
+          </div>
+          <div class="mt-3 min-w-0 md:mt-0">
+            @if (profile(); as current) {
+              <cc-profile-name [profile]="current" (saved)="profile.set($event)" />
+            } @else if (loadError()) {
+              <p role="alert" class="text-sm font-semibold text-danger">{{ loadError() }}</p>
+            } @else {
+              <p class="text-sm text-fg-muted" i18n="@@profile.loading">Loading your profile.</p>
+            }
+          </div>
+        </section>
+        <section class="p-4 lg:p-5 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8" aria-labelledby="profile-language-title">
+          <div>
+            <h2 id="profile-language-title" class="font-display text-section font-bold text-fg" i18n="@@language.title">Language</h2>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@profile.languageHint">Saved to your account. Changing it reloads the page.</p>
+          </div>
+          <div class="mt-3 min-w-0 md:mt-0">
+            <cc-language-switch (saved)="profile.set($event)" />
+          </div>
+        </section>
+      </div>
+      <div class="mt-6 divide-y divide-rim rounded-lg border border-rim bg-surface">
+        <section class="p-4 lg:p-5 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8" aria-labelledby="profile-password-title">
+          <div>
+            <h2 id="profile-password-title" class="font-display text-section font-bold text-fg" i18n="@@password.change">Change password</h2>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@me.passwordHint">Your other devices are signed out when it changes.</p>
+          </div>
+          <div class="mt-3 min-w-0 md:mt-0">
+            <cc-change-password />
+          </div>
+        </section>
+        <section class="p-4 lg:p-5 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8" aria-labelledby="profile-sessions-title" data-sessions-section>
+          <div>
+            <h2 id="profile-sessions-title" class="font-display text-section font-bold text-fg" i18n="@@sessions.title">Where you are signed in</h2>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@sessions.hint">Sign out a device you no longer use, or every device at once.</p>
+          </div>
+          <div class="mt-3 min-w-0 md:mt-0">
+            <cc-sessions />
+          </div>
+        </section>
+      </div>
     </main>
   `
 })

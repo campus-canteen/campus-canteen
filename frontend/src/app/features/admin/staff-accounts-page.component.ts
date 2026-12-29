@@ -88,8 +88,8 @@ function messageOf(error: unknown, fallback: string): string {
   selector: 'cc-staff-accounts-page',
   imports: [FormsModule, ButtonComponent, ChipComponent, DialogComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
   template: `
-    <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.staffAccounts">Staff accounts</h1>
+    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.staffAccounts">Staff accounts</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@staff.intro">The canteen manager and counter staff. A change applies at the person’s next step: a deactivated account is signed out and cannot sign in again until it is reactivated.</p>
 
       <div aria-live="polite">
@@ -97,8 +97,8 @@ function messageOf(error: unknown, fallback: string): string {
         @if (error()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
       </div>
 
-      <section aria-labelledby="add-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6">
-        <h2 id="add-heading" class="font-display text-2xl font-bold text-fg" i18n="@@staff.add">Add a staff account</h2>
+      <section aria-labelledby="add-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5">
+        <h2 id="add-heading" class="font-display text-section font-bold text-fg" i18n="@@staff.add">Add a staff account</h2>
         <form (ngSubmit)="create()" novalidate class="mt-5 grid gap-5 md:grid-cols-2">
           <cc-field label="Name" i18n-label="@@field.name" [error]="fieldError().name ?? ''">
             <input ccInput name="name" autocomplete="off" [(ngModel)]="name">
@@ -126,7 +126,7 @@ function messageOf(error: unknown, fallback: string): string {
       </section>
 
       <section aria-labelledby="list-heading" class="mt-10">
-        <h2 id="list-heading" class="font-display text-2xl font-bold text-fg">
+        <h2 id="list-heading" class="font-display text-section font-bold text-fg">
           <ng-container i18n="@@staff.accounts">Accounts</ng-container>@if (staff().length) {&ngsp;<span class="font-normal text-fg-muted" i18n="@@staff.activeOf">({{ activeCount() }} active of {{ staff().length }})</span> }
         </h2>
         @if (loading() && !staff().length) {
@@ -166,17 +166,17 @@ function messageOf(error: unknown, fallback: string): string {
                     <!-- From 1024 px the actions wrap when the row has no room for all three (Romanian at 1440 px, #149); below it the frame
                          scrolls sideways as before (UI4). A button never breaks. -->
                     <td>
-                      <div class="flex flex-nowrap justify-end gap-2 lg:flex-wrap">
-                        <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="switchRole(account)"
+                      <div class="flex flex-nowrap justify-end gap-1.5 lg:flex-wrap">
+                        <button ccButton size="sm" variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="switchRole(account)"
                                 [attr.aria-label]="roleTexts[otherRole(account)].makeNamed(account.name)">{{ roleTexts[otherRole(account)].make }}</button>
                         @if (account.isActive) {
-                          <button ccButton variant="danger" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="setActive(account, false)"
+                          <button ccButton size="sm" variant="danger" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="setActive(account, false)"
                                   [attr.aria-label]="deactivateNamed(account.name)" i18n="@@staff.deactivate">Deactivate</button>
                         } @else {
-                          <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="setActive(account, true)"
+                          <button ccButton size="sm" variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="setActive(account, true)"
                                   [attr.aria-label]="reactivateNamed(account.name)" i18n="@@staff.reactivate">Reactivate</button>
                         }
-                        <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="openReset(account)" aria-haspopup="dialog"
+                        <button ccButton size="sm" variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === account.id" (click)="openReset(account)" aria-haspopup="dialog"
                                 [attr.aria-label]="resetNamed(account.name)" i18n="@@staff.resetPassword">Reset password</button>
                       </div>
                     </td>

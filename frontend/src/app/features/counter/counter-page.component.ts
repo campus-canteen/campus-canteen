@@ -64,10 +64,10 @@ interface ActionMessages {
   selector: 'cc-counter-page',
   imports: [FormsModule, NgTemplateOutlet, ButtonComponent, FieldComponent, InputDirective, IconComponent, TableFrameComponent, TableComponent, ExportCsvComponent, DialogComponent, QrScannerComponent, WalletDeskComponent, RonPipe],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
+    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.counter">Counter</h1>
+          <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.counter">Counter</h1>
           @if (clock.day(); as day) {
             <p class="mt-2 text-base text-fg-muted" i18n="@@counter.intro"><span class="font-display font-semibold text-fg">{{ format(day.today) }}</span>. Hand out each order in its pickup window.</p>
           }
@@ -92,7 +92,7 @@ interface ActionMessages {
       </div>
 
       @if (noMenu()) {
-        <div class="mt-8 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
+        <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
           <p class="font-display text-xl font-bold text-fg" i18n="@@counter.noMenu">No menu is published for today.</p>
           <p class="mt-1 max-w-prose text-sm text-fg-muted" i18n="@@counter.noMenuHint">There are no orders to hand out. The canteen manager publishes the menus.</p>
         </div>
@@ -138,7 +138,7 @@ interface ActionMessages {
             } @else {
               <section class="mt-8" [attr.aria-labelledby]="'window-' + window.start" data-window>
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <h2 [id]="'window-' + window.start" class="font-display text-2xl font-bold text-fg">{{ windowLabel(window) }}</h2>
+                  <h2 [id]="'window-' + window.start" class="font-display text-section font-bold text-fg">{{ windowLabel(window) }}</h2>
                   @if (window.state === 'now') { <span class="rounded bg-sunken px-2 py-0.5 text-sm font-semibold text-fg" i18n="@@counter.now">Now</span> }
                   @else if (window.state === 'ended') { <span class="rounded bg-sunken px-2 py-0.5 text-sm font-semibold text-fg-muted" i18n="@@counter.ended">Ended</span> }
                   <span class="text-sm text-fg-muted" i18n="@@counter.toCollect"><span class="font-display font-semibold text-fg">{{ window.toCollect }}</span> to collect</span>

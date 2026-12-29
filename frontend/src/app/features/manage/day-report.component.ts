@@ -54,8 +54,8 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
   selector: 'cc-day-report',
   imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, SortHeaderComponent, ExportCsvComponent, TakingsComponent],
   template: `
-    <h2 class="font-display text-2xl font-bold text-fg">{{ format(report().date) }}</h2>
-    <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="The day in numbers" i18n-aria-label="@@report.inNumbers">
+    <h2 class="font-display text-section font-bold text-fg">{{ format(report().date) }}</h2>
+    <ul class="cc-kpis mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="The day in numbers" i18n-aria-label="@@report.inNumbers">
       <li class="col-span-2 sm:col-span-1"><cc-kpi label="Ordered" i18n-label="@@manage.ordered" [value]="report().portionsOrdered" [of]="report().portionsTotal" /></li>
       <li><cc-kpi label="To collect" i18n-label="@@manage.toCollect" [value]="report().toCollect" /></li>
       <li><cc-kpi label="Picked up" i18n-label="@@manage.pickedUp" [value]="report().pickedUp" /></li>
@@ -63,11 +63,11 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
       <li><cc-kpi label="Turned away" i18n-label="@@manage.turnedAway" [value]="report().turnedAway" /></li>
     </ul>
 
-    <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-takings-heading" data-report-takings>
+    <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="report-takings-heading" data-report-takings>
       <cc-takings [takings]="report().takings" chartId="report-takings" headingId="report-takings-heading" [level]="3" what="report-takings" [from]="report().date" />
     </section>
 
-    <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-dishes-heading">
+    <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="report-dishes-heading">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h3 id="report-dishes-heading" class="font-display text-xl font-bold text-fg" i18n="@@nav.dishes">Dishes</h3>
         @if (dishes().length) { <cc-chart-choice chartId="report-dishes" [forms]="dishForms()" /> }
@@ -103,7 +103,7 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
       }
     </section>
 
-    <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="report-windows-heading">
+    <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="report-windows-heading">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h3 id="report-windows-heading" class="font-display text-xl font-bold text-fg" i18n="@@manage.pickupWindows">Pickup windows</h3>
         @if (windows().length) { <cc-chart-choice chartId="report-windows" [forms]="windowForms" /> }

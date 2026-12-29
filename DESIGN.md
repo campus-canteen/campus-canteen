@@ -39,20 +39,20 @@ colors:
 typography:
   display:
     fontFamily: "Archivo Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "3rem"
+    fontSize: "1.875rem"
     fontWeight: 700
-    lineHeight: 1
+    lineHeight: 1.15
     fontVariation: "'wdth' 87.5"
     fontFeature: "'tnum'"
   headline:
     fontFamily: "Archivo Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.5rem"
+    fontSize: "1.25rem"
     fontWeight: 700
-    lineHeight: 1.2
+    lineHeight: 1.3
     fontVariation: "'wdth' 87.5"
   title:
     fontFamily: "Archivo Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.125rem"
+    fontSize: "1rem"
     fontWeight: 700
     lineHeight: 1.375
     fontVariation: "'wdth' 87.5"
@@ -69,11 +69,11 @@ typography:
     lineHeight: 1.25
 rounded:
   sm: "2px"
-  DEFAULT: "4px"
-  md: "6px"
-  lg: "8px"
+  DEFAULT: "3px"
+  lg: "4px"
 spacing:
   tap: "44px"
+  tap-desktop: "36px"
   control-x: "16px"
   pan: "16px"
   panel: "24px"
@@ -152,7 +152,7 @@ Mode: Operate everywhere. People come to get a job done: order lunch before the 
 Every colour is a CSS variable stored as RGB channels (Tailwind's opacity modifiers work on them); `tailwind.config.js` **replaces** Tailwind's palette, so no raw colour can be used. The theme follows the device unless the user picks *Light* or *Dark* (`ThemeStore`, `data-theme` on `<html>`). Contrast is checked by `src/styles.contrast.spec.ts` in both themes: text pairs at 4.5:1 or more, fills, control rims and the focus ring at 3:1 or more.
 
 ### Primary
-- **Graphite action** (`action`, light `#1B2026`, dark `#EEECE7`): the primary button and every chosen thing (a chip, a pickup window, the current page in the staff rail). It is the text colour used as a fill, so the one strong mark on a screen is always "this is the action" or "this is chosen", never decoration. Text on it is `on-action` (`#F7F8F9` / `#15181B`).
+- **Graphite action** (`action`, light `#1B2026`, dark `#EEECE7`): the primary button and every chosen thing (a chip, a pickup window). It is the text colour used as a fill, so the one strong mark on a screen is always "this is the action" or "this is chosen", never decoration. Text on it is `on-action` (`#F7F8F9` / `#15181B`).
 
 ### Secondary: food, by category
 - **Saffron** (`soup`, `#9E6812` / `#E8B04A`), **paprika** (`main`, `#C0461C` / `#EE7C4B`), **herb** (`side`, `#3E7B35` / `#82BC63`), **beet** (`dessert`, `#A23B6B` / `#E07AA6`): a pan's fill bar, a category's square mark, the strip beside a dish on the ticket. `shared/ui/food.ts` matches a category by name; any other category is steel.
@@ -188,9 +188,9 @@ Two faces, bundled from `@fontsource-variable` (OFL, no CDN), both with tabular 
 - **Public Sans**: everything else. The whole page uses tabular numbers (`font-variant-numeric: tabular-nums` on `:root`).
 
 ### Hierarchy
-- **Display** (Archivo 700, 2.25rem, 3rem from 768 px, line-height 1): the page's `h1`; the chosen pickup time on the ticket and the stub (3.75rem; 4.5rem on the stub from 768 px).
-- **Headline** (Archivo 700, 1.5rem): section headings (`Portions per dish`, `Pickup windows`, `Add a dish`).
-- **Title** (Archivo 700, 1.125rem): a dish's name in a pan, a day in the week page.
+- **Display** (Archivo 700, `text-page`: 1.875rem, 1.75rem on a desktop): the page's `h1`; the chosen pickup time is larger, 2.25rem on the ticket and 3rem on the stub.
+- **Headline** (Archivo 700, `text-section`: 1.25rem, 1.125rem on a desktop): section headings (`Portions per dish`, `Pickup windows`, `Add a dish`).
+- **Title** (Archivo 700, 1rem): a dish's name in a pan, a day in the week page.
 - **Body** (Public Sans 400, 1rem, line-height 1.5; 0.875rem for secondary text): intros are held to `max-w-prose`.
 - **Label** (Public Sans 600, 0.875rem): field labels, buttons, chips.
 
@@ -206,6 +206,21 @@ Two faces, bundled from `@fontsource-variable` (OFL, no CDN), both with tabular 
 - **Pages** start with an `h1` and one short intro, then their panels. Pans sit in a grid by category (one column on a phone, more as the width allows); the pickup windows are one strict column, like a timetable. Tables appear only from 1024 px (1280 px for the staff accounts); below that each row is a card. D51 replaces those cards with tables (*Data* below), page by page in Sprint 6 item 9; until a page is rebuilt, this sentence describes it. The counter (C2) groups orders under their pickup window's time as a headline; a window that has ended folds into one row on a panel (a `details` whose summary says what it still has to collect, with a chevron that turns when open), so what is still to hand out stays on top.
 - **Never covered:** `scroll-padding` keeps the sticky and fixed bars off what is focused or scrolled to.
 
+### Density (D80)
+
+One set of variables in `styles.css`, two values each. The default is made for a finger; from 1024 px with a mouse (`pointer: fine`) everything a person presses, and every title and figure, is smaller, so a working page shows more of its work. A tablet or a touch laptop keeps the finger's sizes at any width.
+
+| Variable (class) | Touch | Desktop with a mouse | Used by |
+| --- | --- | --- | --- |
+| `--tap` (`min-h-tap`, `h-tap`, `w-tap`) | 44 px | 36 px | every control |
+| `--tap-sm` (`min-h-tap-sm`) | 44 px | 28 px | a table row's actions, the rail's account actions (`size="sm"`) |
+| `--text-page` (`text-page`) | 30 px | 28 px | the page's `h1` |
+| `--text-section` (`text-section`) | 20 px | 18 px | section headings |
+| `--text-figure` (`text-figure`) | 32 px | 28 px | a KPI's number, the wallet's balance |
+| `--text-control` (`text-control`) | 16 px | 14 px | text typed in a field (iOS zooms the page below 16) |
+
+**What belongs together shares one frame:** hairlines between its parts, not a box each (the KPI strip, the pickup windows, the ways to pay, Me's sections).
+
 ## Elevation & Depth
 
 Flat steel with one lift. Panels and pans are separated by a hairline rim and a step in tone (counter, pan, well), not by shadow.
@@ -215,49 +230,49 @@ Flat steel with one lift. Panels and pans are separated by a hairline rim and a 
 
 ## Shapes
 
-Tight radii, as on a gastronorm pan: 4 px (`rounded`) for pans, chips, controls, window slots, KPI tiles and a table's frame; 8 px (`rounded-lg`) only for panels and the ticket; 2 px (`rounded-sm`) for marks, fill bars and legend keys. Tailwind's radii are replaced, so a soft round card cannot creep in.
+Tight radii, as on a gastronorm pan (tightened by D80): 3 px (`rounded`) for pans, chips, controls, a list's or a table's frame and the KPI strip; 4 px (`rounded-lg`) only for panels and the ticket; 2 px (`rounded-sm`) for marks, fill bars and legend keys. Tailwind's radii are replaced, so a soft round card cannot creep in.
 
 **Not every corner is rounded** (M1, 30 Nov 2026). A radius is chosen per corner, and the default is the smallest that reads:
 
 - **Square** where an edge meets something: a bar or column at its baseline, the parts of a stacked bar (each other and the bar's ends, so the bar reads as one whole and no part as a pill), table cells, a sticky column's edge, a header's rule, a strip that runs to its container's edge.
 - **2 px** on the free end of a mark (a bar's tip, a column's cap, a capacity track's top) and on small keys and marks: a touch off square, never a pill.
-- **4 px** on what a person presses or reads as one thing (controls, pans, KPI tiles, a table's frame, the tooltip); **8 px** only on panels and the ticket, the few things that sit on the counter on their own.
+- **3 px** on what a person presses or reads as one thing (controls, pans, the KPI strip, a table's frame, the tooltip); **4 px** only on panels and the ticket, the few things that sit on the counter on their own.
 - Never a radius bigger than the thing's own corner calls for, and never `rounded-full` except a dot. The ticket has a perforation: a dashed rule with a half-circle notch cut into each edge, and the stub on My orders is set off by a dashed rim.
 
 ## Components
 
-All in `frontend/src/app/shared/ui/`; every interactive one is at least 44 px tall (`min-h-tap`) and keeps its native element.
+All in `frontend/src/app/shared/ui/`; every interactive one is `min-h-tap` tall (44 px on touch, 36 px on a desktop with a mouse, *Density*) and keeps its native element.
 
 ### Buttons
-- **Shape:** 4 px radius, 44 px tall, 16 px side padding, Public Sans 600 at 0.875rem; `size="lg"` is 56 px with the display face.
+- **Shape:** 3 px radius, `--tap` tall, 14 px side padding, Public Sans 600 at 0.875rem; `size="lg"` is 8 px taller with the display face; `size="sm"` (`--tap-sm`) is for a table row's actions.
 - **Primary:** `action` fill, `on-action` text; hover lightens the fill to 85 %.
-- **Secondary:** steel pan with the control rim; hover sinks to the well. **Quiet:** no rim until hovered. **Danger:** danger text and rim on steel; hover tints danger-soft.
+- **Secondary:** steel pan with the control rim at 60 %; hover sinks to the well. **Quiet:** no rim until hovered. **Danger:** danger text and rim on steel; hover tints danger-soft.
 - **Disabled:** the well, muted text, a hairline rim, `not-allowed` cursor.
 
 ### Chips
-- `button[ccChip]` with `aria-pressed`: steel with the control rim; pressed is the `action` fill. An optional food square before the text (`tone`). Used for the menu's days, the role switch, the theme switch and a dish's allergens in Dishes.
+- `button[ccChip]` with `aria-pressed`: steel with the control rim at 60 %; pressed is the `action` fill. An optional food square before the text (`tone`). Used for the menu's days, the role switch and a dish's allergens in Dishes.
 
 ### Inputs / Fields
-- `cc-field` wraps `input[ccInput]`: the label above (0.875rem, 600), the input 44 px on steel with the control rim, the hint or the error below, joined with `aria-describedby`; an error turns the rim and its text `danger` and sets `aria-invalid`. Hover darkens the rim to the text colour.
-- **A secret** (every password and the administrator's code, Sprint 6 item 10) is `input[ccInput][ccSecret]` with a reveal button (`button[ccReveal]`) in the field: a quiet 44 px square inside the input's right edge, the eye icon (an eye struck through while the text shows), `text-fg-muted` turning `text-fg` on hover, no fill and no rim of its own; the input keeps `pr-12` so text never runs under it. The button sits beside the label, not inside it, so the field's name stays the label alone; its own name says what it does (*Show password* / *Hide password*, *Show code* / *Hide code*) and `aria-pressed` whether the text shows. A pointer press leaves the focus and the caret in the input. Sending the form hides it again. A field that must match another (*Confirm password*) shows the mismatch as its own error, on submit, never while typing.
+- `cc-field` wraps `input[ccInput]`: the label above (0.875rem, 600), the input `--tap` tall on steel with the full control rim (nothing else shows where it is), the hint or the error below, joined with `aria-describedby`; an error turns the rim and its text `danger` and sets `aria-invalid`. Hover darkens the rim to the text colour.
+- **A secret** (every password and the administrator's code, Sprint 6 item 10) is `input[ccInput][ccSecret]` with a reveal button (`button[ccReveal]`) in the field: a quiet square (`--tap`) inside the input's right edge, the eye icon (an eye struck through while the text shows), `text-fg-muted` turning `text-fg` on hover, no fill and no rim of its own; the input keeps `pr-12` so text never runs under it. The button sits beside the label, not inside it, so the field's name stays the label alone; its own name says what it does (*Show password* / *Hide password*, *Show code* / *Hide code*) and `aria-pressed` whether the text shows. A pointer press leaves the focus and the caret in the input. Sending the form hides it again. A field that must match another (*Confirm password*) shows the mismatch as its own error, on submit, never while typing.
 
-- **A choice of one** (*Pay with* on the ticket, D66) is a `fieldset` of native radios, each in a `label` with the control rim, at least 44 px: the option's name (600) and one line of what it means now (*7.50 RON left after this order.*). The chosen one is the `action` fill, the radio in `currentColor`, so it reads in forced colours too; a disabled one has the hairline rim and `fg-muted` text, and its line says why.
+- **A choice of one** (*Pay with* on the ticket, D66) is a `fieldset` of native radios in one frame with a hairline between them, each in a `label` at least `--tap` tall: the option's name (600) and one line of what it means now (*7.50 RON left after this order.*). The chosen one sits on the well with its radio filled, which reads in forced colours too; a disabled one has `fg-muted` text, and its line says why.
 
 ### Navigation
 - **Student:** top links and the bottom bar; the current place is a steel-well tab with `aria-current="page"`; the Ticket item carries the cart's count.
-- **Staff rail:** each page a 44 px row with its icon; the current page is the `action` fill, and only the other rows react to hover. Folded to the strip, each row is a 44 px icon whose name shows beside it on hover and keyboard focus in a small `surface` panel with the `rim-strong` hairline and the lift (never `title`); the link's own text stays its name for screen readers. The panel starts at the icon's edge, so the pointer can move onto it, and Escape puts every name away until another icon is reached (WCAG 1.4.13).
+- **Staff rail:** 240 px wide, each page a row with its icon; the current page sits on the well with a 2 px edge in `action` (`shadow-current`) and semibold text, the others are `fg-muted`, and only they react to hover. Its foot holds the account, *Sign out* and *Change password* as quiet small buttons, and the theme; the language is in *Profile* (D80). Folded to the strip, each row is a 44 px icon whose name shows beside it on hover and keyboard focus in a small `surface` panel with the `rim-strong` hairline and the lift (never `title`); the link's own text stays its name for screen readers. The panel starts at the icon's edge, so the pointer can move onto it, and Escape puts every name away until another icon is reached (WCAG 1.4.13).
 
 ### The pan (signature)
 `cc-pan`: a rectangular steel pan with a header strip (the category's food square and its name), the dish's name and price, a `meter` of the portions left out of those cooked filled in the food colour, then "N left" and "of M". At 20 % or less it says "Only N left"; at zero the track is **hatched** and it says "Sold out". Every state reads without colour. The fill eases in from empty when the pan arrives and to its new level when the portions change (`reveal`, UI5). Under the price, the dish's description in `fg-muted` (one line when longer than about a line, `DESCRIPTION_PREVIEW`, with a quiet underlined *More* / *Less* of 44 px, `aria-expanded`, its hidden words naming the dish) and its allergens (see *Allergens*).
 
 ### Allergens
-D49, AL2. **Words, never icons alone:** a dish's allergens read "Allergens: Gluten, Milk" (the label `font-semibold`, the names in the EU list's order, as the API returns them). None entered reads **No allergens listed** in `fg-muted`, never "None" or "Allergen-free": it means the canteen entered none, not that the dish has none. No colour marks an allergen: `danger` is for errors and food colours are for food. The student's menu shows **one note** above the serving line, on a `sunken` ground with the hairline rim (a note, not a state): *Allergens are entered by the canteen. If you have an allergy, check at the counter.* Beside search, a disclosure (*Hide dishes with…*, showing the chosen count in a 2 px `action` badge when closed) opens a steel panel with a `fieldset` of the 14 allergens as real checkboxes styled as chips (`action` fill and checkmark when chosen, 4 px corners, wrapping at 360 px); dishes with no allergens listed stay shown, a status line counts the hidden dishes with *Show all*, and an empty state offers *Show all* when every dish is hidden. In Dishes the manager picks them as **toggle chips** (`button[ccChip]`, `aria-pressed`, the pressed `action` fill) in a `fieldset` named *Allergens*, all 14 in the list's order, with a line saying what none pressed means; the table lists them in words in an *Allergens* column.
+D49, AL2. **Words, never icons alone:** a dish's allergens read "Allergens: Gluten, Milk" (the label `font-semibold`, the names in the EU list's order, as the API returns them). None entered reads **No allergens listed** in `fg-muted`, never "None" or "Allergen-free": it means the canteen entered none, not that the dish has none. No colour marks an allergen: `danger` is for errors and food colours are for food. The student's menu shows **one note** above the serving line, on a `sunken` ground with the hairline rim (a note, not a state): *Allergens are entered by the canteen. If you have an allergy, check at the counter.* Beside search, a disclosure (*Hide dishes with…*, showing the chosen count in a 2 px `action` badge when closed) opens a steel panel with a `fieldset` of the 14 allergens as real checkboxes styled as chips (`action` fill and checkmark when chosen, 3 px corners, wrapping at 360 px); dishes with no allergens listed stay shown, a status line counts the hidden dishes with *Show all*, and an empty state offers *Show all* when every dish is hidden. In Dishes the manager picks them as **toggle chips** (`button[ccChip]`, `aria-pressed`, the pressed `action` fill) in a `fieldset` named *Allergens*, all 14 in the list's order, with a line saying what none pressed means; the table lists them in words in an *Allergens* column.
 
 ### The menu's hero band
 `cc-menu-hero` (UI5): the student menu opens on one panel with the day's `h1` and the one-line intro, then two cells under a hairline. **Where the day stands:** for today a ring (an 80 px SVG circle, the track in the well, the arc in `action`, the cutoff time inside) that drains toward the cutoff, showing the share of the day before the cutoff still left (from the API's clock), with "Orders close / in 1 h 5 min / at 10:00 today" beside it; a later day says the cutoff on that day, without a ring; a closed day turns the cell `closed-soft` with the empty ring and what the student can still do. A screen reader hears one sentence (the deadline), never the ring. **What is left:** the portions left across the menu (counting up as the day arrives) "of N portions left on this menu", one 12 px bar split by category in the food colours (square joins, a 2 px gap in the panel colour), each category's number in words below it, and how many dishes are sold out in `soldout`. The ring and the bar grow in once the menu has loaded.
 
 ### The window slot
-`button[ccWindowSlot]`: a pickup window in the timetable column: start in bold, "to" end, one 2–4 px mark per place (filled when booked, on one row at every width), then "N left" or "Full". Chosen is the `action` fill with `aria-pressed`; a full window is disabled.
+`button[ccWindowSlot]`: a pickup window in the timetable column, one framed list with hairlines between the windows (D80): start in bold, "to" end, one 2–4 px mark per place (filled when booked, on one row at every width), then "N left" or "Full". Chosen is the `action` fill with `aria-pressed`; a full window is disabled.
 
 ### Dialogs
 `cc-dialog` (PW3): the browser's `<dialog>` opened as modal, so the focus stays in it, the page behind is inert and Escape closes it. A `surface` panel, `rounded-lg`, the `rim` hairline and the lift, at most 28 rem wide (the viewport less 2 rem on a phone), over a `fg` backdrop at 40 %; its heading names it, *Close* (an icon, 44 px) at its top right, and it arrives with `animate-reveal` (none under reduced motion). Only for a short form about one thing the page already shows (change your password, reset a person's password) or a tool that works on it (the counter's scanner, D64); never for a message or a confirmation that a second click can do.
@@ -268,20 +283,20 @@ D49, AL2. **Words, never icons alone:** a dish's allergens read "Allergens: Glut
 `cc-cart-panel`: the cart as a ticket on a lifted panel: the day ("Lunch today, Tue 24 Nov"), the cutoff line, the dishes with a food strip and a − / + stepper, the perforation, the pickup windows, the chosen time large, the total and *Place pre-order*. The order page is the ticket's stub; straight after an order is placed (`?placed=1`) or changed (`?changed=1`) it **prints**: it slides down out of the counter's slot as its clip opens (`animate-print`, the count duration), once; opened from My orders it simply stands there.
 
 ### Tables (D51)
-`cc-table-frame` around a `table[ccTable]`: the toolbar (`[ccTableToolbar]`: a filter, *Export CSV*) above a 4 px frame that scrolls sideways and is a named region a keyboard can scroll. The header is the muted label face on steel with a control-rim rule below, sticky inside the frame (a long table gives the frame `maxHeight`); rows are parted by hairlines, numbers right-aligned in the display face (`td.cc-num`); `stickyFirst` keeps the first column in view with a hairline at its edge. A control the keyboard reaches in a frame scrolled sideways is brought clear of the frame's edge and of the sticky column, with room for its ring. A sortable header is `button[ccSortHeader]` in a `th` with `aria-sort`: the header's words and a chevron that shows only once the column is sorted.
+`cc-table-frame` around a `table[ccTable]`: the toolbar (`[ccTableToolbar]`: a filter, *Export CSV*) above a 3 px-cornered frame that scrolls sideways and is a named region a keyboard can scroll. The header is the muted label face on steel with a control-rim rule below, sticky inside the frame (a long table gives the frame `maxHeight`); rows are parted by hairlines at 60 %, a row's actions are `size="sm"`, numbers right-aligned in the display face (`td.cc-num`); `stickyFirst` keeps the first column in view with a hairline at its edge. A control the keyboard reaches in a frame scrolled sideways is brought clear of the frame's edge and of the sticky column, with room for its ring. A sortable header is `button[ccSortHeader]` in a `th` with `aria-sort`: the header's words and a chevron that shows only once the column is sorted.
 
 An **expanded row** holds a row's editor (a published menu's, a dish's): one cell spanning every column (`td.cc-expanded`) on the sunken steel, under the row it edits, which keeps its numbers in view. Its form (`.cc-expanded-body`) is exactly as wide as the frame and sticks to the frame's left edge, so on a phone it fits the screen while the table beside it scrolls (the frame is a size container; `cqw`). The *Edit* that opens it says so with `aria-expanded` and closes it again.
 
 ### Charts (D51)
-`cc-chart` draws a spec from the option builders in `shared/ui/charts/` as SVG. Marks: bars and columns at most 24 px with a 2 px rounded free end, square at the baseline; a stacked bar square throughout; lines 2 px with 8 px dots ringed in the panel colour; a 2 px gap in the panel colour between stacked parts; the range as a whisker with caps in the text colour, or as a 12 % wash of `chart-1`. Text: dish names and dates in the body face, every value and tick in the display face, all in text colours; a value at a bar's tip or on a column's cap, at a column's foot when whiskers are drawn over it. A legend only for two series or more, in HTML above the plot (not ECharts'): it wraps like text on a phone and pushes the plot down, and each key is drawn as its series is (a 12 px square with 2 px corners for bars, a line or a dashed line, a band, a whisker), so identity never rests on colour alone. The tooltip has 4 px corners. The tooltip is a steel panel with a control rim; the pointer can move onto it, and Escape puts it away. Beside horizontal bars a long name breaks onto a second line.
+`cc-chart` draws a spec from the option builders in `shared/ui/charts/` as SVG. Marks: bars and columns at most 24 px with a 2 px rounded free end, square at the baseline; a stacked bar square throughout; lines 2 px with 8 px dots ringed in the panel colour; a 2 px gap in the panel colour between stacked parts; the range as a whisker with caps in the text colour, or as a 12 % wash of `chart-1`. Text: dish names and dates in the body face, every value and tick in the display face, all in text colours; a value at a bar's tip or on a column's cap, at a column's foot when whiskers are drawn over it. A legend only for two series or more, in HTML above the plot (not ECharts'): it wraps like text on a phone and pushes the plot down, and each key is drawn as its series is (a 12 px square with 2 px corners for bars, a line or a dashed line, a band, a whisker), so identity never rests on colour alone. The tooltip has small corners. The tooltip is a steel panel with a control rim; the pointer can move onto it, and Escape puts it away. Beside horizontal bars a long name breaks onto a second line.
 
 **Pies and donuts (D54)**, only for the parts of one whole and at most 8: from 12 o'clock, clockwise, the parts in the order given; a 2 px gap in the panel colour between slices, square-edged; each slice's share outside it in the display face on a short leader line (short enough for a phone: a name there was cut to "…" at 360 px), and the legend naming each part with its value and share ("Picked up 88 (58 %)"); a zero part not drawn, but kept in the legend and the words; the donut's hole holds the total in the display face and what it counts in muted text. Other D54 forms: bars side by side (each part from the baseline), 100 % bars (each thing its own whole), a window's fill (booked as a share of a full-height track, *Full* in words) and columns above and below zero (the difference, a minus sign below). Switching a chart's form morphs its marks into the new form's (ECharts' universal transition), off under reduced motion; `cc-chart` takes a new form's height before drawing it, or the resize would cut the morph. A pie's shares, their leader lines and the donut's total never stand beside an empty ring: they come in once its slices are whole (ECharts' `finished`, not a set time: a switch from bars ran past 400 ms) and fade in over 200 ms; a pie redrawn as a pie (Today's refresh every minute) keeps them in view.
 
 ### Show as (D54)
-`cc-chart-choice`, in a chart's header: *Show as* and a segmented control (one 4 px-cornered frame with a control rim, square segments inside), a `radiogroup` of buttons, each a drawn icon of its form and its name, 44 px tall; the chosen one in the action fill. Where its heading row is narrower than 30 rem (a phone, or a narrow card such as Today's pickup windows at 1440 px) only the chosen one keeps its name in view (the others' stay for screen readers and as a tip), so four forms fit in 360 px; the row is a size container, so the card's width decides, not the viewport's (the French names ran out of that card in L4). *Show as* goes above the buttons when both do not fit on one line. Arrow keys, Home and End choose, and only the chosen one is in the tab order. Not shown for a chart with one form. The choice is remembered per browser, per chart (`ChartChoiceStore`).
+`cc-chart-choice`, in a chart's header: *Show as* and a segmented control (a sunken track with a hairline, the chosen part raised on `surface` with the control rim; the theme and language switches are the same, D80), a `radiogroup` of buttons, each a drawn icon of its form and its name, `--tap` tall with the track; the chosen one raised, never the action fill. Where its heading row is narrower than 30 rem (a phone, or a narrow card such as Today's pickup windows at 1440 px) only the chosen one keeps its name in view (the others' stay for screen readers and as a tip), so four forms fit in 360 px; the row is a size container, so the card's width decides, not the viewport's (the French names ran out of that card in L4). *Show as* goes above the buttons when both do not fit on one line. Arrow keys, Home and End choose, and only the chosen one is in the tab order. Not shown for a chart with one form. The choice is remembered per browser, per chart (`ChartChoiceStore`).
 
 ### The KPI tile
-`cc-kpi`: a figure, not a record, on a tile with 4 px corners: the label in the muted label face, the number in the display face at 2.25rem (counting up as it arrives), "of N" muted beside it, a change signed in words ("+3 since the last refresh"), `ok` or `danger` only by whether that direction is good, and a sparkline (a muted 2 px line, its last point in `chart-1`). On a live page (`pulse`, Today) a number that changes after it first showed **pulses once**: a ring in the `action` colour widens from the tile and fades (`animate-pulse-once`), while the number counts to its new value. With `money` the figure is an amount in RON, written as every price is (`formatRon`: two decimals, a no-break space, *RON*, in the reader's locale: *37,75 RON*): it counts up in whole RON and ends on the exact amount, which is the one a screen reader gets. An amount with its unit is wider than a count (about 15 rem for four digits), so a row of money tiles has fewer columns on a narrow screen: Spending's are one column on a phone, the total on a row of its own above the other two from `sm`, three columns from `lg`.
+`cc-kpi`: a figure, not a record. Its tiles stand in one strip (`ul.cc-kpis`, D80): one frame, hairlines between the tiles, no gap or box of their own. A tile holds the label in the muted label face, the number in the display face at `text-figure` (counting up as it arrives), "of N" muted beside it, a change signed in words ("+3 since the last refresh"), `ok` or `danger` only by whether that direction is good, and a sparkline (a muted 2 px line, its last point in `chart-1`). On a live page (`pulse`, Today) a number that changes after it first showed **pulses once**: a ring in the `action` colour widens from the tile and fades (`animate-pulse-once`), while the number counts to its new value. With `money` the figure is an amount in RON, written as every price is (`formatRon`: two decimals, a no-break space, *RON*, in the reader's locale: *37,75 RON*): it counts up in whole RON and ends on the exact amount, which is the one a screen reader gets. An amount with its unit is wider than a count (about 15 rem for four digits), so a row of money tiles has fewer columns on a narrow screen: Spending's are one column on a phone, the total on a row of its own above the other two from `sm`, three columns from `lg`.
 
 ### Export CSV
 `cc-export-csv`: a secondary button with the download icon, disabled while the table is empty, and an optional note before it in muted text when the file holds something to know (student names).
@@ -327,7 +342,7 @@ The target is **WCAG 2.2 AA in Romanian, English and French, in both themes** (R
 With throwaway Playwright instruments (not kept in the repository) and by eye in a browser, by Claude; the listening check by M4 with a screen reader.
 - **Keyboard:** each area walked with Tab and Shift+Tab at 360 px and 1280 px: the order follows the page, nothing traps, every stop shows the 2 px ring whole, nothing focused is under a bar or a sticky column (2.4.3, 2.4.7, 2.4.11).
 - **Reflow and text:** no sideways scroll at 320 px in the three languages, with and without WCAG's text spacing (1.4.10, 1.4.12), nor at 640 × 400, which is 200 % zoom on a small laptop (1.4.4). A table scrolls inside its own frame, as D51 says.
-- **Target size:** every control at least 44 × 44 px (stricter than 2.5.8's 24 px), but for links inside a sentence, the brand mark (28 × 44) and a pan's *More* (34 × 44).
+- **Target size:** every control at least 44 × 44 px on touch (stricter than 2.5.8's 24 px) and 36 px high, 28 px for a row's actions, on a desktop with a mouse (D80), but for links inside a sentence, the brand mark (28 × 44) and a pan's *More* (34 × 44).
 - **Reduced motion:** nothing runs on arrival or between pages, and the page's heading still takes the focus.
 - **Forced colours** (Windows' contrast themes): the chosen and current items and the data marks still read (see *Conventions*).
 - **Content on hover or focus** (1.4.13): the folded rail's tips and a chart's tooltip can be hovered and go on Escape.

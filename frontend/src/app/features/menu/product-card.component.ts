@@ -22,7 +22,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
         <button ccButton [variant]="canAdd() ? 'primary' : 'secondary'" (click)="add.emit()" [disabled]="!canAdd()" [attr.aria-describedby]="pan.nameId" class="min-w-0 flex-1" data-add>
           @if (canAdd()) {<cc-icon name="plus"></cc-icon>}{{ buttonText() }}
         </button>
-        <button ccButton variant="secondary" type="button" class="w-11 shrink-0 !px-0" [attr.aria-pressed]="starred()" [attr.aria-disabled]="starBusy() || null"
+        <button ccButton variant="secondary" type="button" class="w-tap shrink-0 !px-0" [attr.aria-pressed]="starred()" [attr.aria-disabled]="starBusy() || null"
           [attr.aria-describedby]="pan.nameId" (click)="star()" data-star>
           <cc-icon [name]="starred() ? 'star-filled' : 'star'"></cc-icon><span class="sr-only" i18n="@@dish.favourite">Favourite</span>
         </button>

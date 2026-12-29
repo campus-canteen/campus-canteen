@@ -57,13 +57,14 @@ describe('StaffShellComponent', () => {
     expect(rail().querySelector('cc-account-card button')!.textContent).toContain('Sign out');
   });
 
-  it('given the rail, when shown, then its foot offers the three languages under the theme (D57)', async () => {
+  it('given the rail, when shown, then its foot offers the theme and leaves the language to Profile (D80)', async () => {
     await harness.navigateByUrl('/counter');
     harness.detectChanges();
 
     const foot = rail().querySelector('[data-rail-foot]')!;
-    expect(foot.querySelector('cc-language-switch')!.previousElementSibling!.textContent!.trim()).toBe('Language');
-    expect(Array.from(foot.querySelectorAll('cc-language-switch button')).map(b => b.textContent!.trim())).toEqual(['Română', 'English', 'Français']);
+    expect(foot.querySelector('cc-theme-switch')).not.toBeNull();
+    expect(foot.querySelector('cc-language-switch')).toBeNull();
+    expect(Array.from(rail().querySelectorAll('nav a')).map(a => a.getAttribute('href'))).toContain('/counter/profile');
   });
 
   it('given the counter area, when shown, then the rail has the counter and the profile', async () => {
@@ -173,7 +174,7 @@ describe('StaffShellComponent', () => {
     await harness.navigateByUrl('/manage');
     harness.detectChanges();
 
-    expect(column().className).toContain('lg:grid-cols-[16rem_minmax(0,1fr)]');
+    expect(column().className).toContain('lg:grid-cols-[15rem_minmax(0,1fr)]');
     expect(railToggle().textContent!.trim()).toBe('Hide menu');
     expect(railToggle().getAttribute('aria-expanded')).toBe('true');
     expect(railToggle().getAttribute('aria-controls')).toBe('staff-rail');
@@ -248,7 +249,7 @@ describe('StaffShellComponent', () => {
     railToggle().click();
     harness.detectChanges();
 
-    expect(column().className).toContain('lg:grid-cols-[16rem_minmax(0,1fr)]');
+    expect(column().className).toContain('lg:grid-cols-[15rem_minmax(0,1fr)]');
     expect(railToggle().textContent!.trim()).toBe('Hide menu');
     expect(rail().querySelector('[data-rail-foot]')!.classList).not.toContain('lg:hidden');
     expect(localStorage.getItem(RAIL_KEY)).toBeNull();
@@ -264,14 +265,14 @@ describe('StaffShellComponent', () => {
       railToggle().click();
       harness.detectChanges();
       expect(foot()).toContain('lg:opacity-0');
-      expect(column().className).toContain('16rem');
+      expect(column().className).toContain('15rem');
       vi.advanceTimersByTime(120);
       harness.detectChanges();
       expect(column().className).toContain('3.5rem');
 
       railToggle().click();
       harness.detectChanges();
-      expect(column().className).toContain('16rem');
+      expect(column().className).toContain('15rem');
       expect(foot()).toContain('lg:opacity-0');
       vi.advanceTimersByTime(400);
       harness.detectChanges();

@@ -38,8 +38,8 @@ function publishedText(date: string, count: number): string {
   selector: 'cc-menus-page',
   imports: [FormsModule, DecimalPipe, NgTemplateOutlet, RouterLink, ButtonComponent, FieldComponent, InputDirective, PublishedMenusComponent],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.menus">Menus</h1>
+    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.menus">Menus</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted"><ng-container i18n="@@menus.intro">Choose a day and its dishes, set the portions and publish.</ng-container>@if (cutoff()) {&ngsp;<ng-container i18n="@@menus.introCutoff">Students can order until {{ cutoff() }} on the day.</ng-container>}</p>
 
       <ng-template #banner>
@@ -49,9 +49,9 @@ function publishedText(date: string, count: number): string {
       <div aria-live="polite">@if (bannerAt() === 'top') { <ng-container [ngTemplateOutlet]="banner" /> }</div>
 
       <div class="mt-8 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <section class="rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="dishes-title">
+        <section class="rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="dishes-title">
           <div class="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="dishes-title" class="font-display text-2xl font-bold text-fg"><ng-container i18n="@@nav.dishes">Dishes</ng-container>&ngsp;<span class="font-normal text-fg-muted" i18n="@@menus.chosen">({{ selected().size }} chosen)</span></h2>
+            <h2 id="dishes-title" class="font-display text-section font-bold text-fg"><ng-container i18n="@@nav.dishes">Dishes</ng-container>&ngsp;<span class="font-normal text-fg-muted" i18n="@@menus.chosen">({{ selected().size }} chosen)</span></h2>
             <cc-field label="Search dishes" i18n-label="@@dishes.search" class="w-full sm:w-64"><input ccInput type="search" [(ngModel)]="search" placeholder="Name or category" i18n-placeholder="@@dishes.searchPlaceholder"></cc-field>
           </div>
           @for (group of groups(); track group.category) {
@@ -79,8 +79,8 @@ function publishedText(date: string, count: number): string {
           }
         </section>
 
-        <section class="rounded-lg border border-rim bg-surface p-4 shadow-lift md:p-6 xl:sticky xl:top-8" aria-labelledby="publish-title">
-          <h2 id="publish-title" class="font-display text-2xl font-bold text-fg" i18n="@@menus.publish">Publish</h2>
+        <section class="rounded-lg border border-rim bg-surface p-4 shadow-lift lg:p-5 xl:sticky xl:top-8" aria-labelledby="publish-title">
+          <h2 id="publish-title" class="font-display text-section font-bold text-fg" i18n="@@menus.publish">Publish</h2>
           <cc-field label="Menu date" i18n-label="@@menus.menuDate" class="mt-5 w-52" [hint]="menuDate() ? format(menuDate()) : ''"><input ccInput [(ngModel)]="menuDate" type="date" [min]="today()"></cc-field>
 
           <div class="mt-5 grid grid-cols-2 gap-3">
@@ -113,8 +113,8 @@ function publishedText(date: string, count: number): string {
         </section>
       </div>
 
-      <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="published-title">
-        <h2 id="published-title" class="font-display text-2xl font-bold text-fg" i18n="@@menus.published">Published menus</h2>
+      <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="published-title">
+        <h2 id="published-title" class="font-display text-section font-bold text-fg" i18n="@@menus.published">Published menus</h2>
         <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@menus.publishedIntro">From today to 14 days ahead, as students see them. A menu can be changed until its day closes for orders, and deleted only while nobody has ordered from it. Any menu can be copied to a free day.</p>
         <form class="mt-4 flex flex-wrap items-end gap-2" (ngSubmit)="loadPast()">
           <cc-field label="Copy from a past day" i18n-label="@@menus.copyFromPast" class="w-52"><input ccInput type="date" name="past-date" [max]="yesterday()" [(ngModel)]="pastDate"></cc-field>

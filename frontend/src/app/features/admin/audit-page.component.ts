@@ -27,8 +27,8 @@ export const AUDIT_DEFAULT_DAYS = 30;
   selector: 'cc-audit-page',
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective, IconComponent, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.audit">Audit log</h1>
+    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.audit">Audit log</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@audit.intro">What staff did to dishes, menus, staff accounts, students’ accounts and wallets. Nothing here is ever deleted or changed.</p>
 
       <!-- Show stays to be pressed again for another period: aria-disabled while its request runs, never disabled, which would drop the focus. -->
@@ -49,7 +49,7 @@ export const AUDIT_DEFAULT_DAYS = 30;
       </div>
 
       <section aria-labelledby="audit-heading" class="mt-8">
-        <h2 id="audit-heading" tabindex="-1" class="font-display text-2xl font-bold text-fg">
+        <h2 id="audit-heading" tabindex="-1" class="font-display text-section font-bold text-fg">
           <ng-container i18n="@@audit.heading">Staff actions</ng-container>
           @if (result(); as current) {&ngsp;<span class="font-normal text-fg-muted" data-audit-count>({{ count(current.totalCount) }})</span>}
         </h2>

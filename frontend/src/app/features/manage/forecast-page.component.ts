@@ -65,17 +65,17 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
   selector: 'cc-forecast-page',
   imports: [RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent, ForecastBacktestComponent, LikedComponent],
   template: `
-    <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.forecast">Forecast</h1>
+    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.forecast">Forecast</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@forecast.intro">Portions the whole canteen is likely to sell on each of the next working days, from past orders. A suggestion for planning: the portions you publish are always yours to set.</p>
 
       @if (error()) {
         <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p>
       } @else if (forecast(); as result) {
-        <section aria-labelledby="chart-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6">
+        <section aria-labelledby="chart-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5">
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <!-- The API answers 1 to 10 days (5 by default): Romanian's "few" form, so one message, no plural. -->
-            <h2 id="chart-heading" class="font-display text-2xl font-bold text-fg" i18n="@@forecast.daysHeading">Portions per day, next {{ result.days.length }} working days</h2>
+            <h2 id="chart-heading" class="font-display text-section font-bold text-fg" i18n="@@forecast.daysHeading">Portions per day, next {{ result.days.length }} working days</h2>
             <cc-chart-choice chartId="forecast-days" [forms]="dayForms" />
           </div>
           <cc-chart class="mt-4" [spec]="daySpec()" />
@@ -96,8 +96,8 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
           </cc-table-frame>
         </section>
 
-        <section aria-labelledby="dishes-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 md:p-6" data-per-dish>
-          <h2 id="dishes-heading" class="font-display text-2xl font-bold text-fg" i18n="@@forecast.perDish">Per dish</h2>
+        <section aria-labelledby="dishes-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" data-per-dish>
+          <h2 id="dishes-heading" class="font-display text-section font-bold text-fg" i18n="@@forecast.perDish">Per dish</h2>
           <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@forecast.perDishHint">Each published menu shares out its day by how each dish has sold beside the others on past menus.</p>
           @if (unpublished().length) {
             <p class="mt-2 max-w-[65ch] text-sm text-fg" data-unpublished i18n="@@forecast.unpublished">No menu published yet for {{ unpublished().join(', ') }}. <a routerLink="/manage/menus" class="font-semibold text-fg underline underline-offset-2">Menus</a> shares out the total over the dishes you choose.</p>
@@ -149,9 +149,9 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
         <p class="mt-8 text-sm text-fg-muted" i18n="@@forecast.loading">Loading the forecast.</p>
       }
 
-      <section aria-labelledby="accuracy-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" data-accuracy>
+      <section aria-labelledby="accuracy-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" data-accuracy>
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 id="accuracy-heading" class="font-display text-2xl font-bold text-fg" i18n="@@accuracy.heading">How accurate it has been</h2>
+          <h2 id="accuracy-heading" class="font-display text-section font-bold text-fg" i18n="@@accuracy.heading">How accurate it has been</h2>
           @if (accuracy()) { <cc-chart-choice chartId="forecast-accuracy" [forms]="accuracyForms" /> }
         </div>
         <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@accuracy.intro">The last working days with orders, each forecast the way it would have been the working day before, from the orders until then, against the portions ordered.</p>
@@ -169,9 +169,9 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
         }
       </section>
 
-      <section aria-labelledby="backtest-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" data-backtest>
+      <section aria-labelledby="backtest-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" data-backtest>
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 id="backtest-heading" class="font-display text-2xl font-bold text-fg" i18n="@@backtest.heading">Which forecaster misses least</h2>
+          <h2 id="backtest-heading" class="font-display text-section font-bold text-fg" i18n="@@backtest.heading">Which forecaster misses least</h2>
           @if (backtest()) { <cc-chart-choice chartId="forecast-backtest" [forms]="backtestForms" /> }
         </div>
         <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@backtest.intro">The last weeks with orders, each forecast the way it would have been from the orders before it, by every forecaster compared: the one served now, the baseline and the others the canteen weighed.</p>
