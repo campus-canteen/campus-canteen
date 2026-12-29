@@ -1,6 +1,6 @@
 # ADR-067: Card top-up through Stripe's test mode
 
-- **Status:** Accepted
+- **Status:** Accepted; where the secret key is kept is amended by [ADR-076](076-shared-development-secrets.md)
 - **Date:** 2026-12-10 (Sprint 8, item 1)
 - **README:** §15 D67 · §12 Sprint 8 (item 1, its last step); extends D66 · §5 R35 · §6 UC-35 · §7 routes 46–48 · §8.2 · §8.5 · §11 · §17
 

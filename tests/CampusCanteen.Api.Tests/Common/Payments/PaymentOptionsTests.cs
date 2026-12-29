@@ -48,6 +48,16 @@ public sealed class PaymentOptionsTests
     }
 
     [Fact]
+    public void Given_TestModeWithNoKeys_When_Checking_Then_SaysWhereEachOneGoes()
+    {
+        var options = new PaymentOptions { Mode = PaymentMode.Test, ReturnUrl = Wallet };
+
+        options.Problems().Should().SatisfyRespectively(
+            key => key.Should().StartWith("Stripe:SecretKey is missing").And.Contain("tools/with-secrets.sh"),
+            webhook => webhook.Should().StartWith("Stripe:WebhookSecret is missing").And.Contain("user secrets"));
+    }
+
+    [Fact]
     public void Given_ThePublishableKey_When_Checking_Then_SaysItIsNotTheSecretOne()
     {
         var options = new PaymentOptions { Mode = PaymentMode.Test, SecretKey = "pk_test_abc", WebhookSecret = "whsec_abc", ReturnUrl = Wallet };
