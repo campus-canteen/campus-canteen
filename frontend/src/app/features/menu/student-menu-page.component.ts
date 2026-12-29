@@ -72,7 +72,7 @@ interface MenuPageData {
         @if (loading()) {
           <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status" i18n="@@menus.loading">Loading the menus…</div>
         } @else if (menus().length === 0) {
-          <div class="mt-8 rounded-lg border border-rim bg-surface p-6 md:p-10">
+          <div class="mt-6 rounded-lg border border-rim bg-surface p-6 md:p-10">
             @if (error()) {
               <p class="font-display text-2xl font-bold text-fg" i18n="@@menus.didNotLoad">The menus did not load</p>
               <p class="mt-2 max-w-prose text-sm leading-6 text-fg-muted">{{ error() }}</p>
@@ -96,7 +96,7 @@ interface MenuPageData {
               <span class="sr-only" i18n="@@menu.search">Search this menu</span>
               <cc-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
               <input type="search" [(ngModel)]="search" placeholder="Search this menu" i18n-placeholder="@@menu.search"
-                class="h-tap w-full rounded border border-rim-strong bg-surface pl-10 pr-3 text-base text-fg transition-colors duration-quick ease-out placeholder:text-fg-muted hover:border-fg">
+                class="h-tap w-full rounded border border-rim-strong bg-surface pl-10 pr-3 text-control text-fg transition-colors duration-quick ease-out placeholder:text-fg-muted hover:border-fg">
             </label>
             <button ccButton variant="secondary" type="button" (click)="filterOpen.set(!filterOpen())"
               [attr.aria-expanded]="filterOpen()" aria-controls="allergen-filter-panel" data-allergen-toggle>
@@ -128,7 +128,7 @@ interface MenuPageData {
 
           @for (group of line(); track group.category) {
             <section class="mt-8" [attr.aria-label]="categoryLabel(group.category)">
-              <h2 class="flex items-center gap-2 font-display text-xl font-bold text-fg">
+              <h2 class="flex items-center gap-2 font-display text-section font-bold text-fg">
                 <span class="h-3 w-3 shrink-0 rounded-sm" [class]="fill(group.category)" aria-hidden="true"></span>{{ categoryLabel(group.category) }}
                 <span class="font-normal text-fg-muted">{{ group.dishes.length }}</span>
               </h2>

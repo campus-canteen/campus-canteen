@@ -9,7 +9,6 @@ import { RailStore } from '../../core/state/rail.store';
 import { AccountCardComponent } from './account-card.component';
 import { BrandComponent } from './brand.component';
 import { ThemeSwitchComponent } from './theme-switch.component';
-import { LanguageSwitchComponent } from '../../shared/ui/language-switch.component';
 import { STAFF_AREAS, StaffArea } from './areas';
 import { SkipLinkComponent } from './skip-link.component';
 
@@ -18,7 +17,7 @@ import { SkipLinkComponent } from './skip-link.component';
  * wide screen; below that, a top bar whose Menu button slides the rail in over the page, and a link in it (the current
  * page too), Escape or a tap beside the rail slides it out again. While the drawer is open the page behind it is inert,
  * and closing it gives the focus back to Menu (Sprint 7 item 5).
- * The rail's foot holds the signed-in account with Sign out, the theme and Hide menu, which folds the rail to a strip of
+ * The rail's foot holds the signed-in account with Sign out, the theme and Hide menu (the language is in Profile, D80), which folds the rail to a strip of
  * the pages' icons (RailStore remembers it, item 10); the strip's Show menu brings it back. Folding, the text fades out
  * before the column narrows; unfolding, the column widens before the text fades in, so nothing wraps on the way. Every
  * class that folds is `lg:`, so the drawer below 1024 px always holds the whole rail.
@@ -26,7 +25,7 @@ import { SkipLinkComponent } from './skip-link.component';
 @Component({
   selector: 'cc-staff-shell',
   host: { '(document:keydown.escape)': 'onEscape($event)' },
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, AccountCardComponent, BrandComponent, ThemeSwitchComponent, LanguageSwitchComponent, SkipLinkComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, AccountCardComponent, BrandComponent, ThemeSwitchComponent, SkipLinkComponent],
   template: `
     <cc-skip-link />
     <header class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-rim bg-surface px-4 lg:hidden">
@@ -40,7 +39,7 @@ import { SkipLinkComponent } from './skip-link.component';
 
     <div (click)="close()" data-backdrop [class]="open() ? 'visible opacity-100' : 'invisible opacity-0'"
       class="fixed inset-x-0 bottom-0 top-14 z-10 bg-fg/30 transition-[opacity,visibility] duration-reveal ease-out lg:hidden" aria-hidden="true"></div>
-    <div [class]="narrow() ? 'lg:grid-cols-[3.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[16rem_minmax(0,1fr)]'"
+    <div [class]="narrow() ? 'lg:grid-cols-[3.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[15rem_minmax(0,1fr)]'"
       class="lg:grid lg:min-h-screen lg:transition-[grid-template-columns] lg:duration-reveal lg:ease-out">
       <aside #drawer id="staff-rail" [class]="railClass()"
         class="fixed inset-x-0 bottom-0 top-14 z-20 flex-col overflow-y-auto overflow-x-hidden border-r border-rim bg-surface p-4 shadow-lift transition-[transform,visibility] duration-reveal ease-out lg:sticky lg:top-0 lg:z-20 lg:flex lg:h-screen lg:transform-none lg:shadow-none lg:transition-none sm:right-auto sm:w-72 lg:w-auto">
@@ -49,12 +48,12 @@ import { SkipLinkComponent } from './skip-link.component';
           <p class="mt-1 whitespace-nowrap text-sm text-fg-muted">{{ config().title }}</p>
         </div>
         <nav [attr.aria-label]="config().title">
-          <ul class="grid gap-1">
+          <ul class="grid gap-0.5">
             @for (item of config().nav; track item.path) {
               <li>
-                <a [routerLink]="item.path" (click)="close()" (pointerenter)="tipsOff.set(false)" (focus)="tipsOff.set(false)" routerLinkActive="bg-action text-on-action" [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page"
+                <a [routerLink]="item.path" (click)="close()" (pointerenter)="tipsOff.set(false)" (focus)="tipsOff.set(false)" routerLinkActive="bg-sunken font-semibold shadow-current" [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page"
                   [class]="narrow() ? 'lg:justify-center lg:px-0' : ''"
-                  class="group relative flex min-h-tap items-center gap-3 rounded px-3 text-sm font-semibold text-fg no-underline transition-colors duration-quick ease-out [&:not([aria-current=page]):hover]:bg-sunken">
+                  class="group relative flex min-h-tap items-center gap-3 rounded px-3 text-sm font-medium text-fg no-underline [&:not([aria-current=page])]:text-fg-muted transition-colors duration-quick ease-out [&:not([aria-current=page]):hover]:bg-sunken/60 [&:not([aria-current=page]):hover]:text-fg">
                   <cc-icon [name]="item.icon" /><span [class]="label()" class="whitespace-nowrap">{{ item.label }}</span>
                   @if (narrow() && !tipsOff()) { <span aria-hidden="true" [class]="tip"><span [class]="tipPanel">{{ item.label }}</span></span> }
                 </a>
@@ -62,15 +61,11 @@ import { SkipLinkComponent } from './skip-link.component';
             }
           </ul>
         </nav>
-        <div [class]="narrow() ? 'lg:hidden' : fade()" class="mt-8 space-y-6 border-t border-rim pt-6 lg:mt-auto" data-rail-foot>
+        <div [class]="narrow() ? 'lg:hidden' : fade()" class="mt-8 space-y-4 border-t border-rim pt-4 lg:mt-auto" data-rail-foot>
           <cc-account-card class="px-3" [changePassword]="true" />
           <div>
             <p class="px-3 pb-2 text-sm text-fg-muted" i18n="@@shell.theme">Theme</p>
             <cc-theme-switch />
-          </div>
-          <div>
-            <p class="px-3 pb-2 text-sm text-fg-muted" i18n="@@language.title">Language</p>
-            <cc-language-switch />
           </div>
         </div>
         <button type="button" (click)="toggleRail()" (pointerenter)="tipsOff.set(false)" (focus)="tipsOff.set(false)" [attr.aria-expanded]="!rail.collapsed()" aria-controls="staff-rail" data-rail-toggle

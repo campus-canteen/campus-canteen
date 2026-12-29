@@ -63,8 +63,8 @@ export function averagePerOrder(total: number, orders: number): number {
     TableFrameComponent, TableComponent
   ],
   template: `
-    <main class="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-10">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@spending.title">Spending</h1>
+    <main class="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-8">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@spending.title">Spending</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@spending.intro">What you paid for your lunches, each counted on the day of the lunch, not the day you ordered it. An order paid from your wallet counts as soon as you place it, one paid at the counter once you pick it up. A lunch paid ahead shows when the period’s last day reaches its day.</p>
 
       <!-- The button stays to be pressed again for another period: aria-disabled while its request runs, never disabled, which would drop the focus (DESIGN.md, Accessibility). -->
@@ -81,15 +81,15 @@ export function averagePerOrder(total: number, orders: number): number {
       @if (spending(); as shown) {
         @if (shown.orders > 0) {
           <!-- An amount with its unit needs a wide tile: one column on a phone, the total on a row of its own up to lg. -->
-          <ul class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Your spending in numbers" i18n-aria-label="@@spending.inNumbers">
+          <ul class="cc-kpis mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" aria-label="Your spending in numbers" i18n-aria-label="@@spending.inNumbers">
             <li class="sm:col-span-2 lg:col-span-1" data-kpi="total"><cc-kpi label="Paid in all" i18n-label="@@spending.kpi.total" [value]="shown.total" money /></li>
             <li data-kpi="orders"><cc-kpi label="Orders" i18n-label="@@spending.kpi.orders" [value]="shown.orders" /></li>
             <li data-kpi="average"><cc-kpi label="Average per order" i18n-label="@@spending.kpi.average" [value]="average()" money /></li>
           </ul>
 
-          <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="spending-months-heading" data-spending-months>
+          <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="spending-months-heading" data-spending-months>
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 id="spending-months-heading" class="font-display text-xl font-bold text-fg" i18n="@@spending.months">By month</h2>
+              <h2 id="spending-months-heading" class="font-display text-section font-bold text-fg" i18n="@@spending.months">By month</h2>
               <cc-chart-choice [chartId]="chartId" [forms]="forms()" />
             </div>
             <p class="mt-1 text-sm text-fg-muted" data-spending-sentence>{{ sentence() }}</p>
@@ -121,8 +121,8 @@ export function averagePerOrder(total: number, orders: number): number {
             </cc-table-frame>
           </section>
 
-          <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="spending-dishes-heading" data-spending-dishes>
-            <h2 id="spending-dishes-heading" class="font-display text-xl font-bold text-fg" i18n="@@spending.dishes">Dishes you paid most for</h2>
+          <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="spending-dishes-heading" data-spending-dishes>
+            <h2 id="spending-dishes-heading" class="font-display text-section font-bold text-fg" i18n="@@spending.dishes">Dishes you paid most for</h2>
             <p class="mt-1 text-sm text-fg-muted" i18n="@@spending.dishesHint">The dishes that took the most of your money in this period, the highest first.</p>
             <cc-table-frame class="mt-4" label="Dishes you paid most for" i18n-label="@@spending.dishes">
               <table ccTable [stickyFirst]="true" data-top-dishes>
@@ -146,7 +146,7 @@ export function averagePerOrder(total: number, orders: number): number {
             </cc-table-frame>
           </section>
         } @else {
-          <div class="mt-8 rounded-lg border border-dashed border-rim-strong bg-surface p-8" data-empty-spending>
+          <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-8" data-empty-spending>
             <p class="font-display text-xl font-bold text-fg" i18n="@@spending.empty">Nothing paid in this period.</p>
             <p class="mt-1 text-sm text-fg-muted" i18n="@@spending.emptyHint">No lunch you paid for falls between these dates. A lunch ordered for a later day counts on that day: move the last day forward to see it.</p>
           </div>

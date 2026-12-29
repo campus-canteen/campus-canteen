@@ -27,8 +27,8 @@ export const EMAIL_KIND_LABEL: Readonly<Record<NotificationKind, string>> = {
       <ul class="grid gap-1">
         @for (kind of kinds; track kind) {
           <li>
-            <label class="flex min-h-tap cursor-pointer items-center gap-3 rounded px-2 text-sm text-fg hover:bg-sunken" [attr.data-email-kind]="kind">
-              <input type="checkbox" class="h-5 w-5 shrink-0 accent-action" [checked]="chosen().includes(kind)" (change)="toggle(kind)" />
+            <label class="flex min-h-tap cursor-pointer items-center -mx-2 gap-3 rounded px-2 text-sm text-fg hover:bg-sunken" [attr.data-email-kind]="kind">
+              <input type="checkbox" class="h-4 w-4 shrink-0 accent-action" [checked]="chosen().includes(kind)" (change)="toggle(kind)" />
               {{ labels[kind] }}
             </label>
           </li>

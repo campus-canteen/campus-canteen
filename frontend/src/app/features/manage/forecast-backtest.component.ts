@@ -48,7 +48,7 @@ const errorOf = (week: BacktestWeek, model: string) => week.errors.find(error =>
   selector: 'cc-forecast-backtest',
   imports: [KpiComponent, ChartComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
-    <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Each forecaster's error in portions a day" i18n-aria-label="@@backtest.inNumbers">
+    <ul class="cc-kpis mt-4 grid sm:grid-cols-2 lg:grid-cols-3" aria-label="Each forecaster's error in portions a day" i18n-aria-label="@@backtest.inNumbers">
       @for (model of models(); track model.model) {
         <li data-backtest-model [attr.data-served]="model.model === backtest().served ? '' : null">
           <cc-kpi [label]="label(model.model)" [value]="round(model.mae)" />

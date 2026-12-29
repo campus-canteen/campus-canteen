@@ -48,10 +48,10 @@ export const SIGN_IN_PAGES: Readonly<Record<SignInPage, { heading: string; lede:
   imports: [FormsModule, RouterLink, AuthFrameComponent, ButtonComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective],
   template: `
     <cc-auth-frame>
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl">{{ copy().heading }}</h1>
+      <h1 class="font-display text-page font-bold text-fg">{{ copy().heading }}</h1>
       <p class="mt-2 text-base text-fg-muted">{{ copy().lede }}</p>
 
-      <form (ngSubmit)="submit()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 md:p-6">
+      <form (ngSubmit)="submit()" novalidate class="mt-8 grid gap-5 rounded-lg border border-rim bg-surface p-4 lg:p-5">
         @if (error()) {
           <div role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger">
             {{ error() }}

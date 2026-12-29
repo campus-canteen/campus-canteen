@@ -23,8 +23,8 @@ export const FORECAST_LOG_DEFAULT_DAYS = 30;
   selector: 'cc-forecast-log',
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective, IconComponent],
   template: `
-    <section aria-labelledby="forecast-log-heading" class="rounded-lg border border-rim bg-surface p-4 md:p-6">
-      <h2 id="forecast-log-heading" class="font-display text-2xl font-bold text-fg" i18n="@@forecastLog.heading">Forecast log</h2>
+    <section aria-labelledby="forecast-log-heading" class="rounded-lg border border-rim bg-surface p-4 lg:p-5">
+      <h2 id="forecast-log-heading" class="font-display text-section font-bold text-fg" i18n="@@forecastLog.heading">Forecast log</h2>
       <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@forecastLog.intro">Every demand forecast the manager asked for, with what it answered, as a CSV file. Days without a forecast give a file with only its header row.</p>
       <form (ngSubmit)="download()" novalidate class="mt-5 flex flex-wrap items-end gap-x-5 gap-y-4">
         <cc-field label="From" i18n-label="@@field.from" class="w-52"><input ccInput type="date" name="from" [(ngModel)]="from"></cc-field>

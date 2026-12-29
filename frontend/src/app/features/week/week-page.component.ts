@@ -27,8 +27,8 @@ interface WeekDay { menu: DailyMenu; left: ReadonlyMap<string, number> }
   selector: 'cc-week-page',
   imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@week.title">This week</h1>
+    <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@week.title">This week</h1>
       <p class="mt-3 max-w-prose text-base text-fg-muted" i18n="@@week.intro">Every menu the canteen has published for the next two weeks.</p>
 
       @if (loading()) {
@@ -92,7 +92,7 @@ interface WeekDay { menu: DailyMenu; left: ReadonlyMap<string, number> }
           </table>
         </cc-table-frame>
       } @else {
-        <div class="mt-8 rounded-lg border border-dashed border-rim-strong p-10 text-center">
+        <div class="mt-6 rounded-lg border border-dashed border-rim-strong p-10 text-center">
           <p class="font-display text-xl font-bold text-fg" i18n="@@menus.none">No menu published yet</p>
           <p class="mt-1 text-sm text-fg-muted" i18n="@@week.noneHint">The canteen has not published a menu for the next two weeks. Check again later.</p>
         </div>

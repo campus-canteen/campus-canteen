@@ -69,8 +69,8 @@ const LABELS = {
   imports: [FormsModule, RonPipe, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent,
     AllergenPickerComponent, LikedComponent],
   template: `
-    <main class="mx-auto max-w-[1200px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.dishes">Dishes</h1>
+    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.dishes">Dishes</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@dishes.intro">The dishes you can put on a menu. A deactivated dish stays on the menus it is already on but cannot be added to a new one.</p>
 
       <div aria-live="polite">
@@ -78,8 +78,8 @@ const LABELS = {
         @if (error()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
       </div>
 
-      <section aria-labelledby="add-heading" class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6">
-        <h2 id="add-heading" class="font-display text-2xl font-bold text-fg" i18n="@@dishes.add">Add a dish</h2>
+      <section aria-labelledby="add-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5">
+        <h2 id="add-heading" class="font-display text-section font-bold text-fg" i18n="@@dishes.add">Add a dish</h2>
         <form (ngSubmit)="create()" novalidate class="mt-5 grid grid-cols-1 gap-5">
           <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem]">
             <cc-field label="Name" i18n-label="@@field.name" [error]="createError().name ?? ''"><input ccInput name="name" autocomplete="off" [(ngModel)]="newName"></cc-field>
@@ -99,7 +99,7 @@ const LABELS = {
 
       <section aria-labelledby="list-heading" class="mt-10">
         <div class="flex flex-wrap items-end justify-between gap-4">
-          <h2 id="list-heading" class="font-display text-2xl font-bold text-fg">
+          <h2 id="list-heading" class="font-display text-section font-bold text-fg">
             <ng-container i18n="@@dishes.all">All dishes</ng-container>@if (dishes().length) {&ngsp;<span class="font-normal text-fg-muted" i18n="@@dishes.activeOf">({{ activeCount() }} active of {{ dishes().length }})</span> }
           </h2>
           <cc-field label="Search dishes" i18n-label="@@dishes.search" class="w-full sm:w-64"><input ccInput type="search" [(ngModel)]="search" placeholder="Name or category" i18n-placeholder="@@dishes.searchPlaceholder"></cc-field>
@@ -172,18 +172,18 @@ const LABELS = {
                         @if (confirming() === dish.id) {
                           <div class="flex flex-nowrap items-center justify-end gap-2">
                             <span class="whitespace-nowrap font-semibold text-fg" i18n="@@action.deleteForGood">Delete for good?</span>
-                            <button ccButton variant="danger" type="button" [disabled]="busy() === dish.id" (click)="remove(dish)" [attr.aria-label]="labels.deleteForGoodNamed(dish.name)" i18n="@@action.delete">Delete</button>
-                            <button ccButton variant="quiet" type="button" (click)="keep(dish)" data-keep i18n="@@action.keep">Keep</button>
+                            <button ccButton size="sm" variant="danger" type="button" [disabled]="busy() === dish.id" (click)="remove(dish)" [attr.aria-label]="labels.deleteForGoodNamed(dish.name)" i18n="@@action.delete">Delete</button>
+                            <button ccButton size="sm" variant="quiet" type="button" (click)="keep(dish)" data-keep i18n="@@action.keep">Keep</button>
                           </div>
                         } @else {
                           <div class="flex flex-nowrap justify-end gap-2">
-                            <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="edit(dish)" [attr.aria-label]="labels.editNamed(dish.name)" data-edit i18n="@@action.edit">Edit</button>
+                            <button ccButton size="sm" variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="edit(dish)" [attr.aria-label]="labels.editNamed(dish.name)" data-edit i18n="@@action.edit">Edit</button>
                             @if (dish.isActive) {
-                              <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, false)" [attr.aria-label]="labels.deactivateNamed(dish.name)" i18n="@@dishes.deactivate">Deactivate</button>
+                              <button ccButton size="sm" variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, false)" [attr.aria-label]="labels.deactivateNamed(dish.name)" i18n="@@dishes.deactivate">Deactivate</button>
                             } @else {
-                              <button ccButton variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, true)" [attr.aria-label]="labels.reactivateNamed(dish.name)" i18n="@@dishes.reactivate">Reactivate</button>
+                              <button ccButton size="sm" variant="secondary" type="button" [disabled]="busy() === dish.id" (click)="setActive(dish, true)" [attr.aria-label]="labels.reactivateNamed(dish.name)" i18n="@@dishes.reactivate">Reactivate</button>
                             }
-                            <button ccButton variant="quiet" type="button" [disabled]="busy() === dish.id" (click)="askDelete(dish)" [attr.aria-label]="labels.deleteNamed(dish.name)" data-delete i18n="@@action.delete">Delete</button>
+                            <button ccButton size="sm" variant="quiet" type="button" [disabled]="busy() === dish.id" (click)="askDelete(dish)" [attr.aria-label]="labels.deleteNamed(dish.name)" data-delete i18n="@@action.delete">Delete</button>
                           </div>
                         }
                       </td>

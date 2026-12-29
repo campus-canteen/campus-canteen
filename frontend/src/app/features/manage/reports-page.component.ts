@@ -27,8 +27,8 @@ export const PERIOD_DEFAULT_DAYS = 7;
   selector: 'cc-reports-page',
   imports: [FormsModule, ButtonComponent, ChipComponent, FieldComponent, InputDirective, DayReportComponent, PeriodReportComponent],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.reports">Reports</h1>
+    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.reports">Reports</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@reports.intro">Portions cooked, ordered, collected, not collected and turned away sold out, on one day with a menu or over a period.</p>
 
       <div class="mt-6 flex flex-wrap gap-2" role="group" aria-label="Report over" i18n-aria-label="@@reports.over">
@@ -44,7 +44,7 @@ export const PERIOD_DEFAULT_DAYS = 7;
 
         @if (error()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
         @if (noMenu()) {
-          <div class="mt-8 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
+          <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
             <p class="font-display text-xl font-bold text-fg" i18n="@@reports.noMenu">No menu was published for {{ format(noMenu()) }}.</p>
             <p class="mt-1 text-sm text-fg-muted" i18n="@@reports.noMenuHint">A report exists only for a day with a menu. Pick another date.</p>
           </div>

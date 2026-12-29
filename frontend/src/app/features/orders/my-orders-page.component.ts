@@ -20,10 +20,10 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
   selector: 'cc-my-orders-page',
   imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
+    <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4 md:gap-8">
         <div>
-          <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.myOrders">My orders</h1>
+          <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.myOrders">My orders</h1>
           <p class="mt-3 text-base text-fg-muted"><ng-container i18n="@@orders.newestFirst">Newest first.</ng-container>@if (day(); as canteen) {&ngsp;<ng-container i18n="@@orders.until">An order can be changed or cancelled until {{ canteen.cutoff }} on its menu day.</ng-container>}</p>
         </div>
         <a ccButton variant="secondary" routerLink="/" class="no-underline" i18n="@@order.backToMenu">Back to menu</a>
@@ -61,12 +61,12 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
                   <td class="w-px">
                     @if (canCancel(order)) {
                       <div class="flex flex-nowrap justify-end gap-2">
-                        <a ccButton variant="secondary" routerLink="/" [queryParams]="{ day: order.menuDate, change: order.id }" class="whitespace-nowrap no-underline" i18n="@@order.change">Change order</a>
-                        <button (click)="cancel(order)" [disabled]="cancelling() === order.id" ccButton variant="danger" class="whitespace-nowrap">@if (cancelling() === order.id) { <ng-container i18n="@@orders.cancelling">Cancelling…</ng-container> } @else { <ng-container i18n="@@orders.cancel">Cancel order</ng-container> }</button>
+                        <a ccButton size="sm" variant="secondary" routerLink="/" [queryParams]="{ day: order.menuDate, change: order.id }" class="whitespace-nowrap no-underline" i18n="@@order.change">Change order</a>
+                        <button (click)="cancel(order)" [disabled]="cancelling() === order.id" ccButton size="sm" variant="danger" class="whitespace-nowrap">@if (cancelling() === order.id) { <ng-container i18n="@@orders.cancelling">Cancelling…</ng-container> } @else { <ng-container i18n="@@orders.cancel">Cancel order</ng-container> }</button>
                       </div>
                     } @else {
                       <div class="flex justify-end">
-                        <a ccButton variant="secondary" routerLink="/" [queryParams]="{ again: order.id }" class="whitespace-nowrap no-underline" data-order-again i18n="@@orders.again">Order again</a>
+                        <a ccButton size="sm" variant="secondary" routerLink="/" [queryParams]="{ again: order.id }" class="whitespace-nowrap no-underline" data-order-again i18n="@@orders.again">Order again</a>
                       </div>
                     }
                   </td>

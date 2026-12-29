@@ -56,7 +56,7 @@ export class SecretInputDirective {
   template: `<cc-icon [name]="secret().shown() ? 'eye-off' : 'eye'" />`,
   host: {
     type: 'button',
-    class: 'absolute bottom-0 right-0 inline-flex h-tap w-11 items-center justify-center rounded text-fg-muted ' +
+    class: 'absolute bottom-0 right-0 inline-flex h-tap w-tap items-center justify-center rounded text-fg-muted ' +
       'transition-colors duration-quick ease-out hover:text-fg',
     '[attr.aria-label]': 'label()',
     '[attr.aria-pressed]': 'secret().shown()',

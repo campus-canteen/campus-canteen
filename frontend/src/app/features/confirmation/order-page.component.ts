@@ -58,7 +58,7 @@ function flag(value: unknown): boolean {
             @if (isToday()) { <ng-container i18n="@@order.pickUpToday">Pick it up today</ng-container> }
             @else { <ng-container i18n="@@order.pickUpOn">Pick it up on {{ day() }}</ng-container> }
           </p>
-          <p class="mt-1 font-display text-6xl font-bold leading-none md:text-7xl">{{ placed.pickupStart.slice(0, 5) }}</p>
+          <p class="mt-1 font-display text-5xl font-bold leading-none">{{ placed.pickupStart.slice(0, 5) }}</p>
           <ul class="mt-6 flex flex-wrap gap-2" aria-label="Dishes" i18n-aria-label="@@order.dishes">
             @for (line of placed.lines; track line.menuItemId) { <li class="rounded border border-rim bg-canvas px-3 py-1 text-sm"><span class="font-display font-bold">{{ line.quantity }}</span> × {{ line.name || menuItem }}</li> }
           </ul>
@@ -83,12 +83,12 @@ function flag(value: unknown): boolean {
                     <div class="flex shrink-0 gap-1" role="group" [attr.aria-label]="labels.rateOf(line.name || menuItem)">
                       <button type="button" data-thumb="up" aria-label="Thumbs up" i18n-aria-label="@@order.rate.up"
                         [attr.aria-pressed]="line.liked === true" [attr.aria-disabled]="rating() ? true : null" (click)="rate(line.menuItemId, line.name || menuItem, true)"
-                        class="grid h-tap w-11 place-items-center rounded border" [class]="thumbClass(line.liked === true)">
+                        class="grid h-tap w-tap place-items-center rounded border" [class]="thumbClass(line.liked === true)">
                         <cc-icon name="thumb-up" class="h-5 w-5" />
                       </button>
                       <button type="button" data-thumb="down" aria-label="Thumbs down" i18n-aria-label="@@order.rate.down"
                         [attr.aria-pressed]="line.liked === false" [attr.aria-disabled]="rating() ? true : null" (click)="rate(line.menuItemId, line.name || menuItem, false)"
-                        class="grid h-tap w-11 place-items-center rounded border" [class]="thumbClass(line.liked === false)">
+                        class="grid h-tap w-tap place-items-center rounded border" [class]="thumbClass(line.liked === false)">
                         <cc-icon name="thumb-down" class="h-5 w-5" />
                       </button>
                     </div>

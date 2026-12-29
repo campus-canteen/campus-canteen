@@ -23,12 +23,12 @@ import { SessionStore } from '../../core/state/session.store';
 @Component({
   selector: 'cc-language-switch',
   template: `
-    <div class="flex flex-wrap gap-1" role="group" aria-label="Language" i18n-aria-label="@@language.title">
+    <div class="flex flex-wrap gap-0.5 rounded border border-rim bg-sunken p-0.5" role="group" aria-label="Language" i18n-aria-label="@@language.title">
       @for (option of languages; track option.code) {
         <button type="button" (click)="choose(option.code)" [attr.aria-pressed]="language.current() === option.code" [attr.lang]="option.code"
           [attr.data-language]="option.code"
-          class="inline-flex min-h-tap grow items-center justify-center gap-1.5 whitespace-nowrap rounded border px-2 text-sm font-semibold transition-colors duration-quick ease-out"
-          [class]="language.current() === option.code ? 'border-action bg-action text-on-action' : 'border-rim-strong text-fg hover:bg-sunken'">
+          class="inline-flex min-h-[calc(var(--tap)-.375rem)] grow items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border px-2 text-sm font-semibold transition-colors duration-quick ease-out"
+          [class]="language.current() === option.code ? 'border-rim-strong bg-surface text-fg' : 'border-transparent text-fg-muted hover:text-fg'">
           <img [src]="'/flags/' + option.code + '.svg'" alt="" aria-hidden="true" width="18" height="12" class="h-3 w-[1.125rem] shrink-0 rounded-sm ring-1 ring-rim" data-flag>
           <span>{{ option.name }}</span>
         </button>

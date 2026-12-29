@@ -120,6 +120,6 @@ test.describe('navigation', () => {
     await rail.getByRole('button', { name: 'Show menu' }).click();
     await expect(rail.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expect(rail.getByRole('button', { name: 'Hide menu' })).toBeFocused();
-    await expect.poll(async () => (await rail.boundingBox())?.width).toBeGreaterThan(250);
+    await expect.poll(async () => (await rail.boundingBox())?.width).toBeGreaterThan(200);
   });
 });

@@ -168,14 +168,14 @@ describe('CartPanelComponent', () => {
     });
   });
 
-  it('given a line of the ticket, when shown, then One less and One more are 44 px wide as well as high', () => {
+  it('given a line of the ticket, when shown, then One less and One more are as wide as a control is high', () => {
     cart.add(dish({ name: 'Tomato soup' }));
 
     fixture.detectChanges();
 
     for (const label of ['One less Tomato soup', 'One more Tomato soup']) {
       const classes = fixture.nativeElement.querySelector(`[aria-label="${label}"]`).classList;
-      expect(classes).toContain('w-11');
+      expect(classes).toContain('w-tap');
       expect(classes).toContain('h-tap');
     }
   });

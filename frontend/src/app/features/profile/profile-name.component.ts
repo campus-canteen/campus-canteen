@@ -23,7 +23,7 @@ import { FieldComponent, InputDirective } from '../../shared/ui/field.component'
       <cc-field label="Name" i18n-label="@@field.name" [error]="fieldError()">
         <input ccInput name="name" autocomplete="name" [ngModel]="name()" (ngModelChange)="name.set($event); fieldError.set('')">
       </cc-field>
-      <div aria-live="polite">
+      <div aria-live="polite" class="empty:-mb-4">
         @if (message()) { <p role="status" class="text-sm font-semibold text-ok">{{ message() }}</p> }
         @if (error()) { <p role="alert" class="text-sm font-semibold text-danger">{{ error() }}</p> }
       </div>

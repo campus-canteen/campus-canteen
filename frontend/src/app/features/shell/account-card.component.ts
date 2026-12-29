@@ -17,13 +17,13 @@ import { ChangePasswordComponent } from './change-password.component';
   imports: [ButtonComponent, DialogComponent, ChangePasswordComponent],
   template: `
     @if (session.account(); as account) {
-      <p class="font-semibold text-fg">{{ account.name }}</p>
+      <p class="text-sm font-semibold text-fg">{{ account.name }}</p>
       <p class="break-all text-sm text-fg-muted">{{ account.email }}</p>
       @if (error()) { <p role="alert" class="mt-2 text-sm font-semibold text-danger">{{ error() }}</p> }
-      <div class="mt-3 flex flex-wrap gap-2">
-        <button ccButton variant="secondary" type="button" (click)="signOut()" [disabled]="busy()" i18n="@@account.signOut">Sign out</button>
+      <div class="flex flex-wrap" [class]="changePassword() ? '-mx-2.5 mt-1' : 'mt-3'">
+        <button ccButton [size]="changePassword() ? 'sm' : 'md'" [variant]="changePassword() ? 'quiet' : 'secondary'" type="button" (click)="signOut()" [disabled]="busy()" i18n="@@account.signOut">Sign out</button>
         @if (changePassword()) {
-          <button ccButton variant="quiet" type="button" class="whitespace-nowrap" (click)="dialogOpen.set(true)" aria-haspopup="dialog" data-open-change-password i18n="@@password.change">Change password</button>
+          <button ccButton size="sm" variant="quiet" type="button" class="whitespace-nowrap" (click)="dialogOpen.set(true)" aria-haspopup="dialog" data-open-change-password i18n="@@password.change">Change password</button>
         }
       </div>
       @if (changePassword()) {

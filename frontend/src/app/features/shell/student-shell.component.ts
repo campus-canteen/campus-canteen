@@ -56,7 +56,7 @@ import { SkipLinkComponent } from './skip-link.component';
           </p>
         }
         <a routerLink="/notifications" routerLinkActive="bg-sunken text-fg" ariaCurrentWhenActive="page" data-bell
-          class="relative grid h-tap w-11 shrink-0 place-items-center rounded text-fg-muted no-underline transition-colors duration-quick ease-out hover:bg-sunken hover:text-fg">
+          class="relative grid h-tap w-tap shrink-0 place-items-center rounded text-fg-muted no-underline transition-colors duration-quick ease-out hover:bg-sunken hover:text-fg">
           <cc-icon name="bell" />
           <span class="sr-only">{{ bellLabel() }}</span>
           @if (notifications.unread()) {

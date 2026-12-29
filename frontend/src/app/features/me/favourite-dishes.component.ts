@@ -50,7 +50,7 @@ export const LABELS = {
                 </td>
                 <td class="cc-num whitespace-nowrap font-display">{{ dish.price | ron }}</td>
                 <td class="w-px">
-                  <button ccButton variant="quiet" type="button" class="whitespace-nowrap aria-disabled:text-fg-muted" [attr.aria-disabled]="busy() === dish.menuItemId || null"
+                  <button ccButton size="sm" variant="quiet" type="button" class="whitespace-nowrap aria-disabled:text-fg-muted" [attr.aria-disabled]="busy() === dish.menuItemId || null"
                     [attr.aria-label]="labels.removeOf(dish.name)" (click)="remove(dish)" data-unstar i18n="@@action.remove">Remove</button>
                 </td>
               </tr>

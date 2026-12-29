@@ -41,7 +41,7 @@ export class FieldComponent {
 @Directive({
   selector: 'input[ccInput], select[ccInput]',
   host: {
-    class: 'h-11 w-full rounded border border-rim-strong bg-surface px-3 text-base text-fg placeholder:text-fg-muted ' +
+    class: 'h-tap w-full rounded border border-rim-strong bg-surface px-3 text-control text-fg placeholder:text-fg-muted ' +
       'transition-colors duration-quick ease-out hover:border-fg aria-[invalid=true]:border-danger',
     '[attr.aria-describedby]': 'field?.describedBy() ?? null',
     '[attr.aria-invalid]': 'field?.error() ? "true" : null'

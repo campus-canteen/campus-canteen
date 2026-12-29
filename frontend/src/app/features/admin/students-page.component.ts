@@ -19,8 +19,8 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
   selector: 'cc-students-page',
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-10 xl:px-12">
-      <h1 class="font-display text-4xl font-bold text-fg md:text-5xl" i18n="@@nav.students">Students</h1>
+    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.students">Students</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@students.intro">Students sign up themselves. A deactivated student is signed out and cannot sign in until reactivated; their orders stay as they are.</p>
 
       <form (ngSubmit)="search()" novalidate role="search" class="mt-8 flex flex-wrap items-end gap-3" data-student-search>
@@ -36,7 +36,7 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
       </div>
 
       <section aria-labelledby="students-heading" class="mt-8">
-        <h2 id="students-heading" tabindex="-1" class="font-display text-2xl font-bold text-fg">
+        <h2 id="students-heading" tabindex="-1" class="font-display text-section font-bold text-fg">
           @if (query()) { <ng-container i18n="@@students.matching">Matching “{{ query() }}”</ng-container> } @else { <ng-container i18n="@@students.all">All students</ng-container> }
           @if (result(); as current) {&ngsp;<span class="font-normal text-fg-muted" data-student-count>({{ count(current.totalCount) }})</span>}
         </h2>
@@ -76,10 +76,10 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
                       </td>
                       <td class="w-px text-right">
                         @if (student.isActive) {
-                          <button ccButton variant="danger" type="button" class="whitespace-nowrap" [disabled]="busy() === student.id" (click)="setActive(student, false)"
+                          <button ccButton size="sm" variant="danger" type="button" class="whitespace-nowrap" [disabled]="busy() === student.id" (click)="setActive(student, false)"
                                   [attr.aria-label]="deactivateNamed(student.name)" data-toggle i18n="@@staff.deactivate">Deactivate</button>
                         } @else {
-                          <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === student.id" (click)="setActive(student, true)"
+                          <button ccButton size="sm" variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === student.id" (click)="setActive(student, true)"
                                   [attr.aria-label]="reactivateNamed(student.name)" data-toggle i18n="@@staff.reactivate">Reactivate</button>
                         }
                       </td>

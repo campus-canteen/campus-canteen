@@ -61,7 +61,7 @@ export const SESSION_WORDS = {
                 </td>
                 <td class="w-px">
                   @if (!session.current) {
-                    <button ccButton variant="quiet" type="button" class="whitespace-nowrap aria-disabled:text-fg-muted"
+                    <button ccButton size="sm" variant="quiet" type="button" class="whitespace-nowrap aria-disabled:text-fg-muted"
                       [attr.aria-disabled]="busy() === session.id || null" [attr.aria-label]="words.signOutOf(deviceOf(session))"
                       (click)="end(session)" data-end i18n="@@sessions.signOut">Sign out</button>
                   }

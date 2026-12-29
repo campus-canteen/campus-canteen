@@ -27,7 +27,7 @@ import { RonPipe, formatRon } from '../../shared/ui/ron.pipe';
   selector: 'cc-cart-panel',
   imports: [RonPipe, IconComponent, ButtonComponent, WindowSlotComponent, FocusRoomDirective],
   template: `
-    <section class="rounded-lg border border-rim bg-surface p-4 text-fg shadow-lift md:p-6" aria-labelledby="ticket-title">
+    <section class="rounded-lg border border-rim bg-surface p-4 text-fg shadow-lift lg:p-5" aria-labelledby="ticket-title">
       <div class="flex items-start justify-between gap-4">
         <div>
           <h2 id="ticket-title" class="font-display text-2xl font-bold leading-none" [class.sr-only]="!titled()" i18n="@@ticket.title">Your ticket</h2>
@@ -68,19 +68,19 @@ import { RonPipe, formatRon } from '../../shared/ui/ron.pipe';
               <span class="h-8 w-1.5 shrink-0 rounded-sm" [class]="fill(item.product.category)" aria-hidden="true"></span>
               <div class="min-w-0 flex-1"><p class="text-sm font-semibold leading-5">{{ item.product.name }}</p><p class="font-display text-sm text-fg-muted">{{ cart.priceOf(item) | ron }}</p>
                 @if (cart.atShare(item.product)) {<p class="text-xs text-fg-muted" data-share-limit i18n="@@ticket.atMostPerOrder">One order takes at most {{ item.product.maxPerOrder }} of this dish.</p>}</div>
-              <div class="flex items-center gap-1 rounded border border-rim-strong">
-                <button (click)="less(item.product.id)" [attr.aria-label]="oneLess(item.product.name)" class="grid h-tap w-11 place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
+              <div class="flex items-center rounded border border-rim-strong/60">
+                <button (click)="less(item.product.id)" [attr.aria-label]="oneLess(item.product.name)" class="grid h-tap w-tap place-items-center rounded hover:bg-sunken"><cc-icon name="minus"></cc-icon></button>
                 <span class="w-5 text-center font-display font-bold">{{ item.quantity }}</span>
-                <button (click)="cart.add(item.product)" [disabled]="!cart.canAdd(item.product)" [attr.aria-label]="oneMore(item.product.name)" class="grid h-tap w-11 place-items-center rounded hover:bg-sunken disabled:text-rim-strong"><cc-icon name="plus"></cc-icon></button>
+                <button (click)="cart.add(item.product)" [disabled]="!cart.canAdd(item.product)" [attr.aria-label]="oneMore(item.product.name)" class="grid h-tap w-tap place-items-center rounded hover:bg-sunken disabled:text-rim-strong"><cc-icon name="plus"></cc-icon></button>
               </div>
             </li>
           }
         </ul>
 
-        <div class="perforation -mx-4 mb-6 mt-6 md:-mx-6" aria-hidden="true"></div>
+        <div class="perforation -mx-4 mb-6 mt-6 lg:-mx-5" aria-hidden="true"></div>
 
         <p class="text-sm font-semibold" id="pickup-title" i18n="@@ticket.pickupWindow">Pickup window</p>
-        <div ccFocusRoom class="-mx-1 mt-2 flex max-h-80 flex-col gap-1.5 overflow-y-auto p-1" role="group" aria-labelledby="pickup-title">
+        <div ccFocusRoom class="mt-2 flex max-h-80 flex-col overflow-y-auto rounded border border-rim p-1" role="group" aria-labelledby="pickup-title">
           @for (slot of shownSlots(); track slot.id) {
             <button ccWindowSlot [start]="slot.start" [end]="slot.end" [capacity]="slot.capacity" [booked]="slot.booked"
               [selected]="slot.start === cart.pickupStart()" (click)="cart.choosePickup(slot.start)"></button>
@@ -98,17 +98,17 @@ import { RonPipe, formatRon } from '../../shared/ui/ron.pipe';
         } @else {
           <fieldset class="mt-6" data-pay-with>
             <legend class="text-sm font-semibold" i18n="@@ticket.pay.title">Pay with</legend>
-            <div class="mt-2 grid gap-1.5">
-              <label class="flex min-h-tap cursor-pointer items-start gap-3 rounded border border-rim-strong px-3 py-2 has-[:checked]:border-action has-[:checked]:bg-action has-[:checked]:text-on-action has-[:disabled]:cursor-not-allowed has-[:disabled]:border-rim has-[:disabled]:text-fg-muted" data-pay="Wallet">
-                <input type="radio" name="pay-with" value="Wallet" class="mt-1 accent-current" [checked]="cart.payment() === 'Wallet'"
+            <div class="mt-2 divide-y divide-rim rounded border border-rim">
+              <label class="flex min-h-tap cursor-pointer items-start gap-3 px-3 py-2 text-sm has-[:checked]:bg-sunken has-[:disabled]:cursor-not-allowed has-[:disabled]:text-fg-muted" data-pay="Wallet">
+                <input type="radio" name="pay-with" value="Wallet" class="mt-0.5 accent-current" [checked]="cart.payment() === 'Wallet'"
                   [disabled]="walletShort() && cart.payment() !== 'Wallet'" (change)="cart.choosePayment('Wallet')" aria-describedby="pay-wallet-hint">
                 <span class="min-w-0">
                   <span class="block font-semibold" i18n="@@ticket.pay.wallet">My wallet</span>
                   <span id="pay-wallet-hint" class="block text-sm" data-wallet-hint>{{ walletHint() }}</span>
                 </span>
               </label>
-              <label class="flex min-h-tap cursor-pointer items-start gap-3 rounded border border-rim-strong px-3 py-2 has-[:checked]:border-action has-[:checked]:bg-action has-[:checked]:text-on-action" data-pay="AtCounter">
-                <input type="radio" name="pay-with" value="AtCounter" class="mt-1 accent-current" [checked]="cart.payment() === 'AtCounter'"
+              <label class="flex min-h-tap cursor-pointer items-start gap-3 px-3 py-2 text-sm has-[:checked]:bg-sunken" data-pay="AtCounter">
+                <input type="radio" name="pay-with" value="AtCounter" class="mt-0.5 accent-current" [checked]="cart.payment() === 'AtCounter'"
                   (change)="cart.choosePayment('AtCounter')" aria-describedby="pay-counter-hint">
                 <span class="min-w-0">
                   <span class="block font-semibold" i18n="@@ticket.pay.counter">At the counter</span>
@@ -123,7 +123,7 @@ import { RonPipe, formatRon } from '../../shared/ui/ron.pipe';
           <div [class]="pinned() ? 'mx-auto flex max-w-lg items-center gap-4 lg:block' : ''">
             <div [class]="pinned() ? 'flex min-w-0 flex-1 items-end justify-between gap-3 lg:mt-6' : 'mt-6 flex items-end justify-between'">
               @if (chosen(); as slot) {
-                <p class="font-display font-bold leading-none" [class]="pinned() ? 'text-2xl sm:text-4xl lg:text-6xl' : 'text-6xl'">{{ slot.start.slice(0, 5) }}</p>
+                <p class="font-display font-bold leading-none" [class]="pinned() ? 'text-2xl sm:text-4xl' : 'text-4xl'">{{ slot.start.slice(0, 5) }}</p>
                 <p class="text-right text-sm text-fg-muted" [class.pb-1]="!pinned()"><span class="whitespace-nowrap" i18n="@@ticket.until">until {{ slot.end.slice(0, 5) }}</span><br><span class="font-display text-base font-bold text-fg">{{ cart.total() | ron }}</span></p>
               } @else {
                 <p class="text-sm font-semibold" i18n="@@ticket.allFull">Every pickup window is full</p>
@@ -131,7 +131,7 @@ import { RonPipe, formatRon } from '../../shared/ui/ron.pipe';
             </div>
 
             <button ccButton [size]="pinned() ? 'md' : 'lg'" (click)="checkout.emit()" [disabled]="closed() || placing() || !chosen() || payBlocked()"
-              [class]="pinned() ? 'shrink-0 sm:h-14 sm:px-6 sm:font-display sm:text-base sm:font-bold lg:mt-6 lg:w-full' : 'mt-6 w-full'">{{ actionText() }}</button>
+              [class]="pinned() ? 'shrink-0 sm:h-tap-lg sm:px-6 sm:font-display sm:text-base sm:font-bold lg:mt-6 lg:w-full' : 'mt-6 w-full'">{{ actionText() }}</button>
           </div>
         </div>
       }

@@ -130,20 +130,20 @@ const LABELS = {
                   <div class="flex flex-nowrap items-center justify-end gap-2">
                     @if (confirming() === row.menu.id) {
                       <span class="whitespace-nowrap font-semibold text-fg" i18n="@@action.deleteForGood">Delete for good?</span>
-                      <button ccButton variant="danger" type="button" [disabled]="busy() === row.menu.id" (click)="confirm(row.menu)" [attr.aria-label]="labels.confirmDeleteOf(row.label)" i18n="@@menus.confirmDelete">Confirm delete</button>
-                      <button ccButton variant="quiet" type="button" (click)="keep(row.menu)" data-keep i18n="@@action.keep">Keep</button>
+                      <button ccButton size="sm" variant="danger" type="button" [disabled]="busy() === row.menu.id" (click)="confirm(row.menu)" [attr.aria-label]="labels.confirmDeleteOf(row.label)" i18n="@@menus.confirmDelete">Confirm delete</button>
+                      <button ccButton size="sm" variant="quiet" type="button" (click)="keep(row.menu)" data-keep i18n="@@action.keep">Keep</button>
                     } @else {
-                      <button ccButton variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === row.menu.id" (click)="toggleCopy(row.menu.id)"
+                      <button ccButton size="sm" variant="secondary" type="button" class="whitespace-nowrap" [disabled]="busy() === row.menu.id" (click)="toggleCopy(row.menu.id)"
                         [attr.aria-expanded]="copying() === row.menu.id" [attr.aria-label]="labels.copyOf(row.label)" i18n="@@menus.copyTo">Copy to…</button>
                       @if (!row.locked) {
-                        <button ccButton variant="secondary" type="button" [disabled]="busy() === row.menu.id" (click)="toggleEdit(row.menu.id)"
+                        <button ccButton size="sm" variant="secondary" type="button" [disabled]="busy() === row.menu.id" (click)="toggleEdit(row.menu.id)"
                           [attr.aria-expanded]="editing() === row.menu.id" [attr.aria-label]="labels.editOf(row.label)" i18n="@@action.edit">Edit</button>
                         @if (editing() !== row.menu.id && copying() !== row.menu.id) {
-                          <button ccButton variant="quiet" type="button" [disabled]="busy() === row.menu.id" (click)="askDelete(row.menu)" [attr.aria-label]="labels.deleteOf(row.label)" data-delete i18n="@@action.delete">Delete</button>
+                          <button ccButton size="sm" variant="quiet" type="button" [disabled]="busy() === row.menu.id" (click)="askDelete(row.menu)" [attr.aria-label]="labels.deleteOf(row.label)" data-delete i18n="@@action.delete">Delete</button>
                         }
                       }
                       @if (row.past) {
-                        <button ccButton variant="quiet" type="button" (click)="closeSource()" [attr.aria-label]="labels.closeOf(row.label)" i18n="@@action.close">Close</button>
+                        <button ccButton size="sm" variant="quiet" type="button" (click)="closeSource()" [attr.aria-label]="labels.closeOf(row.label)" i18n="@@action.close">Close</button>
                       }
                     }
                   </div>

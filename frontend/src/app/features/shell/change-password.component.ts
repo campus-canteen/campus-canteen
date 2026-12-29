@@ -25,7 +25,7 @@ type Field = 'current' | 'password' | 'confirm';
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective],
   template: `
     <form (ngSubmit)="submit()" novalidate class="grid gap-5" data-change-password>
-      <div aria-live="polite">
+      <div aria-live="polite" class="empty:-mb-5">
         @if (error()) {
           <p role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p>
         } @else if (done()) {

@@ -50,7 +50,7 @@ const VERDICT = {
   selector: 'cc-forecast-accuracy',
   imports: [KpiComponent, ChartComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
-    <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" [class]="kpiColumns()" aria-label="The forecast's accuracy in numbers" i18n-aria-label="@@accuracy.inNumbers">
+    <ul class="cc-kpis mt-4 grid grid-cols-2 sm:grid-cols-3" [class]="kpiColumns()" aria-label="The forecast's accuracy in numbers" i18n-aria-label="@@accuracy.inNumbers">
       <li><cc-kpi label="Days checked" i18n-label="@@accuracy.daysChecked" [value]="days().length" /></li>
       <li><cc-kpi label="Off by, portions a day" i18n-label="@@accuracy.offBy" [value]="forecastMae()" /></li>
       <li><cc-kpi label="Off by, % of ordered" i18n-label="@@accuracy.offByPercent" [value]="forecastMape()" /></li>

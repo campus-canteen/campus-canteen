@@ -22,7 +22,7 @@ const RING = 100;
   template: `
     <div class="rounded-lg border border-rim bg-surface" data-menu-hero>
       <div class="p-5 md:p-8">
-        <h1 id="menu-title" class="font-display text-3xl font-bold leading-[1.05] text-fg md:text-5xl">{{ heading() }}</h1>
+        <h1 id="menu-title" class="font-display text-page font-bold text-fg">{{ heading() }}</h1>
         @if (cutoff()) {
           <p class="mt-3 max-w-prose text-base text-fg-muted" i18n="@@hero.intro">One order per day. You can change or cancel it in My orders until {{ cutoff() }} on its day.</p>
         }

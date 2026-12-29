@@ -81,9 +81,9 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
   selector: 'cc-period-report',
   imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, LikedComponent, TakingsComponent],
   template: `
-    <h2 class="font-display text-2xl font-bold text-fg">{{ span() }}</h2>
+    <h2 class="font-display text-section font-bold text-fg">{{ span() }}</h2>
     @if (days().length) {
-      <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7" aria-label="The period in numbers" i18n-aria-label="@@period.inNumbers">
+      <ul class="cc-kpis mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7" aria-label="The period in numbers" i18n-aria-label="@@period.inNumbers">
         <li><cc-kpi label="Days with a menu" i18n-label="@@period.daysWithMenu" [value]="totals().daysWithMenu" /></li>
         <li><cc-kpi label="Cooked" i18n-label="@@manage.cooked" [value]="totals().cooked" /></li>
         <li><cc-kpi label="Ordered" i18n-label="@@manage.ordered" [value]="totals().ordered" [of]="totals().cooked" [trend]="orderedTrend()" /></li>
@@ -95,11 +95,11 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
       <p class="mt-3 text-sm text-fg-muted" data-no-show-rate>{{ noShowSentence() }}</p>
       <p class="mt-1 text-sm text-fg-muted" data-waste-rate>{{ wasteSentence() }}</p>
 
-      <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="period-takings-heading" data-period-takings>
+      <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="period-takings-heading" data-period-takings>
         <cc-takings [takings]="totals().takings" chartId="period-takings" headingId="period-takings-heading" [level]="3" what="period-takings" [from]="report().from" [to]="report().to" />
       </section>
 
-      <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="period-days-heading">
+      <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="period-days-heading">
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h3 id="period-days-heading" class="font-display text-xl font-bold text-fg" i18n="@@period.days">Days</h3>
           <cc-chart-choice chartId="period-days" [forms]="dayForms()" />
@@ -131,7 +131,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
         </cc-table-frame>
       </section>
 
-      <section class="mt-8 rounded-lg border border-rim bg-surface p-4 md:p-6" aria-labelledby="period-dishes-heading">
+      <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="period-dishes-heading">
         <h3 id="period-dishes-heading" class="font-display text-xl font-bold text-fg" i18n="@@nav.dishes">Dishes</h3>
         <p class="mt-1 text-sm text-fg-muted" i18n="@@period.dishesHint">Each dish’s portions over the period, on the days it was on the menu.</p>
         <cc-table-frame class="mt-4" label="Portions per dish over the period" i18n-label="@@period.dishTable">

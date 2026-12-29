@@ -23,8 +23,8 @@ import { NotificationLink, notificationLink, notificationText } from './notifica
   selector: 'cc-notifications-page',
   imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-10">
-      <h1 id="notifications-title" tabindex="-1" class="font-display text-4xl font-bold text-fg outline-none md:text-5xl" i18n="@@nav.notifications">Notifications</h1>
+    <main class="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-8">
+      <h1 id="notifications-title" tabindex="-1" class="font-display text-page font-bold text-fg outline-none" i18n="@@nav.notifications">Notifications</h1>
       <div aria-live="polite">
         @if (error()) { <div role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
         @if (done()) { <div role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" data-done>{{ done() }}</div> }
