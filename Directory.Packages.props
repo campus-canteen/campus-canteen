@@ -12,7 +12,8 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Every Microsoft.* package of the 11.0 line stays on one patch version (11.0.0 = installed runtime, D50). -->
+    <!-- Every Microsoft.* package of the 11.0 line that we reference directly stays on one patch version; it may be newer
+         than the installed runtime (11.0.1 checked on runtime 11.0.0, D50). -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
     <!-- Design time only, for `dotnet ef migrations add` (M1 runs it, D23); referenced by CampusCanteen.Api. -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
@@ -59,7 +60,7 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
-    <!-- Integration tests: same patch as EF Core and the installed runtime (11.0.0). -->
+    <!-- Integration tests: same patch as EF Core (11.0.1). -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <!-- Integration tests of the SMTP adapter (D55): a real SMTP server in the test process (MIT). -->
     <PackageVersion Include="SmtpServer" Version="11.1.0" />
