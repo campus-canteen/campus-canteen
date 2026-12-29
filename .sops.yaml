@@ -3,6 +3,7 @@
 # The path rule accepts / and \ because sops sees Windows paths on Windows.
 creation_rules:
   - path_regex: secrets[/\\].*\.enc\.env$
-    # M1
+    # In order: M1, M4
     age: >-
-      age1pd6uwg5k2tpx4ymmf00lyz9mtg96gd2gcs4jxuxdt8u6ec0accxqxtz56e
+      age1pd6uwg5k2tpx4ymmf00lyz9mtg96gd2gcs4jxuxdt8u6ec0accxqxtz56e,
+      age1g7hx7sqnsa2jsy83v4a9e5h4zjg96rh034h2mrldy7ejq90e6vwqwg5czr
