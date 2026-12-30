@@ -35,7 +35,8 @@ test.describe('student ordering', () => {
     await expect(dishCard(page, soup.name).locator('[data-add]')).toHaveText(/All portions in your cart/);
     await expect(dishCard(page, soup.name).locator('[data-add]')).toBeDisabled();
     await openTicket(page);
-    await expect(page.locator('cc-cart-panel').getByText(`Orders close at ${canteen.cutoff} on ${formatMenuDate(date)}.`)).toBeVisible();
+    // On a desktop the menu's top strip says it, beside the ticket; on a phone the ticket page does.
+    await expect(page.getByText(`Orders close at ${canteen.cutoff} on ${formatMenuDate(date)}.`)).toBeVisible();
     await page.locator('cc-cart-panel').getByRole('button', { name: /^12:15/ }).click();
     await page.getByRole('button', { name: /Place pre-order/ }).click();
 

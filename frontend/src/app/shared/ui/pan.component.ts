@@ -2,7 +2,7 @@ import { Component, computed, input, signal } from '@angular/core';
 import { Allergen } from '../../core/models/api.models';
 import { plural } from '../../core/state/plural';
 import { allergenWords } from './allergens';
-import { FOOD_FILL, categoryLabel, foodTone } from './food';
+import { FOOD_FILL, foodTone } from './food';
 import { arrived } from './motion';
 import { RonPipe } from './ron.pipe';
 
@@ -28,7 +28,7 @@ export function panState(left: number, total: number): PanState {
  * ("12 left", "Only 2 left", "Sold out"), the bar's length, and hatching for an empty pan. The action (add to the
  * ticket) is projected, so the pan only shows. The fill eases in from empty when the pan arrives and to its new level
  * when the portions change (the reveal duration, D51); under reduced motion it stands at its level at once.
- * Under the price, the dish's description (one line, *More* for the rest) and its allergens in words, or "No allergens
+ * The category is the group's heading, so the pan says it only by its colour. Under the name and price, the dish's description (one line, *More* for the rest) and its allergens in words, or "No allergens
  * listed" when the canteen entered none (D49): never icons alone, and never a claim that a dish is safe.
  */
 @Component({
@@ -36,14 +36,12 @@ export function panState(left: number, total: number): PanState {
   imports: [RonPipe],
   template: `
     <article class="flex h-full flex-col rounded border border-rim bg-surface" [attr.data-state]="state()">
-      <div class="flex items-center gap-2 border-b border-rim px-4 py-1.5">
-        <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill()" aria-hidden="true"></span>
-        <p class="text-sm text-fg-muted">{{ categoryText() }}</p>
-      </div>
       <div class="flex flex-1 flex-col gap-3 p-4">
         <div>
-          <h3 [id]="nameId" class="font-display text-base font-bold leading-snug text-fg">{{ name() }}</h3>
-          <p class="mt-0.5 font-display text-sm text-fg">{{ price() | ron }}</p>
+          <div class="flex items-baseline justify-between gap-3">
+            <h3 [id]="nameId" class="min-w-0 font-display text-base font-bold leading-snug text-fg">{{ name() }}</h3>
+            <p class="shrink-0 whitespace-nowrap font-display text-base font-bold text-fg">{{ price() | ron }}</p>
+          </div>
           @if (description()) {
             <p [id]="descriptionId" class="mt-2 text-sm text-fg-muted" [class.line-clamp-1]="long() && !expanded()" data-pan-description>{{ description() }}</p>
             @if (long()) {
@@ -98,7 +96,6 @@ export class PanComponent {
   readonly shownLeft = computed(() => Math.max(0, this.left()));
   readonly state = computed(() => panState(this.left(), this.total()));
   readonly fill = computed(() => FOOD_FILL[foodTone(this.category())]);
-  readonly categoryText = computed(() => categoryLabel(this.category()));
   readonly percent = computed(() => (this.total() > 0 ? Math.min(100, (this.shownLeft() / this.total()) * 100) : 0));
   private readonly arrived = arrived();
   /** The fill drawn: empty until the pan has arrived, then the portions left. */

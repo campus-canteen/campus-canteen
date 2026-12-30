@@ -59,7 +59,7 @@ interface MenuPageData {
   selector: 'cc-student-menu-page',
   imports: [RonPipe, FormsModule, RouterLink, ProductCardComponent, MenuHeroComponent, CartPanelComponent, ButtonComponent, ChipComponent, IconComponent, AllergenFilterComponent, FocusRoomDirective],
   template: `
-    <main class="mx-auto grid max-w-[1560px] grid-cols-1 gap-8 px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-12 xl:px-12">
+    <main class="mx-auto grid max-w-[1560px] grid-cols-1 gap-8 px-4 pb-28 pt-4 md:px-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-12 xl:px-12">
       <section aria-labelledby="menu-title">
         <cc-menu-hero [heading]="menuDate() ? heading(menuDate()) : lunchMenus" [cutoff]="clock.day()?.cutoff ?? ''" [deadline]="deadline()"
           [today]="!!menuDate() && menuDate() === clock.day()?.today" [closed]="closed(menuDate())" [secondsToCutoff]="clock.secondsToCutoff()"
@@ -83,7 +83,7 @@ interface MenuPageData {
           </div>
         } @else {
           <!-- The row scrolls sideways on a phone: padding for the focus ring, and the day the keyboard reaches scrolled clear of the edge. -->
-          <div ccFocusRoom class="-mx-1.5 mt-5 flex gap-2 overflow-x-auto px-1.5 py-1 sm:flex-wrap" role="group" aria-label="Menu days" i18n-aria-label="@@menu.days">
+          <div ccFocusRoom class="-mx-1.5 mt-3 flex gap-2 overflow-x-auto px-1.5 py-1 sm:flex-wrap" role="group" aria-label="Menu days" i18n-aria-label="@@menu.days">
             @for (menu of menus(); track menu.id) {
               <button ccChip class="shrink-0" (click)="selectDate(menu.date)" [pressed]="menu.date === menuDate()">
                 {{ label(menu.date) }}@if (closed(menu.date)) {<span class="font-normal" i18n="@@menu.dayClosed">closed</span>}
@@ -91,16 +91,16 @@ interface MenuPageData {
             }
           </div>
 
-          <div class="mt-5 flex flex-wrap items-center gap-3">
-            <label class="relative block w-full sm:w-72">
+          <div class="mt-3 flex items-center gap-2">
+            <label class="relative block min-w-0 flex-1 sm:max-w-72">
               <span class="sr-only" i18n="@@menu.search">Search this menu</span>
               <cc-icon name="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
               <input type="search" [(ngModel)]="search" placeholder="Search this menu" i18n-placeholder="@@menu.search"
                 class="h-tap w-full rounded border border-rim-strong bg-surface pl-10 pr-3 text-control text-fg transition-colors duration-quick ease-out placeholder:text-fg-muted hover:border-fg">
             </label>
-            <button ccButton variant="secondary" type="button" (click)="filterOpen.set(!filterOpen())"
+            <button ccButton variant="secondary" type="button" class="shrink-0" (click)="filterOpen.set(!filterOpen())"
               [attr.aria-expanded]="filterOpen()" aria-controls="allergen-filter-panel" data-allergen-toggle>
-              <ng-container i18n="@@menu.filter.toggle">Hide dishes with…</ng-container>
+              <ng-container i18n="@@menu.filter.toggle">Allergens</ng-container>
               @if (!filterOpen() && allergenFilter.avoided().length) {
                 &ngsp;<span class="inline-flex min-w-6 items-center justify-center rounded-sm bg-action px-1.5 py-0.5 font-display text-sm font-bold text-on-action" data-filter-count>{{ allergenFilter.avoided().length }}</span>
               }
@@ -124,15 +124,17 @@ interface MenuPageData {
 
           @if (error()) { <div class="mt-5 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger" role="alert">{{ error() }}</div> }
 
-          <p class="mt-5 max-w-prose rounded border border-rim bg-sunken px-4 py-3 text-sm text-fg" data-allergen-note>{{ allergenNote }}</p>
+          <p class="mt-3 text-sm text-fg-muted" data-allergen-note>{{ allergenNote }}</p>
 
+          <!-- A small group takes only the columns it fills, so the next one stands beside it instead of an empty space. -->
+          <div class="mt-5 grid grid-cols-1 gap-x-3 gap-y-6 sm:grid-cols-2 xl:grid-cols-3 xl:gap-x-4">
           @for (group of line(); track group.category) {
-            <section class="mt-8" [attr.aria-label]="categoryLabel(group.category)">
+            <section class="flex min-w-0 flex-col" [class]="span(group.dishes.length)" [attr.aria-label]="categoryLabel(group.category)">
               <h2 class="flex items-center gap-2 font-display text-section font-bold text-fg">
                 <span class="h-3 w-3 shrink-0 rounded-sm" [class]="fill(group.category)" aria-hidden="true"></span>{{ categoryLabel(group.category) }}
                 <span class="font-normal text-fg-muted">{{ group.dishes.length }}</span>
               </h2>
-              <div class="mt-3 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+              <div class="mt-3 grid flex-1 grid-cols-1 items-stretch gap-3 xl:gap-4" [class]="columns(group.dishes.length)">
                 @for (dish of group.dishes; track dish.id) {
                   <cc-product-card [product]="dish" [portionsLeft]="dish.portionsLeft" [portionsTotal]="dish.portionsTotal" [maxPerOrder]="dish.maxPerOrder" [inCart]="cart.quantityOf(dish.id)" [ownPortions]="cart.ownPortions(dish.id)" [closed]="closed(menuDate())" (add)="cart.add(dish)"
                     [waiting]="waiting().has(dish.id)" [waitBusy]="waitBusy() === dish.id" [waitError]="waitErrorOf(dish.id)" (toggleWait)="toggleWait(dish.id)"
@@ -142,16 +144,17 @@ interface MenuPageData {
             </section>
           } @empty {
             @if (allHidden()) {
-              <div class="mt-8 rounded border border-dashed border-rim-strong p-10 text-center" data-all-hidden>
+              <div class="col-span-full rounded border border-dashed border-rim-strong p-10 text-center" data-all-hidden>
                 <p class="text-sm text-fg-muted" i18n="@@menu.filter.allHidden">Every dish on this menu is hidden by your allergen filter.</p>
                 <div class="mt-4">
                   <button ccButton variant="secondary" type="button" (click)="clearAllergens()" i18n="@@menu.filter.showAll">Show all</button>
                 </div>
               </div>
             } @else {
-              <div class="mt-8 rounded border border-dashed border-rim-strong p-10 text-center text-fg-muted" i18n="@@menu.noMatch">No dish on this menu matches “{{ search() }}”.</div>
+              <div class="col-span-full rounded border border-dashed border-rim-strong p-10 text-center text-fg-muted" i18n="@@menu.noMatch">No dish on this menu matches “{{ search() }}”.</div>
             }
           }
+          </div>
         }
       </section>
 
@@ -159,7 +162,7 @@ interface MenuPageData {
         <div class="hidden lg:block">
           <div class="lg:sticky lg:top-24">
             @if (checkoutError()) { <div class="mb-4 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger" role="alert">{{ checkoutError() }}</div> }
-            <cc-cart-panel [slots]="menu.slots" [date]="menu.date" [deadline]="deadline()" [closed]="closed(menu.date)" [placing]="placing()"
+            <cc-cart-panel [slots]="menu.slots" [date]="menu.date" [deadline]="closed(menu.date) ? deadline() : ''" [closed]="closed(menu.date)" [placing]="placing()"
               (checkout)="placeOrder()"></cc-cart-panel>
           </div>
         </div>
@@ -228,6 +231,15 @@ export class StudentMenuPageComponent {
   private waitReads = 0;
   /** D49: the canteen enters the allergens, so a student with an allergy checks at the counter. */
   readonly allergenNote = ALLERGEN_NOTE;
+  /** The columns a group of `dishes` takes on the page's grid (two from 640 px, three from 1280 px), and its own inside. */
+  span(dishes: number): string {
+    return dishes === 1 ? '' : dishes === 2 ? 'sm:col-span-2' : 'sm:col-span-2 xl:col-span-3';
+  }
+
+  columns(dishes: number): string {
+    return dishes === 1 ? '' : dishes === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-3';
+  }
+
   readonly lunchMenus = $localize`:@@menu.lunchMenus:Lunch menus`;
   /** The ticket bar's words: "Ticket, 2 dishes" or "Changing order, 2 dishes". */
   readonly ticketBar = computed(() => {

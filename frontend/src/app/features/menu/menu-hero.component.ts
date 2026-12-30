@@ -9,10 +9,11 @@ import { CategoryPortions } from './serving-line';
 const RING = 100;
 
 /**
- * The student menu's hero band (D51, UI5): the day's heading, then where the day stands and what is left. For today,
- * a ring that drains toward the cutoff (the share of the day before the cutoff still left, from the API's clock, D31)
- * with the cutoff inside it and the countdown beside it; for a later day the cutoff on that day; for a closed day its
- * state in the closed colour. Beside it, the portions left across the menu, counting up as the day arrives, with one
+ * The student menu's hero band (D51, UI5): one slim strip, so the dishes show without
+ * scrolling (Sprint 9 item 10): the day's heading and one line on where the day stands, then what is left. For today, a
+ * small ring that drains toward the cutoff (the share of the day before the cutoff still left, from the API's clock, D31)
+ * beside the countdown; for a later day the cutoff on that day; for a closed day its state in the closed colour. Beside
+ * it, the portions left across the menu, counting up as the day arrives, with one
  * bar split by category in the food colours and each category's number in words. Every motion is off under reduced
  * motion. A screen reader reads the deadline as one sentence (`deadline`) and the numbers as text, never the ring or
  * the count.
@@ -20,60 +21,54 @@ const RING = 100;
 @Component({
   selector: 'cc-menu-hero',
   template: `
-    <div class="rounded-lg border border-rim bg-surface" data-menu-hero>
-      <div class="p-5 md:p-8">
-        <h1 id="menu-title" class="font-display text-page font-bold text-fg">{{ heading() }}</h1>
-        @if (cutoff()) {
-          <p class="mt-3 max-w-prose text-base text-fg-muted" i18n="@@hero.intro">One order per day. You can change or cancel it in My orders until {{ cutoff() }} on its day.</p>
-        }
-      </div>
-
-      @if (deadline()) {
-        <div class="grid grid-cols-1 border-t border-rim sm:grid-cols-2">
-          <div class="flex items-center gap-4 p-5 md:px-8" [class]="closed() ? 'bg-closed-soft text-closed' : 'text-fg'" data-hero-state>
-            @if (today()) {
-              <svg viewBox="0 0 36 36" class="h-20 w-20 shrink-0" aria-hidden="true" data-cutoff-ring>
-                <circle cx="18" cy="18" r="15" fill="none" stroke-width="4" class="stroke-sunken" />
-                <circle cx="18" cy="18" r="15" fill="none" stroke-width="4" transform="rotate(-90 18 18)" [attr.pathLength]="ring"
-                  [attr.stroke-dasharray]="ring" [attr.stroke-dashoffset]="ringOffset()" [class]="closed() ? 'stroke-closed' : 'stroke-action'"
-                  class="transition-[stroke-dashoffset] duration-reveal ease-out" />
-                <text x="18" y="18" font-size="8" class="fill-current font-display font-bold" text-anchor="middle" dominant-baseline="central">{{ cutoff() }}</text>
+    <div class="grid grid-cols-1 gap-x-8 gap-y-4 rounded-lg border border-rim bg-surface p-4 sm:grid-cols-2 md:px-6 md:py-5" data-menu-hero>
+      <div class="min-w-0" [class.sm:col-span-2]="!deadline() || portionsTotal() === 0">
+        <!-- One line on a phone, where a page's title size takes two: the dishes should show without scrolling. -->
+        <h1 id="menu-title" class="font-display text-2xl font-bold leading-tight text-fg sm:text-page">{{ heading() }}</h1>
+        @if (deadline()) {
+          <div class="mt-2 flex items-center gap-3 text-sm" [class]="closed() ? 'rounded border border-closed/40 bg-closed-soft px-3 py-2 text-closed' : 'text-fg'" data-hero-state>
+            @if (today() && !closed()) {
+              <svg viewBox="0 0 36 36" class="h-8 w-8 shrink-0" aria-hidden="true" data-cutoff-ring>
+                <circle cx="18" cy="18" r="14" fill="none" stroke-width="6" class="stroke-sunken" />
+                <circle cx="18" cy="18" r="14" fill="none" stroke-width="6" transform="rotate(-90 18 18)" [attr.pathLength]="ring"
+                  [attr.stroke-dasharray]="ring" [attr.stroke-dashoffset]="ringOffset()"
+                  class="stroke-action transition-[stroke-dashoffset] duration-reveal ease-out" />
               </svg>
             }
             <p class="min-w-0" aria-hidden="true">
-              <span class="block text-sm font-semibold" [class.text-fg-muted]="!closed()">{{ stateLead() }}</span>
-              <span class="block font-display text-3xl font-bold leading-tight">{{ stateValue() }}</span>
-              <span class="block text-sm" [class.text-fg-muted]="!closed()">{{ stateTail() }}</span>
+              {{ stateLead() }} <span class="font-display text-base font-bold">{{ stateValue() }}</span> {{ stateTail() }}
             </p>
             <p class="sr-only">{{ deadline() }}@if (closed()) {<span>&#32;{{ closedHint }}</span>}</p>
           </div>
+        }
+      </div>
 
-          @if (portionsTotal() > 0) {
-            <div class="border-t border-rim p-5 sm:border-l sm:border-t-0 md:px-8" data-hero-portions>
-              <p class="flex flex-wrap items-baseline gap-x-2 font-display text-fg">
-                <span class="text-3xl font-bold leading-tight" aria-hidden="true">{{ shownLeft() }}</span>
-                <span class="sr-only">{{ portionsLeft() }}</span>
-                <span class="font-sans text-sm text-fg-muted">{{ portionsOf() }}</span>
-              </p>
-              <div class="mt-3 flex h-3 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
-                @for (part of portions(); track part.category) {
-                  <span class="h-full border-r-2 border-r-surface transition-[width] duration-reveal ease-out last:border-r-0"
-                    [class]="fill(part.category)" [style.width.%]="arrivedShare(part)"></span>
-                }
-              </div>
-              <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg" aria-label="Portions left by category" i18n-aria-label="@@hero.byCategory">
-                @for (part of portions(); track part.category) {
-                  <li class="flex items-center gap-1.5">
-                    <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(part.category)" aria-hidden="true"></span>{{ categoryLabel(part.category) }}
-                    <span class="font-display font-bold">{{ part.left }}</span>
-                  </li>
-                }
-              </ul>
-              @if (soldOut() > 0) {
-                <p class="mt-2 text-sm font-semibold text-soldout">{{ soldOutText() }}</p>
+      @if (deadline() && portionsTotal() > 0) {
+        <div class="min-w-0 sm:border-l sm:border-rim sm:pl-8" data-hero-portions>
+          <p class="text-sm text-fg-muted">
+            <span class="font-display text-base font-bold text-fg" aria-hidden="true">{{ shownLeft() }}</span>
+            <span class="sr-only">{{ portionsLeft() }}</span>
+            &ngsp;<span>{{ portionsOf() }}</span>
+          </p>
+          <div class="mt-2 flex h-2 overflow-hidden rounded-sm bg-sunken" aria-hidden="true">
+            @for (part of portions(); track part.category) {
+              <span class="h-full border-r-2 border-r-surface transition-[width] duration-reveal ease-out last:border-r-0"
+                [class]="fill(part.category)" [style.width.%]="arrivedShare(part)"></span>
+            }
+          </div>
+          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <ul class="flex flex-wrap gap-x-4 gap-y-1 text-fg" aria-label="Portions left by category" i18n-aria-label="@@hero.byCategory">
+              @for (part of portions(); track part.category) {
+                <li class="flex items-center gap-1.5">
+                  <span class="h-2.5 w-2.5 shrink-0 rounded-sm" [class]="fill(part.category)" aria-hidden="true"></span>{{ categoryLabel(part.category) }}
+                  <span class="font-display font-bold">{{ part.left }}</span>
+                </li>
               }
-            </div>
-          }
+            </ul>
+            @if (soldOut() > 0) {
+              <p class="font-semibold text-soldout">{{ soldOutText() }}</p>
+            }
+          </div>
         </div>
       }
     </div>
@@ -110,7 +105,7 @@ export class MenuHeroComponent {
   /** The ring's dash offset: full until the band arrives, then the share of the day before the cutoff left. */
   readonly ringOffset = computed(() => {
     const seconds = this.secondsToCutoff();
-    const share = this.closed() || seconds === null ? 0 : cutoffShare(seconds, this.cutoff());
+    const share = seconds === null ? 0 : cutoffShare(seconds, this.cutoff());
     return RING * (1 - (this.arrived() ? share : 1));
   });
 

@@ -18,7 +18,8 @@ import { ButtonComponent } from '../../shared/ui/button.component';
   template: `
     <cc-pan #pan [name]="product().name" [category]="product().category" [price]="product().price" [left]="portionsLeft()" [total]="portionsTotal()"
       [description]="product().description" [allergens]="product().allergens">
-      <div class="flex gap-2">
+      <!-- One child of the pan: the empty live region would add the pan's gap under the buttons. -->
+      <div><div class="flex gap-2">
         <button ccButton [variant]="canAdd() ? 'primary' : 'secondary'" (click)="add.emit()" [disabled]="!canAdd()" [attr.aria-describedby]="pan.nameId" class="min-w-0 flex-1" data-add>
           @if (canAdd()) {<cc-icon name="plus"></cc-icon>}{{ buttonText() }}
         </button>
@@ -29,7 +30,7 @@ import { ButtonComponent } from '../../shared/ui/button.component';
       </div>
       <div aria-live="polite">
         @if (starError()) { <p role="alert" class="mt-2 text-sm font-semibold text-danger" data-star-error>{{ starError() }}</p> }
-      </div>
+      </div></div>
       @if (canWait()) {
         <button ccButton [variant]="waiting() ? 'primary' : 'secondary'" type="button" class="mt-2 w-full" [attr.aria-pressed]="waiting()" [attr.aria-disabled]="waitBusy() || null"
           [attr.aria-describedby]="pan.nameId + ' ' + pan.nameId + '-wait'" (click)="wait()" data-wait>

@@ -61,7 +61,7 @@ describe('PanComponent', () => {
     expect(meter().classList).toContain('hatch');
   });
 
-  it('given a soup, when shown, then the fill and the category mark are in the soup colour', () => {
+  it('given a soup, when shown, then the fill is in the soup colour', () => {
     fixture.componentRef.setInput('left', 15);
 
     fixture.detectChanges();
