@@ -6,6 +6,8 @@ import { problemCode, problemMessage } from '../../core/api/api-error';
 import { Allergen, Product, UpdateMenuItemRequest } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { DialogComponent } from '../../shared/ui/dialog.component';
+import { IconComponent } from '../../shared/icon.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
@@ -53,7 +55,7 @@ const LABELS = {
 };
 
 /**
- * The manager's dish list (UC-1 to UC-5): every dish, active or not, with a form to add one, and per dish edit,
+ * The manager's dish list (UC-1 to UC-5): every dish, active or not, *Add a dish* in a dialog, and per dish edit,
  * deactivate or reactivate, and delete. Only an inactive dish stays off new menus; a dish already on a menu cannot be
  * deleted (R13), which the API says and the page explains. Delete asks once more on the row, since it cannot be undone.
  * The dishes are one table at every width (D51, UI4), scrolling sideways on a phone with the name in view; a dish being
@@ -67,10 +69,13 @@ const LABELS = {
 @Component({
   selector: 'cc-dishes-page',
   imports: [FormsModule, RonPipe, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent,
-    AllergenPickerComponent, LikedComponent],
+    AllergenPickerComponent, LikedComponent, DialogComponent, IconComponent],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
-      <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.dishes">Dishes</h1>
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.dishes">Dishes</h1>
+        <button ccButton type="button" (click)="adding.set(true)" aria-haspopup="dialog" data-add-dish><cc-icon name="plus" /><ng-container i18n="@@dishes.add">Add a dish</ng-container></button>
+      </div>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@dishes.intro">The dishes you can put on a menu. A deactivated dish stays on the menus it is already on but cannot be added to a new one.</p>
 
       <div aria-live="polite">
@@ -78,31 +83,17 @@ const LABELS = {
         @if (error()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
       </div>
 
-      <section aria-labelledby="add-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5">
-        <h2 id="add-heading" class="font-display text-section font-bold text-fg" i18n="@@dishes.add">Add a dish</h2>
-        <form (ngSubmit)="create()" novalidate class="mt-5 grid grid-cols-1 gap-5">
-          <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_9rem]">
-            <cc-field label="Name" i18n-label="@@field.name" [error]="createError().name ?? ''"><input ccInput name="name" autocomplete="off" [(ngModel)]="newName"></cc-field>
-            <cc-field label="Category" i18n-label="@@dishes.category" hint="Soup, Main, Side or Dessert, or your own." i18n-hint="@@dishes.categoryHint" [error]="createError().category ?? ''">
-              <input ccInput name="category" autocomplete="off" list="dish-categories" [(ngModel)]="newCategory">
-            </cc-field>
-            <cc-field label="Price (RON)" i18n-label="@@dishes.priceRon" [error]="createError().price ?? ''"><input ccInput name="price" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="newPrice"></cc-field>
-          </div>
-          <cc-field label="Description" i18n-label="@@dishes.description" hint="Optional: what the dish is and its main ingredients, in a sentence." i18n-hint="@@dishes.descriptionHint" [error]="createError().description ?? ''">
-            <input ccInput name="description" autocomplete="off" [(ngModel)]="newDescription">
-          </cc-field>
-          <cc-allergen-picker [(allergens)]="newAllergens" data-new-allergens />
-          <div><button ccButton type="submit" [disabled]="creating() || !newComplete()">@if (creating()) { <ng-container i18n="@@dishes.adding">Adding</ng-container> } @else { <ng-container i18n="@@dishes.addDish">Add dish</ng-container> }</button></div>
-        </form>
-        <datalist id="dish-categories">@for (category of categories(); track category) { <option [value]="category"></option> }</datalist>
-      </section>
+      <datalist id="dish-categories">@for (category of categories(); track category) { <option [value]="category"></option> }</datalist>
 
       <section aria-labelledby="list-heading" class="mt-10">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <h2 id="list-heading" class="font-display text-section font-bold text-fg">
             <ng-container i18n="@@dishes.all">All dishes</ng-container>@if (dishes().length) {&ngsp;<span class="font-normal text-fg-muted" i18n="@@dishes.activeOf">({{ activeCount() }} active of {{ dishes().length }})</span> }
           </h2>
-          <cc-field label="Search dishes" i18n-label="@@dishes.search" class="w-full sm:w-64"><input ccInput type="search" [(ngModel)]="search" placeholder="Name or category" i18n-placeholder="@@dishes.searchPlaceholder"></cc-field>
+          <div class="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+          <cc-field label="Search dishes" i18n-label="@@dishes.search" class="min-w-0 grow sm:w-64"><input ccInput type="search" [(ngModel)]="search" placeholder="Name or category" i18n-placeholder="@@dishes.searchPlaceholder"></cc-field>
+          <cc-export-csv [table]="csv()" />
+          </div>
         </div>
 
         @if (loading() && !dishes().length) {
@@ -110,13 +101,12 @@ const LABELS = {
         } @else if (!dishes().length && !error()) {
           <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center">
             <p class="font-display text-xl font-bold text-fg" i18n="@@dishes.none">No dishes yet.</p>
-            <p class="mt-1 text-sm text-fg-muted" i18n="@@dishes.noneHint">Add the first one above; then put it on a menu in Menus.</p>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@dishes.noneHint">Add the first one, then put it on a menu in Menus.</p>
           </div>
         } @else if (!shown().length) {
           <p class="mt-4 text-sm text-fg-muted" i18n="@@dishes.noMatch">No dish matches “{{ search() }}”.</p>
         } @else {
           <cc-table-frame class="mt-4" label="All dishes" i18n-label="@@dishes.all">
-            <cc-export-csv ccTableToolbar class="ml-auto" [table]="csv()" />
             <table ccTable [stickyFirst]="true" data-dishes>
               <thead>
                 <tr>
@@ -195,6 +185,27 @@ const LABELS = {
           </cc-table-frame>
         }
       </section>
+
+      <!-- What was typed stays when the dialog is closed by mistake: only adding the dish empties it. -->
+      <cc-dialog heading="Add a dish" i18n-heading="@@dishes.add" [wide]="true" [open]="adding()" (closed)="adding.set(false)">
+        @if (adding()) {
+          <form (ngSubmit)="create()" novalidate class="mt-4 grid grid-cols-1 gap-5" data-new-dish>
+            <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+              <cc-field class="sm:col-span-2" label="Name" i18n-label="@@field.name" [error]="createError().name ?? ''"><input ccInput name="name" autocomplete="off" [(ngModel)]="newName"></cc-field>
+              <cc-field label="Category" i18n-label="@@dishes.category" hint="Soup, Main, Side or Dessert, or your own." i18n-hint="@@dishes.categoryHint" [error]="createError().category ?? ''">
+                <input ccInput name="category" autocomplete="off" list="dish-categories" [(ngModel)]="newCategory">
+              </cc-field>
+              <cc-field label="Price (RON)" i18n-label="@@dishes.priceRon" [error]="createError().price ?? ''"><input ccInput name="price" type="number" min="0.01" step="0.01" inputmode="decimal" class="font-display" [(ngModel)]="newPrice"></cc-field>
+            </div>
+            <cc-field label="Description" i18n-label="@@dishes.description" hint="Optional: what the dish is and its main ingredients, in a sentence." i18n-hint="@@dishes.descriptionHint" [error]="createError().description ?? ''">
+              <input ccInput name="description" autocomplete="off" [(ngModel)]="newDescription">
+            </cc-field>
+            <cc-allergen-picker [(allergens)]="newAllergens" data-new-allergens />
+            @if (createRefused()) { <p role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ createRefused() }}</p> }
+            <div><button ccButton type="submit" [disabled]="creating() || !newComplete()">@if (creating()) { <ng-container i18n="@@dishes.adding">Adding</ng-container> } @else { <ng-container i18n="@@dishes.addDish">Add dish</ng-container> }</button></div>
+          </form>
+        }
+      </cc-dialog>
     </main>
   `
 })
@@ -228,7 +239,10 @@ export class DishesPageComponent {
   readonly newPrice = signal<number | null>(null);
   readonly newDescription = signal('');
   readonly newAllergens = signal<Allergen[]>([]);
+  readonly adding = signal(false);
   readonly creating = signal(false);
+  /** A refusal that belongs to no field, said in the dialog, over the page's banner. */
+  readonly createRefused = signal('');
   readonly createError = signal<Partial<Record<Field, string>>>({});
   readonly newComplete = computed(() => complete({ name: this.newName(), category: this.newCategory(), price: this.newPrice() }));
 
@@ -276,6 +290,7 @@ export class DishesPageComponent {
     if (this.creating() || !this.newComplete()) return;
     this.creating.set(true);
     this.createError.set({});
+    this.createRefused.set('');
     this.notify('');
     this.api.create({
       name: this.newName().trim(), category: this.newCategory().trim(), price: Number(this.newPrice()),
@@ -289,12 +304,13 @@ export class DishesPageComponent {
         this.newPrice.set(null);
         this.newDescription.set('');
         this.newAllergens.set([]);
+        this.adding.set(false);
         const name = dish.name;
         this.notify($localize`:@@dishes.added:${name}:name: added. Put it on a menu in Menus.`);
       },
       error: (error: unknown) => {
         this.creating.set(false);
-        this.fieldOrBanner(error, $localize`:@@dishes.addFailed:The dish could not be added. Try again.`, errors => this.createError.set(errors));
+        this.fieldOrBanner(error, $localize`:@@dishes.addFailed:The dish could not be added. Try again.`, errors => this.createError.set(errors), message => this.createRefused.set(message));
       }
     });
   }
@@ -389,11 +405,12 @@ export class DishesPageComponent {
   }
 
   /** A field's error under that field, anything else in the banner. */
-  private fieldOrBanner(error: unknown, fallback: string, set: (errors: Partial<Record<Field, string>>) => void): void {
+  private fieldOrBanner(error: unknown, fallback: string, set: (errors: Partial<Record<Field, string>>) => void,
+    banner = (text: string) => this.notify('', text)): void {
     const message = problemMessage(error, fallback);
     const field = dishFieldOf(problemCode(error));
     if (field) set({ [field]: message });
-    else this.notify('', message);
+    else banner(message);
   }
 
   /** One banner at a time: a success clears the last error and an error the last success. */

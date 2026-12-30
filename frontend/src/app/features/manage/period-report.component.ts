@@ -101,13 +101,12 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
 
       <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="period-days-heading">
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h3 id="period-days-heading" class="font-display text-xl font-bold text-fg" i18n="@@period.days">Days</h3>
-          <cc-chart-choice chartId="period-days" [forms]="dayForms()" />
+          <h3 id="period-days-heading" class="mr-auto font-display text-xl font-bold text-fg" i18n="@@period.days">Days</h3>
+          <cc-chart-choice chartId="period-days" [forms]="dayForms()" /><cc-export-csv [table]="dayCsv()" />
         </div>
         <p class="mt-1 text-sm text-fg-muted" i18n="@@period.daysHint">Portions cooked, ordered and picked up on each day with a menu.</p>
         <cc-chart class="mt-4" [spec]="daySpec()" />
         <cc-table-frame class="mt-4" label="Portions per day" i18n-label="@@period.portionsPerDay" maxHeight="24rem">
-          <cc-export-csv ccTableToolbar class="ml-auto" [table]="dayCsv()" />
           <table ccTable [stickyFirst]="true" data-days>
             <thead>
               <tr>
@@ -132,10 +131,12 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
       </section>
 
       <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="period-dishes-heading">
-        <h3 id="period-dishes-heading" class="font-display text-xl font-bold text-fg" i18n="@@nav.dishes">Dishes</h3>
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h3 id="period-dishes-heading" class="font-display text-xl font-bold text-fg" i18n="@@nav.dishes">Dishes</h3>
+          <cc-export-csv [table]="dishCsv()" />
+        </div>
         <p class="mt-1 text-sm text-fg-muted" i18n="@@period.dishesHint">Each dish’s portions over the period, on the days it was on the menu.</p>
         <cc-table-frame class="mt-4" label="Portions per dish over the period" i18n-label="@@period.dishTable">
-          <cc-export-csv ccTableToolbar class="ml-auto" [table]="dishCsv()" />
           <table ccTable [stickyFirst]="true" data-period-dishes>
             <thead>
               <tr>

@@ -13,6 +13,7 @@ import { DialogComponent } from '../../shared/ui/dialog.component';
 import { PASSWORDS_DIFFER } from '../../shared/ui/passwords';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { RevealButtonComponent, SecretInputDirective } from '../../shared/ui/reveal.component';
+import { IconComponent } from '../../shared/icon.component';
 import { ForecastLogComponent } from './forecast-log.component';
 
 type Field = 'name' | 'email' | 'password';
@@ -86,10 +87,13 @@ function messageOf(error: unknown, fallback: string): string {
  */
 @Component({
   selector: 'cc-staff-accounts-page',
-  imports: [FormsModule, ButtonComponent, ChipComponent, DialogComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
+  imports: [IconComponent, FormsModule, ButtonComponent, ChipComponent, DialogComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
-      <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.staffAccounts">Staff accounts</h1>
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.staffAccounts">Staff accounts</h1>
+        <button ccButton type="button" (click)="adding.set(true)" aria-haspopup="dialog" data-add-account><cc-icon name="plus" /><ng-container i18n="@@staff.add">Add a staff account</ng-container></button>
+      </div>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@staff.intro">The canteen manager and counter staff. A change applies at the person’s next step: a deactivated account is signed out and cannot sign in again until it is reactivated.</p>
 
       <div aria-live="polite">
@@ -97,48 +101,22 @@ function messageOf(error: unknown, fallback: string): string {
         @if (error()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
       </div>
 
-      <section aria-labelledby="add-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5">
-        <h2 id="add-heading" class="font-display text-section font-bold text-fg" i18n="@@staff.add">Add a staff account</h2>
-        <form (ngSubmit)="create()" novalidate class="mt-5 grid gap-5 md:grid-cols-2">
-          <cc-field label="Name" i18n-label="@@field.name" [error]="fieldError().name ?? ''">
-            <input ccInput name="name" autocomplete="off" [(ngModel)]="name">
-          </cc-field>
-          <cc-field label="Email" i18n-label="@@field.email" [error]="fieldError().email ?? ''">
-            <input ccInput type="email" name="email" autocomplete="off" spellcheck="false" [(ngModel)]="email">
-          </cc-field>
-          <cc-field label="First password" i18n-label="@@staff.firstPassword" hint="8 characters or more. Tell it to the person; they sign in at Staff sign-in." i18n-hint="@@staff.firstPasswordHint" [error]="fieldError().password ?? ''">
-            <!-- Hidden like every password; the administrator shows it to read it out (item 10). -->
-            <input ccInput ccSecret #secret="ccSecret" type="password" name="password" autocomplete="new-password" spellcheck="false" [(ngModel)]="password">
-            <button ccReveal [secret]="secret"></button>
-          </cc-field>
-          <fieldset>
-            <legend class="text-sm font-semibold text-fg" i18n="@@staff.roleColumn">Role</legend>
-            <div class="mt-1 flex flex-wrap gap-2">
-              @for (option of roles; track option) {
-                <button ccChip type="button" [pressed]="role() === option" (click)="role.set(option)">{{ label(option) }}</button>
-              }
-            </div>
-          </fieldset>
-          <div class="md:col-span-2">
-            <button ccButton type="submit" [disabled]="creating() || !complete()">@if (creating()) { <ng-container i18n="@@staff.adding">Adding</ng-container> } @else { <ng-container i18n="@@staff.addAccount">Add account</ng-container> }</button>
-          </div>
-        </form>
-      </section>
-
       <section aria-labelledby="list-heading" class="mt-10">
-        <h2 id="list-heading" class="font-display text-section font-bold text-fg">
-          <ng-container i18n="@@staff.accounts">Accounts</ng-container>@if (staff().length) {&ngsp;<span class="font-normal text-fg-muted" i18n="@@staff.activeOf">({{ activeCount() }} active of {{ staff().length }})</span> }
-        </h2>
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 id="list-heading" class="font-display text-section font-bold text-fg">
+            <ng-container i18n="@@staff.accounts">Accounts</ng-container>@if (staff().length) {&ngsp;<span class="font-normal text-fg-muted" i18n="@@staff.activeOf">({{ activeCount() }} active of {{ staff().length }})</span> }
+          </h2>
+          <cc-export-csv [table]="csv()" />
+        </div>
         @if (loading() && !staff().length) {
           <p class="mt-4 text-sm text-fg-muted" i18n="@@staff.loading">Loading the staff accounts.</p>
         } @else if (!staff().length && !error()) {
           <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center">
             <p class="font-display text-xl font-bold text-fg" i18n="@@staff.none">No staff accounts yet.</p>
-            <p class="mt-1 text-sm text-fg-muted" i18n="@@staff.noneHint">Add the canteen manager and the counter staff above.</p>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@staff.noneHint">Add the canteen manager and the counter staff.</p>
           </div>
         } @else {
           <cc-table-frame class="mt-4" label="Staff accounts" i18n-label="@@nav.staffAccounts">
-            <cc-export-csv ccTableToolbar class="ml-auto" [table]="csv()" />
             <table ccTable [stickyFirst]="true" data-staff>
               <thead>
                 <tr>
@@ -190,6 +168,36 @@ function messageOf(error: unknown, fallback: string): string {
 
       <cc-forecast-log class="mt-10" />
 
+      <cc-dialog heading="Add a staff account" i18n-heading="@@staff.add" [wide]="true" [open]="adding()" (closed)="closeAdd()">
+        @if (adding()) {
+          <form (ngSubmit)="create()" novalidate class="mt-4 grid items-start gap-5 md:grid-cols-2" data-new-account>
+            <cc-field label="Name" i18n-label="@@field.name" [error]="fieldError().name ?? ''">
+              <input ccInput name="name" autocomplete="off" [(ngModel)]="name">
+            </cc-field>
+            <cc-field label="Email" i18n-label="@@field.email" [error]="fieldError().email ?? ''">
+              <input ccInput type="email" name="email" autocomplete="off" spellcheck="false" [(ngModel)]="email">
+            </cc-field>
+            <cc-field label="First password" i18n-label="@@staff.firstPassword" hint="8 characters or more. Tell it to the person; they sign in at Staff sign-in." i18n-hint="@@staff.firstPasswordHint" [error]="fieldError().password ?? ''">
+              <!-- Hidden like every password; the administrator shows it to read it out (item 10). -->
+              <input ccInput ccSecret #secret="ccSecret" type="password" name="password" autocomplete="new-password" spellcheck="false" [(ngModel)]="password">
+              <button ccReveal [secret]="secret"></button>
+            </cc-field>
+            <fieldset>
+              <legend class="text-sm font-semibold text-fg" i18n="@@staff.roleColumn">Role</legend>
+              <div class="mt-1 flex flex-wrap gap-2">
+                @for (option of roles; track option) {
+                  <button ccChip type="button" [pressed]="role() === option" (click)="role.set(option)">{{ label(option) }}</button>
+                }
+              </div>
+            </fieldset>
+            @if (createRefused()) { <p role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger md:col-span-2">{{ createRefused() }}</p> }
+            <div class="md:col-span-2">
+              <button ccButton type="submit" [disabled]="creating() || !complete()">@if (creating()) { <ng-container i18n="@@staff.adding">Adding</ng-container> } @else { <ng-container i18n="@@staff.addAccount">Add account</ng-container> }</button>
+            </div>
+          </form>
+        }
+      </cc-dialog>
+
       <cc-dialog heading="Reset password" i18n-heading="@@staff.resetPassword" [open]="!!resetting()" (closed)="closeReset()">
         @if (resetting(); as account) {
           <form (ngSubmit)="resetPassword(account)" novalidate class="mt-4 grid gap-5" data-reset-password>
@@ -233,7 +241,10 @@ export class StaffAccountsPageComponent {
   readonly email = signal('');
   readonly password = signal('');
   readonly role = signal<StaffRole | null>(null);
+  readonly adding = signal(false);
   readonly creating = signal(false);
+  /** A refusal that belongs to no field, said in the dialog, over the page's banner. */
+  readonly createRefused = signal('');
   readonly fieldError = signal<Partial<Record<Field, string>>>({});
   readonly complete = computed(() =>
     this.name().trim() !== '' && this.email().trim() !== '' && this.password() !== '' && this.role() !== null);
@@ -322,10 +333,17 @@ export class StaffAccountsPageComponent {
     });
   }
 
+  /** Closed without adding: what was typed stays for the next time, but never the password. */
+  closeAdd(): void {
+    this.adding.set(false);
+    this.password.set('');
+  }
+
   create(): void {
     const role = this.role();
     if (this.creating() || !this.complete() || role === null) return;
     this.creating.set(true);
+    this.createRefused.set('');
     this.notify('');
     this.fieldError.set({});
     this.accounts.createStaff({ name: this.name().trim(), email: this.email().trim(), password: this.password(), role }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -335,6 +353,7 @@ export class StaffAccountsPageComponent {
         this.email.set('');
         this.password.set('');
         this.role.set(null);
+        this.adding.set(false);
         this.notify(ROLE_TEXTS[account.role].created(account.name));
         this.load();
       },
@@ -343,7 +362,7 @@ export class StaffAccountsPageComponent {
         const message = messageOf(error, $localize`:@@staff.addFailed:The account could not be added. Try again.`);
         const field = fieldOf(problemCode(error));
         if (field) this.fieldError.set({ [field]: message });
-        else this.notify('', message);
+        else this.createRefused.set(message);
       }
     });
   }

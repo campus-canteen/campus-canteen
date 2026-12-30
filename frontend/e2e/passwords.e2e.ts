@@ -108,6 +108,7 @@ test.describe('passwords', () => {
     const reset = 'e2e-second-2026';
     const own = 'e2e-third-2026';
     await signInThroughPage(page, 'admin', { ...staff.admin, code: totpCode(staff.admin.totpSecret) });
+    await page.getByRole('button', { name: 'Add a staff account' }).click();
     await page.getByLabel('Name', { exact: true }).fill(person.name);
     await page.getByLabel('Email', { exact: true }).fill(person.email);
     await page.getByLabel('First password', { exact: true }).fill(person.password);

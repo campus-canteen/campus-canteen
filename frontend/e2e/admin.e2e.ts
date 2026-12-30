@@ -23,6 +23,7 @@ test.describe('admin', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Staff accounts');
     await expect(page.getByRole('row').filter({ hasText: staff.manager.email })).toBeVisible();
 
+    await page.getByRole('button', { name: 'Add a staff account' }).click();
     await page.getByLabel('Name').fill(person.name);
     await page.getByLabel('Email').fill(person.email);
     await page.getByLabel('First password', { exact: true }).fill(person.password);

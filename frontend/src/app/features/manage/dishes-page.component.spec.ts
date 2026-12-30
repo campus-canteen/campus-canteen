@@ -31,7 +31,7 @@ describe('DishesPageComponent', () => {
   const alert = () => page().querySelector('[role="alert"]')?.textContent ?? '';
   const fieldMessage = (form: Element, label: string) => Array.from(form.querySelectorAll('cc-field'))
     .find(field => field.querySelector('span')!.textContent!.trim() === label)!.querySelector('p')?.textContent ?? '';
-  const addForm = () => page().querySelector('section form') as HTMLFormElement;
+  const addForm = () => page().querySelector('dialog form') as HTMLFormElement;
   const editForm = () => page().querySelector('tbody form') as HTMLFormElement;
   const load = async (dishes: Product[] = [soup, pasta, cake]) => {
     const request = http.expectOne(ITEMS);
@@ -176,7 +176,34 @@ describe('DishesPageComponent', () => {
   });
 
   describe('adding', () => {
-    beforeEach(async () => { await load(); });
+    const openAdd = () => {
+      button('Add a dish').click();
+      fixture.detectChanges();
+    };
+    const dialog = () => page().querySelector('dialog')!;
+
+    beforeEach(async () => {
+      await load();
+      openAdd();
+    });
+
+    it('given the page, when Add a dish is pressed, then its form is in a dialog named after it', () => {
+      expect(dialog().hasAttribute('open')).toBe(true);
+      expect(dialog().querySelector('h2')!.textContent).toBe('Add a dish');
+      expect(addForm()).not.toBeNull();
+    });
+
+    it('given a dish half typed, when the dialog is closed and opened again, then what was typed is still there', () => {
+      fill('Goulash', 'Main', null);
+
+      dialog().querySelector<HTMLButtonElement>('[data-dialog-close]')!.click();
+      fixture.detectChanges();
+      const closed = [dialog().hasAttribute('open'), addForm()];
+      openAdd();
+
+      expect(closed).toEqual([false, null]);
+      expect(fixture.componentInstance.newName()).toBe('Goulash');
+    });
 
     const fill = (name: string, category: string, price: number | null) => {
       fixture.componentInstance.newName.set(name);
@@ -204,6 +231,7 @@ describe('DishesPageComponent', () => {
       expect(status()).toContain('Goulash added. Put it on a menu in Menus.');
       expect(rows()[0]).toContain('Goulash');
       expect(fixture.componentInstance.newName()).toBe('');
+      expect(dialog().hasAttribute('open')).toBe(false);
     });
 
     it('given a description and pressed allergens, when added, then it posts the description trimmed and the allergens in the list\'s order, and the form empties', async () => {
@@ -223,6 +251,7 @@ describe('DishesPageComponent', () => {
 
       expect(request.request.body).toEqual({ name: 'Goulash', category: 'Main', price: 24, description: 'Beef stew with paprika (SYNTHETIC)', allergens: ['Gluten', 'Milk', 'Celery'] });
       expect(fixture.componentInstance.newDescription()).toBe('');
+      openAdd();
       expect(chip('Milk').getAttribute('aria-pressed')).toBe('false');
     });
 
@@ -259,14 +288,15 @@ describe('DishesPageComponent', () => {
       expect(alert()).toBe('');
     });
 
-    it('given a refusal of no field, when added, then it shows in the banner', async () => {
+    it('given a refusal of no field, when added, then it shows in the dialog, which stays open', async () => {
       fill('Pasta', 'Main', 20);
 
       button('Add dish').click();
       http.expectOne(ITEMS).flush(fail('Auth.Forbidden', 403).body, fail('Auth.Forbidden', 403).init);
       await fixture.whenStable();
 
-      expect(alert()).toContain('Your account cannot do this.');
+      expect(dialog().querySelector('[role="alert"]')!.textContent).toContain('Your account cannot do this.');
+      expect(dialog().hasAttribute('open')).toBe(true);
     });
   });
 

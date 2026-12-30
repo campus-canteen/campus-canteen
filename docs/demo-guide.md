@@ -87,7 +87,7 @@ Each step makes the data the next one shows.
 
 - **Today:** the dashboard now includes the **takings**, *From wallets* and *At the counter*. On any chart, *Show as* switches to a pie or other forms; the choice is remembered.
 - **Reports:** *Day*, then *Period*: two weeks with totals, a chart, a table per dish with *Liked* and *Ratings* and *Export CSV*.
-- **Forecast:** the week's forecast per dish, with *Liked (30 days)* beside each dish (it does not change the forecast), then *How accurate it has been*: forecast against what was ordered.
+- **Forecast:** the week's forecast per dish, with *Liked (30 days)* beside each dish (it does not change the forecast), then the *Accuracy* chip: *How accurate it has been*, forecast against what was ordered.
 
 ### 7. Administrator (InPrivate, sign out first, `/admin/sign-in`)
 

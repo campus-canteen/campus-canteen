@@ -69,14 +69,15 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
 
     <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="report-dishes-heading">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h3 id="report-dishes-heading" class="font-display text-xl font-bold text-fg" i18n="@@nav.dishes">Dishes</h3>
-        @if (dishes().length) { <cc-chart-choice chartId="report-dishes" [forms]="dishForms()" /> }
+        <h3 id="report-dishes-heading" class="mr-auto font-display text-xl font-bold text-fg" i18n="@@nav.dishes">Dishes</h3>
+        @if (dishes().length) {
+          <cc-chart-choice chartId="report-dishes" [forms]="dishForms()" /><cc-export-csv [table]="dishCsv()" />
+        }
       </div>
       @if (dishes().length) {
         <p class="mt-1 text-sm text-fg-muted" i18n="@@report.dishesHint">Each dish’s portions cooked, by where they stand.</p>
         <cc-chart class="mt-4" [spec]="dishSpec()" />
         <cc-table-frame class="mt-4" label="Portions per dish" i18n-label="@@manage.portionsPerDish">
-          <cc-export-csv ccTableToolbar class="ml-auto" [table]="dishCsv()" />
           <table ccTable [stickyFirst]="true" data-dishes>
             <thead>
               <tr>
@@ -105,8 +106,10 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
 
     <section class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" aria-labelledby="report-windows-heading">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h3 id="report-windows-heading" class="font-display text-xl font-bold text-fg" i18n="@@manage.pickupWindows">Pickup windows</h3>
-        @if (windows().length) { <cc-chart-choice chartId="report-windows" [forms]="windowForms" /> }
+        <h3 id="report-windows-heading" class="mr-auto font-display text-xl font-bold text-fg" i18n="@@manage.pickupWindows">Pickup windows</h3>
+        @if (windows().length) {
+          <cc-chart-choice chartId="report-windows" [forms]="windowForms" /><cc-export-csv [table]="windowCsv()" />
+        }
       </div>
       @if (windows().length) {
         <p class="mt-1 text-sm text-fg-muted" i18n="@@manage.windowsHint">Orders booked in each window, of its places.</p>
@@ -114,7 +117,6 @@ const WINDOW_CSV: readonly CsvColumn<DailyReportSlot>[] = [
           <cc-chart [spec]="windowSpec()" />
           <!-- A day has up to 12 windows: the frame stops at about 7 rows and scrolls, its header in view. -->
           <cc-table-frame label="Pickup windows" i18n-label="@@manage.pickupWindows" maxHeight="20rem">
-            <cc-export-csv ccTableToolbar class="ml-auto" [table]="windowCsv()" />
             <table ccTable data-windows>
               <thead><tr><th scope="col" i18n="@@manage.window">Window</th><th scope="col" class="text-right" i18n="@@manage.booked">Booked</th><th scope="col" class="text-right" i18n="@@chart.places">Places</th></tr></thead>
               <tbody>

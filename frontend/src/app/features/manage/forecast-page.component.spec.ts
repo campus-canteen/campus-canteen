@@ -33,7 +33,13 @@ describe('ForecastPageComponent', () => {
   const headers = (table: string) => all(`table[${table}] thead th`).map(words);
   const summary = () => fixture.nativeElement.querySelector('[aria-labelledby="chart-heading"] cc-chart [role="img"]').getAttribute('aria-label') as string;
   const accuracySection = () => fixture.nativeElement.querySelector('section[data-accuracy]') as HTMLElement;
+  /** Presses *Plan* or *Accuracy*; the accuracy's two requests go out the first time it is shown. */
+  const show = (view: 'Plan' | 'Accuracy') => {
+    all('[role="group"] button').find(button => words(button) === view)!.click();
+    fixture.detectChanges();
+  };
   const answerAccuracy = async (body: ForecastAccuracy | { body: object | null; init: object } = forecastAccuracy()) => {
+    show('Accuracy');
     const request = http.expectOne(r => r.url === '/api/v1/menu/forecast/accuracy');
     expect(request.request.params.get('days')).toBe('10');
     if ('init' in body) request.flush(body.body, body.init); else request.flush(body);
@@ -46,7 +52,7 @@ describe('ForecastPageComponent', () => {
     if ('init' in body) request.flush(body.body, body.init); else request.flush(body);
     await fixture.whenStable();
   };
-  const exportButton = (table: string) => all('cc-table-frame').find(frame => frame.querySelector(`table[${table}]`))!.querySelector('cc-export-csv button') as HTMLButtonElement;
+  const exportButton = (table: string) => all('cc-table-frame').find(frame => frame.querySelector(`table[${table}]`))!.closest('section')!.querySelector('cc-export-csv button') as HTMLButtonElement;
 
   beforeEach(() => {
     saved = [];
@@ -66,7 +72,7 @@ describe('ForecastPageComponent', () => {
   afterEach(() => {
     drainRecentLikes(http);
     const shortfall = problem('Forecast.NotEnoughHistory', 422);
-    http.match(r => r.url === '/api/v1/menu/forecast/backtest').filter(request => !request.cancelled)
+    http.match(r => r.url === '/api/v1/menu/forecast/backtest' || r.url === '/api/v1/menu/forecast/accuracy').filter(request => !request.cancelled)
       .forEach(request => request.flush(shortfall.body, shortfall.init));
     http.verify();
   });
@@ -75,7 +81,7 @@ describe('ForecastPageComponent', () => {
     const request = http.expectOne(r => r.url === '/api/v1/menu/forecast');
     expect(request.request.params.get('days')).toBe('5');
     request.flush(body);
-    await answerAccuracy();
+    await fixture.whenStable();
   };
   const twoDays = forecast({ mode: 'ml', days: [
     { date: '2026-11-03', portions: 400, lower: 350, upper: 460, dishes: [SOUP, PIE] },
@@ -84,9 +90,9 @@ describe('ForecastPageComponent', () => {
 
   it('given nothing yet, when opened, then it says the forecast is loading', () => {
     expect(text()).toContain('Loading the forecast.');
+    show('Accuracy');
     expect(words(accuracySection())).toContain('Checking the forecast against past orders.');
     http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
-    http.expectOne(r => r.url === '/api/v1/menu/forecast/accuracy').flush(forecastAccuracy());
   });
 
   it('given a baseline forecast, when loaded, then the chart, the table, the forecaster, the history and the note show', async () => {
@@ -210,7 +216,7 @@ describe('ForecastPageComponent', () => {
   it('given too little history, when loaded, then the API\'s refusal is explained with its numbers', async () => {
     const refused = problem('Forecast.NotEnoughHistory', 422, 'The forecast needs at least 5 working days of orders; there are 2.');
     http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(refused.body, refused.init);
-    await answerAccuracy(problem('Forecast.NotEnoughHistory', 422, 'The forecast needs at least 10 working days of orders; there are 3.'));
+    await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent.trim())
       .toBe('Not enough order history for a forecast yet. It needs at least 5 working days with orders; so far: 2.');
@@ -218,7 +224,8 @@ describe('ForecastPageComponent', () => {
   });
 
   it('given the accuracy, when loaded, then its section shows it under its heading', async () => {
-    await answer(forecast());
+    await answerAccuracy();
+    http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
 
     expect(accuracySection().querySelector('h2')!.textContent).toBe('How accurate it has been');
     expect(words(accuracySection().querySelector('[data-accuracy-summary]')!)).toContain('off by 6.3 portions a day on average');
@@ -231,6 +238,7 @@ describe('ForecastPageComponent', () => {
     expect(words(accuracySection().querySelector('[data-accuracy-short]')!)).toBe('Not enough days with orders to check it yet. It needs at least 10 working days with orders; so far: 3.');
     expect(accuracySection().querySelector('[role="alert"]')).toBeNull();
     expect(accuracySection().querySelector('cc-forecast-accuracy')).toBeNull();
+    show('Plan');
     expect(text()).toContain('History read');
   });
 
@@ -239,6 +247,7 @@ describe('ForecastPageComponent', () => {
     await answerAccuracy({ body: null, init: { status: 500, statusText: 'Server Error' } });
 
     expect(accuracySection().querySelector('[role="alert"]')!.textContent).toBe('How accurate the forecast has been could not be loaded.');
+    show('Plan');
     expect(text()).toContain('History read');
   });
 
@@ -250,7 +259,22 @@ describe('ForecastPageComponent', () => {
     expect(accuracySection().querySelector('cc-forecast-accuracy')).not.toBeNull();
   });
 
-  it('given nothing yet, when opened, then the backtest section says it is comparing', () => {
+  it('given the page opened, when Accuracy is shown twice, then planning shows first and its two requests go out once, then', async () => {
+    await answer(forecast());
+    const before = [accuracySection(), backtestSection(), ...http.match(r => r.url.includes('/forecast/'))];
+
+    await answerAccuracy();
+    show('Plan');
+    show('Accuracy');
+
+    expect(before).toEqual([null, null]);
+    expect(http.match(r => r.url === '/api/v1/menu/forecast/accuracy')).toHaveLength(0);
+    expect(accuracySection().querySelector('cc-forecast-accuracy')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-per-dish]')).toBeNull();
+  });
+
+  it('given nothing yet, when Accuracy is shown, then the backtest section says it is comparing', () => {
+    show('Accuracy');
     expect(backtestSection().querySelector('h2')!.textContent).toBe('Which forecaster misses least');
     expect(words(backtestSection())).toContain('Comparing the forecasters on past weeks.');
     http.expectOne(r => r.url === '/api/v1/menu/forecast').flush(forecast());
@@ -259,6 +283,7 @@ describe('ForecastPageComponent', () => {
 
   it('given the backtest, when loaded, then its section shows the forecasters compared', async () => {
     await answer(forecast());
+    await answerAccuracy();
     await answerBacktest();
 
     expect(backtestSection().querySelector('cc-forecast-backtest')).not.toBeNull();
@@ -267,6 +292,7 @@ describe('ForecastPageComponent', () => {
 
   it('given too few weeks with orders to compare, when loaded, then the backtest is an empty state with the API\'s count', async () => {
     await answer(forecast());
+    await answerAccuracy();
     await answerBacktest(problem('Forecast.NotEnoughHistory', 422, 'The forecast needs at least 10 working days of orders; there are 5.'));
 
     expect(words(backtestSection().querySelector('[data-backtest-short]')!)).toBe('Not enough weeks with orders to compare yet. It needs at least 10 working days with orders; so far: 5.');
@@ -276,6 +302,7 @@ describe('ForecastPageComponent', () => {
 
   it('given the backtest refused otherwise, when loaded, then its section says so and the accuracy still shows', async () => {
     await answer(forecast());
+    await answerAccuracy();
     await answerBacktest({ body: null, init: { status: 500, statusText: 'Server Error' } });
 
     expect(backtestSection().querySelector('[role="alert"]')!.textContent).toBe('The forecasters\' comparison could not be loaded.');
@@ -303,11 +330,13 @@ describe('ForecastPageComponent', () => {
       await answer(twoDays);
 
       expect(offered('chart-heading')).toEqual(['columns', 'line']);
+      await answerAccuracy();
       expect(offered('accuracy-heading')).toEqual(['lines', 'columns', 'difference']);
     });
 
     it('given the backtest, when loaded, then it offers lines or columns', async () => {
       await answer(forecast());
+      await answerAccuracy();
       await answerBacktest();
 
       expect(offered('backtest-heading')).toEqual(['lines', 'columns']);
