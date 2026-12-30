@@ -11,7 +11,8 @@ using Stripe.Checkout;
 namespace CampusCanteen.Api.Common.Payments;
 
 /// <summary>
-/// Stripe Checkout in test mode (D67): a checkout session for one card payment in RON, paid on Stripe's own page. Stripe is
+/// Stripe Checkout in test mode (D67): a checkout session for one card payment in RON, paid in Stripe's card
+/// fields inside the wallet page (D81). Stripe is
 /// told the amount and the student's id, never a name or an email. Opening it has <c>Stripe:TimeoutSeconds</c>; a refusal,
 /// a network failure or the timeout is <c>Payment.Unavailable</c> (503), logged with Stripe's codes; never a key.
 /// </summary>
@@ -22,7 +23,7 @@ public sealed partial class StripePaymentProvider(
     /// <summary>The named <see cref="HttpClient"/> the adapter uses (registered by <see cref="PaymentSetup"/>).</summary>
     public const string HttpClientName = "stripe-api";
 
-    public async Task<Result<Uri>> StartCheckoutAsync(CardTopUp topUp, CancellationToken cancellationToken = default)
+    public async Task<Result<CardCheckout>> StartCheckoutAsync(CardTopUp topUp, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(topUp);
 
@@ -34,12 +35,12 @@ public sealed partial class StripePaymentProvider(
         try
         {
             var session = await Sessions(settings).CreateAsync(SessionFor(topUp, settings), cancellationToken: deadline.Token);
-            if (Uri.TryCreate(session.Url, UriKind.Absolute, out var page))
+            if (!string.IsNullOrEmpty(session.ClientSecret))
             {
-                return page;
+                return new CardCheckout(session.ClientSecret, settings.PublishableKey.Trim());
             }
 
-            LogFailed(logger, "NoPage", "the session has no address", null);
+            LogFailed(logger, "NoClientSecret", "the session has no client secret", null);
             return PaymentErrors.Unavailable;
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
@@ -77,10 +78,12 @@ public sealed partial class StripePaymentProvider(
         return new SessionCreateOptions
         {
             Mode = "payment",
+            UiMode = "elements",
 
             // A card is paid or refused at once, so a completed checkout is a paid one; and always in RON, whatever the card's country.
             AllowedPaymentMethodTypes = ["card"],
             AdaptivePricing = new SessionAdaptivePricingOptions { Enabled = false },
+            WalletOptions = new SessionWalletOptionsOptions { Link = new SessionWalletOptionsLinkOptions { Display = "never" } },
             LineItems =
             [
                 new SessionLineItemOptions
@@ -99,8 +102,9 @@ public sealed partial class StripePaymentProvider(
                 [StripeEventReader.StudentIdKey] = topUp.StudentId.ToString(),
                 [StripeEventReader.AmountKey] = bani.ToString(CultureInfo.InvariantCulture),
             },
-            SuccessUrl = settings.ReturnTo("done"),
-            CancelUrl = settings.ReturnTo("cancelled"),
+
+            // Only a bank that must take the whole page for its check comes back through it; the rest stays in the dialog.
+            ReturnUrl = settings.DoneUrl,
         };
     }
 

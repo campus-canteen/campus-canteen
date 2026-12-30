@@ -1,6 +1,6 @@
 # ADR-070: Notifications
 
-- **Status:** Accepted
+- **Status:** Accepted; two kinds added on 2026-12-30 (*Added later*, at the end)
 - **Date:** 2026-12-15 (Sprint 8, item 7)
 - **README:** §15 D70 · §12 Sprint 8 (item 7) · later §4, §5, §6, §7, §8.2, §8.5, §11 and §17 in the steps' PRs
 
@@ -52,3 +52,7 @@ The API sends email already (`IEmailSender`: the sign-up and reset codes, the or
 - **The API:** `Notification` and `WaitlistEntry`, `WaitlistNotifier` shared by `CancelOrder`, `UpdateOrder` and `UpdateDailyMenu`; `RunNotifications`, run by `NotificationDispatcher` every 30 s under `Notifications` settings; `NotificationEmail` in three languages, plain text. M1's migration `AddNotifications`.
 - **The UI:** the bell in the student's bar at every width with the unread count, `/notifications`, *Tell me when it’s back* on a sold-out dish of an open day, *Email notifications* in Me. Three languages.
 - **Left as decided:** no live push (the bell reads every minute and on navigation), no notification to staff, no reservation for the first in line.
+
+## Added later
+
+- **2026-12-30 (Sprint 9, item 10a, asked by M1):** money moved at the counter tells the student too: `CounterTopUp` (cash added) and `CounterPayOut` (the whole balance paid out), each written in the save of its wallet entry (R34) and offered by email like the others, off by default. They are new values of the stored number, so no migration. The page marks one notification as read, not only all: route 57 could already do it.

@@ -33,5 +33,5 @@ public sealed class PayOutWalletAuditTests
     }
 
     private PayOutWalletHandler Handler(FakeWalletRepository wallets) =>
-        new(new FakeAccountRepository(_student), wallets, TestAudit.Trail(_audit, _clock), new FakeUnitOfWork(), _clock.ToCanteenClock());
+        new(new FakeAccountRepository(_student), wallets, new FakeNotificationRepository(), TestAudit.Trail(_audit, _clock), new FakeUnitOfWork(), _clock.ToCanteenClock());
 }

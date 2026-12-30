@@ -21,6 +21,10 @@ export function notificationText(notification: StudentNotification, locale: stri
       return $localize`:@@notifications.reminder:Your cart for ${date}:date: is saved but not ordered yet. Order it before the cutoff.`;
     case 'TopUpCredited':
       return $localize`:@@notifications.topUp:Your card top-up of ${amount}:amount: is in your wallet.`;
+    case 'CounterTopUp':
+      return $localize`:@@notifications.counterTopUp:The counter added ${amount}:amount: in cash to your wallet.`;
+    case 'CounterPayOut':
+      return $localize`:@@notifications.counterPayOut:The counter paid your whole balance out in cash: ${amount}:amount:.`;
     case 'NoShowRecorded':
       return notification.amount === null
         ? $localize`:@@notifications.noShow:Your order for ${date}:date: was not picked up.`
@@ -36,6 +40,8 @@ export function notificationLink(notification: StudentNotification): Notificatio
     case 'CutoffReminder':
       return { path: ['/ticket'], label: $localize`:@@notifications.link.ticket:Open your ticket` };
     case 'TopUpCredited':
+    case 'CounterTopUp':
+    case 'CounterPayOut':
       return { path: ['/wallet'], label: $localize`:@@nav.wallet:Wallet` };
     case 'NoShowRecorded':
       return { path: ['/orders', notification.orderId ?? ''], label: $localize`:@@notifications.link.order:See the order` };

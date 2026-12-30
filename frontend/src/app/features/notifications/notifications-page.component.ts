@@ -16,7 +16,7 @@ import { NotificationLink, notificationLink, notificationText } from './notifica
 /**
  * The student's notifications at `/notifications` (UC-41, D70, R39): newest first as a table, one page of the API's
  * (route 56) at a time with *Newer* and *Older*, each with what it is about in words, when, whether it is new, and a link
- * to act on it. *Mark all as read* (route 57) clears the bell's count; opening the page reads, it never marks. Which kinds
+ * to act on it. *Mark as read* on a new one and *Mark all as read* (both route 57) lower the bell's count; opening the page reads, it never marks. Which kinds
  * also come by email is chosen in *Profile* (R40).
  */
 @Component({
@@ -28,6 +28,8 @@ import { NotificationLink, notificationLink, notificationText } from './notifica
       <div aria-live="polite">
         @if (error()) { <div role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
         @if (done()) { <div role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" data-done>{{ done() }}</div> }
+        <!-- One marked read: its row says so, so it is only read out; a banner would move the rows under the pointer. -->
+        <p class="sr-only" data-one-done>{{ oneDone() }}</p>
       </div>
       @if (page(); as current) {
         <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -51,9 +53,14 @@ import { NotificationLink, notificationLink, notificationText } from './notifica
                     <td>
                       <span class="block text-fg" [class.font-semibold]="!item.isRead">{{ text(item) }}</span>
                       <span class="block font-display text-fg-muted">{{ when(item) }}</span>
-                      @if (link(item); as to) {
-                        <a [routerLink]="to.path" [queryParams]="to.queryParams" class="inline-flex min-h-tap items-center whitespace-nowrap text-fg underline underline-offset-2">{{ to.label }}</a>
-                      }
+                      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        @if (link(item); as to) {
+                          <a [routerLink]="to.path" [queryParams]="to.queryParams" class="inline-flex min-h-tap items-center whitespace-nowrap text-fg underline underline-offset-2">{{ to.label }}</a>
+                        }
+                        @if (!item.isRead) {
+                          <button ccButton variant="secondary" size="sm" type="button" (click)="markOne(item)" [disabled]="marking() || markingOne().includes(item.id)" [attr.aria-label]="markOf(item)" data-mark-read i18n="@@notifications.markOne">Mark as read</button>
+                        }
+                      </div>
                     </td>
                     <td class="whitespace-nowrap">
                       @if (item.isRead) {
@@ -77,7 +84,7 @@ import { NotificationLink, notificationLink, notificationText } from './notifica
         } @else {
           <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center" data-none>
             <p class="font-display text-xl font-bold text-fg" i18n="@@notifications.none">Nothing yet.</p>
-            <p class="mt-1 text-sm text-fg-muted" i18n="@@notifications.noneHint">A sold-out dish you wait for, a card top-up and an order not picked up show up here.</p>
+            <p class="mt-1 text-sm text-fg-muted" i18n="@@notifications.noneHint">A sold-out dish you wait for, money added to or paid out of your wallet and an order not picked up show up here.</p>
           </div>
         }
       } @else if (loading()) {
@@ -96,6 +103,9 @@ export class NotificationsPageComponent {
   readonly page = signal<NotificationsPage | null>(null);
   readonly loading = signal(true);
   readonly marking = signal(false);
+  /** The ones whose *Mark as read* is on its way. */
+  readonly markingOne = signal<readonly string[]>([]);
+  readonly oneDone = signal('');
   readonly error = signal('');
   readonly done = signal('');
   readonly pages = computed(() => {
@@ -121,6 +131,38 @@ export class NotificationsPageComponent {
 
   when(notification: StudentNotification): string {
     return formatInstant(notification.createdAtUtc, this.clock.settings()?.timeZone ?? 'UTC');
+  }
+
+  /** The button's name holds the notification's words: every row has one. */
+  markOf(notification: StudentNotification): string {
+    const what = this.text(notification);
+    return $localize`:@@notifications.markOneOf:Mark as read: ${what}:what:`;
+  }
+
+  /** One read (route 57); its button goes, so the focus goes to the next one's, or to the heading after the last. */
+  markOne(notification: StudentNotification): void {
+    this.markingOne.update(ids => [...ids, notification.id]);
+    this.notify('');
+    this.oneDone.set('');
+    this.api.markRead({ ids: [notification.id] }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.markingOne.update(ids => ids.filter(id => id !== notification.id));
+        const page = this.page();
+        const index = page?.items.findIndex(item => item.id === notification.id && !item.isRead) ?? -1;
+        if (!page || index < 0) return; // Another page is open, or all were marked meanwhile.
+        const items = page.items.map(item => (item.id === notification.id ? { ...item, isRead: true } : item));
+        const unreadCount = Math.max(0, page.unreadCount - 1);
+        this.page.set({ ...page, items, unreadCount });
+        this.store.set(unreadCount);
+        this.oneDone.set($localize`:@@notifications.oneRead:Marked as read.`);
+        const next = items.findIndex((item, at) => at > index && !item.isRead);
+        this.focus(next < 0 ? '#notifications-title' : `tbody tr:nth-child(${next + 1}) [data-mark-read]`, { ifLost: true });
+      },
+      error: (error: unknown) => {
+        this.markingOne.update(ids => ids.filter(id => id !== notification.id));
+        this.notify('', problemMessage(error, $localize`:@@notifications.markOneFailed:It could not be marked as read. Please try again.`));
+      }
+    });
   }
 
   /** Every unread one read (route 57); the button goes, so the focus goes to the heading if it was on the button. */

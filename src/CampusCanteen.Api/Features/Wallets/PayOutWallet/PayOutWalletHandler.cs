@@ -5,6 +5,7 @@ using CampusCanteen.Api.Features.Wallets.Shared;
 using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Audit;
 using CampusCanteen.Domain.Common;
+using CampusCanteen.Domain.Notifications;
 using CampusCanteen.Domain.Wallets;
 
 namespace CampusCanteen.Api.Features.Wallets.PayOutWallet;
@@ -18,6 +19,7 @@ namespace CampusCanteen.Api.Features.Wallets.PayOutWallet;
 public sealed class PayOutWalletHandler(
     IAccountRepository accounts,
     IWalletRepository wallets,
+    INotificationRepository notifications,
     AuditTrail audit,
     IUnitOfWork unitOfWork,
     CanteenClock clock) : ICommandHandler<PayOutWalletCommand, PayOutWalletResponse>
@@ -58,7 +60,8 @@ public sealed class PayOutWalletHandler(
         }
 
         var amount = wallet.Value.Balance;
-        var paidOut = wallet.Value.PayOut(command.ByAccountId, clock.UtcNow);
+        var now = clock.UtcNow;
+        var paidOut = wallet.Value.PayOut(command.ByAccountId, now);
         if (paidOut.IsFailure)
         {
             return paidOut.Error;
@@ -70,6 +73,8 @@ public sealed class PayOutWalletHandler(
             return stored.Error;
         }
 
+        // R39: the student is told in the same save.
+        await notifications.AddAsync([Notification.CounterPayOut(student.Value.Id, amount, now)], cancellationToken);
         await audit.RecordAsync(
             new NewAuditEntry(command.ByAccountId, AuditAction.WalletPaidOut, student.Value.Id) { Amount = amount },
             cancellationToken);

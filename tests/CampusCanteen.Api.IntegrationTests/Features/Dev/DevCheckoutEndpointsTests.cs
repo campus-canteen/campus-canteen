@@ -2,42 +2,41 @@ using CampusCanteen.Api.Features.Wallets.GetMyWallet;
 using CampusCanteen.Api.Features.Wallets.StartCardTopUp;
 
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.Dev;
 
-/// <summary>The fake provider's checkout page (D67): Development only, paid when opened, credited through the webhook's handler.</summary>
+/// <summary>The fake provider's checkout (D67, D81): Development only, paid with one call, credited through the webhook's handler.</summary>
 [Trait("Decision", "D67")]
 public sealed class DevCheckoutEndpointsTests : IDisposable
 {
     private readonly CanteenApiFactory _development = new((WebHostDefaults.EnvironmentKey, "Development"));
 
     [Fact]
-    public async Task Given_ACheckoutOpened_When_TheBrowserOpensItTwice_Then_TheWalletHasTheMoneyOnceAndTheBrowserGoesBackToIt()
+    public async Task Given_ACheckoutOpened_When_PayingItTwice_Then_Returns204AndTheWalletHasTheMoneyOnce()
     {
         var student = await _development.CreateStudentAsync();
-        using var browser = _development.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var browser = _development.CreateClient();
         var started = await (await student.PostAsJsonAsync(ApiClientExtensions.CardTopUps, new StartCardTopUpRequest(50.50m)))
             .Content.ReadFromJsonAsync<StartCardTopUpResponse>();
 
-        var response = await browser.GetAsync(started!.CheckoutUrl);
-        var again = await browser.GetAsync(started.CheckoutUrl);
+        var response = await browser.PostAsync($"/api/v1/dev/checkout/{started!.ClientSecret}", null);
+        var again = await browser.PostAsync($"/api/v1/dev/checkout/{started.ClientSecret}", null);
 
-        started.CheckoutUrl.OriginalString.Should().StartWith("/api/v1/dev/checkout/cs_fake_");
-        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        response.Headers.Location.Should().Be(new Uri("http://localhost:4200/wallet?topUp=done"));
-        again.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        started.ClientSecret.Should().StartWith("cs_fake_");
+        started.PublishableKey.Should().BeNull();
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        again.StatusCode.Should().Be(HttpStatusCode.NoContent);
         var wallet = await student.GetFromJsonAsync<GetMyWalletResponse>(ApiClientExtensions.MyWallet);
         wallet!.Balance.Should().Be(50.50m);
         wallet.Entries.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Kind = "TopUp", Amount = 50.50m, ByCard = true });
     }
 
     [Fact]
-    public async Task Given_ACheckoutNobodyOpened_When_OpeningItsPage_Then_Returns404AndCreditsNothing()
+    public async Task Given_ACheckoutNobodyOpened_When_PayingIt_Then_Returns404AndCreditsNothing()
     {
         using var browser = _development.CreateClient();
 
-        var response = await browser.GetAsync("/api/v1/dev/checkout/cs_fake_unknown");
+        var response = await browser.PostAsync("/api/v1/dev/checkout/cs_fake_unknown", null);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.ReadProblemCodeAsync()).Should().Be("Dev.NoCheckout");
@@ -45,12 +44,12 @@ public sealed class DevCheckoutEndpointsTests : IDisposable
     }
 
     [Fact]
-    public async Task Given_StripesTestModeInDevelopment_When_OpeningTheFakesPage_Then_TheRouteDoesNotExist()
+    public async Task Given_StripesTestModeInDevelopment_When_PayingTheFakesCheckout_Then_TheRouteDoesNotExist()
     {
         using var factory = new CanteenApiFactory([(WebHostDefaults.EnvironmentKey, "Development"), .. StripeEvents.Settings()]);
         using var browser = factory.CreateClient();
 
-        var response = await browser.GetAsync("/api/v1/dev/checkout/cs_fake_unknown");
+        var response = await browser.PostAsync("/api/v1/dev/checkout/cs_fake_unknown", null);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.ReadProblemCodeAsync()).Should().Be("Request.UnknownRoute");

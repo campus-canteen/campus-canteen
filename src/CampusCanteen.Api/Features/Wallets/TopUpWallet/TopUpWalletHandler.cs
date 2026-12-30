@@ -5,6 +5,7 @@ using CampusCanteen.Api.Features.Wallets.Shared;
 using CampusCanteen.Domain.Accounts;
 using CampusCanteen.Domain.Audit;
 using CampusCanteen.Domain.Common;
+using CampusCanteen.Domain.Notifications;
 using CampusCanteen.Domain.Wallets;
 
 namespace CampusCanteen.Api.Features.Wallets.TopUpWallet;
@@ -18,6 +19,7 @@ namespace CampusCanteen.Api.Features.Wallets.TopUpWallet;
 public sealed class TopUpWalletHandler(
     IAccountRepository accounts,
     IWalletRepository wallets,
+    INotificationRepository notifications,
     AuditTrail audit,
     IUnitOfWork unitOfWork,
     CanteenClock clock) : ICommandHandler<TopUpWalletCommand, TopUpWalletResponse>
@@ -59,9 +61,11 @@ public sealed class TopUpWalletHandler(
         var found = await wallets.GetByStudentIdAsync(student.Value.Id, cancellationToken);
         var wallet = found.IsSuccess ? found.Value : Wallet.Open(student.Value.Id);
 
+        var now = clock.UtcNow;
+
         // TopUpRange.Counter checked the amount (above zero) and the reference is never blank, so the top-up cannot fail.
         // The reference is not an entity id: it only keeps this entry unique in the ledger.
-        _ = wallet.TopUp(command.Amount!.Value, $"counter:{Guid.CreateVersion7()}", command.ByAccountId, clock.UtcNow);
+        _ = wallet.TopUp(command.Amount!.Value, $"counter:{Guid.CreateVersion7()}", command.ByAccountId, now);
 
         var stored = found.IsSuccess
             ? await wallets.UpdateAsync(wallet, cancellationToken)
@@ -71,6 +75,8 @@ public sealed class TopUpWalletHandler(
             return stored.Error;
         }
 
+        // R39: the student is told in the same save.
+        await notifications.AddAsync([Notification.CounterTopUp(student.Value.Id, command.Amount.Value, now)], cancellationToken);
         await audit.RecordAsync(
             new NewAuditEntry(command.ByAccountId, AuditAction.WalletToppedUp, student.Value.Id) { Amount = command.Amount },
             cancellationToken);

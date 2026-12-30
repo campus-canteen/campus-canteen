@@ -18,6 +18,7 @@ public static class StripeEvents
     [
         ("Stripe:Mode", "Test"),
         ("Stripe:SecretKey", "sk_test_tests"),
+        ("Stripe:PublishableKey", "pk_test_tests"),
         ("Stripe:WebhookSecret", WebhookSecret),
         ("Stripe:ReturnUrl", "http://localhost:4200/wallet"),
         ("Stripe:ApiBase", apiBase),

@@ -131,7 +131,7 @@ flowchart LR
 | UC-32 | View my wallet: the balance and its history, newest first (Sprint 8, D66) | Student | `GetMyWallet` | R16, R33 | M1 |
 | UC-33 | Top up a student's wallet with cash at the counter, finding the student by email (Sprint 8, D66) | Counter staff | `TopUpWallet` | R5, R16, R33, R34 | M1 |
 | UC-34 | Pay a student's whole balance out in cash, before their account is deleted (Sprint 8, D66, D68) | Counter staff | `PayOutWallet` | R5, R16, R33, R34 | M1 |
-| UC-35 | Top up my own wallet by card: the amount, then the provider's checkout page, then back to the wallet, credited by the provider's signed event (Sprint 8, D67) | Student, Stripe | `StartCardTopUp`, `ConfirmCardTopUp` | R5, R16, R33, R35 | M1 |
+| UC-35 | Top up my own wallet by card: the amount, then the provider's card fields in a dialog on the wallet page, credited by the provider's signed event (Sprint 8, D67; the dialog Sprint 9, D81) | Student, Stripe | `StartCardTopUp`, `ConfirmCardTopUp` | R5, R16, R33, R35 | M1 |
 | UC-36 | View and change my profile: name, language, and (a student) the allergens hidden on the menu (Sprint 8, D68) | Everyone | `GetMyProfile`, `UpdateMyProfile` | R16, R36 | M1 |
 | UC-37 | Download my data as one JSON file (Sprint 8, D68) | Student | `GetMyData` | R16 | M1 |
 | UC-38 | Delete my account with my password, once nothing is to collect and the wallet is empty (Sprint 8, D68) | Student | `DeleteMyAccount` | R16, R37 | M1 |

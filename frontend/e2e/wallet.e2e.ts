@@ -10,7 +10,7 @@ import { formatMenuDate } from '../src/app/core/time/canteen-time';
 // money back; the counter pays the rest out. The student and the counter each have their own browser context. The test
 // cancels its order and gives its menu day back (frontend-testing skill). Desktop and phone.
 // The second test tops up by card (D67, UC-35) through the API's fake provider (Stripe:Mode Fake, Development), so it
-// needs no Stripe account: its checkout page pays at once and sends the browser back.
+// needs no Stripe account: its dialog asks for no card and pays at once.
 test.describe('wallet', () => {
   let published = '';
   test.afterEach(async ({ request }) => {
@@ -87,9 +87,18 @@ test.describe('wallet', () => {
     await payOut.getByRole('button', { name: 'Pay out the whole balance' }).click();
     await expect(payOut.getByRole('status')).toContainText(`Hand 20.50 RON to ${student.name}.`);
     await counterContext.close();
+
+    await page.goto('/notifications');
+    const told = page.locator('[data-notifications] tbody tr');
+    await expect(told).toHaveText([/paid your whole balance out in cash: 20\.50/, /added 20\.50.RON in cash to your wallet/]);
+    await expectNoA11yViolations(page, 'the notifications of money moved at the counter');
+    await told.first().getByRole('button', { name: /^Mark as read/ }).click();
+    await expect(told.first()).toContainText('Read');
+    await expect(told.last()).toContainText('New');
+    await expect(page.locator('a[data-bell] [data-unread]')).toHaveText('1');
   });
 
-  test('top up by card → the amount is checked, the checkout sends the browser back and the wallet has the money once', async ({ page }) => {
+  test('top up by card → the amount is checked, the dialog pays and the wallet has the money once', async ({ page }) => {
     await registerNewStudent(page);
     await goTo(page, 'Wallet');
     await page.getByLabel('Amount in RON').fill('5');
@@ -97,10 +106,21 @@ test.describe('wallet', () => {
     await expect(page.getByText(/Enter an amount from 10\.00/)).toBeVisible();
     await expectNoA11yViolations(page, 'the card top-up with an error');
 
+    await page.getByRole('button', { name: /^50.RON$/ }).click();
+    await expect(page.getByLabel('Amount in RON')).toHaveValue('50');
     await page.getByLabel('Amount in RON').fill('50,50');
     await page.getByRole('button', { name: 'Continue to payment' }).click();
+    const dialog = page.getByRole('dialog', { name: /^Top up 50\.50.RON$/ });
+    await expect(dialog).toBeVisible();
+    await expectNoA11yViolations(page, 'the card payment dialog');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(balance(page)).toContainText('0.00 RON');
+    await page.getByRole('button', { name: 'Continue to payment' }).click();
+    await dialog.getByRole('button', { name: /^Pay 50\.50.RON$/ }).click();
 
-    await expect(page.locator('[data-returned]')).toContainText('Payment done.');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('[data-paid]')).toContainText('Payment done.');
     await expect(balance(page)).toContainText('50.50 RON');
     await expect(page.locator('[data-entries] tbody tr')).toHaveText([/Top-up by card.*\+50\.50/s]);
     await expect(page).toHaveURL(/\/wallet$/);

@@ -5,7 +5,8 @@ public static class NotificationKindList
 {
     public static IReadOnlyList<NotificationKind> Ordered { get; } =
     [
-        NotificationKind.DishBack, NotificationKind.CutoffReminder, NotificationKind.TopUpCredited, NotificationKind.NoShowRecorded,
+        NotificationKind.DishBack, NotificationKind.CutoffReminder, NotificationKind.TopUpCredited, NotificationKind.CounterTopUp,
+        NotificationKind.CounterPayOut, NotificationKind.NoShowRecorded,
     ];
 
     public static NotificationKind All { get; } = Ordered.Aggregate(NotificationKind.None, (all, kind) => all | kind);

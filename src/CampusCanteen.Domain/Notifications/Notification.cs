@@ -46,7 +46,7 @@ public sealed class Notification
     /// <summary>The order marked a no-show.</summary>
     public Guid? OrderId { get; private init; }
 
-    /// <summary>The money: the card top-up credited, or the charge a no-show kept (none for an order paid at the counter).</summary>
+    /// <summary>The money: the top-up credited, by card or at the counter, the balance paid out, or the charge a no-show kept (none for an order paid at the counter).</summary>
     public decimal? Amount { get; private init; }
 
     public bool IsRead => ReadAtUtc is not null;
@@ -64,11 +64,16 @@ public sealed class Notification
         Create(studentId, NotificationKind.CutoffReminder, nowUtc, new Details { MenuDate = menuDate });
 
     /// <summary>A card top-up was credited (D67, D70).</summary>
-    public static Notification TopUpCredited(Guid studentId, decimal amount, DateTime nowUtc)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
-        return Create(studentId, NotificationKind.TopUpCredited, nowUtc, new Details { Amount = amount });
-    }
+    public static Notification TopUpCredited(Guid studentId, decimal amount, DateTime nowUtc) =>
+        MoneyMoved(studentId, NotificationKind.TopUpCredited, amount, nowUtc);
+
+    /// <summary>The counter added cash to the wallet (R34, R39).</summary>
+    public static Notification CounterTopUp(Guid studentId, decimal amount, DateTime nowUtc) =>
+        MoneyMoved(studentId, NotificationKind.CounterTopUp, amount, nowUtc);
+
+    /// <summary>The counter paid the whole balance, <paramref name="amount"/>, out in cash (R34, R39).</summary>
+    public static Notification CounterPayOut(Guid studentId, decimal amount, DateTime nowUtc) =>
+        MoneyMoved(studentId, NotificationKind.CounterPayOut, amount, nowUtc);
 
     /// <summary>The counter marked an order a no-show; <paramref name="chargeKept"/> is a <c>Wallet</c> order's total (D66).</summary>
     public static Notification NoShowRecorded(Guid studentId, Guid orderId, DateOnly menuDate, decimal? chargeKept, DateTime nowUtc)
@@ -116,6 +121,12 @@ public sealed class Notification
         {
             throw new InvalidOperationException($"The email is already {EmailState}.");
         }
+    }
+
+    private static Notification MoneyMoved(Guid studentId, NotificationKind kind, decimal amount, DateTime nowUtc)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        return Create(studentId, kind, nowUtc, new Details { Amount = amount });
     }
 
     private static Notification Create(Guid studentId, NotificationKind kind, DateTime nowUtc, Details details)

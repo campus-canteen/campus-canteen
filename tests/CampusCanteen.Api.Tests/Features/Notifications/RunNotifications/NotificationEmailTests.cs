@@ -63,6 +63,22 @@ public sealed class NotificationEmailTests
     }
 
     [Theory]
+    [InlineData(null, "the counter added 50.00 RON in cash to your wallet.", "the counter paid your whole balance out in cash: 50.00 RON.")]
+    [InlineData("ro", "ghișeul a adăugat 50,00 RON în numerar", "ghișeul ți-a plătit tot soldul în numerar: 50,00 RON.")]
+    [InlineData("fr", "le comptoir a ajouté 50,00 RON en espèces", "le comptoir vous a remis tout votre solde en espèces : 50,00 RON.")]
+    public void Given_MoneyMovedAtTheCounter_When_Written_Then_TheTextSaysWhichWayAndHowMuch(string? language, string topUp, string payOut)
+    {
+        var account = Student(language);
+
+        var added = NotificationEmail.Create(account, Notification.CounterTopUp(account.Id, 50m, Now), Cutoff);
+        var paid = NotificationEmail.Create(account, Notification.CounterPayOut(account.Id, 50m, Now), Cutoff);
+
+        added.Body.Should().Contain(topUp);
+        paid.Body.Should().Contain(payOut);
+        added.Subject.Should().NotBe(paid.Subject);
+    }
+
+    [Theory]
     [InlineData(null, null, "marked as not picked up.\n")]
     [InlineData(null, 23.5, "The 23.50 RON paid from your wallet is not refunded.")]
     [InlineData("ro", 23.5, "Cei 23,50 RON plătiți din portofel nu se returnează.")]

@@ -19,6 +19,8 @@ public static class NotificationEmail
         Func<string, string, (string Subject, string Text)> DishBack,
         Func<string, string, (string Subject, string Text)> Reminder,
         Func<string, (string Subject, string Text)> TopUp,
+        Func<string, (string Subject, string Text)> CounterTopUp,
+        Func<string, (string Subject, string Text)> CounterPayOut,
         Func<string, string?, (string Subject, string Text)> NoShow,
         string Footer);
 
@@ -27,6 +29,8 @@ public static class NotificationEmail
         (dish, day) => ($"{dish} is back for {day}", $"{dish} has portions again for {day}. You were waiting for it: order it in the app before the cutoff, while it lasts. No portion is held for you."),
         (day, cutoff) => ($"Your cart for {day} is not ordered yet", $"your cart for {day} is saved but not ordered. Orders close at {cutoff}: place it in the app before then."),
         amount => ($"{amount} added to your CampusCanteen wallet", $"your card top-up of {amount} is in your wallet."),
+        amount => ($"{amount} added to your CampusCanteen wallet", $"the counter added {amount} in cash to your wallet."),
+        amount => ($"{amount} paid out from your CampusCanteen wallet", $"the counter paid your whole balance out in cash: {amount}."),
         (day, kept) => ($"Your order for {day} was not picked up", kept is null
             ? $"your order for {day} was marked as not picked up."
             : $"your order for {day} was marked as not picked up. The {kept} paid from your wallet is not refunded."),
@@ -37,6 +41,8 @@ public static class NotificationEmail
         (dish, day) => ($"{dish} e din nou disponibil pentru {day}", $"{dish} are din nou porții pentru {day}. Îl așteptai: comandă-l în aplicație înainte de ora limită, cât mai e. Nu ți se păstrează nicio porție."),
         (day, cutoff) => ($"Coșul tău pentru {day} nu e comandat încă", $"coșul tău pentru {day} e salvat, dar nu e comandat. Comenzile se închid la ora {cutoff}: plasează-l în aplicație până atunci."),
         amount => ($"{amount} adăugați în portofelul tău CampusCanteen", $"alimentarea cu cardul de {amount} e în portofelul tău."),
+        amount => ($"{amount} adăugați în portofelul tău CampusCanteen", $"ghișeul a adăugat {amount} în numerar în portofelul tău."),
+        amount => ($"{amount} plătiți din portofelul tău CampusCanteen", $"ghișeul ți-a plătit tot soldul în numerar: {amount}."),
         (day, kept) => ($"Comanda ta pentru {day} nu a fost ridicată", kept is null
             ? $"comanda ta pentru {day} a fost marcată ca neridicată."
             : $"comanda ta pentru {day} a fost marcată ca neridicată. Cei {kept} plătiți din portofel nu se returnează."),
@@ -47,6 +53,8 @@ public static class NotificationEmail
         (dish, day) => ($"{dish} est de retour pour le {day}", $"{dish} a de nouveau des portions pour le {day}. Vous l’attendiez : commandez-le dans l’application avant l’heure limite, tant qu’il en reste. Aucune portion ne vous est réservée."),
         (day, cutoff) => ($"Votre panier du {day} n’est pas encore commandé", $"votre panier du {day} est enregistré mais pas commandé. Les commandes ferment à {cutoff} : commandez-le dans l’application d’ici là."),
         amount => ($"{amount} ajoutés à votre porte-monnaie CampusCanteen", $"votre recharge par carte de {amount} est dans votre porte-monnaie."),
+        amount => ($"{amount} ajoutés à votre porte-monnaie CampusCanteen", $"le comptoir a ajouté {amount} en espèces à votre porte-monnaie."),
+        amount => ($"{amount} remboursés depuis votre porte-monnaie CampusCanteen", $"le comptoir vous a remis tout votre solde en espèces : {amount}."),
         (day, kept) => ($"Votre commande du {day} n’a pas été retirée", kept is null
             ? $"votre commande du {day} a été marquée comme non retirée."
             : $"votre commande du {day} a été marquée comme non retirée. Les {kept} payés depuis votre porte-monnaie ne sont pas remboursés."),
@@ -75,6 +83,8 @@ public static class NotificationEmail
             NotificationKind.DishBack => words.DishBack(notification.DishName!, day),
             NotificationKind.CutoffReminder => words.Reminder(day, EmailDates.Time(cutoff)),
             NotificationKind.TopUpCredited => words.TopUp(EmailDates.Money(language, notification.Amount!.Value)),
+            NotificationKind.CounterTopUp => words.CounterTopUp(EmailDates.Money(language, notification.Amount!.Value)),
+            NotificationKind.CounterPayOut => words.CounterPayOut(EmailDates.Money(language, notification.Amount!.Value)),
             // NoShowRecorded, the last kind: Notification's factories make no other (D70).
             _ => words.NoShow(day, notification.Amount is { } kept ? EmailDates.Money(language, kept) : null),
         };

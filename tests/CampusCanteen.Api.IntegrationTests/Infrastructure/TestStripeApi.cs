@@ -16,7 +16,7 @@ namespace CampusCanteen.Api.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class TestStripeApi : IAsyncDisposable
 {
-    public const string CheckoutUrl = "https://checkout.stripe.com/c/pay/cs_test_1";
+    public const string ClientSecret = "cs_test_1_secret_tests";
 
     private readonly WebApplication _app;
     private readonly ConcurrentQueue<(string Authorization, IReadOnlyDictionary<string, string> Form)> _requests = new();
@@ -41,11 +41,11 @@ public sealed class TestStripeApi : IAsyncDisposable
 
     public IReadOnlyCollection<(string Authorization, IReadOnlyDictionary<string, string> Form)> Requests => _requests;
 
-    /// <summary>Opens a session whose page is <see cref="CheckoutUrl"/>.</summary>
-    public static TestStripeApi Accepting() => Answering(Session(CheckoutUrl));
+    /// <summary>Opens a session whose client secret is <see cref="ClientSecret"/>.</summary>
+    public static TestStripeApi Accepting() => Answering(Session(ClientSecret));
 
-    /// <summary>Opens a session with no page, which Stripe gives only for an embedded one.</summary>
-    public static TestStripeApi WithNoPage() => Answering(Session(null));
+    /// <summary>Opens a session with no client secret, as Stripe does for one paid on its own page.</summary>
+    public static TestStripeApi WithNoClientSecret() => Answering(Session(null));
 
     /// <summary>Refuses the key, repeating part of it in the message, as Stripe does.</summary>
     public static TestStripeApi RefusingTheKey() => Answering(Results.Json(
@@ -68,5 +68,5 @@ public sealed class TestStripeApi : IAsyncDisposable
 
     private static TestStripeApi Answering(IResult result) => new(_ => Task.FromResult(result));
 
-    private static IResult Session(string? url) => Results.Json(new { id = "cs_test_1", @object = "checkout.session", livemode = false, url });
+    private static IResult Session(string? clientSecret) => Results.Json(new { id = "cs_test_1", @object = "checkout.session", livemode = false, client_secret = clientSecret });
 }

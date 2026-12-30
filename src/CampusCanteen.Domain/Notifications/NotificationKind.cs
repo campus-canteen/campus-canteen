@@ -20,4 +20,10 @@ public enum NotificationKind
 
     /// <summary>The counter marked the student's order a no-show (R6).</summary>
     NoShowRecorded = 8,
+
+    /// <summary>The counter added cash to the student's wallet (R34).</summary>
+    CounterTopUp = 16,
+
+    /// <summary>The counter paid the student's whole balance out in cash (R34).</summary>
+    CounterPayOut = 32,
 }
