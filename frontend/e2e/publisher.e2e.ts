@@ -29,8 +29,14 @@ test.describe('publisher', () => {
     copies = [];
   });
 
+  /** The dialog *Add a dish* opens; it closes once the dish is added and stays open when it is refused. */
+  const addForm = async (page: Page) => {
+    const form = page.getByRole('dialog', { name: 'Add a dish' });
+    if (!(await form.isVisible())) await page.getByRole('button', { name: 'Add a dish', exact: true }).click();
+    return form;
+  };
   const addDish = async (page: Page, name: string, category: string, price: string) => {
-    const form = page.getByRole('region', { name: 'Add a dish' });
+    const form = await addForm(page);
     await form.getByLabel('Name').fill(name);
     await form.getByLabel('Category').fill(category);
     await form.getByLabel('Price (RON)').fill(price);
@@ -48,7 +54,7 @@ test.describe('publisher', () => {
     await page.goto('/manage/dishes');
     await fillSignIn(page, staff.manager);
     await expect(page).toHaveURL(/\/manage\/dishes$/);
-    const form = page.getByRole('region', { name: 'Add a dish' });
+    const form = await addForm(page);
     await form.getByLabel('Description', { exact: true }).fill('Lentils and carrots (SYNTHETIC)');
     await form.getByRole('button', { name: 'Celery', exact: true }).click();
     await form.getByRole('button', { name: 'Gluten', exact: true }).click();
@@ -58,11 +64,14 @@ test.describe('publisher', () => {
     const dishRow = page.locator('table[data-dishes] tbody tr', { hasText: soup });
     await expect(dishRow.locator('[data-dish-allergens]')).toHaveText('Gluten, Celery');
     await expect(dishRow.locator('[data-dish-description]')).toHaveText('Lentils and carrots (SYNTHETIC)');
+    await expect(form).toBeHidden();
+    await addForm(page);
     await expect(form.getByRole('button', { name: 'Celery', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await addDish(page, soup.toUpperCase(), 'Soup', '10');
     await expect(page.getByText('A dish with this name already exists.')).toBeVisible();
     await expect(page.getByText(`${soup.toUpperCase()} added`)).toHaveCount(0);
     await expectNoA11yViolations(page, 'Dishes with a name refused');
+    await page.keyboard.press('Escape');
 
     await goToStaffPage(page, 'Manager', 'Menus');
     await expect(heading(page)).toHaveText('Menus');
@@ -164,6 +173,8 @@ test.describe('publisher', () => {
     // Only the API's answer: the alert when there is too little history, else the history the forecast read. A
     // pattern on page text also matched the intro ("the next working days, from past orders").
     await expect(page.getByRole('alert').filter({ hasText: 'Not enough order history' }).or(page.getByText('History read', { exact: true }))).toBeVisible();
+    await expectNoA11yViolations(page, 'Forecast, planning');
+    await page.getByRole('button', { name: 'Accuracy', exact: true }).click();
     // How accurate it has been (FA2) answers on its own: the empty state on a fresh database, else the errors in words.
     const accuracy = page.getByRole('region', { name: 'How accurate it has been' });
     await expect(accuracy.getByText('Not enough days with orders to check it yet.', { exact: true })

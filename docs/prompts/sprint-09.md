@@ -145,3 +145,11 @@
 - **Result:** `cc-menu-hero` is one slim strip, search and *Allergens* share a line at every width, the allergen note is a plain line, `cc-pan` has the price beside the name and no category, and small groups stand side by side. The ticket says the one-order rule and no longer repeats the cutoff beside the menu. No route, rule or API change. Shots at 1440, 800 and 360 px, in the three languages, two of them in the dark theme.
 - **Bad output, and where it came from:** the pan had carried 12 px of empty space under its buttons since the star (R43): an empty live region was a child of a flex column, whose gap applies to it too. Only the shots show it.
 - **Skill change:** `angular-frontend` *Context* (the band, the groups, the filter's name) and rule 13: an empty live region is never a direct child of a container with a gap.
+
+## 142 · 2026-12-30 · Refined staff pages
+
+- **Asked:** M1: "merge the PR and go on" to item 10c, from Claude's review of the shots: the add forms push the lists down, *Forecast* is four screens long, *Today* leaves holes, *Export CSV* takes a line of its own.
+- **Skills:** `angular-frontend`, `frontend-testing`.
+- **Result:** *Add a dish* and *Add a staff account* are dialogs (`cc-dialog` has `wide`), *Forecast* has *Plan* and *Accuracy* and asks for the accuracy only when shown, *Today* is two columns that fill on their own, *Export CSV* is on the heading line. No route, rule or API change. Shots at 1440, 1100 and 360 px, three languages, both themes.
+- **Bad output, and where it came from:** *Export CSV* and *Show as* were first put in a wrapper together, and *Show as* collapsed and ran out of its panel: `styles.css` makes the choice's parent a size container, which a shrinking wrapper turns to nothing. Specs cannot see it (no layout in jsdom); the shots did.
+- **Skill change:** `angular-frontend` *Context*: where *Export CSV* goes and why the choice stays the row's direct child; the dialogs and the two views.

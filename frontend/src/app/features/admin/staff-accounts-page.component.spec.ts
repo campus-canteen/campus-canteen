@@ -38,7 +38,15 @@ describe('StaffAccountsPageComponent', () => {
     http.expectOne(STAFF).flush(staff);
     await fixture.whenStable();
   };
+  const addDialog = () => page().querySelector('dialog')!;
+  /** Opens the dialog; the form writes its empty fields a moment later, so typing waits for it. */
+  const openAdd = async () => {
+    button('Add a staff account').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
   const fillForm = async (role: 'Manager' | 'Counter staff' = 'Counter staff') => {
+    await openAdd();
     type('Name', ' Ion Cook ');
     type('Email', ' cook@canteen.example ');
     type('First password', 'first-password');
@@ -133,6 +141,7 @@ describe('StaffAccountsPageComponent', () => {
 
   it('given an empty form or no role chosen, when shown, then Add account is disabled', async () => {
     await answerLoad([]);
+    await openAdd();
     type('Name', 'Ion Cook');
     type('Email', 'cook@canteen.example');
     type('First password', 'first-password');
@@ -144,6 +153,7 @@ describe('StaffAccountsPageComponent', () => {
 
   it('given the first password, when shown, then it is hidden and Show password lets the administrator read it out', async () => {
     await answerLoad([]);
+    await openAdd();
     type('First password', 'first-password');
     expect(input('First password').type).toBe('password');
     expect(input('First password').getAttribute('autocomplete')).toBe('new-password');
@@ -158,6 +168,7 @@ describe('StaffAccountsPageComponent', () => {
 
   it('given a role chosen, when shown, then only that chip is pressed', async () => {
     await answerLoad([]);
+    await openAdd();
 
     button('Manager').click();
     fixture.detectChanges();
@@ -177,6 +188,9 @@ describe('StaffAccountsPageComponent', () => {
 
     expect(request.request.body).toEqual({ name: 'Ion Cook', email: 'cook@canteen.example', password: 'first-password', role: 'CounterStaff' });
     expect(status()).toContain('Ion Cook can now sign in at Staff sign-in as counter staff.');
+    expect(addDialog().hasAttribute('open')).toBe(false);
+    await openAdd();
+    await fixture.whenStable();
     expect(input('Name').value).toBe('');
     expect(input('First password').value).toBe('');
     expect(button('Counter staff').getAttribute('aria-pressed')).toBe('false');
@@ -216,7 +230,20 @@ describe('StaffAccountsPageComponent', () => {
     });
   }
 
-  it('given a refusal that belongs to no field, when adding, then it shows in the banner', async () => {
+  it('given a form half typed, when the dialog is closed and opened again, then the name stays and the password is gone', async () => {
+    await answerLoad([]);
+    await fillForm();
+
+    addDialog().querySelector<HTMLButtonElement>('[data-dialog-close]')!.click();
+    fixture.detectChanges();
+    await openAdd();
+    await fixture.whenStable();
+
+    expect(input('Name').value).toBe(' Ion Cook ');
+    expect(input('First password').value).toBe('');
+  });
+
+  it('given a refusal that belongs to no field, when adding, then it shows in the dialog, which stays open', async () => {
     await answerLoad([]);
     await fillForm();
 
@@ -224,7 +251,8 @@ describe('StaffAccountsPageComponent', () => {
     http.expectOne(r => r.method === 'POST').flush(problem('Account.RoleNotStaff', 400).body, problem('Account.RoleNotStaff', 400).init);
     await fixture.whenStable();
 
-    expect(alert()).toContain('Choose Manager or Counter staff.');
+    expect(addDialog().querySelector('[role="alert"]')!.textContent).toContain('Choose Manager or Counter staff.');
+    expect(addDialog().hasAttribute('open')).toBe(true);
   });
 
   it('given a manager, when switching the role, then the API gets the new role only, the row shows it and a message says they sign in again', async () => {
@@ -306,7 +334,7 @@ describe('StaffAccountsPageComponent', () => {
   });
 
   describe('Reset password (R26, PW3)', () => {
-    const dialog = () => page().querySelector('dialog') as HTMLDialogElement;
+    const dialog = () => page().querySelectorAll('dialog')[1] as HTMLDialogElement;
     const RESET = `${STAFF}/${manager.id}/password`;
     const openReset = async () => {
       await answerLoad([manager, counter]);

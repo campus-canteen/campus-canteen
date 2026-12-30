@@ -15,7 +15,7 @@ export async function saveCsv(page: Page, control: Locator): Promise<SavedCsv> {
   return { name: file.suggestedFilename(), lines: (await readFile(await file.path(), 'utf8')).split('\r\n') };
 }
 
-/** The *Export CSV* button of the table framed as `label` (`cc-table-frame`'s region name). */
+/** The *Export CSV* button of the section whose table is framed as `label` (`cc-table-frame`'s region name). */
 export function exportOf(page: Page, label: string): Locator {
-  return page.locator('cc-table-frame', { has: page.getByRole('region', { name: label, exact: true }) }).getByRole('button', { name: 'Export CSV' });
+  return page.locator('section', { has: page.locator('cc-table-frame').getByRole('region', { name: label, exact: true }) }).getByRole('button', { name: 'Export CSV' });
 }

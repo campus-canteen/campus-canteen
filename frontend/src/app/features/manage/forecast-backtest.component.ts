@@ -56,13 +56,15 @@ const errorOf = (week: BacktestWeek, model: string) => week.errors.find(error =>
       }
     </ul>
     <p class="mt-4 max-w-[65ch] text-sm text-fg" data-backtest-summary>{{ sentence() }}</p>
-    <dl class="mt-4 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+    <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
+    <dl class="grid grow gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
       <div><dt class="text-fg-muted" i18n="@@backtest.served">Served now</dt><dd class="mt-0.5 font-semibold text-fg" data-backtest-served>{{ served() }}</dd></div>
       <div><dt class="text-fg-muted" i18n="@@backtest.weeksChecked">Weeks compared</dt><dd class="mt-0.5 text-fg">{{ span() }}</dd></div>
     </dl>
+    <cc-export-csv [table]="weekCsv()" />
+    </div>
     <cc-chart class="mt-6" [spec]="chartSpec()" />
     <cc-table-frame class="mt-6" label="Each forecaster's error per week" i18n-label="@@backtest.table">
-      <cc-export-csv ccTableToolbar class="ml-auto" [table]="weekCsv()" />
       <table ccTable [stickyFirst]="true" data-backtest-weeks>
         <thead>
           <tr>

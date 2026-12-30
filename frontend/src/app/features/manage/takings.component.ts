@@ -57,14 +57,14 @@ export function addRon(a: number, b: number): number {
   template: `
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <!-- The heading's level is the page's: a section of Today (2) or of a report under its own heading (3). -->
-      @if (level() === 2) { <h2 [id]="headingId()" class="font-display text-section font-bold text-fg" i18n="@@takings.title">Takings</h2> }
-      @else { <h3 [id]="headingId()" class="font-display text-xl font-bold text-fg" i18n="@@takings.title">Takings</h3> }
+      @if (level() === 2) { <h2 [id]="headingId()" class="mr-auto font-display text-section font-bold text-fg" i18n="@@takings.title">Takings</h2> }
+      @else { <h3 [id]="headingId()" class="mr-auto font-display text-xl font-bold text-fg" i18n="@@takings.title">Takings</h3> }
       @if (taken()) { <cc-chart-choice [chartId]="chartId()" [forms]="forms" /> }
+      <cc-export-csv [table]="csv()" />
     </div>
     <p class="mt-1 text-sm text-fg-muted" data-takings-sentence>{{ sentence() }}</p>
     @if (taken()) { <cc-chart class="mt-4" [spec]="spec()" /> }
     <cc-table-frame class="mt-4" label="Takings" i18n-label="@@takings.title">
-      <cc-export-csv ccTableToolbar class="ml-auto" [table]="csv()" />
       <table ccTable data-takings>
         <thead><tr><th scope="col" i18n="@@takings.what">What</th><th scope="col" class="text-right" i18n="@@takings.amount">Amount (RON)</th></tr></thead>
         <tbody>

@@ -60,13 +60,15 @@ const VERDICT = {
       }
     </ul>
     <p class="mt-4 max-w-[65ch] text-sm text-fg" data-accuracy-summary>{{ sentence() }}</p>
-    <dl class="mt-4 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+    <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
+    <dl class="grid grow gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
       <div><dt class="text-fg-muted" i18n="@@forecast.forecaster">Forecaster</dt><dd class="mt-0.5 font-semibold text-fg" data-accuracy-forecaster>{{ forecaster() }}</dd></div>
       <div><dt class="text-fg-muted" i18n="@@accuracy.daysChecked">Days checked</dt><dd class="mt-0.5 text-fg">{{ span() }}</dd></div>
     </dl>
+    <cc-export-csv [table]="dayCsv()" />
+    </div>
     <cc-chart class="mt-6" [spec]="chartSpec()" />
     <cc-table-frame class="mt-6" label="Portions ordered and forecast per day" i18n-label="@@accuracy.table">
-      <cc-export-csv ccTableToolbar class="ml-auto" [table]="dayCsv()" />
       <table ccTable [stickyFirst]="true" data-accuracy-days>
         <thead>
           <tr>

@@ -6,6 +6,7 @@ import { historyShortfall, problemCode, problemMessage } from '../../core/api/ap
 import { DemandForecast, ForecastAccuracy, ForecastBacktest, ForecastDay, ForecastDish, Guid, IsoDate } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { formatMenuDate } from '../../core/time/canteen-time';
+import { ChipComponent } from '../../shared/ui/chip.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { ChartComponent } from '../../shared/ui/charts/chart.component';
@@ -51,6 +52,8 @@ const DISH_CSV: readonly CsvColumn<ForecastDish & { date: IsoDate }>[] = [
 /** The chart's name, its accessible name's start too. */
 const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per working day`;
 
+type ForecastView = 'plan' | 'accuracy';
+
 /**
  * The AI module's answer for the kitchen (UC-10, README §10; D51, step UI3): the total portions for each of the next
  * 5 working days as columns with the likely range as whiskers and as a table, then *Per dish*, one table of the
@@ -63,24 +66,29 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
  */
 @Component({
   selector: 'cc-forecast-page',
-  imports: [RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent, ForecastBacktestComponent, LikedComponent],
+  imports: [ChipComponent, RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent, ForecastBacktestComponent, LikedComponent],
   template: `
     <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.forecast">Forecast</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@forecast.intro">Portions the whole canteen is likely to sell on each of the next working days, from past orders. A suggestion for planning: the portions you publish are always yours to set.</p>
 
+      <div class="mt-6 flex flex-wrap gap-2" role="group" aria-label="Show" i18n-aria-label="@@forecast.show">
+        <button ccChip type="button" [pressed]="view() === 'plan'" (click)="show('plan')" i18n="@@forecast.plan">Plan</button>
+        <button ccChip type="button" [pressed]="view() === 'accuracy'" (click)="show('accuracy')" i18n="@@forecast.accuracy">Accuracy</button>
+      </div>
+
+      @if (view() === 'plan') {
       @if (error()) {
         <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p>
       } @else if (forecast(); as result) {
         <section aria-labelledby="chart-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5">
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <!-- The API answers 1 to 10 days (5 by default): Romanian's "few" form, so one message, no plural. -->
-            <h2 id="chart-heading" class="font-display text-section font-bold text-fg" i18n="@@forecast.daysHeading">Portions per day, next {{ result.days.length }} working days</h2>
-            <cc-chart-choice chartId="forecast-days" [forms]="dayForms" />
+            <h2 id="chart-heading" class="mr-auto font-display text-section font-bold text-fg" i18n="@@forecast.daysHeading">Portions per day, next {{ result.days.length }} working days</h2>
+            <cc-chart-choice chartId="forecast-days" [forms]="dayForms" /><cc-export-csv [table]="dayCsv()" />
           </div>
           <cc-chart class="mt-4" [spec]="daySpec()" />
           <cc-table-frame class="mt-6" label="Forecast portions per working day" i18n-label="@@forecast.daysTable">
-            <cc-export-csv ccTableToolbar class="ml-auto" [table]="dayCsv()" />
             <table ccTable data-days>
               <thead><tr><th scope="col" i18n="@@orders.day">Day</th><th scope="col" class="text-right" i18n="@@manage.portions">Portions</th><th scope="col" class="text-right" i18n="@@chart.likelyRange">Likely range</th></tr></thead>
               <tbody>
@@ -97,14 +105,16 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
         </section>
 
         <section aria-labelledby="dishes-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" data-per-dish>
-          <h2 id="dishes-heading" class="font-display text-section font-bold text-fg" i18n="@@forecast.perDish">Per dish</h2>
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 id="dishes-heading" class="font-display text-section font-bold text-fg" i18n="@@forecast.perDish">Per dish</h2>
+            @if (dishRows().length) { <cc-export-csv [table]="dishCsv()" /> }
+          </div>
           <p class="mt-2 max-w-[65ch] text-sm text-fg-muted" i18n="@@forecast.perDishHint">Each published menu shares out its day by how each dish has sold beside the others on past menus.</p>
           @if (unpublished().length) {
             <p class="mt-2 max-w-[65ch] text-sm text-fg" data-unpublished i18n="@@forecast.unpublished">No menu published yet for {{ unpublished().join(', ') }}. <a routerLink="/manage/menus" class="font-semibold text-fg underline underline-offset-2">Menus</a> shares out the total over the dishes you choose.</p>
           }
           @if (dishRows().length) {
             <cc-table-frame class="mt-4" label="Forecast portions per dish and day" i18n-label="@@forecast.dishTable">
-              <cc-export-csv ccTableToolbar class="ml-auto" [table]="dishCsv()" />
               <table ccTable [stickyFirst]="true" data-dish-days>
                 <thead>
                   <tr>
@@ -148,6 +158,7 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
       } @else {
         <p class="mt-8 text-sm text-fg-muted" i18n="@@forecast.loading">Loading the forecast.</p>
       }
+      } @else {
 
       <section aria-labelledby="accuracy-heading" class="mt-6 rounded-lg border border-rim bg-surface p-4 lg:p-5" data-accuracy>
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -188,10 +199,12 @@ const DAY_CHART_TITLE = $localize`:@@forecast.dayChart:Portions forecast per wor
           <p class="mt-4 text-sm text-fg-muted" i18n="@@backtest.loading">Comparing the forecasters on past weeks.</p>
         }
       </section>
+      }
     </main>
   `
 })
 export class ForecastPageComponent {
+  private readonly api = inject(ForecastApiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly themes = inject(ChartThemeStore);
   private readonly choices = inject(ChartChoiceStore);
@@ -202,6 +215,9 @@ export class ForecastPageComponent {
   /** The last 30 days' ratings per dish (route 30); empty until it answers or when it fails. */
   readonly likes = recentLikes();
   readonly error = signal('');
+  /** Planning the next days, or how good the forecast is: two questions, asked at different times. */
+  readonly view = signal<ForecastView>('plan');
+  private checked = false;
   readonly accuracy = signal<ForecastAccuracy | null>(null);
   readonly accuracyError = signal('');
   /** The API's reason when there are too few days with orders to check (`Forecast.NotEnoughHistory`): an empty state. */
@@ -269,20 +285,26 @@ export class ForecastPageComponent {
     this.days().flatMap(day => [...day.dishes].sort((a, b) => a.name.localeCompare(b.name)).map(dish => ({ ...dish, date: day.date })))));
 
   constructor() {
-    const api = inject(ForecastApiService);
-    api.getForecast().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.getForecast().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: forecast => this.forecast.set(forecast),
       error: (error: unknown) => this.error.set(problemMessage(error, $localize`:@@forecast.loadFailed:The forecast could not be loaded.`))
     });
+  }
+
+  /** Switches the view; the accuracy and the comparison load the first time they are shown. */
+  show(view: ForecastView): void {
+    this.view.set(view);
+    if (view === 'plan' || this.checked) return;
+    this.checked = true;
     // The app-wide message for Forecast.NotEnoughHistory is the forecast's; the accuracy needs other days, which the
     // API's detail counts, so the empty state says how many under its own heading.
-    api.getAccuracy().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.getAccuracy().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: accuracy => this.accuracy.set(accuracy),
       error: (error: unknown) => (problemCode(error) === 'Forecast.NotEnoughHistory'
         ? this.accuracyShort.set(historyShortfall(error))
         : this.accuracyError.set(problemMessage(error, $localize`:@@accuracy.loadFailed:How accurate the forecast has been could not be loaded.`)))
     });
-    api.getBacktest().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.getBacktest().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: backtest => this.backtest.set(backtest),
       error: (error: unknown) => (problemCode(error) === 'Forecast.NotEnoughHistory'
         ? this.backtestShort.set(historyShortfall(error))
