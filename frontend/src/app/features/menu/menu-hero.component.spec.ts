@@ -37,21 +37,12 @@ describe('MenuHeroComponent', () => {
     expect(portions()).toBeNull();
   });
 
-  it('given the cutoff, when shown, then the intro says until when an order can change', () => {
-    set({ cutoff: '10:00' });
-
-    fixture.detectChanges();
-
-    expect(element().textContent).toContain('until 10:00 on its day');
-  });
-
   it('given today open, when shown, then a ring drains to the share of the day left, with the countdown beside it and the deadline for screen readers', () => {
     set(open);
 
     fixture.detectChanges();
 
     expect(arc().getAttribute('stroke-dashoffset')).toBe('90');
-    expect(ring()!.textContent).toBe('10:00');
     expect(words(stateWords())).toBe('Orders close in 1 h at 10:00 today');
     expect(state().querySelector('.sr-only')!.textContent).toBe('Orders close in 1 h, at 10:00.');
   });
@@ -65,12 +56,12 @@ describe('MenuHeroComponent', () => {
     expect(arc().getAttribute('stroke-dashoffset')).toBe('100');
   });
 
-  it('given today closed, when shown, then the ring is empty and it says ordering closed and what the student can still do', () => {
+  it('given today closed, when shown, then there is no ring and it says ordering closed and what the student can still do', () => {
     set({ ...open, closed: true, secondsToCutoff: null, countdown: '', deadline: 'Ordering closed at 10:00.' });
 
     fixture.detectChanges();
 
-    expect(arc().getAttribute('stroke-dashoffset')).toBe('100');
+    expect(ring()).toBeNull();
     expect(words(stateWords())).toBe('Ordering closed at 10:00 You can still look, or pick a later day.');
     expect(state().querySelector('.sr-only')!.textContent).toBe('Ordering closed at 10:00. You can still look, or pick a later day.');
   });
@@ -89,7 +80,7 @@ describe('MenuHeroComponent', () => {
 
     fixture.detectChanges();
 
-    expect(words(portions()!)).toContain('30 of 60 portions left on this menu');
+    expect(portions()!.querySelector('p')!.textContent!.replace(/\s+/g, ' ')).toMatch(/30 of 60 portions left on this menu/);
     expect(words(portions()!.querySelector('ul')!)).toBe('Soup 30 Main 0');
     expect(portions()!.textContent).toContain('2 dishes sold out');
     expect(segments().map(part => part.style.width)).toEqual(['50%', '0%']);

@@ -205,6 +205,17 @@ describe('StudentMenuPageComponent', () => {
     expect(names).toEqual(['Tomato soup', 'Beans', 'Pasta', 'Rice', 'Papanasi']);
   });
 
+  it('given groups of one, two and three dishes, when loaded, then each takes only the columns it fills, and the category is in its heading alone', () => {
+    const dishes = [soup, pasta, product({ name: 'Beans', category: 'Main' }), ...['Cake', 'Pie', 'Tart'].map(name => product({ name, category: 'Dessert' }))];
+    answerLoad(settings(), [menu('2026-11-02', dishes.map(each => entry(each.id)))], dishes);
+
+    const groups = Array.from(fixture.nativeElement.querySelectorAll('section[aria-label]')) as HTMLElement[];
+    expect(groups.map(group => [group.getAttribute('aria-label'), /col-span-\S+/.exec(group.className)?.[0] ?? 'one', group.className.includes('xl:col-span-3')]))
+      .toEqual([['Soup', 'one', false], ['Main', 'col-span-2', false], ['Dessert', 'col-span-2', true]]);
+    expect(groups[0].querySelector('cc-pan')!.textContent).not.toContain('Soup 1');
+    expect(groups[0].querySelector('cc-pan p')!.textContent).toContain('RON');
+  });
+
   it('given today open, when loaded, then the cutoff line counts down from the API\'s time', () => {
     answerLoad(settings({ nowLocal: '08:55:00' }), [today], [soup]);
 
@@ -367,7 +378,6 @@ describe('StudentMenuPageComponent', () => {
       expect(TestBed.inject(CartStore).quantityOf(soup.id)).toBe(2);
       expect(TestBed.inject(CartStore).pickupStart()).toBe('12:00:00');
       expect(buttonWith('Save changes').disabled).toBe(false);
-      expect(text()).toContain('You can change or cancel it in My orders');
     });
 
     it('given a change, when saving it, then it sends PUT with the new lines and opens the order as changed', () => {

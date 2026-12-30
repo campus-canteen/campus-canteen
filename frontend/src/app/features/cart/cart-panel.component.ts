@@ -117,6 +117,7 @@ import { RonPipe, formatRon } from '../../shared/ui/ron.pipe';
               </label>
             </div>
           </fieldset>
+          <p class="mt-4 text-sm leading-6 text-fg-muted" data-order-rule i18n="@@ticket.orderRule">One order per day. You can change or cancel it in My orders until the cutoff.</p>
         }
 
         <div [class]="pinned() ? pinnedBar : ''" [attr.data-ticket-bar]="pinned() ? '' : null">

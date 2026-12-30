@@ -137,3 +137,11 @@
 - **Result:** D81 (ADR-081): route 46 answers with what Stripe's card fields need, `cc-card-top-up` opens a dialog with `cc-card-payment`, and `card-fields.ts` is the only file that knows Stripe.js. `CounterTopUp` and `CounterPayOut` join R39's kinds, no migration; *Mark as read* per row. 2696 backend tests, Newman 671 requests and 1482 assertions twice, the wallet's end-to-end flow on a desktop and a phone, 1918 specs, shots in the three languages and both themes. The real card fields were checked in Stripe's test mode: paid, refused in several ways, a bank's check passed and failed.
 - **Bad output, and where it came from:** the dialog first said the card goes into Stripe's fields also with the fake provider, which has none; the shots showed it. A refused card was said twice, by Stripe's fields and by ours; only the real fields showed it.
 - **Skill change:** *Context* only, in `cqrs`, `postman-newman` and `angular-frontend`.
+
+## 141 · 2026-12-30 · A refined menu
+
+- **Asked:** M1: "yes" to item 10b, the menu, from Claude's review of the shots: on a phone no dish showed without scrolling, the cutoff was said three times on a desktop, the category twice, and a group of one dish left a line empty.
+- **Skills:** `angular-frontend`, `frontend-testing`.
+- **Result:** `cc-menu-hero` is one slim strip, search and *Allergens* share a line at every width, the allergen note is a plain line, `cc-pan` has the price beside the name and no category, and small groups stand side by side. The ticket says the one-order rule and no longer repeats the cutoff beside the menu. No route, rule or API change. Shots at 1440, 800 and 360 px, in the three languages, two of them in the dark theme.
+- **Bad output, and where it came from:** the pan had carried 12 px of empty space under its buttons since the star (R43): an empty live region was a child of a flex column, whose gap applies to it too. Only the shots show it.
+- **Skill change:** `angular-frontend` *Context* (the band, the groups, the filter's name) and rule 13: an empty live region is never a direct child of a container with a gap.

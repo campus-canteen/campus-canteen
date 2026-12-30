@@ -86,6 +86,13 @@ describe('CartPanelComponent', () => {
     expect(fixture.nativeElement.querySelector('h2').classList).toContain('sr-only');
   });
 
+  it('given a new order, when shown, then the ticket says there is one per day and until when it can change', () => {
+    cart.add(dish({ name: 'Tomato soup' }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-order-rule]').textContent).toBe('One order per day. You can change or cancel it in My orders until the cutoff.');
+  });
+
   it('given no deadline yet, when shown, then no cutoff line shows', () => {
     fixture.detectChanges();
 
@@ -247,7 +254,7 @@ describe('CartPanelComponent', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Every pickup window is full');
-    expect(text()).not.toContain('until');
+    expect(text()).not.toMatch(/until \d/);
   });
 
   it('given a closed day, when shown, then Place pre-order is disabled even with a window picked', () => {
@@ -408,6 +415,7 @@ describe('CartPanelComponent', () => {
       expect(text()).toContain('Changing order #00ABCD');
       expect(buttonWith('Save changes').disabled).toBe(false);
       expect(buttons().some(b => b.textContent!.includes('Place pre-order'))).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-order-rule]')).toBeNull();
     });
 
     it('given the order holds the last place of its window, when shown, then that window is not full for it', () => {

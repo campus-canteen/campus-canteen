@@ -32,7 +32,7 @@ test.describe('allergen filter', () => {
     await expect(dishCard(page, pasta.name)).toBeVisible();
     await expect(dishCard(page, soup.name)).toBeVisible();
 
-    await page.getByRole('button', { name: 'Hide dishes with…', exact: true }).click();
+    await page.getByRole('button', { name: 'Allergens', exact: true }).click();
     await page.getByLabel('Milk', { exact: true }).check();
 
     await expect(dishCard(page, pasta.name)).toHaveCount(0);
