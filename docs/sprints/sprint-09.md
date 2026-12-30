@@ -39,7 +39,7 @@
 - [x] The card typed in the app and the wallet in one frame, notifications for the counter's money, *Mark as read* one by one (item 10a, D81, D70) (#240, merged 30 Dec)
 - [x] A refined menu (item 10b) (#241, merged 30 Dec)
 - [x] Refined staff pages (item 10c) (#242, merged 30 Dec)
-- [ ] *Me*, sign-in and consistency, with the bell's count that covers its icon (item 10d)
+- [x] *Me*, sign-in and consistency, with the bell's count that covers its icon, and *Spending* in the top bar (item 10d) (#243, merged 30 Dec)
 - [ ] Sprint-end `code-review` entry in `REVIEW.md` and the `fix/` PR for its findings (last)
 
 **M5's work checked after the merge (21 Dec).** Since D77 nothing on GitHub checks a PR before it is merged, so M1 checked #212 to #226 on `main` at `db4f176` with CI's steps: build, format, the clock check, 2684 tests at 100 % coverage, Newman twice on one database (671 requests, 1484 assertions), k6, the npm audit, lint, build, the translation check, 1891 specs, and the end-to-end and late runs in Edge, all green. The `code-review` skill found nothing in the code. The three migrations (`AddFavourites`, `AddSessions`, `AddAuditLog`) were made by M5 without asking M1 first, against D23 (only M1 makes migrations); they apply cleanly to an existing database and match the model, so M1 and M5 agreed to keep them and the records were corrected. D73 (item 3) was likewise recorded as having M1's go, which M1 had not given; it is kept too. A schema change or a decision still goes to M1 first. The comparison on *Forecast* now uses the median of five weeks, run 3's best, in its own PR. The npm audit found `css-what` 8.0.0 (moderate, through `@angular/build`), fixed in #227.
