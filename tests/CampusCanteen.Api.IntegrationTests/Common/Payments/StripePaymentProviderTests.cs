@@ -19,29 +19,30 @@ public sealed class StripePaymentProviderTests
     private readonly TestLogger<StripePaymentProvider> _logger = new();
 
     [Fact]
-    public async Task Given_StripeAccepting_When_Starting_Then_ReturnsItsPageAndAsksForOneCardPaymentInRon()
+    public async Task Given_StripeAccepting_When_Starting_Then_ReturnsItsClientSecretWithOurPublishableKeyAndAsksForOneCardPaymentInRon()
     {
         await using var stripe = TestStripeApi.Accepting();
 
         var result = await Provider(stripe.Address).StartCheckoutAsync(TopUp);
 
-        result.Value.Should().Be(new Uri(TestStripeApi.CheckoutUrl));
+        result.Value.Should().Be(new CardCheckout(TestStripeApi.ClientSecret, "pk_test_tests"));
         var (authorization, form) = stripe.Requests.Should().ContainSingle().Subject;
         authorization.Should().Be("Bearer sk_test_tests");
         // The whole form: the student is an id, never a name or an email.
         form.Should().BeEquivalentTo(new Dictionary<string, string>
         {
             ["mode"] = "payment",
+            ["ui_mode"] = "elements",
             ["allowed_payment_method_types[0]"] = "card",
             ["adaptive_pricing[enabled]"] = "false",
+            ["wallet_options[link][display]"] = "never",
             ["line_items[0][quantity]"] = "1",
             ["line_items[0][price_data][currency]"] = "ron",
             ["line_items[0][price_data][unit_amount]"] = "5050",
             ["line_items[0][price_data][product_data][name]"] = "CampusCanteen wallet",
             ["metadata[studentId]"] = Student.ToString(),
             ["metadata[amountBani]"] = "5050",
-            ["success_url"] = "http://localhost:4200/wallet?topUp=done",
-            ["cancel_url"] = "http://localhost:4200/wallet?topUp=cancelled",
+            ["return_url"] = "http://localhost:4200/wallet?topUp=done",
         });
     }
 
@@ -69,14 +70,14 @@ public sealed class StripePaymentProviderTests
     }
 
     [Fact]
-    public async Task Given_ASessionWithNoPage_When_Starting_Then_Unavailable()
+    public async Task Given_ASessionWithNoClientSecret_When_Starting_Then_Unavailable()
     {
-        await using var stripe = TestStripeApi.WithNoPage();
+        await using var stripe = TestStripeApi.WithNoClientSecret();
 
         var result = await Provider(stripe.Address).StartCheckoutAsync(TopUp);
 
         result.Error.Code.Should().Be("Payment.Unavailable");
-        _logger.Messages.Should().ContainSingle().Which.Should().Contain("NoPage");
+        _logger.Messages.Should().ContainSingle().Which.Should().Contain("NoClientSecret");
     }
 
     [Fact]
@@ -122,6 +123,7 @@ public sealed class StripePaymentProviderTests
         {
             Mode = PaymentMode.Test,
             SecretKey = " sk_test_tests ",
+            PublishableKey = " pk_test_tests ",
             WebhookSecret = StripeEvents.WebhookSecret,
             ReturnUrl = "http://localhost:4200/wallet",
             ApiBase = address + "/",

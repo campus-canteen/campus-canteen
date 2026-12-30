@@ -54,6 +54,17 @@ public class NotificationTests
         notification.MenuDate.Should().BeNull();
     }
 
+    [Fact]
+    [Trait("Rule", "R39")]
+    public void Given_MoneyMovedAtTheCounter_When_Created_Then_HoldsWhichWayAndTheAmount()
+    {
+        var added = Notification.CounterTopUp(Student, 20m, Now);
+        var paidOut = Notification.CounterPayOut(Student, 35.50m, Now);
+
+        (added.Kind, added.Amount).Should().Be((NotificationKind.CounterTopUp, 20m));
+        (paidOut.Kind, paidOut.Amount).Should().Be((NotificationKind.CounterPayOut, 35.50m));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(23.5)]

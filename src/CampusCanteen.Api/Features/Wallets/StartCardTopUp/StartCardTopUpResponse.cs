@@ -1,7 +1,9 @@
+using CampusCanteen.Domain.Wallets;
+
 namespace CampusCanteen.Api.Features.Wallets.StartCardTopUp;
 
-/// <summary>Where the browser goes to pay: Stripe's page, or in Development a path of this API.</summary>
-public sealed record StartCardTopUpResponse(Uri CheckoutUrl)
+/// <summary>What the browser needs to show the provider's card fields (D81); no key with Development's fake provider.</summary>
+public sealed record StartCardTopUpResponse(string ClientSecret, string? PublishableKey)
 {
-    public static StartCardTopUpResponse From(Uri checkoutUrl) => new(checkoutUrl);
+    public static StartCardTopUpResponse From(CardCheckout checkout) => new(checkout.ClientSecret, checkout.PublishableKey);
 }

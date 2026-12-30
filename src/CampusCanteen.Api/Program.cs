@@ -142,7 +142,7 @@ if (app.Environment.IsDevelopment() && EmailSetup.UsesPickupFolder(app.Services)
     v1.MapDevMailEndpoints();
 }
 
-// Development only, and only with the fake provider: its checkout page (D67).
+// Development only, and only with the fake provider: paying its checkout (D67).
 if (app.Environment.IsDevelopment() && PaymentSetup.UsesFakeProvider(app.Services))
 {
     v1.MapDevCheckoutEndpoints();

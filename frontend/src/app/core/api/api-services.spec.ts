@@ -345,6 +345,13 @@ describe('API services', () => {
     expect([request.method, request.body]).toEqual(['POST', { amount: 50 }]);
   });
 
+  it('given WalletsApiService, when paying the fake checkout, then it POSTs to its id with no body', () => {
+    TestBed.inject(WalletsApiService).payDevCheckout('cs_fake_1').subscribe();
+
+    const request = http.expectOne('/api/v1/dev/checkout/cs_fake_1').request;
+    expect([request.method, request.body]).toEqual(['POST', null]);
+  });
+
   it('given WalletsApiService, when topping up, then it POSTs the email and amount', () => {
     TestBed.inject(WalletsApiService).topUp({ email: 'ana.pop@info.uaic.ro', amount: 20 }).subscribe();
 

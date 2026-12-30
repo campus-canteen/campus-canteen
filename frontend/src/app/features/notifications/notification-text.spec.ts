@@ -20,6 +20,16 @@ describe('notificationText', () => {
     expect(text).toBe('Your card top-up of 50.00 RON is in your wallet.');
   });
 
+  it.each([
+    ['CounterTopUp', 'The counter added 20.00 RON in cash to your wallet.'],
+    ['CounterPayOut', 'The counter paid your whole balance out in cash: 20.00 RON.']
+  ] as const)('given a %s, when worded and linked, then it says which way the money went and opens the wallet', (kind, expected) => {
+    const moved = notification({ kind, menuDate: null, dishName: null, amount: 20 });
+
+    expect(notificationText(moved, 'en-GB').replace(/\u00a0/g, ' ')).toBe(expected);
+    expect(notificationLink(moved).path).toEqual(['/wallet']);
+  });
+
   it('given a no-show at the counter, when worded, then it says only that it was not picked up', () => {
     const text = notificationText(notification({ kind: 'NoShowRecorded', dishName: null, orderId: 'order-1', amount: null }), 'en-GB');
 

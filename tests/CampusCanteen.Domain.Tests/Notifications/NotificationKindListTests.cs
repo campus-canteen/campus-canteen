@@ -47,7 +47,7 @@ public class NotificationKindListTests
     public void Given_EveryKind_When_CheckingTheList_Then_AllIsFromItAndAnotherBitIsNot()
     {
         NotificationKindList.IsFromList(NotificationKindList.All).Should().BeTrue();
-        NotificationKindList.IsFromList((NotificationKind)16).Should().BeFalse();
+        NotificationKindList.IsFromList((NotificationKind)64).Should().BeFalse();
     }
 
     [Fact]

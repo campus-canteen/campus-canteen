@@ -65,7 +65,7 @@ Each step makes the data the next one shows.
 ### 3. Student: the wallet, then an order
 
 - **Wallet:** the balance is 0. Say that it can never go below zero and that every movement is kept in a ledger.
-- **Top up by card** (fake provider): enter an amount and press *Continue to payment*; it pays at once with no card and the balance follows within seconds, and the **bell** shows *Your card top-up … is in your wallet* (Sprint 8's notifications).
+- **Top up by card** (fake provider): press *50 RON*, then *Continue to payment*, then *Pay* in the dialog; no card is asked and the balance follows within seconds, and the **bell** shows *Your card top-up … is in your wallet* (Sprint 8's notifications).
 - On the menu, add two dishes with *Add to cart*. The ticket asks *Pay with*: *My wallet* (charged now) or *At the counter* (cash on pickup). Choose *My wallet* and press *Place pre-order*; the ticket prints in with its **QR code**.
 - **My orders:** open the order, *Change order*, change a quantity and the pickup window, save: the wallet is charged or refunded by the difference. Cancelling would refund it all.
 
@@ -80,7 +80,7 @@ Each step makes the data the next one shows.
 
 - **My orders** → the picked-up order: *How was it?* gives thumbs up or down for each dish (changeable for 7 days).
 - **Spending:** per month, *By wallet* and *At the counter*, and *Dishes you paid most for* (Sprint 8's new page, from the real orders).
-- **Notifications:** the bell's centre, *mark read*. Say what else it holds: the waitlist (*Tell me when it's back* on a sold-out dish; no portion is held), the reminder 30 minutes before the cutoff to a student with a saved cart and no order, and a no-show. *Me* → *Also by email* chooses which kinds also go by email.
+- **Notifications:** the bell's centre, *mark as read*, one or all. A top-up or payout at the counter shows here too. Say what else it holds: the waitlist (*Tell me when it's back* on a sold-out dish; no portion is held), the reminder 30 minutes before the cutoff to a student with a saved cart and no order, and a no-show. *Me* → *Also by email* chooses which kinds also go by email.
 - **Me:** the name, *Language* (kept for every email), *Allergens* (saved to the account); *Your data* → *Download my data* (one JSON file) and, to be said not done, *Delete my account*, which needs the password and is refused while an order is to collect or the wallet holds money.
 
 ### 6. Manager again: the numbers

@@ -14,7 +14,7 @@ public sealed class TopUpWalletAuditTests
     private readonly FakeUnitOfWork _unitOfWork = new();
 
     private TopUpWalletHandler Handler =>
-        new(new FakeAccountRepository(_student), new FakeWalletRepository(), TestAudit.Trail(_audit, _clock), _unitOfWork, _clock.ToCanteenClock());
+        new(new FakeAccountRepository(_student), new FakeWalletRepository(), new FakeNotificationRepository(), TestAudit.Trail(_audit, _clock), _unitOfWork, _clock.ToCanteenClock());
 
     [Fact]
     public async Task Given_AStudent_When_ToppingUp_Then_RecordsTheCounterTheStudentAndTheAmount()

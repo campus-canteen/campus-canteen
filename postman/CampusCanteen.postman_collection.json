@@ -351,7 +351,7 @@
       "value": ""
     },
     {
-      "key": "walletCheckoutUrl",
+      "key": "walletCheckoutId",
       "value": ""
     },
     {
@@ -13509,9 +13509,9 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
-                      "const url = pm.response.json().checkoutUrl;",
-                      "pm.test('the fake provider\\'s checkout page', function () { pm.expect(url).to.match(/^\\/api\\/v1\\/dev\\/checkout\\/cs_fake_[0-9a-f]{32}$/); });",
-                      "pm.collectionVariables.set('walletCheckoutUrl', url);"
+                      "const checkout = pm.response.json();",
+                      "pm.test('the fake provider\\'s checkout, with no Stripe key', function () { pm.expect(checkout.clientSecret).to.match(/^cs_fake_[0-9a-f]{32}$/); pm.expect(checkout.publishableKey).to.eql(null); });",
+                      "pm.collectionVariables.set('walletCheckoutId', checkout.clientSecret);"
                     ]
                   }
                 }
@@ -13557,50 +13557,42 @@
               }
             },
             {
-              "name": "Start card top up - pay on the checkout page -> 302",
+              "name": "Start card top up - pay the checkout -> 204",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status is 302', function () { pm.response.to.have.status(302); });",
-                      "pm.test('back to the wallet page', function () { pm.expect(pm.response.headers.get('Location')).to.eql('http://localhost:4200/wallet?topUp=done'); });"
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
                     ]
                   }
                 }
               ],
               "request": {
-                "method": "GET",
+                "method": "POST",
                 "header": [],
-                "url": "{{baseUrl}}{{walletCheckoutUrl}}"
-              },
-              "protocolProfileBehavior": {
-                "followRedirects": false
+                "url": "{{baseUrl}}/api/v1/dev/checkout/{{walletCheckoutId}}"
               }
             },
             {
-              "name": "Start card top up - pay the same checkout again -> 302",
+              "name": "Start card top up - pay the same checkout again -> 204",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status is 302', function () { pm.response.to.have.status(302); });",
-                      "pm.test('back to the wallet page', function () { pm.expect(pm.response.headers.get('Location')).to.eql('http://localhost:4200/wallet?topUp=done'); });"
+                      "pm.test('status is 204', function () { pm.response.to.have.status(204); });"
                     ]
                   }
                 }
               ],
               "request": {
-                "method": "GET",
+                "method": "POST",
                 "header": [],
-                "url": "{{baseUrl}}{{walletCheckoutUrl}}",
+                "url": "{{baseUrl}}/api/v1/dev/checkout/{{walletCheckoutId}}",
                 "description": "The same paid checkout twice, as when Stripe sends an event again."
-              },
-              "protocolProfileBehavior": {
-                "followRedirects": false
               }
             },
             {
@@ -13729,7 +13721,7 @@
               }
             },
             {
-              "name": "Start card top up - unknown checkout page -> 404",
+              "name": "Start card top up - unknown checkout -> 404",
               "event": [
                 {
                   "listen": "test",
@@ -13743,7 +13735,7 @@
                 }
               ],
               "request": {
-                "method": "GET",
+                "method": "POST",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/dev/checkout/cs_fake_unknown"
               }

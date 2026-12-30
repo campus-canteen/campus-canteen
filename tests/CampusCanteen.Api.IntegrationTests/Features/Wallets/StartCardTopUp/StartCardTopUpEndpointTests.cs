@@ -2,12 +2,12 @@ using CampusCanteen.Api.Features.Wallets.StartCardTopUp;
 
 namespace CampusCanteen.Api.IntegrationTests.Features.Wallets.StartCardTopUp;
 
-/// <summary>Route 46 over HTTP (D67): a checkout page for the signed-in student; nothing is stored or credited by it.</summary>
+/// <summary>Route 46 over HTTP (D67): a checkout for the signed-in student; nothing is stored or credited by it.</summary>
 [Trait("Decision", "D67")]
 public sealed class StartCardTopUpEndpointTests
 {
     [Fact]
-    public async Task Given_StripesTestMode_When_Starting_Then_Returns200WithStripesPageForTheSignedInStudentAndStoresNothing()
+    public async Task Given_StripesTestMode_When_Starting_Then_Returns200WithWhatStripesCardFieldsNeedForTheSignedInStudentAndStoresNothing()
     {
         await using var stripe = TestStripeApi.Accepting();
         using var factory = new CanteenApiFactory(StripeEvents.Settings(stripe.Address));
@@ -16,7 +16,7 @@ public sealed class StartCardTopUpEndpointTests
         var response = await student.PostAsJsonAsync(ApiClientExtensions.CardTopUps, new StartCardTopUpRequest(50m));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<StartCardTopUpResponse>())!.CheckoutUrl.Should().Be(new Uri(TestStripeApi.CheckoutUrl));
+        (await response.Content.ReadFromJsonAsync<StartCardTopUpResponse>()).Should().Be(new StartCardTopUpResponse(TestStripeApi.ClientSecret, "pk_test_tests"));
         stripe.Requests.Single().Form["metadata[studentId]"].Should().Be((await student.AccountIdAsync()).ToString());
         (await factory.InDatabaseAsync(db => db.Wallets.CountAsync())).Should().Be(0);
     }

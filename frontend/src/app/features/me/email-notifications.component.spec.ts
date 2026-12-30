@@ -24,7 +24,7 @@ describe('EmailNotificationsComponent', () => {
   afterEach(() => http.verify());
 
   it('given the account’s choice, when shown, then a checkbox per kind is ticked as it says', () => {
-    expect(fixture.nativeElement.querySelectorAll('input[type="checkbox"]').length).toBe(4);
+    expect(fixture.nativeElement.querySelectorAll('input[type="checkbox"]').length).toBe(6);
     expect(box('TopUpCredited').checked).toBe(true);
     expect(box('DishBack').checked).toBe(false);
     expect(fixture.nativeElement.querySelector('[data-email-kind="DishBack"]').textContent).toContain('A dish I wait for is back');

@@ -4,25 +4,27 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { WalletPageComponent } from './wallet-page.component';
+import { CardTopUpComponent } from './card-top-up.component';
+import { By } from '@angular/platform-browser';
 import { Wallet } from '../../core/models/api.models';
 import { settings, wallet } from '../../../testing/api-fakes';
 
-describe('WalletPageComponent, back from the checkout page', () => {
+describe('WalletPageComponent, after a card payment', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<WalletPageComponent>;
   let replaced: string[];
   const page = () => fixture.nativeElement as HTMLElement;
   const isWallet = (r: { url: string }) => r.url === '/api/v1/me/wallet';
-  const said = () => page().querySelector('[data-returned]')?.textContent?.trim();
+  const said = () => page().querySelector('[data-paid]')?.textContent?.trim();
   const balance = () => page().querySelector('[data-balance]')!.textContent;
 
-  /** Opens the page as the browser comes back with `?topUp=`, and answers its first read with 20 RON. */
-  const comeBack = (topUp: string) => {
+  /** Opens the page, as the browser comes back from a bank's check with `?topUp=` when given, and answers its first read with 20 RON. */
+  const comeBack = (topUp?: string) => {
     replaced = [];
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ topUp }) } } }
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(topUp ? { topUp } : {}) } } }
       ]
     });
     vi.spyOn(TestBed.inject(Location), 'replaceState').mockImplementation(url => { replaced.push(url); });
@@ -95,11 +97,43 @@ describe('WalletPageComponent, back from the checkout page', () => {
     expect(page().textContent).toContain('Page 2 of 2');
   });
 
-  it('given a cancelled checkout, when the page opens, then it says nothing was paid and reads only once', () => {
-    comeBack('cancelled');
+  /** The top-up's dialog closing with `outcome`. */
+  const close = (outcome: 'paid' | 'unsure' | 'left') => {
+    (fixture.debugElement.query(By.directive(CardTopUpComponent)).componentInstance as CardTopUpComponent).closed.emit(outcome);
+    fixture.detectChanges();
+  };
+
+  it('given a payment in the dialog, when it closes as paid, then the page says so, follows the balance and forgets it at the next one', () => {
+    comeBack();
+    const before = said();
+
+    close('paid');
+    const after = said();
+    readAgain(wallet({ balance: 70 }));
+    (fixture.debugElement.query(By.directive(CardTopUpComponent)).componentInstance as CardTopUpComponent).started.emit();
+    fixture.detectChanges();
+
+    expect([before, after, said()]).toEqual([undefined, 'Payment done. Your balance shows it within seconds.', undefined]);
+    expect(replaced).toEqual([]);
+    expect(balance()).toContain('70.00');
+  });
+
+  it('given a dialog closed while paying, when the credit arrives, then the balance follows with nothing claimed', () => {
+    comeBack();
+
+    close('unsure');
+    readAgain(wallet({ balance: 70 }));
+
+    expect(said()).toBeUndefined();
+    expect(balance()).toContain('70.00');
+  });
+
+  it('given a dialog left before paying, when it closes, then the balance is not read again', () => {
+    comeBack();
+
+    close('left');
     vi.advanceTimersByTime(20_000);
 
-    expect(said()).toBe('Payment cancelled. Nothing was paid.');
-    expect(replaced).toEqual(['/wallet']);
+    expect(said()).toBeUndefined();
   });
 });

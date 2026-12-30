@@ -13,9 +13,14 @@ export class WalletsApiService {
     return this.http.get<Wallet>('/api/v1/me/wallet', { params: { page } });
   }
 
-  /** Opens a checkout page for the signed-in student to pay a top-up by card on (route 46, R35); nothing is credited yet. */
+  /** Opens a checkout for the signed-in student to pay a top-up by card in (route 46, R35); nothing is credited yet. */
   startCardTopUp(request: StartCardTopUpRequest): Observable<CardCheckout> {
     return this.http.post<CardCheckout>('/api/v1/me/wallet/card-top-ups', request);
+  }
+
+  /** Pays the fake provider's checkout, which has no card (route 48, Development only). */
+  payDevCheckout(id: string): Observable<void> {
+    return this.http.post<void>(`/api/v1/dev/checkout/${id}`, null);
   }
 
   /** Counter staff credit cash to a student's wallet, found by email (route 44, R34). */

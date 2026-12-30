@@ -1,5 +1,6 @@
 using CampusCanteen.Api.Features.Wallets.TopUpWallet;
 using CampusCanteen.Domain.Accounts;
+using CampusCanteen.Domain.Notifications;
 using CampusCanteen.Domain.Wallets;
 
 namespace CampusCanteen.Api.Tests.Features.Wallets.TopUpWallet;
@@ -13,6 +14,7 @@ public sealed class TopUpWalletHandlerTests
     private readonly Account _student = AccountBuilder.With(StudentEmail);
     private readonly Guid _counterId = Guid.CreateVersion7();
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeNotificationRepository _notifications = new();
     private readonly FakeWalletRepository _wallets;
 
     public TopUpWalletHandlerTests() => _wallets = new FakeWalletRepository();
@@ -142,10 +144,39 @@ public sealed class TopUpWalletHandlerTests
         _unitOfWork.SaveCount.Should().Be(0);
     }
 
+    [Fact]
+    [Trait("Rule", "R39")]
+    public async Task Given_AWallet_When_ToppingUp_Then_TellsTheStudentTheAmountInTheSameSave()
+    {
+        var handler = CreateHandler(new FakeWalletRepository(WalletBuilder.Holding(_student.Id, 37.25m, _clock)));
+
+        await handler.HandleAsync(new TopUpWalletCommand(_counterId, StudentEmail, 25.50m), CancellationToken.None);
+
+        _notifications.Notifications.Should().ContainSingle().Which.Should().BeEquivalentTo(new
+        {
+            AccountId = _student.Id,
+            Kind = NotificationKind.CounterTopUp,
+            Amount = (decimal?)25.50m,
+        });
+        _unitOfWork.SaveCount.Should().Be(1);
+    }
+
+    [Fact]
+    [Trait("Rule", "R39")]
+    public async Task Given_AnEmailThatIsNoStudent_When_ToppingUp_Then_TellsNobody()
+    {
+        var handler = CreateHandler(new FakeWalletRepository());
+
+        await handler.HandleAsync(new TopUpWalletCommand(_counterId, "nobody@info.uaic.ro", 25.50m), CancellationToken.None);
+
+        _notifications.Notifications.Should().BeEmpty();
+    }
+
     private TopUpWalletHandler CreateHandler(FakeWalletRepository wallets) =>
         new(
             new FakeAccountRepository(_student, AccountBuilder.With("counter@canteen.example", AccountRole.CounterStaff)),
             wallets,
+            _notifications,
             TestAudit.Trail(),
             _unitOfWork,
             _clock.ToCanteenClock());

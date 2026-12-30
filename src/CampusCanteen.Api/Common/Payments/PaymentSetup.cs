@@ -30,7 +30,7 @@ public static partial class PaymentSetup
         return services;
     }
 
-    /// <summary>Whether the fake provider takes the payments (Development), the only case its checkout page is mapped in.</summary>
+    /// <summary>Whether the fake provider takes the payments (Development), the only case its checkout route is mapped in.</summary>
     public static bool UsesFakeProvider(IServiceProvider provider) => ModeOf(provider) == PaymentMode.Fake;
 
     /// <summary>One line at startup saying who takes card payments; never a key.</summary>

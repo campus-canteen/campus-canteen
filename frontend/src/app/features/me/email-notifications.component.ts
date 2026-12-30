@@ -10,6 +10,8 @@ export const EMAIL_KIND_LABEL: Readonly<Record<NotificationKind, string>> = {
   DishBack: $localize`:@@emails.kind.dishBack:A dish I wait for is back`,
   CutoffReminder: $localize`:@@emails.kind.reminder:My saved cart is not ordered as the cutoff nears`,
   TopUpCredited: $localize`:@@emails.kind.topUp:A card top-up is in my wallet`,
+  CounterTopUp: $localize`:@@emails.kind.counterTopUp:The counter added cash to my wallet`,
+  CounterPayOut: $localize`:@@emails.kind.counterPayOut:The counter paid my balance out`,
   NoShowRecorded: $localize`:@@emails.kind.noShow:An order of mine was not picked up`
 };
 

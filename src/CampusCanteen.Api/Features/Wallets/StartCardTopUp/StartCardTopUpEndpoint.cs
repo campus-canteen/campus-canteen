@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace CampusCanteen.Api.Features.Wallets.StartCardTopUp;
 
-/// <summary><c>POST /api/v1/me/wallet/card-top-ups</c>: the signed-in student gets a checkout page to pay on (README §7, D67).</summary>
+/// <summary><c>POST /api/v1/me/wallet/card-top-ups</c>: the signed-in student gets a checkout to pay in the wallet page (README §7, D67, D81).</summary>
 public static class StartCardTopUpEndpoint
 {
     public const string Name = "StartCardTopUp";

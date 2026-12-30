@@ -342,8 +342,8 @@ export interface SpendingDish {
 }
 /** `POST /api/v1/me/wallet/card-top-ups` (route 46, R35): 10 to 500 RON by card. */
 export interface StartCardTopUpRequest { amount: number; }
-/** Where the browser goes to pay: Stripe's page, or a path of the API with its fake provider (Development). */
-export interface CardCheckout { checkoutUrl: string; }
+/** What Stripe's card fields need for one checkout (D81); `publishableKey` is null with the fake provider (Development). */
+export interface CardCheckout { clientSecret: string; publishableKey: string | null; }
 /** `POST /api/v1/wallets/top-ups` (route 44, R34): the student by email and 1 to 500 RON in cash. */
 export interface TopUpWalletRequest { email: string; amount: number; }
 /** `POST /api/v1/wallets/payouts` (route 45, R34): the student's whole balance handed over in cash. */
@@ -502,7 +502,7 @@ export interface Profile { id: Guid; email: string; name: string; role: AccountR
 export interface UpdateProfileRequest { name?: string; language?: 'ro' | 'en' | 'fr'; hiddenAllergens?: Allergen[]; emailNotifications?: NotificationKind[]; }
 
 /** What a notification tells a student (D70, R39), in the API's order; also the kinds a student wants by email (R40). */
-export const NOTIFICATION_KINDS = ['DishBack', 'CutoffReminder', 'TopUpCredited', 'NoShowRecorded'] as const;
+export const NOTIFICATION_KINDS = ['DishBack', 'CutoffReminder', 'TopUpCredited', 'CounterTopUp', 'CounterPayOut', 'NoShowRecorded'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 /** One notification (route 56): only the values its kind needs are set; the UI writes the text in its language. */
 export interface StudentNotification {

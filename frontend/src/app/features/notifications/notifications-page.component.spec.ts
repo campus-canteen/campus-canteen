@@ -88,6 +88,69 @@ describe('NotificationsPageComponent', () => {
     expect(document.activeElement?.id).toBe('notifications-title');
   });
 
+  const markOnes = () => Array.from(page().querySelectorAll<HTMLButtonElement>('[data-mark-read]'));
+
+  it('given two unread, when one is marked as read, then it POSTs its id, only it is read, the count drops and the focus goes on', async () => {
+    const items = [notification({ dishName: 'Tomato soup' }), notification({ dishName: 'Apple pie' })];
+    answer(notificationsPage({ items, totalCount: 2, unreadCount: 2 }));
+    const name = markOnes()[0].getAttribute('aria-label');
+
+    markOnes()[0].focus();
+    markOnes()[0].click();
+    const request = http.expectOne('/api/v1/me/notifications/read');
+    request.flush(null);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(name).toContain('Mark as read: Tomato soup is back');
+    expect(request.request.body).toEqual({ ids: [items[0].id] });
+    expect(Array.from(page().querySelectorAll('tbody tr')).map(row => row.hasAttribute('data-unread'))).toEqual([false, true]);
+    expect(TestBed.inject(NotificationsStore).unread()).toBe(1);
+    expect(page().querySelector('[data-one-done]')?.textContent).toBe('Marked as read.');
+    expect(document.activeElement).toBe(markOnes()[0]);
+    expect(markAll()).not.toBeNull();
+  });
+
+  it('given the last unread, when it is marked as read, then Mark all as read goes and the focus goes to the heading', async () => {
+    answer(notificationsPage());
+
+    markOnes()[0].focus();
+    markOnes()[0].click();
+    http.expectOne('/api/v1/me/notifications/read').flush(null);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(markAll()).toBeNull();
+    expect(document.activeElement?.id).toBe('notifications-title');
+  });
+
+  it('given one on its way, when all are marked first, then its late answer lowers nothing again', () => {
+    answer(notificationsPage({ items: [notification(), notification()], totalCount: 25, unreadCount: 2 }));
+
+    markOnes()[0].click();
+    markAll()!.click();
+    const [one, all] = http.match('/api/v1/me/notifications/read');
+    all.flush(null);
+    TestBed.inject(NotificationsStore).set(3);
+    one.flush(null);
+
+    expect(TestBed.inject(NotificationsStore).unread()).toBe(3);
+  });
+
+  it('given marking one refused, when it answers, then the banner says so and its button works again', () => {
+    answer(notificationsPage());
+
+    markOnes()[0].click();
+    fixture.detectChanges();
+    const waiting = markOnes()[0].disabled;
+    http.expectOne('/api/v1/me/notifications/read').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(waiting).toBe(true);
+    expect(page().querySelector('[role="alert"]')?.textContent).toContain('It could not be marked as read.');
+    expect(markOnes()[0].disabled).toBe(false);
+  });
+
   it('given marking refused, when it answers, then the banner says so and the button stays', () => {
     answer(notificationsPage());
 

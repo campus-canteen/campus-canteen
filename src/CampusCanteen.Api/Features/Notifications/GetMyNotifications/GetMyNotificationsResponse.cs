@@ -21,7 +21,7 @@ public sealed record GetMyNotificationsResponse(
 }
 
 /// <summary>
-/// One notification: <paramref name="Kind"/> is <c>DishBack</c>, <c>CutoffReminder</c>, <c>TopUpCredited</c> or
+/// One notification: <paramref name="Kind"/> is <c>DishBack</c>, <c>CutoffReminder</c>, <c>TopUpCredited</c>, <c>CounterTopUp</c>, <c>CounterPayOut</c> or
 /// <c>NoShowRecorded</c>, and only the values its text needs are set: the menu date (a dish back, a reminder, a
 /// no-show), the dish and its name (a dish back), the order (a no-show), the amount (a top-up, or the charge a no-show
 /// kept). The page writes the text in its own language.

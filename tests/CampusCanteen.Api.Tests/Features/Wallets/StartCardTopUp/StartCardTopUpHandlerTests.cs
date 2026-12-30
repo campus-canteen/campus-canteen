@@ -9,13 +9,13 @@ public sealed class StartCardTopUpHandlerTests
     private readonly Guid _studentId = Guid.CreateVersion7();
 
     [Fact]
-    public async Task Given_AnAmountInRange_When_Starting_Then_OpensACheckoutForTheStudentAndReturnsItsPage()
+    public async Task Given_AnAmountInRange_When_Starting_Then_OpensACheckoutForTheStudentAndReturnsWhatItsCardFieldsNeed()
     {
         var payments = new ScriptedPaymentProvider();
 
         var result = await new StartCardTopUpHandler(payments).HandleAsync(new StartCardTopUpCommand(_studentId, 50.50m), CancellationToken.None);
 
-        result.Value.CheckoutUrl.Should().Be(new Uri("https://checkout.example/cs_test_1"));
+        result.Value.Should().Be(new StartCardTopUpResponse("cs_test_1_secret", "pk_test_1"));
         payments.Started.Should().Equal(new CardTopUp(_studentId, 50.50m));
     }
 

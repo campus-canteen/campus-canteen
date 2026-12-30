@@ -22,7 +22,7 @@ public sealed class PaymentOptionsTests
     [InlineData(" rk_test_abc ")]
     public void Given_ATestKeyAndAWebhookSecret_When_Checking_Then_HasNoProblem(string key)
     {
-        var options = new PaymentOptions { Mode = PaymentMode.Test, SecretKey = key, WebhookSecret = "whsec_abc", ReturnUrl = Wallet };
+        var options = new PaymentOptions { Mode = PaymentMode.Test, SecretKey = key, PublishableKey = "pk_test_abc", WebhookSecret = "whsec_abc", ReturnUrl = Wallet };
 
         options.Problems().Should().BeEmpty();
     }
@@ -33,7 +33,7 @@ public sealed class PaymentOptionsTests
     [InlineData(PaymentMode.Test, " SK_LIVE_abc")]
     public void Given_ALiveKey_When_CheckingInAnyMode_Then_IsRefusedWithoutRepeatingIt(PaymentMode mode, string key)
     {
-        var options = new PaymentOptions { Mode = mode, SecretKey = key, WebhookSecret = "whsec_abc", ReturnUrl = Wallet };
+        var options = new PaymentOptions { Mode = mode, SecretKey = key, PublishableKey = "pk_test_abc", WebhookSecret = "whsec_abc", ReturnUrl = Wallet };
 
         options.Problems().Should().ContainSingle().Which.Should().Contain("is a live key").And.NotContain("abc");
     }
@@ -44,7 +44,7 @@ public sealed class PaymentOptionsTests
         var options = new PaymentOptions { Mode = PaymentMode.Test, ApiBase = "", TimeoutSeconds = 0 };
 
         options.Problems().Select(problem => problem.Split(' ')[0]).Should().Equal(
-            "Stripe:SecretKey", "Stripe:WebhookSecret", "Stripe:ReturnUrl", "Stripe:ApiBase", "Stripe:TimeoutSeconds");
+            "Stripe:SecretKey", "Stripe:PublishableKey", "Stripe:WebhookSecret", "Stripe:ReturnUrl", "Stripe:ApiBase", "Stripe:TimeoutSeconds");
     }
 
     [Fact]
@@ -54,24 +54,65 @@ public sealed class PaymentOptionsTests
 
         options.Problems().Should().SatisfyRespectively(
             key => key.Should().StartWith("Stripe:SecretKey is missing").And.Contain("tools/with-secrets.sh"),
+            publishable => publishable.Should().StartWith("Stripe:PublishableKey is missing").And.Contain("tools/with-secrets.sh"),
             webhook => webhook.Should().StartWith("Stripe:WebhookSecret is missing").And.Contain("user secrets"));
     }
 
     [Fact]
-    public void Given_ThePublishableKey_When_Checking_Then_SaysItIsNotTheSecretOne()
+    public void Given_ThePublishableKeyAsTheSecretOne_When_Checking_Then_SaysItIsNot()
     {
-        var options = new PaymentOptions { Mode = PaymentMode.Test, SecretKey = "pk_test_abc", WebhookSecret = "whsec_abc", ReturnUrl = Wallet };
+        var options = new PaymentOptions { Mode = PaymentMode.Test, SecretKey = "pk_test_abc", PublishableKey = "pk_test_abc", WebhookSecret = "whsec_abc", ReturnUrl = Wallet };
 
         options.Problems().Should().ContainSingle().Which.Should().StartWith("Stripe:SecretKey is not a secret test key").And.NotContain("abc");
+    }
+
+    [Fact]
+    public void Given_TheSecretKeyAsThePublishableOne_When_Checking_Then_IsRefusedWithoutRepeatingIt()
+    {
+        var options = new PaymentOptions
+        {
+            Mode = PaymentMode.Test,
+            SecretKey = "sk_test_abc",
+            PublishableKey = "sk_test_abc",
+            WebhookSecret = "whsec_abc",
+            ReturnUrl = Wallet,
+        };
+
+        // It would reach every browser.
+        options.Problems().Should().ContainSingle().Which.Should().StartWith("Stripe:PublishableKey").And.NotContain("abc");
+    }
+
+    [Theory]
+    [InlineData(PaymentMode.Off)]
+    [InlineData(PaymentMode.Test)]
+    public void Given_ALivePublishableKey_When_CheckingInAnyMode_Then_IsRefusedWithoutRepeatingIt(PaymentMode mode)
+    {
+        var options = new PaymentOptions
+        {
+            Mode = mode,
+            SecretKey = "sk_test_abc",
+            PublishableKey = "pk_live_abc",
+            WebhookSecret = "whsec_abc",
+            ReturnUrl = Wallet,
+        };
+
+        options.Problems().Should().ContainSingle().Which.Should().Contain("is a live key").And.NotContain("abc");
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("/wallet")]
     [InlineData("ftp://localhost/wallet")]
-    public void Given_AReturnAddressThatIsNoWebPage_When_CheckingTheFake_Then_SaysSo(string returnUrl)
+    public void Given_AReturnAddressThatIsNoWebPage_When_Checking_Then_SaysSo(string returnUrl)
     {
-        var options = new PaymentOptions { Mode = PaymentMode.Fake, ReturnUrl = returnUrl };
+        var options = new PaymentOptions
+        {
+            Mode = PaymentMode.Test,
+            SecretKey = "sk_test_abc",
+            PublishableKey = "pk_test_abc",
+            WebhookSecret = "whsec_abc",
+            ReturnUrl = returnUrl,
+        };
 
         options.Problems().Should().ContainSingle().Which.Should().StartWith("Stripe:ReturnUrl");
     }
