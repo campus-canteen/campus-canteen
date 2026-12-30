@@ -15,6 +15,7 @@ import { ChartSpec, columnChart, lineChart } from '../../shared/ui/charts/chart-
 import { ChartChoiceComponent } from '../../shared/ui/charts/chart-choice.component';
 import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
 import { ACCURACY_FORMS } from './forecast-accuracy.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 
 /** The forms of the days ahead (D54): columns with whiskers first, the default, or a line with the range as a band. */
 export const FORECAST_DAY_FORMS: readonly ChartForm[] = ['columns', 'line'];
@@ -66,9 +67,9 @@ type ForecastView = 'plan' | 'accuracy';
  */
 @Component({
   selector: 'cc-forecast-page',
-  imports: [ChipComponent, RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent, ForecastBacktestComponent, LikedComponent],
+  imports: [EmptyComponent, ChipComponent, RouterLink, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastAccuracyComponent, ForecastBacktestComponent, LikedComponent],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+    <main class="mx-auto max-w-staff px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.forecast">Forecast</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@forecast.intro">Portions the whole canteen is likely to sell on each of the next working days, from past orders. A suggestion for planning: the portions you publish are always yours to set.</p>
 
@@ -169,10 +170,9 @@ type ForecastView = 'plan' | 'accuracy';
         @if (accuracyError()) {
           <p role="alert" class="mt-4 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ accuracyError() }}</p>
         } @else if (accuracyShort()) {
-          <div class="mt-4 rounded border border-dashed border-rim-strong p-6" data-accuracy-short>
-            <p class="font-display text-xl font-bold text-fg" i18n="@@accuracy.short">Not enough days with orders to check it yet.</p>
-            <p class="mt-1 text-sm text-fg-muted">{{ accuracyShort() }}</p>
-          </div>
+          <cc-empty class="mt-4" heading="Not enough days with orders to check it yet." i18n-heading="@@accuracy.short" data-accuracy-short>
+            {{ accuracyShort() }}
+          </cc-empty>
         } @else if (accuracy(); as checked) {
           <cc-forecast-accuracy [accuracy]="checked" />
         } @else {
@@ -189,10 +189,9 @@ type ForecastView = 'plan' | 'accuracy';
         @if (backtestError()) {
           <p role="alert" class="mt-4 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ backtestError() }}</p>
         } @else if (backtestShort()) {
-          <div class="mt-4 rounded border border-dashed border-rim-strong p-6" data-backtest-short>
-            <p class="font-display text-xl font-bold text-fg" i18n="@@backtest.short">Not enough weeks with orders to compare yet.</p>
-            <p class="mt-1 text-sm text-fg-muted">{{ backtestShort() }}</p>
-          </div>
+          <cc-empty class="mt-4" heading="Not enough weeks with orders to compare yet." i18n-heading="@@backtest.short" data-backtest-short>
+            {{ backtestShort() }}
+          </cc-empty>
         } @else if (backtest(); as compared) {
           <cc-forecast-backtest [backtest]="compared" />
         } @else {

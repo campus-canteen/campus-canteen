@@ -8,6 +8,7 @@ import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { ChartChoiceStore, ChartForm } from '../../core/state/chart-choice.store';
 import { formatMonth, lastMonths } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { RonPipe, formatRon } from '../../shared/ui/ron.pipe';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
@@ -59,11 +60,11 @@ export function averagePerOrder(total: number, orders: number): number {
 @Component({
   selector: 'cc-spending-page',
   imports: [
-    FormsModule, ButtonComponent, FieldComponent, InputDirective, RonPipe, KpiComponent, ChartComponent, ChartChoiceComponent,
+    EmptyComponent, FormsModule, ButtonComponent, FieldComponent, InputDirective, RonPipe, KpiComponent, ChartComponent, ChartChoiceComponent,
     TableFrameComponent, TableComponent
   ],
   template: `
-    <main class="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-8">
+    <main class="mx-auto max-w-student px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <h1 class="font-display text-page font-bold text-fg" i18n="@@spending.title">Spending</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@spending.intro">What you paid for your lunches, each counted on the day of the lunch, not the day you ordered it. An order paid from your wallet counts as soon as you place it, one paid at the counter once you pick it up. A lunch paid ahead shows when the period’s last day reaches its day.</p>
 
@@ -146,10 +147,9 @@ export function averagePerOrder(total: number, orders: number): number {
             </cc-table-frame>
           </section>
         } @else {
-          <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-8" data-empty-spending>
-            <p class="font-display text-xl font-bold text-fg" i18n="@@spending.empty">Nothing paid in this period.</p>
-            <p class="mt-1 text-sm text-fg-muted" i18n="@@spending.emptyHint">No lunch you paid for falls between these dates. A lunch ordered for a later day counts on that day: move the last day forward to see it.</p>
-          </div>
+          <cc-empty class="mt-6" heading="Nothing paid in this period." i18n-heading="@@spending.empty" data-empty-spending>
+            <ng-container i18n="@@spending.emptyHint">No lunch you paid for falls between these dates. A lunch ordered for a later day counts on that day: move the last day forward to see it.</ng-container>
+          </cc-empty>
         }
       } @else if (loading()) {
         <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status" data-spending-loading i18n="@@spending.loading">Loading your spending…</div>

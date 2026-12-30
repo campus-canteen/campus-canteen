@@ -68,7 +68,7 @@ test.describe('student ordering', () => {
     await expect(order.getByRole('button', { name: 'Cancel order' })).toHaveCount(0);
     await expectNoA11yViolations(page, 'My orders after a cancel');
 
-    await page.getByRole('link', { name: 'Back to menu' }).click();
+    await goTo(page, 'Menu');
     await chooseDay(page, date);
     await expect(dishCard(page, soup.name)).toContainText('1 left');
   });

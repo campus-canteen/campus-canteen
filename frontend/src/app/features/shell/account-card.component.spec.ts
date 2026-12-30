@@ -12,7 +12,7 @@ import { account } from '../../../testing/api-fakes';
 @Component({ selector: 'cc-host', imports: [AccountCardComponent], template: '<cc-account-card />' })
 class HostPageComponent {}
 
-@Component({ selector: 'cc-rail-host', imports: [AccountCardComponent], template: '<cc-account-card [changePassword]="true" />' })
+@Component({ selector: 'cc-rail-host', imports: [AccountCardComponent], template: '<cc-account-card [rail]="true" />' })
 class RailHostPageComponent {}
 
 @Component({ selector: 'cc-page-stub', template: 'signed out' })
@@ -41,8 +41,8 @@ describe('AccountCardComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('given an account, when shown, then it names the account and its email', async () => {
-    await open('Student');
+  it('given the rail’s card, when shown, then it names the account and its email', async () => {
+    await open('Manager', '/rail');
 
     expect(doc().querySelector('cc-account-card')!.textContent).toContain('Ana Pop (SYNTHETIC)');
     expect(doc().querySelector('cc-account-card')!.textContent).toContain('ana.pop@student.example');
@@ -78,9 +78,10 @@ describe('AccountCardComponent', () => {
     expect(TestBed.inject(Router).url).toBe('/here');
   });
 
-  it('given Me’s card, when shown, then it offers no Change password (Me has its own section)', async () => {
+  it('given Me’s card, when shown, then it is Sign out alone (Me has its own Account and Change password sections)', async () => {
     await open('Student');
 
+    expect(doc().querySelector('cc-account-card')!.textContent!.trim()).toBe('Sign out');
     expect(doc().querySelector('[data-open-change-password]')).toBeNull();
     expect(doc().querySelector('cc-change-password')).toBeNull();
   });
@@ -99,6 +100,7 @@ describe('AccountCardComponent', () => {
     (dialog().querySelector('[data-dialog-close]') as HTMLButtonElement).click();
     harness.detectChanges();
     expect(dialog().hasAttribute('open')).toBe(false);
+    expect(dialog().querySelector('cc-change-password')).toBeNull();
   });
 
   it('given nobody signed in, when shown, then it shows nothing', async () => {

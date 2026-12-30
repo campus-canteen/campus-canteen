@@ -18,35 +18,37 @@ type Field = 'current' | 'password' | 'confirm';
  * ends every other session of the account and gives this one a new cookie, so nothing changes on the page but the
  * message. A hidden, read-only username field carries the account's email for password managers (it is never sent),
  * and the new password is handed to the browser's password manager (`REMEMBER_PASSWORD`).
- * The student's Me shows it as a section; staff and the administrator open it in a dialog from the rail's account card.
+ * It shows in the dialog of `cc-change-password-button`.
  */
 @Component({
   selector: 'cc-change-password',
   imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective],
   template: `
-    <form (ngSubmit)="submit()" novalidate class="grid gap-5" data-change-password>
-      <div aria-live="polite" class="empty:-mb-5">
+    <form (ngSubmit)="submit()" novalidate data-change-password>
+      <div aria-live="polite">
         @if (error()) {
-          <p role="alert" class="rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p>
+          <p role="alert" class="mb-5 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p>
         } @else if (done()) {
-          <p role="status" class="rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" i18n="@@password.changed">Your password is changed. Every other device signed in with it is signed out.</p>
+          <p role="status" class="mb-5 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" i18n="@@password.changed">Your password is changed. Every other device signed in with it is signed out.</p>
         }
       </div>
-      <input type="email" name="username" autocomplete="username" [value]="email()" readonly hidden tabindex="-1" aria-hidden="true">
-      <cc-field label="Current password" i18n-label="@@field.currentPassword" [error]="fieldError().current ?? ''">
-        <input ccInput ccSecret #current="ccSecret" type="password" name="current-password" autocomplete="current-password" [ngModel]="currentPassword()" (ngModelChange)="currentPassword.set($event)">
-        <button ccReveal [secret]="current"></button>
-      </cc-field>
-      <cc-field label="New password" i18n-label="@@field.newPassword" hint="8 characters or more. A short phrase is easy to remember." i18n-hint="@@register.passwordHint" [error]="fieldError().password ?? ''">
-        <input ccInput ccSecret #secret="ccSecret" type="password" name="new-password" autocomplete="new-password" [ngModel]="newPassword()" (ngModelChange)="newPassword.set($event); clearMismatch()">
-        <button ccReveal [secret]="secret"></button>
-      </cc-field>
-      <cc-field label="Confirm password" i18n-label="@@field.confirmPassword" [error]="fieldError().confirm ?? ''">
-        <input ccInput ccSecret #confirmSecret="ccSecret" type="password" name="confirm-password" autocomplete="new-password" [ngModel]="confirm()" (ngModelChange)="confirm.set($event); clearMismatch()">
-        <button ccReveal [secret]="confirmSecret"></button>
-      </cc-field>
-      <div>
-        <button ccButton type="submit" [disabled]="busy() || !complete()">@if (busy()) {<ng-container i18n="@@password.changing">Changing the password</ng-container>} @else {<ng-container i18n="@@password.change">Change password</ng-container>}</button>
+      <div class="grid gap-5">
+        <input type="email" name="username" autocomplete="username" [value]="email()" readonly hidden tabindex="-1" aria-hidden="true">
+        <cc-field label="Current password" i18n-label="@@field.currentPassword" [error]="fieldError().current ?? ''">
+          <input ccInput ccSecret #current="ccSecret" type="password" name="current-password" autocomplete="current-password" [ngModel]="currentPassword()" (ngModelChange)="currentPassword.set($event)">
+          <button ccReveal [secret]="current"></button>
+        </cc-field>
+        <cc-field label="New password" i18n-label="@@field.newPassword" hint="8 characters or more. A short phrase is easy to remember." i18n-hint="@@register.passwordHint" [error]="fieldError().password ?? ''">
+          <input ccInput ccSecret #secret="ccSecret" type="password" name="new-password" autocomplete="new-password" [ngModel]="newPassword()" (ngModelChange)="newPassword.set($event); clearMismatch()">
+          <button ccReveal [secret]="secret"></button>
+        </cc-field>
+        <cc-field label="Confirm password" i18n-label="@@field.confirmPassword" [error]="fieldError().confirm ?? ''">
+          <input ccInput ccSecret #confirmSecret="ccSecret" type="password" name="confirm-password" autocomplete="new-password" [ngModel]="confirm()" (ngModelChange)="confirm.set($event); clearMismatch()">
+          <button ccReveal [secret]="confirmSecret"></button>
+        </cc-field>
+        <div>
+          <button ccButton type="submit" [disabled]="busy() || !complete()">@if (busy()) {<ng-container i18n="@@password.changing">Changing the password</ng-container>} @else {<ng-container i18n="@@password.change">Change password</ng-container>}</button>
+        </div>
       </div>
     </form>
   `,

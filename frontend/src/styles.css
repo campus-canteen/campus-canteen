@@ -54,6 +54,8 @@
   --qr-paper: 255 255 255;
   /* Depth: one soft lift for what floats (open menus, the ticket), never a hard offset. */
   --lift: 0 1px 2px rgb(27 32 38 / .08), 0 8px 24px -8px rgb(27 32 38 / .18);
+  /* What dims the page behind a dialog or the open rail: darker than the page in both themes. */
+  --scrim: rgb(27 32 38 / .4);
 }
 
 /* Dark: steel-black under warm counter light. The same values twice, once for the device setting and once for the
@@ -71,6 +73,7 @@
     --chart-cat-5: 240 119 159; --chart-cat-6: 207 174 46; --chart-cat-7: 63 127 207; --chart-cat-8: 120 194 94;
     --qr-ink: 27 32 38; --qr-paper: 255 255 255;
     --lift: 0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6);
+    --scrim: rgb(0 0 0 / .6);
   }
 }
 :root[data-theme='dark'] {
@@ -85,6 +88,7 @@
   --chart-cat-5: 240 119 159; --chart-cat-6: 207 174 46; --chart-cat-7: 63 127 207; --chart-cat-8: 120 194 94;
   --qr-ink: 27 32 38; --qr-paper: 255 255 255;
   --lift: 0 1px 2px rgb(0 0 0 / .5), 0 12px 32px -8px rgb(0 0 0 / .6);
+  --scrim: rgb(0 0 0 / .6);
 }
 
 :root {

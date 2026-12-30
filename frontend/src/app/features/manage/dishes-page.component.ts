@@ -6,6 +6,7 @@ import { problemCode, problemMessage } from '../../core/api/api-error';
 import { Allergen, Product, UpdateMenuItemRequest } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { DialogComponent } from '../../shared/ui/dialog.component';
 import { IconComponent } from '../../shared/icon.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
@@ -68,10 +69,10 @@ const LABELS = {
  */
 @Component({
   selector: 'cc-dishes-page',
-  imports: [FormsModule, RonPipe, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent,
+  imports: [EmptyComponent, FormsModule, RonPipe, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent, ExportCsvComponent,
     AllergenPickerComponent, LikedComponent, DialogComponent, IconComponent],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+    <main class="mx-auto max-w-staff px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.dishes">Dishes</h1>
         <button ccButton type="button" (click)="adding.set(true)" aria-haspopup="dialog" data-add-dish><cc-icon name="plus" /><ng-container i18n="@@dishes.add">Add a dish</ng-container></button>
@@ -99,10 +100,9 @@ const LABELS = {
         @if (loading() && !dishes().length) {
           <p class="mt-4 text-sm text-fg-muted" i18n="@@dishes.loading">Loading the dishes.</p>
         } @else if (!dishes().length && !error()) {
-          <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center">
-            <p class="font-display text-xl font-bold text-fg" i18n="@@dishes.none">No dishes yet.</p>
-            <p class="mt-1 text-sm text-fg-muted" i18n="@@dishes.noneHint">Add the first one, then put it on a menu in Menus.</p>
-          </div>
+          <cc-empty class="mt-4" heading="No dishes yet." i18n-heading="@@dishes.none">
+            <ng-container i18n="@@dishes.noneHint">Add the first one, then put it on a menu in Menus.</ng-container>
+          </cc-empty>
         } @else if (!shown().length) {
           <p class="mt-4 text-sm text-fg-muted" i18n="@@dishes.noMatch">No dish matches “{{ search() }}”.</p>
         } @else {

@@ -5,6 +5,7 @@ import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { problemCode, problemMessage } from '../../core/api/api-error';
 import { StudentAccount, StudentAccountsPage } from '../../core/models/api.models';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { focusWhenRendered } from '../../shared/ui/focus';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
@@ -17,9 +18,9 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
  */
 @Component({
   selector: 'cc-students-page',
-  imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent],
+  imports: [EmptyComponent, FormsModule, ButtonComponent, FieldComponent, InputDirective, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+    <main class="mx-auto max-w-staff px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.students">Students</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@students.intro">Students sign up themselves. A deactivated student is signed out and cannot sign in until reactivated; their orders stay as they are.</p>
 
@@ -44,13 +45,11 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
           <p class="mt-4 text-sm text-fg-muted" i18n="@@students.loading">Loading the students.</p>
         } @else if (result(); as current) {
           @if (!current.students.length) {
-            <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center">
-              @if (query()) {
-                <p class="font-display text-xl font-bold text-fg" i18n="@@students.noMatch">No student matches this search.</p>
-              } @else {
-                <p class="font-display text-xl font-bold text-fg" i18n="@@students.none">No students yet.</p>
-              }
-            </div>
+            @if (query()) {
+              <cc-empty class="mt-4" heading="No student matches this search." i18n-heading="@@students.noMatch" />
+            } @else {
+              <cc-empty class="mt-4" heading="No students yet." i18n-heading="@@students.none" />
+            }
           } @else {
             <cc-table-frame class="mt-4" label="Students" i18n-label="@@nav.students">
               <table ccTable [stickyFirst]="true" data-students>

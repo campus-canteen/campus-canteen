@@ -9,6 +9,7 @@ import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { NotificationsStore } from '../../core/state/notifications.store';
 import { formatInstant } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { focusWhenRendered } from '../../shared/ui/focus';
 import { NotificationLink, notificationLink, notificationText } from './notification-text';
@@ -21,9 +22,9 @@ import { NotificationLink, notificationLink, notificationText } from './notifica
  */
 @Component({
   selector: 'cc-notifications-page',
-  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent],
+  imports: [EmptyComponent, RouterLink, ButtonComponent, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-8">
+    <main class="mx-auto max-w-student px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <h1 id="notifications-title" tabindex="-1" class="font-display text-page font-bold text-fg outline-none" i18n="@@nav.notifications">Notifications</h1>
       <div aria-live="polite">
         @if (error()) { <div role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
@@ -82,10 +83,9 @@ import { NotificationLink, notificationLink, notificationText } from './notifica
             </nav>
           }
         } @else {
-          <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center" data-none>
-            <p class="font-display text-xl font-bold text-fg" i18n="@@notifications.none">Nothing yet.</p>
-            <p class="mt-1 text-sm text-fg-muted" i18n="@@notifications.noneHint">A sold-out dish you wait for, money added to or paid out of your wallet and an order not picked up show up here.</p>
-          </div>
+          <cc-empty class="mt-4" heading="Nothing yet." i18n-heading="@@notifications.none" data-none>
+            <ng-container i18n="@@notifications.noneHint">A sold-out dish you wait for, money added to or paid out of your wallet and an order not picked up show up here.</ng-container>
+          </cc-empty>
         }
       } @else if (loading()) {
         <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status" i18n="@@notifications.loading">Loading your notifications…</div>

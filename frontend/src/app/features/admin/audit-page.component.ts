@@ -9,6 +9,7 @@ import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { addDays, formatInstant } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { focusWhenRendered } from '../../shared/ui/focus';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
@@ -25,9 +26,9 @@ export const AUDIT_DEFAULT_DAYS = 30;
  */
 @Component({
   selector: 'cc-audit-page',
-  imports: [FormsModule, ButtonComponent, FieldComponent, InputDirective, IconComponent, TableFrameComponent, TableComponent],
+  imports: [EmptyComponent, FormsModule, ButtonComponent, FieldComponent, InputDirective, IconComponent, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+    <main class="mx-auto max-w-staff px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.audit">Audit log</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted" i18n="@@audit.intro">What staff did to dishes, menus, staff accounts, students’ accounts and wallets. Nothing here is ever deleted or changed.</p>
 
@@ -57,10 +58,9 @@ export const AUDIT_DEFAULT_DAYS = 30;
           <p class="mt-4 text-sm text-fg-muted" i18n="@@audit.loading">Loading the audit log.</p>
         } @else if (result(); as current) {
           @if (!current.entries.length) {
-            <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center" data-audit-empty>
-              <p class="font-display text-xl font-bold text-fg" i18n="@@audit.none">No staff action in this period.</p>
-              <p class="mt-1 text-sm text-fg-muted" i18n="@@audit.noneHint">Choose other days and press Show.</p>
-            </div>
+            <cc-empty class="mt-4" heading="No staff action in this period." i18n-heading="@@audit.none" data-audit-empty>
+              <ng-container i18n="@@audit.noneHint">Choose other days and press Show.</ng-container>
+            </cc-empty>
           } @else {
             <cc-table-frame class="mt-4" label="Staff actions" i18n-label="@@audit.heading">
               <table ccTable data-audit-entries>

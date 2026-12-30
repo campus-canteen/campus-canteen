@@ -23,7 +23,7 @@ test.describe('profile', () => {
     await name.fill('E2E Renamed (SYNTHETIC)');
     await me(page).getByRole('button', { name: 'Save name' }).click();
     await expect(me(page).getByRole('status').filter({ hasText: 'Your name is saved.' })).toBeVisible();
-    await expect(page.locator('cc-account-card')).toContainText('E2E Renamed (SYNTHETIC)');
+    await expect(me(page).getByRole('button', { name: 'Save name' })).toBeDisabled();
 
     const milk = page.locator('[data-me-allergens] [data-allergen="Milk"] input');
     await milk.check();

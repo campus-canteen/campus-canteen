@@ -11,6 +11,7 @@ import { DailyMenu, DemandForecast, Product } from '../../core/models/api.models
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { addDays, formatMenuDate, PickupWindow, pickupWindows } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
 import { FOOD_FILL, categoryLabel, foodTone } from '../../shared/ui/food';
 import { DAYS_AHEAD, servingLine } from '../menu/serving-line';
@@ -36,9 +37,9 @@ function publishedText(date: string, count: number): string {
  */
 @Component({
   selector: 'cc-menus-page',
-  imports: [FormsModule, DecimalPipe, NgTemplateOutlet, RouterLink, ButtonComponent, FieldComponent, InputDirective, PublishedMenusComponent],
+  imports: [EmptyComponent, FormsModule, DecimalPipe, NgTemplateOutlet, RouterLink, ButtonComponent, FieldComponent, InputDirective, PublishedMenusComponent],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+    <main class="mx-auto max-w-staff px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.menus">Menus</h1>
       <p class="mt-3 max-w-[65ch] text-base text-fg-muted"><ng-container i18n="@@menus.intro">Choose a day and its dishes, set the portions and publish.</ng-container>@if (cutoff()) {&ngsp;<ng-container i18n="@@menus.introCutoff">Students can order until {{ cutoff() }} on the day.</ng-container>}</p>
 
@@ -71,10 +72,9 @@ function publishedText(date: string, count: number): string {
             @if (products().length) {
               <p class="mt-5 text-sm text-fg-muted" i18n="@@dishes.noMatch">No dish matches “{{ search() }}”.</p>
             } @else if (!loading()) {
-              <div class="mt-5 rounded border border-dashed border-rim-strong p-8 text-center">
-                <p class="font-display text-lg font-bold text-fg" i18n="@@menus.noActive">No active dishes yet.</p>
-                <a ccButton variant="secondary" routerLink="/manage/dishes" class="mt-4 no-underline" i18n="@@menus.addInDishes">Add dishes in Dishes</a>
-              </div>
+              <cc-empty class="mt-5" heading="No active dishes yet." i18n-heading="@@menus.noActive">
+                <a ccButton variant="secondary" routerLink="/manage/dishes" class="no-underline" i18n="@@menus.addInDishes">Add dishes in Dishes</a>
+              </cc-empty>
             }
           }
         </section>

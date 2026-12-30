@@ -4,7 +4,7 @@ import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { problemMessage } from '../../core/api/api-error';
 import { Profile } from '../../core/models/api.models';
 import { LanguageSwitchComponent } from '../../shared/ui/language-switch.component';
-import { ChangePasswordComponent } from '../shell/change-password.component';
+import { ChangePasswordButtonComponent } from '../shell/change-password-button.component';
 import { SessionsComponent } from './sessions.component';
 import { ProfileNameComponent } from './profile-name.component';
 
@@ -15,11 +15,11 @@ import { ProfileNameComponent } from './profile-name.component';
  */
 @Component({
   selector: 'cc-staff-profile-page',
-  imports: [ProfileNameComponent, LanguageSwitchComponent, ChangePasswordComponent, SessionsComponent],
+  imports: [ProfileNameComponent, LanguageSwitchComponent, ChangePasswordButtonComponent, SessionsComponent],
   template: `
-    <main class="mx-auto max-w-4xl px-4 py-6 md:px-8 md:py-8">
+    <main class="mx-auto max-w-staff px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <h1 class="font-display text-page font-bold text-fg" i18n="@@profile.title">Profile</h1>
-      <div class="mt-6 divide-y divide-rim rounded-lg border border-rim bg-surface">
+      <div class="mt-6 max-w-4xl divide-y divide-rim rounded-lg border border-rim bg-surface">
         <section class="p-4 lg:p-5 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8" aria-labelledby="profile-name-title">
           <div>
             <h2 id="profile-name-title" class="font-display text-section font-bold text-fg" i18n="@@me.account">Account</h2>
@@ -44,14 +44,14 @@ import { ProfileNameComponent } from './profile-name.component';
           </div>
         </section>
       </div>
-      <div class="mt-6 divide-y divide-rim rounded-lg border border-rim bg-surface">
+      <div class="mt-6 max-w-4xl divide-y divide-rim rounded-lg border border-rim bg-surface">
         <section class="p-4 lg:p-5 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8" aria-labelledby="profile-password-title">
           <div>
             <h2 id="profile-password-title" class="font-display text-section font-bold text-fg" i18n="@@password.change">Change password</h2>
             <p class="mt-1 text-sm text-fg-muted" i18n="@@me.passwordHint">Your other devices are signed out when it changes.</p>
           </div>
           <div class="mt-3 min-w-0 md:mt-0">
-            <cc-change-password />
+            <cc-change-password-button />
           </div>
         </section>
         <section class="p-4 lg:p-5 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8" aria-labelledby="profile-sessions-title" data-sessions-section>

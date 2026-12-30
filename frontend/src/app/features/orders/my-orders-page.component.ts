@@ -8,6 +8,7 @@ import { problemMessage } from '../../core/api/api-error';
 import { formatMenuDate, isClosed } from '../../core/time/canteen-time';
 import { OrderStatus, StudentOrder } from '../../core/models/api.models';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 
 /**
@@ -18,16 +19,11 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
  */
 @Component({
   selector: 'cc-my-orders-page',
-  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent],
+  imports: [EmptyComponent, RouterLink, ButtonComponent, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
-      <div class="flex flex-wrap items-end justify-between gap-4 md:gap-8">
-        <div>
-          <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.myOrders">My orders</h1>
-          <p class="mt-3 text-base text-fg-muted"><ng-container i18n="@@orders.newestFirst">Newest first.</ng-container>@if (day(); as canteen) {&ngsp;<ng-container i18n="@@orders.until">An order can be changed or cancelled until {{ canteen.cutoff }} on its menu day.</ng-container>}</p>
-        </div>
-        <a ccButton variant="secondary" routerLink="/" class="no-underline" i18n="@@order.backToMenu">Back to menu</a>
-      </div>
+    <main class="mx-auto max-w-student px-4 py-6 md:px-8 md:py-8 xl:px-12">
+      <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.myOrders">My orders</h1>
+      <p class="mt-3 text-base text-fg-muted"><ng-container i18n="@@orders.newestFirst">Newest first.</ng-container>@if (day(); as canteen) {&ngsp;<ng-container i18n="@@orders.until">An order can be changed or cancelled until {{ canteen.cutoff }} on its menu day.</ng-container>}</p>
       <div aria-live="polite">
         @if (message()) { <div role="status" class="mt-8 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok">{{ message() }}</div> }
         @if (error()) { <div role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
@@ -76,10 +72,10 @@ import { TableComponent, TableFrameComponent } from '../../shared/ui/table.compo
           </table>
         </cc-table-frame>
       } @else if (!loading() && !error()) {
-        <div class="mt-8 rounded border border-dashed border-rim-strong p-16 text-center">
-          <p class="font-display text-xl font-bold text-fg" i18n="@@orders.none">You have no orders yet.</p>
-          <p class="mt-1 text-sm text-fg-muted" i18n="@@orders.noneHint">Pick a dish and a pickup window on the menu; your order shows up here.</p>
-        </div>
+        <cc-empty class="mt-8" heading="You have no orders yet." i18n-heading="@@orders.none">
+          <ng-container i18n="@@orders.noneHint">Pick a dish and a pickup window on the menu; your order shows up here.</ng-container>
+          <a ccButton variant="secondary" routerLink="/" class="no-underline" i18n="@@ticket.goToMenu">Go to the menu</a>
+        </cc-empty>
       }
     </main>
   `

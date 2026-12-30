@@ -5,32 +5,27 @@ import { problemMessage } from '../../core/api/api-error';
 import { SIGN_IN_PAGE_OF, SIGN_IN_PATH } from '../../core/auth/access';
 import { SessionStore } from '../../core/state/session.store';
 import { ButtonComponent } from '../../shared/ui/button.component';
-import { DialogComponent } from '../../shared/ui/dialog.component';
-import { ChangePasswordComponent } from './change-password.component';
+import { ChangePasswordButtonComponent } from './change-password-button.component';
 
 /**
- * Who is signed in (name and email, as the API said) and Sign out, which returns to that account's sign-in page. In the
- * staff rail (`changePassword`) it also opens *Change password* in a dialog (R26, PW3); the student's Me has a section.
+ * Sign out, which returns to that account's sign-in page. In the staff rail (`rail`) also who is signed in (name and
+ * email, as the API said) and *Change password*; the student's Me shows only the button, beside its title: its Account
+ * section holds the name and the email.
  */
 @Component({
   selector: 'cc-account-card',
-  imports: [ButtonComponent, DialogComponent, ChangePasswordComponent],
+  imports: [ButtonComponent, ChangePasswordButtonComponent],
   template: `
     @if (session.account(); as account) {
-      <p class="text-sm font-semibold text-fg">{{ account.name }}</p>
-      <p class="break-all text-sm text-fg-muted">{{ account.email }}</p>
-      @if (error()) { <p role="alert" class="mt-2 text-sm font-semibold text-danger">{{ error() }}</p> }
-      <div class="flex flex-wrap" [class]="changePassword() ? '-mx-2.5 mt-1' : 'mt-3'">
-        <button ccButton [size]="changePassword() ? 'sm' : 'md'" [variant]="changePassword() ? 'quiet' : 'secondary'" type="button" (click)="signOut()" [disabled]="busy()" i18n="@@account.signOut">Sign out</button>
-        @if (changePassword()) {
-          <button ccButton size="sm" variant="quiet" type="button" class="whitespace-nowrap" (click)="dialogOpen.set(true)" aria-haspopup="dialog" data-open-change-password i18n="@@password.change">Change password</button>
-        }
-      </div>
-      @if (changePassword()) {
-        <cc-dialog heading="Change password" i18n-heading="@@password.change" [open]="dialogOpen()" (closed)="dialogOpen.set(false)">
-          <cc-change-password class="mt-4" />
-        </cc-dialog>
+      @if (rail()) {
+        <p class="text-sm font-semibold text-fg">{{ account.name }}</p>
+        <p class="break-all text-sm text-fg-muted">{{ account.email }}</p>
       }
+      @if (error()) { <p role="alert" class="mt-2 text-sm font-semibold text-danger">{{ error() }}</p> }
+      <div class="flex flex-wrap" [class]="rail() ? '-mx-2.5 mt-1' : ''">
+        <button ccButton [size]="rail() ? 'sm' : 'md'" [variant]="rail() ? 'quiet' : 'secondary'" type="button" (click)="signOut()" [disabled]="busy()" i18n="@@account.signOut">Sign out</button>
+        @if (rail()) { <cc-change-password-button size="sm" variant="quiet" /> }
+      </div>
     }
   `,
   host: { class: 'block' }
@@ -39,9 +34,8 @@ export class AccountCardComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly session = inject(SessionStore);
   private readonly router = inject(Router);
-  /** The staff rail's card offers *Change password* in a dialog. */
-  readonly changePassword = input(false);
-  readonly dialogOpen = signal(false);
+  /** At the foot of the staff rail: who is signed in and *Change password* too. */
+  readonly rail = input(false);
   readonly busy = signal(false);
   readonly error = signal('');
 

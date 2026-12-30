@@ -6,7 +6,7 @@ export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1600) < 76
 
 /** A place of the student's area by its link in the visible Student navigation. */
 export async function goTo(page: Page, place: 'Menu' | 'Week' | 'Ticket' | 'Me' | 'My orders' | 'Wallet'): Promise<void> {
-  if ((place === 'My orders' || place === 'Wallet') && isPhone(page)) {
+  if ((place === 'My orders' || place === 'Wallet') && (page.viewportSize()?.width ?? 1600) < 1024) {
     await goTo(page, 'Me');
     await page.getByRole('main').getByRole('link', { name: place }).click();
     return;

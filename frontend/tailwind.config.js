@@ -34,6 +34,8 @@ module.exports = {
       soldout: { DEFAULT: token('soldout'), soft: token('soldout-soft') },
       /** Charts (D51): two steps of one steel blue for plain series, and the grid's hairline. Read by the chart theme. */
       chart: { 1: token('chart-1'), 2: token('chart-2'), grid: token('chart-grid') },
+      /** What dims the page behind a dialog or the open rail: darker than the page in both themes. */
+      scrim: 'var(--scrim)',
       /** The ticket's QR code (D64): dark on light in both themes, so a camera reads it. */
       qr: { ink: token('qr-ink'), paper: token('qr-paper') }
     },
@@ -51,6 +53,8 @@ module.exports = {
       width: { tap: 'var(--tap)' },
       minHeight: { tap: 'var(--tap)', 'tap-sm': 'var(--tap-sm)' },
       minWidth: { tap: 'var(--tap)' },
+      /** The page widths, and no others: the staff's pages, a student's lists and forms, the menu beside its ticket. */
+      maxWidth: { staff: '87.5rem', student: '68.75rem', menu: '97.5rem' },
       /** Sizes that follow the same switch: the page's title, a section's, a figure, and the text typed in a field. */
       fontSize: {
         page: ['var(--text-page)', { lineHeight: '1.15' }],

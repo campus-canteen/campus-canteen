@@ -32,7 +32,7 @@ describe('StaffProfilePageComponent', () => {
     expect(page().querySelector('h1')!.textContent!.trim()).toBe('Profile');
     expect((page().querySelector('input[name="name"]') as HTMLInputElement).value).toBe('Canteen Manager (SYNTHETIC)');
     expect(page().querySelectorAll('[data-language]').length).toBe(3);
-    expect(page().querySelector('cc-change-password')).not.toBeNull();
+    expect(page().querySelector('[data-open-change-password]')).not.toBeNull();
     expect(page().querySelector('[data-open-delete], [data-download-data], [data-allergen]')).toBeNull();
   });
 
