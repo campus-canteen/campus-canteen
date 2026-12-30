@@ -4,6 +4,8 @@ export interface NavItem {
   label: string;
   icon: string;
   exact?: boolean;
+  /** In the student's top bar only from 1024 px, where it fits in every language. */
+  wide?: boolean;
 }
 
 export type StaffArea = 'manage' | 'counter' | 'admin';
@@ -13,7 +15,7 @@ function profileOf(area: string): NavItem {
   return { path: `/${area}/profile`, label: $localize`:@@nav.profile:Profile`, icon: 'profile' };
 }
 
-/** The student's four places on a phone's bottom bar (README §8.5); the desktop top bar adds My orders. */
+/** The student's four places on a phone's bottom bar (README §8.5); the desktop top bar adds My orders, Wallet and Spending. */
 export const STUDENT_NAV: readonly NavItem[] = [
   { path: '/', label: $localize`:@@nav.menu:Menu`, icon: 'pan', exact: true },
   { path: '/week', label: $localize`:@@nav.week:Week`, icon: 'calendar' },

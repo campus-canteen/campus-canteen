@@ -11,7 +11,7 @@ import { AllergenFilterComponent } from '../menu/allergen-filter.component';
 import { ProfileNameComponent } from '../profile/profile-name.component';
 import { emailLanguageText } from '../profile/email-language';
 import { AccountCardComponent } from '../shell/account-card.component';
-import { ChangePasswordComponent } from '../shell/change-password.component';
+import { ChangePasswordButtonComponent } from '../shell/change-password-button.component';
 import { SessionsComponent } from '../profile/sessions.component';
 import { ThemeSwitchComponent } from '../shell/theme-switch.component';
 import { DeleteAccountComponent } from './delete-account.component';
@@ -20,34 +20,29 @@ import { FavouriteDishesComponent } from './favourite-dishes.component';
 import { MyDataComponent } from './my-data.component';
 
 /**
- * The student's Me, the profile (D68): the account and Sign out, My orders, Wallet and Spending (a phone's bottom bar has
- * no room for them), the name (R36), the allergens hidden on the menu (the menu's own filter, saved to the account by
- * `AllergenFilterStore`), the dishes starred on the menu (R43), the password (R26, PW3), the theme, the language (D57; the switch saves it to the account,
+ * The student's Me, the profile (D68): Sign out beside the title, the name (R36) and the email, My orders, Wallet and
+ * Spending (a phone's bottom bar has no room for them), the allergens hidden on the menu (the menu's own filter, saved to the account by
+ * `AllergenFilterStore`), the dishes starred on the menu (R43), the password (R26, in a dialog), the theme, the language (D57; the switch saves it to the account,
  * and a line says which language the emails come in), the notifications also sent by email (R40, D70), *Download my
  * data* and *Delete my account* (R37).
  */
 @Component({
   selector: 'cc-me-page',
   imports: [
-    RouterLink, IconComponent, AccountCardComponent, ChangePasswordComponent, ThemeSwitchComponent, LanguageSwitchComponent, ProfileNameComponent,
+    RouterLink, IconComponent, AccountCardComponent, ChangePasswordButtonComponent, ThemeSwitchComponent, LanguageSwitchComponent, ProfileNameComponent,
     AllergenFilterComponent, MyDataComponent, DeleteAccountComponent, EmailNotificationsComponent, FavouriteDishesComponent,
     SessionsComponent
   ],
   template: `
-    <main class="mx-auto max-w-4xl px-4 py-6 md:px-8 md:py-8">
-      <h1 class="font-display text-page font-bold text-fg" i18n="@@me.title">Me</h1>
+    <main class="mx-auto max-w-student px-4 py-6 md:px-8 md:py-8 xl:px-12">
+      <div class="flex items-start justify-between gap-4">
+        <h1 class="font-display text-page font-bold text-fg" i18n="@@me.title">Me</h1>
+        <cc-account-card />
+      </div>
       <div class="mt-6 divide-y divide-rim rounded-lg border border-rim bg-surface">
-        <section class="p-4 lg:p-5 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8" aria-labelledby="account-title">
-          <div>
-            <h2 id="account-title" class="font-display text-section font-bold text-fg" i18n="@@me.account">Account</h2>
-          </div>
-          <div class="mt-3 min-w-0 md:mt-0">
-            <cc-account-card />
-          </div>
-        </section>
         <section class="p-4 lg:p-5 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8" aria-labelledby="profile-title">
           <div>
-            <h2 id="profile-title" class="font-display text-section font-bold text-fg" i18n="@@me.nameTitle">Name and email</h2>
+            <h2 id="profile-title" class="font-display text-section font-bold text-fg" i18n="@@me.account">Account</h2>
           </div>
           <div class="mt-3 min-w-0 md:mt-0">
             @if (profile(); as current) {
@@ -113,7 +108,7 @@ import { MyDataComponent } from './my-data.component';
             <p class="mt-1 text-sm text-fg-muted" i18n="@@me.passwordHint">Your other devices are signed out when it changes.</p>
           </div>
           <div class="mt-3 min-w-0 md:mt-0">
-            <cc-change-password />
+            <cc-change-password-button />
           </div>
         </section>
         <section class="p-4 lg:p-5 md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8" aria-labelledby="sessions-title" data-sessions-section>

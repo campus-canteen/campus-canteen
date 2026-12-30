@@ -38,7 +38,7 @@ import { SkipLinkComponent } from './skip-link.component';
     </header>
 
     <div (click)="close()" data-backdrop [class]="open() ? 'visible opacity-100' : 'invisible opacity-0'"
-      class="fixed inset-x-0 bottom-0 top-14 z-10 bg-fg/30 transition-[opacity,visibility] duration-reveal ease-out lg:hidden" aria-hidden="true"></div>
+      class="fixed inset-x-0 bottom-0 top-14 z-10 bg-scrim transition-[opacity,visibility] duration-reveal ease-out lg:hidden" aria-hidden="true"></div>
     <div [class]="narrow() ? 'lg:grid-cols-[3.5rem_minmax(0,1fr)]' : 'lg:grid-cols-[15rem_minmax(0,1fr)]'"
       class="lg:grid lg:min-h-screen lg:transition-[grid-template-columns] lg:duration-reveal lg:ease-out">
       <aside #drawer id="staff-rail" [class]="railClass()"
@@ -62,7 +62,7 @@ import { SkipLinkComponent } from './skip-link.component';
           </ul>
         </nav>
         <div [class]="narrow() ? 'lg:hidden' : fade()" class="mt-8 space-y-4 border-t border-rim pt-4 lg:mt-auto" data-rail-foot>
-          <cc-account-card class="px-3" [changePassword]="true" />
+          <cc-account-card class="px-3" [rail]="true" />
           <div>
             <p class="px-3 pb-2 text-sm text-fg-muted" i18n="@@shell.theme">Theme</p>
             <cc-theme-switch />

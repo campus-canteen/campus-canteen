@@ -6,6 +6,7 @@ import { Observable, catchError, forkJoin, of, switchMap } from 'rxjs';
 import { ProductCardComponent } from './product-card.component';
 import { CartPanelComponent } from '../cart/cart-panel.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { ChipComponent } from '../../shared/ui/chip.component';
 import { IconComponent } from '../../shared/icon.component';
 import { FocusRoomDirective } from '../../shared/ui/focus';
@@ -57,9 +58,9 @@ interface MenuPageData {
  */
 @Component({
   selector: 'cc-student-menu-page',
-  imports: [RonPipe, FormsModule, RouterLink, ProductCardComponent, MenuHeroComponent, CartPanelComponent, ButtonComponent, ChipComponent, IconComponent, AllergenFilterComponent, FocusRoomDirective],
+  imports: [EmptyComponent, RonPipe, FormsModule, RouterLink, ProductCardComponent, MenuHeroComponent, CartPanelComponent, ButtonComponent, ChipComponent, IconComponent, AllergenFilterComponent, FocusRoomDirective],
   template: `
-    <main class="mx-auto grid max-w-[1560px] grid-cols-1 gap-8 px-4 pb-28 pt-4 md:px-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-12 xl:px-12">
+    <main class="mx-auto grid max-w-menu grid-cols-1 gap-8 px-4 pb-28 pt-4 md:px-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-12 xl:px-12">
       <section aria-labelledby="menu-title">
         <cc-menu-hero [heading]="menuDate() ? heading(menuDate()) : lunchMenus" [cutoff]="clock.day()?.cutoff ?? ''" [deadline]="deadline()"
           [today]="!!menuDate() && menuDate() === clock.day()?.today" [closed]="closed(menuDate())" [secondsToCutoff]="clock.secondsToCutoff()"
@@ -144,14 +145,11 @@ interface MenuPageData {
             </section>
           } @empty {
             @if (allHidden()) {
-              <div class="col-span-full rounded border border-dashed border-rim-strong p-10 text-center" data-all-hidden>
-                <p class="text-sm text-fg-muted" i18n="@@menu.filter.allHidden">Every dish on this menu is hidden by your allergen filter.</p>
-                <div class="mt-4">
-                  <button ccButton variant="secondary" type="button" (click)="clearAllergens()" i18n="@@menu.filter.showAll">Show all</button>
-                </div>
-              </div>
+              <cc-empty class="col-span-full" heading="Every dish on this menu is hidden by your allergen filter." i18n-heading="@@menu.filter.allHidden" data-all-hidden>
+                <button ccButton variant="secondary" type="button" (click)="clearAllergens()" i18n="@@menu.filter.showAll">Show all</button>
+              </cc-empty>
             } @else {
-              <div class="col-span-full rounded border border-dashed border-rim-strong p-10 text-center text-fg-muted" i18n="@@menu.noMatch">No dish on this menu matches “{{ search() }}”.</div>
+              <cc-empty class="col-span-full" heading="No dish on this menu matches “{{ search() }}”." i18n-heading="@@menu.noMatch" />
             }
           }
           </div>

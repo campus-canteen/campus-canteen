@@ -38,7 +38,7 @@
 - [x] A denser look on a desktop (item 9, D80): the variables, the base components and the pages, the specs, `DESIGN.md` and the skill (#239, merged 29 Dec)
 - [x] The card typed in the app and the wallet in one frame, notifications for the counter's money, *Mark as read* one by one (item 10a, D81, D70) (#240, merged 30 Dec)
 - [x] A refined menu (item 10b) (#241, merged 30 Dec)
-- [ ] Refined staff pages (item 10c)
+- [x] Refined staff pages (item 10c) (#242, merged 30 Dec)
 - [ ] *Me*, sign-in and consistency, with the bell's count that covers its icon (item 10d)
 - [ ] Sprint-end `code-review` entry in `REVIEW.md` and the `fix/` PR for its findings (last)
 

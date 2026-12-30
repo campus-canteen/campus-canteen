@@ -6,6 +6,7 @@ import { problemCode, problemMessage } from '../../core/api/api-error';
 import { StaffAccount, StaffRole } from '../../core/models/api.models';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { ChipComponent } from '../../shared/ui/chip.component';
@@ -87,9 +88,9 @@ function messageOf(error: unknown, fallback: string): string {
  */
 @Component({
   selector: 'cc-staff-accounts-page',
-  imports: [IconComponent, FormsModule, ButtonComponent, ChipComponent, DialogComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
+  imports: [EmptyComponent, IconComponent, FormsModule, ButtonComponent, ChipComponent, DialogComponent, FieldComponent, InputDirective, RevealButtonComponent, SecretInputDirective, TableFrameComponent, TableComponent, ExportCsvComponent, ForecastLogComponent],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+    <main class="mx-auto max-w-staff px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.staffAccounts">Staff accounts</h1>
         <button ccButton type="button" (click)="adding.set(true)" aria-haspopup="dialog" data-add-account><cc-icon name="plus" /><ng-container i18n="@@staff.add">Add a staff account</ng-container></button>
@@ -111,10 +112,9 @@ function messageOf(error: unknown, fallback: string): string {
         @if (loading() && !staff().length) {
           <p class="mt-4 text-sm text-fg-muted" i18n="@@staff.loading">Loading the staff accounts.</p>
         } @else if (!staff().length && !error()) {
-          <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center">
-            <p class="font-display text-xl font-bold text-fg" i18n="@@staff.none">No staff accounts yet.</p>
-            <p class="mt-1 text-sm text-fg-muted" i18n="@@staff.noneHint">Add the canteen manager and the counter staff.</p>
-          </div>
+          <cc-empty class="mt-4" heading="No staff accounts yet." i18n-heading="@@staff.none">
+            <ng-container i18n="@@staff.noneHint">Add the canteen manager and the counter staff.</ng-container>
+          </cc-empty>
         } @else {
           <cc-table-frame class="mt-4" label="Staff accounts" i18n-label="@@nav.staffAccounts">
             <table ccTable [stickyFirst]="true" data-staff>

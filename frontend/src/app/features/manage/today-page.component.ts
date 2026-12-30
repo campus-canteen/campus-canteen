@@ -10,6 +10,7 @@ import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { formatMenuDate, secondsOfDay, windowText } from '../../core/time/canteen-time';
 import { servingLine } from '../menu/serving-line';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { ChartComponent } from '../../shared/ui/charts/chart.component';
 import { ChartThemeStore } from '../../shared/ui/charts/chart-theme';
@@ -54,9 +55,9 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
  */
 @Component({
   selector: 'cc-today-page',
-  imports: [RouterLink, ButtonComponent, TableFrameComponent, TableComponent, ChartComponent, ChartChoiceComponent, KpiComponent, TakingsComponent, RonPipe],
+  imports: [EmptyComponent, RouterLink, ButtonComponent, TableFrameComponent, TableComponent, ChartComponent, ChartChoiceComponent, KpiComponent, TakingsComponent, RonPipe],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+    <main class="mx-auto max-w-staff px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.today">Today</h1>
@@ -76,11 +77,10 @@ interface TodayDish extends Omit<MenuDish, 'maxPerOrder'> {
       @if (error()) { <p role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</p> }
 
       @if (noMenu()) {
-        <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
-          <p class="font-display text-xl font-bold text-fg" i18n="@@counter.noMenu">No menu is published for today.</p>
-          <p class="mt-1 max-w-prose text-sm text-fg-muted" i18n="@@today.noMenuHint">Students see nothing to order until there is one. Publish today’s menu, or a later day’s, in Menus.</p>
-          <a ccButton routerLink="/manage/menus" class="mt-5 no-underline" i18n="@@today.goToMenus">Go to Menus</a>
-        </div>
+        <cc-empty class="mt-6" heading="No menu is published for today." i18n-heading="@@counter.noMenu">
+          <ng-container i18n="@@today.noMenuHint">Students see nothing to order until there is one. Publish today’s menu, or a later day’s, in Menus.</ng-container>
+          <a ccButton routerLink="/manage/menus" class="no-underline" i18n="@@today.goToMenus">Go to Menus</a>
+        </cc-empty>
       } @else if (report(); as today) {
         <ul class="cc-kpis mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="Today in numbers" i18n-aria-label="@@today.inNumbers">
           <li class="col-span-2 sm:col-span-1"><cc-kpi label="Ordered" i18n-label="@@manage.ordered" pulse [value]="today.portionsOrdered" [of]="today.portionsTotal" /></li>

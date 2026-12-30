@@ -47,6 +47,14 @@ describe('StudentShellComponent', () => {
     expect(bell.querySelector('.sr-only')?.textContent?.trim()).toBe('Notifications, 2 unread');
   });
 
+  it('given more unread than two digits hold, when the shell opens, then the badge says 99+ and the name the exact count', async () => {
+    await answerBell(120);
+
+    const bell = fixture.nativeElement.querySelector('[data-bell]') as HTMLAnchorElement;
+    expect(bell.querySelector('[data-unread]')?.textContent?.trim()).toBe('99+');
+    expect(bell.querySelector('.sr-only')?.textContent?.trim()).toBe('Notifications, 120 unread');
+  });
+
   it('given the shell open, when the student moves to another page, then the bell reads the count again', async () => {
     await answerBell(0);
 
@@ -96,12 +104,12 @@ describe('StudentShellComponent', () => {
     expect(text()).not.toContain('Today');
   });
 
-  it('given a phone and a desktop, when shown, then the bottom bar has four places and the top bar adds My orders and Wallet', () => {
+  it('given a phone and a desktop, when shown, then the bottom bar has four places and the top bar adds My orders, Wallet and Spending', () => {
     http.expectOne('/api/v1/canteen/settings').flush(settings());
     const navs = fixture.nativeElement.querySelectorAll('nav[aria-label="Student"]') as NodeListOf<HTMLElement>;
 
     expect(navs.length).toBe(2);
-    expect(Array.from(navs[0].querySelectorAll('a')).map(a => a.textContent!.trim())).toEqual(['Menu', 'Week', 'Ticket', 'My orders', 'Wallet', 'Me']);
+    expect(Array.from(navs[0].querySelectorAll('a')).map(a => a.textContent!.trim())).toEqual(['Menu', 'Week', 'Ticket', 'My orders', 'Wallet', 'Spending', 'Me']);
     expect(Array.from(navs[1].querySelectorAll('a')).map(a => a.textContent!.trim())).toEqual(['Menu', 'Week', 'Ticket', 'Me']);
   });
 

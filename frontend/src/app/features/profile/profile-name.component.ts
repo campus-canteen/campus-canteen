@@ -19,18 +19,19 @@ import { FieldComponent, InputDirective } from '../../shared/ui/field.component'
   template: `
     <p class="text-sm text-fg-muted"><span class="font-semibold text-fg" i18n="@@field.email">Email</span>&ngsp;<span class="break-all" data-profile-email>{{ profile().email }}</span></p>
     <p class="mt-1 text-sm text-fg-muted" i18n="@@profile.emailFixed">Your email is how you sign in, so it cannot change.</p>
-    <form (ngSubmit)="save()" novalidate class="mt-4 grid gap-4" data-profile-name>
-      <cc-field label="Name" i18n-label="@@field.name" [error]="fieldError()">
-        <input ccInput name="name" autocomplete="name" [ngModel]="name()" (ngModelChange)="name.set($event); fieldError.set('')">
-      </cc-field>
-      <div aria-live="polite" class="empty:-mb-4">
-        @if (message()) { <p role="status" class="text-sm font-semibold text-ok">{{ message() }}</p> }
-        @if (error()) { <p role="alert" class="text-sm font-semibold text-danger">{{ error() }}</p> }
-      </div>
-      <div>
-        <button ccButton type="submit" [disabled]="saving() || name().trim() === '' || name().trim() === profile().name">
+    <form (ngSubmit)="save()" novalidate class="mt-4" data-profile-name>
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <cc-field class="min-w-0 sm:flex-1" label="Name" i18n-label="@@field.name" [error]="fieldError()">
+          <input ccInput name="name" autocomplete="name" [ngModel]="name()" (ngModelChange)="name.set($event); fieldError.set('')">
+        </cc-field>
+        <!-- On the field's own line: 1.5 rem is the label over it. -->
+        <button ccButton type="submit" class="self-start sm:mt-6" [disabled]="saving() || name().trim() === '' || name().trim() === profile().name">
           @if (saving()) { <ng-container i18n="@@action.saving">Saving</ng-container> } @else { <ng-container i18n="@@profile.saveName">Save name</ng-container> }
         </button>
+      </div>
+      <div aria-live="polite">
+        @if (message()) { <p role="status" class="mt-3 text-sm font-semibold text-ok">{{ message() }}</p> }
+        @if (error()) { <p role="alert" class="mt-3 text-sm font-semibold text-danger">{{ error() }}</p> }
       </div>
     </form>
   `,

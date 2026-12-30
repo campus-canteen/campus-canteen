@@ -83,7 +83,8 @@ test.describe('passwords', () => {
     const student = await registerNewStudent(page);
     const newPassword = 'e2e-changed-2026';
     await goTo(page, 'Me');
-    const section = page.getByRole('region', { name: 'Change password' });
+    await page.getByRole('button', { name: 'Change password' }).click();
+    const section = page.getByRole('dialog', { name: 'Change password' });
 
     await section.getByLabel('Current password', { exact: true }).fill('not-my-password');
     await section.getByLabel('New password', { exact: true }).fill(newPassword);
@@ -96,6 +97,7 @@ test.describe('passwords', () => {
     await section.getByRole('button', { name: 'Change password' }).click();
     await expect(section.getByRole('status')).toContainText('Your password is changed.');
     await expectNoA11yViolations(page, 'Me, the password changed');
+    await section.getByRole('button', { name: 'Close' }).click();
 
     await signOut(page, 'student');
     await expectRefused(page, student);

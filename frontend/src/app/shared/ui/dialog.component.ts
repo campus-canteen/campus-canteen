@@ -17,7 +17,7 @@ let nextId = 0;
   template: `
     <dialog #dialog [attr.aria-labelledby]="headingId" (close)="onNativeClose()"
       [class]="wide() ? 'w-[min(44rem,calc(100vw-2rem))]' : 'w-[min(28rem,calc(100vw-2rem))]'"
-      class="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-rim bg-surface p-4 text-fg shadow-lift animate-reveal backdrop:bg-fg/40 md:p-6">
+      class="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-rim bg-surface p-4 text-fg shadow-lift animate-reveal backdrop:bg-scrim md:p-6">
       <div class="flex items-start justify-between gap-4">
         <h2 [id]="headingId" class="pt-1.5 font-display text-section font-bold text-fg">{{ heading() }}</h2>
         <button type="button" (click)="closed.emit()" aria-label="Close" i18n-aria-label="@@action.close" data-dialog-close

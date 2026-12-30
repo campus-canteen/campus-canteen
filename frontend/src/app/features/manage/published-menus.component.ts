@@ -4,6 +4,7 @@ import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { CanteenDay, dayLabel, isClosed, PickupWindow } from '../../core/time/canteen-time';
 import { IconComponent } from '../../shared/icon.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { focusWhenRendered } from '../../shared/ui/focus';
 import { FOOD_FILL, foodTone } from '../../shared/ui/food';
@@ -60,7 +61,7 @@ const LABELS = {
  */
 @Component({
   selector: 'cc-published-menus',
-  imports: [ButtonComponent, IconComponent, MenuEditorComponent, MenuCopyComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
+  imports: [EmptyComponent, ButtonComponent, IconComponent, MenuEditorComponent, MenuCopyComponent, TableFrameComponent, TableComponent, ExportCsvComponent],
   template: `
     @if (rows().length) {
       <cc-table-frame class="mt-5" label="Published menus" i18n-label="@@menus.published">
@@ -174,7 +175,7 @@ const LABELS = {
         </table>
       </cc-table-frame>
     } @else if (!loading()) {
-      <p class="mt-5 rounded border border-dashed border-rim-strong p-6 text-center text-sm text-fg-muted" i18n="@@menus.noneFromToday">No menu is published from today on. Publish one above.</p>
+      <cc-empty class="mt-5" heading="No menu is published from today on. Publish one above." i18n-heading="@@menus.noneFromToday" />
     }
   `
 })

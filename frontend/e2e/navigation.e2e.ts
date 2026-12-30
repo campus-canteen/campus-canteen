@@ -99,6 +99,19 @@ test.describe('navigation', () => {
     await expect(heading(page)).toHaveText('Reports');
   });
 
+  test('the student top bar in French, the longest texts → nothing runs past the page at any width', async ({ page }) => {
+    test.skip(isPhone(page), 'a phone has the bottom bar');
+    await registerNewStudent(page);
+    await page.evaluate(() => localStorage.setItem('cc.language', 'fr'));
+    await page.reload();
+    await expect(page.locator('header')).toContainText('Fermé aujourd’hui');
+    for (const width of [768, 1024, 1280, 1600]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(page.locator('header').getByRole('link', { name: 'Dépenses' })).toBeVisible({ visible: width >= 1024 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `at ${width} px`).toBeLessThanOrEqual(0);
+    }
+  });
+
   test('the wide rail hides to its strip of icons, keeps the choice over a reload and shows again', async ({ page }) => {
     test.skip(isPhone(page), 'the rail folds from 1024 px; a phone has the drawer');
     await signInThroughPage(page, 'staff', staff.manager);

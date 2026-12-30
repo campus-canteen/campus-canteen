@@ -16,6 +16,7 @@ import { MANAGE_WORDS, dateSpan } from './manage-words';
 import { LikedComponent } from './liked.component';
 import { TAKINGS_WORDS, TakingsComponent } from './takings.component';
 import { formatRon } from '../../shared/ui/ron.pipe';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 
 /** The most days a period's chart draws as columns (D54): past it, three columns a day are too thin to read. */
 export const PERIOD_COLUMNS_MAX_DAYS = 14;
@@ -79,7 +80,7 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
  */
 @Component({
   selector: 'cc-period-report',
-  imports: [KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, LikedComponent, TakingsComponent],
+  imports: [EmptyComponent, KpiComponent, ChartComponent, ChartChoiceComponent, TableFrameComponent, TableComponent, ExportCsvComponent, LikedComponent, TakingsComponent],
   template: `
     <h2 class="font-display text-section font-bold text-fg">{{ span() }}</h2>
     @if (days().length) {
@@ -164,10 +165,9 @@ const DISH_CSV: readonly CsvColumn<PeriodReportDish>[] = [
         </cc-table-frame>
       </section>
     } @else {
-      <div class="mt-4 rounded-lg border border-dashed border-rim-strong bg-surface p-8" data-empty-period>
-        <p class="font-display text-xl font-bold text-fg" i18n="@@period.empty">No menu was published in this period.</p>
-        <p class="mt-1 text-sm text-fg-muted" i18n="@@period.emptyHint">A period report adds up the days with a menu. Pick other dates.</p>
-      </div>
+      <cc-empty class="mt-4" heading="No menu was published in this period." i18n-heading="@@period.empty" data-empty-period>
+        <ng-container i18n="@@period.emptyHint">A period report adds up the days with a menu. Pick other dates.</ng-container>
+      </cc-empty>
     }
   `,
   host: { class: 'block' }

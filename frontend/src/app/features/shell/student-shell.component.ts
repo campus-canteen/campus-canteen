@@ -15,7 +15,9 @@ import { SkipLinkComponent } from './skip-link.component';
 
 /**
  * The student's area (README §8.5): a top bar with the canteen's day and the countdown to today's cutoff, the places as
- * top navigation on a desktop and as a bottom bar of four on a phone (My orders is reached from Me there). The day, the
+ * top navigation and as a bottom bar of four on a phone. My orders, Wallet and Spending are in the top bar from 1024 px;
+ * narrower, they are reached from Me. The bar's texts are sized for French, the longest: the day and the cutoff in words
+ * show from 1600 px, below it only the time left. The day, the
  * cutoff and the time left come from the API (D31, `CanteenClockStore`). Once per sign-in it reads the allergens the
  * student hides from the account, so the menu's filter follows the student across devices (D68, `AllergenFilterStore`).
  */
@@ -25,14 +27,15 @@ import { SkipLinkComponent } from './skip-link.component';
   template: `
     <cc-skip-link />
     <header class="sticky top-0 z-30 border-b border-rim bg-surface">
-      <div class="mx-auto flex h-14 max-w-[1560px] items-center gap-4 px-4 md:h-16 md:px-8 xl:gap-6 xl:px-12">
-        <cc-brand />
+      <div class="mx-auto flex h-14 max-w-menu items-center gap-4 px-4 md:h-16 md:px-8 xl:gap-6 xl:px-12">
+        <!-- The mark alone between 768 and 1280 px: the places need the name's room. -->
+        <cc-brand class="md:max-xl:[&_span]:sr-only" />
         <nav aria-label="Student" i18n-aria-label="@@shell.student.navLabel" class="hidden md:block">
-          <ul class="flex items-center gap-1">
+          <ul class="flex items-center gap-1 lg:gap-0.5 xl:gap-1">
             @for (item of desktopNav; track item.path) {
-              <li>
+              <li [class]="item.wide ? 'hidden lg:block' : ''">
                 <a [routerLink]="item.path" routerLinkActive="bg-sunken text-fg" [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page"
-                  class="flex min-h-tap items-center gap-2 whitespace-nowrap rounded px-3 text-sm font-semibold text-fg-muted no-underline transition-colors duration-quick ease-out hover:bg-sunken hover:text-fg">
+                  class="flex min-h-tap items-center gap-2 whitespace-nowrap rounded px-3 text-sm lg:px-2 xl:px-2.5 font-semibold text-fg-muted no-underline transition-colors duration-quick ease-out hover:bg-sunken hover:text-fg">
                   {{ item.label }}
                   @if (item.path === '/ticket' && cart.count()) {
                     <span aria-hidden="true" class="rounded-sm bg-action px-1.5 font-display text-sm font-bold text-on-action">{{ cart.count() }}</span><span class="sr-only">{{ ticketCount() }}</span>
@@ -45,23 +48,26 @@ import { SkipLinkComponent } from './skip-link.component';
         <div class="ml-auto flex items-center gap-2">
         @if (clock.day(); as canteen) {
           <p class="flex items-center gap-2 text-sm text-fg-muted">
-            <span class="hidden whitespace-nowrap font-display font-bold text-fg xl:inline">{{ todayLabel() }}</span>
+            <span class="hidden whitespace-nowrap font-display font-bold text-fg min-[1600px]:inline">{{ todayLabel() }}</span>
             @if (canteen.todayClosed || !clock.countdown()) {
               <span class="whitespace-nowrap rounded border border-closed/40 bg-closed-soft px-2 py-0.5 font-semibold text-closed" i18n="@@shell.student.todayClosed">Today closed at {{ canteen.cutoff }}</span>
             } @else {
               <span role="timer" class="whitespace-nowrap rounded border border-ok/40 bg-ok-soft px-2 py-0.5 font-semibold text-ok" i18n="@@shell.student.countdown">
-                <span class="hidden xl:inline">Order today by {{ canteen.cutoff }}, </span><span class="font-display">{{ clock.countdown() }}</span> left
+                <span class="hidden min-[1600px]:inline">Order today by {{ canteen.cutoff }}, </span><span class="font-display">{{ clock.countdown() }}</span> left
               </span>
             }
           </p>
         }
         <a routerLink="/notifications" routerLinkActive="bg-sunken text-fg" ariaCurrentWhenActive="page" data-bell
-          class="relative grid h-tap w-tap shrink-0 place-items-center rounded text-fg-muted no-underline transition-colors duration-quick ease-out hover:bg-sunken hover:text-fg">
-          <cc-icon name="bell" />
+          class="grid h-tap w-tap shrink-0 place-items-center rounded text-fg-muted no-underline transition-colors duration-quick ease-out hover:bg-sunken hover:text-fg">
+          <!-- The badge hangs from the icon's own corner, so it sits the same beside the bell at both sizes of the button. -->
+          <span class="relative">
+            <cc-icon name="bell" class="block" />
+            @if (notifications.unread()) {
+              <span aria-hidden="true" data-unread class="absolute -top-3 left-3 grid h-5 min-w-5 place-items-center rounded-sm bg-action px-1 font-display text-sm font-bold leading-none text-on-action ring-2 ring-surface">{{ bellCount() }}</span>
+            }
+          </span>
           <span class="sr-only">{{ bellLabel() }}</span>
-          @if (notifications.unread()) {
-            <span aria-hidden="true" data-unread class="absolute right-0.5 top-1 grid h-5 min-w-5 place-items-center rounded-sm bg-action px-1 font-display text-sm font-bold leading-none text-on-action">{{ notifications.unread() }}</span>
-          }
         </a>
         </div>
       </div>
@@ -98,12 +104,15 @@ export class StudentShellComponent {
   readonly phoneNav = STUDENT_NAV;
   readonly desktopNav: readonly NavItem[] = [
     ...STUDENT_NAV.slice(0, 3),
-    { path: '/orders', label: $localize`:@@nav.myOrders:My orders`, icon: 'list' },
-    { path: '/wallet', label: $localize`:@@nav.wallet:Wallet`, icon: 'wallet' },
+    { path: '/orders', label: $localize`:@@nav.myOrders:My orders`, icon: 'list', wide: true },
+    { path: '/wallet', label: $localize`:@@nav.wallet:Wallet`, icon: 'wallet', wide: true },
+    { path: '/spending', label: $localize`:@@spending.title:Spending`, icon: 'chart', wide: true },
     STUDENT_NAV[3]
   ];
   readonly clock = inject(CanteenClockStore);
   readonly notifications = inject(NotificationsStore);
+  /** The badge at the bell's corner, clear of the bell itself: three digits would cover it. */
+  readonly bellCount = computed(() => (this.notifications.unread() > 99 ? '99+' : `${this.notifications.unread()}`));
   /** The bell's name: "Notifications", and how many are unread (the badge is hidden from a screen reader). */
   readonly bellLabel = computed(() => {
     const count = this.notifications.unread();

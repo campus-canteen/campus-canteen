@@ -14,7 +14,7 @@ import { words } from '../../../testing/dom';
 @Component({ selector: 'cc-page-stub', template: 'page' })
 class PageStubComponent {}
 
-// Me holds the account (its own spec: account-card) and the theme switch, tested through it.
+// Me holds Sign out (its own spec: account-card) and the theme switch, tested through it.
 describe('MePageComponent', () => {
   let harness: RouterTestingHarness;
   const doc = () => harness.routeNativeElement!.ownerDocument;
@@ -70,11 +70,16 @@ describe('MePageComponent', () => {
     });
   }
 
-  it('given Me, when shown, then it has a Change password section with the form', () => {
+  it('given Me, when shown, then Change password is a button, and the form shows once its dialog opens', () => {
     const section = doc().querySelector('[aria-labelledby="password-title"]')!;
 
     expect(section.querySelector('h2')!.textContent!.trim()).toBe('Change password');
-    expect(section.querySelector('cc-change-password')).not.toBeNull();
+    expect(section.querySelector('cc-change-password')).toBeNull();
+
+    (section.querySelector('[data-open-change-password]') as HTMLButtonElement).click();
+    harness.detectChanges();
+
+    expect(section.querySelector('dialog[open] cc-change-password')).not.toBeNull();
   });
 
   it('given Me, when shown, then a Where you are signed in section follows Change password', () => {
@@ -94,9 +99,7 @@ describe('MePageComponent', () => {
     expect(button('Device').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('given a student signed in, when Me is shown, then it shows their name, email and Sign out', () => {
-    expect(doc().querySelector('cc-account-card')!.textContent).toContain('Ana Pop (SYNTHETIC)');
-    expect(doc().querySelector('cc-account-card')!.textContent).toContain('ana.pop@student.example');
+  it('given a student signed in, when Me is shown, then Sign out is beside the title', () => {
     expect(button('Sign out')).toBeTruthy();
   });
 
@@ -114,14 +117,15 @@ describe('MePageComponent', () => {
       harness.detectChanges();
     };
 
-    it('given the profile, when it loads, then the Name and email section shows the email and the name to change', async () => {
+    it('given the profile, when it loads, then the Account section shows the email and the name to change', async () => {
       expect(doc().body.textContent).toContain('Loading your profile.');
 
       answer();
       await harness.fixture.whenStable();
 
       const section = doc().querySelector('[aria-labelledby="profile-title"]')!;
-      expect(section.querySelector('h2')!.textContent!.trim()).toBe('Name and email');
+      expect(section.querySelector('h2')!.textContent!.trim()).toBe('Account');
+      expect(section.querySelector('[data-profile-email]')!.textContent).toBe('ana.pop@student.example');
       expect((section.querySelector('input[name="name"]') as HTMLInputElement).value).toBe('Ana Pop (SYNTHETIC)');
     });
 

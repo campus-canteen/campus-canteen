@@ -11,6 +11,7 @@ import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { formatMenuDate, windowText } from '../../core/time/canteen-time';
 import { CsvColumn, csvFileName, csvTable } from '../../core/export/csv';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { ExportCsvComponent } from '../../shared/ui/export-csv.component';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { FieldComponent, InputDirective } from '../../shared/ui/field.component';
@@ -62,9 +63,9 @@ interface ActionMessages {
  */
 @Component({
   selector: 'cc-counter-page',
-  imports: [FormsModule, NgTemplateOutlet, ButtonComponent, FieldComponent, InputDirective, IconComponent, TableFrameComponent, TableComponent, ExportCsvComponent, DialogComponent, QrScannerComponent, WalletDeskComponent, RonPipe],
+  imports: [EmptyComponent, FormsModule, NgTemplateOutlet, ButtonComponent, FieldComponent, InputDirective, IconComponent, TableFrameComponent, TableComponent, ExportCsvComponent, DialogComponent, QrScannerComponent, WalletDeskComponent, RonPipe],
   template: `
-    <main class="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-12">
+    <main class="mx-auto max-w-staff px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 class="font-display text-page font-bold text-fg" i18n="@@nav.counter">Counter</h1>
@@ -92,22 +93,18 @@ interface ActionMessages {
       </div>
 
       @if (noMenu()) {
-        <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
-          <p class="font-display text-xl font-bold text-fg" i18n="@@counter.noMenu">No menu is published for today.</p>
-          <p class="mt-1 max-w-prose text-sm text-fg-muted" i18n="@@counter.noMenuHint">There are no orders to hand out. The canteen manager publishes the menus.</p>
-        </div>
+        <cc-empty class="mt-6" heading="No menu is published for today." i18n-heading="@@counter.noMenu">
+          <ng-container i18n="@@counter.noMenuHint">There are no orders to hand out. The canteen manager publishes the menus.</ng-container>
+        </cc-empty>
       } @else if (orders(); as all) {
         <!-- Read out whole when a number changes (the 30 s refresh brought an order, or took one away): never the clock beside Refresh. -->
         <p class="mt-6 text-base text-fg-muted" aria-live="polite" aria-atomic="true" data-counts i18n="@@counter.counts"><span class="font-display font-semibold text-fg">{{ count('Placed') }}</span> to collect, <span class="font-display font-semibold text-fg">{{ count('PickedUp') }}</span> picked up, <span class="font-display font-semibold text-fg">{{ count('NoShow') }}</span> no-show.</p>
 
         @if (!all.length) {
-          <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-8">
-            <p class="font-display text-xl font-bold text-fg" i18n="@@counter.noOrders">No orders for today yet.</p>
-            <p class="mt-1 max-w-prose text-sm text-fg-muted">
-              @if (clock.day()?.todayClosed) { <ng-container i18n="@@counter.noOrdersClosed">Ordering for today has closed, and nobody ordered.</ng-container> }
-              @else { <ng-container i18n="@@counter.noOrdersOpen">Students can still order. New orders show here by themselves.</ng-container> }
-            </p>
-          </div>
+          <cc-empty class="mt-6" heading="No orders for today yet." i18n-heading="@@counter.noOrders">
+            @if (clock.day()?.todayClosed) { <ng-container i18n="@@counter.noOrdersClosed">Ordering for today has closed, and nobody ordered.</ng-container> }
+            @else { <ng-container i18n="@@counter.noOrdersOpen">Students can still order. New orders show here by themselves.</ng-container> }
+          </cc-empty>
         } @else {
           @if (!count('Placed')) {
             <p class="mt-4 rounded border border-ok/40 bg-ok-soft p-4 text-sm font-semibold text-ok" i18n="@@counter.allDone">Every order is handed out or marked a no-show.</p>

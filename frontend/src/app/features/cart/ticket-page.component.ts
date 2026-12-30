@@ -11,6 +11,7 @@ import { problemMessage } from '../../core/api/api-error';
 import { DailyMenu, IsoDate } from '../../core/models/api.models';
 import { formatMenuDate, isClosed, orderDeadline } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { CartPanelComponent } from './cart-panel.component';
 import { dishesOf } from '../menu/serving-line';
 
@@ -24,18 +25,17 @@ import { dishesOf } from '../menu/serving-line';
  */
 @Component({
   selector: 'cc-ticket-page',
-  imports: [RouterLink, ButtonComponent, CartPanelComponent],
+  imports: [EmptyComponent, RouterLink, ButtonComponent, CartPanelComponent],
   template: `
     <main class="mx-auto max-w-xl px-4 pb-28 pt-6 md:px-8 md:pt-10 lg:pb-10">
       <h1 class="font-display text-page font-bold text-fg" i18n="@@ticket.title">Your ticket</h1>
       @if (loading() && cart.date()) {
         <div class="mt-6 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status" i18n="@@ticket.loading">Loading the pickup windows…</div>
       } @else if (cart.items().length === 0 && !cart.changing()) {
-        <div class="mt-6 rounded-lg border border-dashed border-rim-strong bg-surface p-6">
-          <p class="font-display text-xl font-bold text-fg" i18n="@@ticket.empty">Your ticket is empty</p>
-          <p class="mt-1 text-sm text-fg-muted" i18n="@@ticket.emptyHint">Add a dish from the menu to start it.</p>
-          <a ccButton variant="secondary" routerLink="/" class="mt-5 no-underline" i18n="@@ticket.goToMenu">Go to the menu</a>
-        </div>
+        <cc-empty class="mt-6" heading="Your ticket is empty" i18n-heading="@@ticket.empty">
+          <ng-container i18n="@@ticket.emptyHint">Add a dish from the menu to start it.</ng-container>
+          <a ccButton variant="secondary" routerLink="/" class="no-underline" i18n="@@ticket.goToMenu">Go to the menu</a>
+        </cc-empty>
       } @else if (menu(); as dayMenu) {
         @if (error()) { <div class="mt-6 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold leading-6 text-danger" role="alert">{{ error() }}</div> }
         <cc-cart-panel class="mt-6" [titled]="false" [pinned]="true" [slots]="dayMenu.slots" [date]="dayMenu.date" [deadline]="deadline()" [closed]="closed()" [placing]="placing()" (checkout)="placeOrder()" />

@@ -9,6 +9,7 @@ import { Wallet, WalletEntry, WalletEntryKind } from '../../core/models/api.mode
 import { CanteenClockStore } from '../../core/state/canteen-clock.store';
 import { formatInstant, formatMenuDate } from '../../core/time/canteen-time';
 import { ButtonComponent } from '../../shared/ui/button.component';
+import { EmptyComponent } from '../../shared/ui/empty.component';
 import { RonPipe, formatRon } from '../../shared/ui/ron.pipe';
 import { TableComponent, TableFrameComponent } from '../../shared/ui/table.component';
 import { focusWhenRendered } from '../../shared/ui/focus';
@@ -38,9 +39,9 @@ const READ_AGAIN_TIMES = 5;
  */
 @Component({
   selector: 'cc-wallet-page',
-  imports: [RouterLink, ButtonComponent, CardTopUpComponent, RonPipe, TableFrameComponent, TableComponent],
+  imports: [EmptyComponent, RouterLink, ButtonComponent, CardTopUpComponent, RonPipe, TableFrameComponent, TableComponent],
   template: `
-    <main class="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-8">
+    <main class="mx-auto max-w-student px-4 py-6 md:px-8 md:py-8 xl:px-12">
       <h1 class="font-display text-page font-bold text-fg" i18n="@@wallet.title">Wallet</h1>
       <div aria-live="polite">
         @if (error()) { <div role="alert" class="mt-8 rounded border border-danger/40 bg-danger-soft p-4 text-sm font-semibold text-danger">{{ error() }}</div> }
@@ -96,12 +97,10 @@ const READ_AGAIN_TIMES = 5;
             </nav>
           }
         } @else {
-          <div class="mt-4 rounded border border-dashed border-rim-strong p-10 text-center">
-            <p class="font-display text-xl font-bold text-fg" i18n="@@wallet.none">No money has moved yet.</p>
-            <p class="mt-1 text-sm text-fg-muted" i18n="@@wallet.noneHint">Top-ups, orders paid from the wallet and refunds show up here.</p>
-          </div>
+          <cc-empty class="mt-4" heading="No money has moved yet." i18n-heading="@@wallet.none">
+            <ng-container i18n="@@wallet.noneHint">Top-ups, orders paid from the wallet and refunds show up here.</ng-container>
+          </cc-empty>
         }
-        <a ccButton variant="secondary" routerLink="/" class="mt-8 no-underline" i18n="@@order.backToMenu">Back to menu</a>
       } @else if (loading()) {
         <div class="mt-8 rounded border border-rim bg-surface p-10 text-center text-sm text-fg-muted" role="status" i18n="@@wallet.loading">Loading your wallet…</div>
       }
